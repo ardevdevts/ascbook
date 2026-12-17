@@ -114,6 +114,39 @@ abstract final class AppStrings {
   static const bookNotFound = 'This book is no longer in the library.';
   static const authorNameLabel = 'Author name';
 
+  // Library view: search, filters, sort, grid and list
+  static const searchLibraryHint = 'Search title, author, series, tag';
+  static const clearSearch = 'Clear search';
+  static const filters = 'Filters';
+  static const clearFilters = 'Clear filters';
+  static const statusFilter = 'Status';
+  static const formatFilter = 'Format';
+  static const collectionFilter = 'Collection';
+  static const tagFilter = 'Tag';
+  static const authorFilter = 'Author';
+  static const anyOption = 'Any';
+  static const gridView = 'Grid view';
+  static const listView = 'List view';
+  static const viewSize = 'Size';
+  static const columnsLabel = 'Columns';
+  static const listSizeLabel = 'Row size';
+  static const sortBy = 'Sort by';
+  static const sortRecent = 'Recently read';
+  static const sortAdded = 'Recently added';
+  static const sortTitle = 'Title';
+  static const sortAuthor = 'Author';
+  static const sortSeries = 'Series';
+  static const sortProgress = 'Progress';
+  static const sortPublished = 'Publication date';
+  static const sortSize = 'File size';
+  static const noResultsTitle = 'No books match';
+  static const noResultsBody = 'Try another search or clear the filters.';
+  static const apply = 'Apply';
+  static const clearAll = 'Clear all';
+
+  static String showingBooks(int shown, int total) =>
+      'Showing $shown of $total books.';
+
   // Settings and themes
   static const settings = 'Settings';
   static const appThemeSection = 'App theme';

@@ -228,6 +228,59 @@ class ReaderTypography {
   }
 }
 
+/// Library view mode, tile sizes, and sort (FR-LIB-01, FR-LIB-02, FR-SET-03).
+class LibraryPrefs {
+  const LibraryPrefs({
+    this.viewMode = 'grid',
+    this.gridColumns = 4,
+    this.listSize = 72,
+    this.sort = 'added',
+  });
+
+  /// `grid` or `list`.
+  final String viewMode;
+
+  /// Number of columns in grid view, 1 to 8.
+  final int gridColumns;
+
+  /// Row thumbnail height in list view, 48 to 140.
+  final double listSize;
+
+  /// See [LibrarySort].
+  final String sort;
+
+  LibraryPrefs copyWith({
+    String? viewMode,
+    int? gridColumns,
+    double? listSize,
+    String? sort,
+  }) => LibraryPrefs(
+    viewMode: viewMode ?? this.viewMode,
+    gridColumns: gridColumns ?? this.gridColumns,
+    listSize: listSize ?? this.listSize,
+    sort: sort ?? this.sort,
+  );
+
+  Map<String, Object?> toJson() => {
+    'viewMode': viewMode,
+    'gridColumns': gridColumns,
+    'listSize': listSize,
+    'sort': sort,
+  };
+
+  static LibraryPrefs fromJson(Map<String, dynamic> json) {
+    double clamp(double v, double min, double max) =>
+        v.isFinite ? v.clamp(min, max).toDouble() : min;
+    final mode = json['viewMode'];
+    return LibraryPrefs(
+      viewMode: mode == 'list' ? 'list' : 'grid',
+      gridColumns: ((json['gridColumns'] as num?)?.toInt() ?? 4).clamp(1, 8),
+      listSize: clamp((json['listSize'] as num?)?.toDouble() ?? 72, 48, 140),
+      sort: json['sort'] as String? ?? 'added',
+    );
+  }
+}
+
 /// Built-in reader themes used when no saved themes exist yet.
 List<ReaderThemePreset> defaultReaderThemes() => List.of(const [
   ReaderThemePreset(
@@ -257,6 +310,7 @@ class AppSettingsController extends ChangeNotifier {
   static const _kSelectedTheme = 'reader.selected_theme';
   static const _kTypography = 'reader.typography';
   static const _kImportedFonts = 'reader.imported_fonts';
+  static const _kLibraryPrefs = 'library.view';
   static const _uuid = Uuid();
 
   LibraryRepository? _repository;
@@ -266,6 +320,7 @@ class AppSettingsController extends ChangeNotifier {
   ReaderTypography _typography = const ReaderTypography();
   List<ImportedFont> _importedFonts = [];
   List<String>? _systemFonts;
+  LibraryPrefs _libraryPrefs = const LibraryPrefs();
 
   String get appThemeMode => _appThemeMode;
   bool get isDark => _appThemeMode == 'dark';
@@ -283,6 +338,36 @@ class AppSettingsController extends ChangeNotifier {
 
   ReaderTypography get typography => _typography;
   List<ImportedFont> get importedFonts => List.unmodifiable(_importedFonts);
+  LibraryPrefs get libraryPrefs => _libraryPrefs;
+
+  void _setLibraryPrefs(LibraryPrefs prefs) {
+    _libraryPrefs = prefs;
+    _writeSetting(_kLibraryPrefs, prefs.toJson());
+    notifyListeners();
+  }
+
+  void setLibraryViewMode(String mode) {
+    if (mode != 'grid' && mode != 'list') return;
+    if (_libraryPrefs.viewMode == mode) return;
+    _setLibraryPrefs(_libraryPrefs.copyWith(viewMode: mode));
+  }
+
+  void setLibraryColumns(int columns) {
+    final value = columns.clamp(1, 8);
+    if (_libraryPrefs.gridColumns == value) return;
+    _setLibraryPrefs(_libraryPrefs.copyWith(gridColumns: value));
+  }
+
+  void setLibraryListSize(double size) {
+    final value = size.clamp(48, 140).toDouble();
+    if (_libraryPrefs.listSize == value) return;
+    _setLibraryPrefs(_libraryPrefs.copyWith(listSize: value));
+  }
+
+  void setLibrarySort(String sort) {
+    if (_libraryPrefs.sort == sort) return;
+    _setLibraryPrefs(_libraryPrefs.copyWith(sort: sort));
+  }
 
   /// System font families, loaded once and cached.
   Future<List<String>> systemFontFamilies() async {
@@ -355,6 +440,15 @@ class AppSettingsController extends ChangeNotifier {
         _typography = ReaderTypography.fromJson(typography);
       } on Object {
         _typography = const ReaderTypography();
+      }
+    }
+
+    final libraryPrefs = _readSetting(_kLibraryPrefs);
+    if (libraryPrefs is Map<String, dynamic>) {
+      try {
+        _libraryPrefs = LibraryPrefs.fromJson(libraryPrefs);
+      } on Object {
+        _libraryPrefs = const LibraryPrefs();
       }
     }
 

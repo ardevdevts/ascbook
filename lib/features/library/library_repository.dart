@@ -210,13 +210,34 @@ class LibraryRepository {
   List<BookRecord> loadBooks() {
     final rows = _db.raw.select(
       'SELECT b.*, r.position_json, r.progress AS state_progress, '
-      's.name AS series_name '
+      'r.status AS reading_status, s.name AS series_name '
       'FROM books b '
       'LEFT JOIN reading_state r ON r.book_id = b.id '
       'LEFT JOIN series s ON s.id = b.series_id '
       'WHERE b.deleted_at IS NULL '
       'ORDER BY b.added_at ASC',
     );
+    final tagRows = _db.raw.select(
+      'SELECT bt.book_id, t.name FROM book_tags bt '
+      'JOIN tags t ON t.id = bt.tag_id '
+      'ORDER BY t.name COLLATE NOCASE',
+    );
+    final tagsByBook = <String, List<String>>{};
+    for (final row in tagRows) {
+      tagsByBook
+          .putIfAbsent(row['book_id'] as String, () => [])
+          .add(row['name'] as String);
+    }
+    final collectionRows = _db.raw.select(
+      'SELECT cb.book_id, cb.collection_id FROM collection_books cb '
+      'JOIN books b ON b.id = cb.book_id AND b.deleted_at IS NULL',
+    );
+    final collectionsByBook = <String, List<String>>{};
+    for (final row in collectionRows) {
+      collectionsByBook
+          .putIfAbsent(row['book_id'] as String, () => [])
+          .add(row['collection_id'] as String);
+    }
     final authorRows = _db.raw.select(
       'SELECT ba.book_id, a.name FROM book_authors ba '
       'JOIN authors a ON a.id = ba.author_id '
@@ -247,6 +268,9 @@ class LibraryRepository {
           row,
           authors: authorsByBook[row['id'] as String] ?? const [],
           isbn: isbnByBook[row['id'] as String],
+          tags: tagsByBook[row['id'] as String] ?? const [],
+          collectionIds:
+              collectionsByBook[row['id'] as String] ?? const [],
         ),
     ];
   }
@@ -255,6 +279,8 @@ class LibraryRepository {
     dynamic row, {
     required List<String> authors,
     String? isbn,
+    List<String> tags = const [],
+    List<String> collectionIds = const [],
   }) {
     final read = _db.raw.select(
       'SELECT position_json FROM reading_state WHERE book_id = ?',
@@ -289,7 +315,11 @@ class LibraryRepository {
       description: row['description'] as String?,
       seriesName: row['series_name'] as String?,
       seriesPosition: row['series_index_display'] as String?,
+      seriesIndex: (row['series_index'] as num?)?.toDouble(),
       isbn: isbn,
+      status: row['reading_status'] as String? ?? 'unread',
+      tags: tags,
+      collectionIds: collectionIds,
       format: BookFormatX.fromName(row['format'] as String? ?? 'epub'),
       fileRelativePath: row['file_path'] as String,
       coverRelativePath: row['cover_path'] as String?,

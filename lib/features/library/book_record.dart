@@ -34,7 +34,11 @@ class BookRecord {
     this.description,
     this.seriesName,
     this.seriesPosition,
+    this.seriesIndex,
     this.isbn,
+    this.status = 'unread',
+    this.tags = const [],
+    this.collectionIds = const [],
     this.coverRelativePath,
     this.wordCount,
     this.pageCount,
@@ -53,7 +57,13 @@ class BookRecord {
   final String? description;
   final String? seriesName;
   final String? seriesPosition;
+  final double? seriesIndex;
   final String? isbn;
+
+  /// `unread`, `reading`, `finished`, or `abandoned`.
+  final String status;
+  final List<String> tags;
+  final List<String> collectionIds;
   final BookFormat format;
   final String fileRelativePath;
   final String? coverRelativePath;
@@ -89,7 +99,11 @@ class BookRecord {
       description: description,
       seriesName: seriesName,
       seriesPosition: seriesPosition,
+      seriesIndex: seriesIndex,
       isbn: isbn,
+      status: status,
+      tags: tags,
+      collectionIds: collectionIds,
       format: format,
       fileRelativePath: fileRelativePath,
       coverRelativePath: coverRelativePath,
@@ -116,7 +130,11 @@ class BookRecord {
     'description': description,
     'seriesName': seriesName,
     'seriesPosition': seriesPosition,
+    'seriesIndex': seriesIndex,
     'isbn': isbn,
+    'status': status,
+    'tags': tags,
+    'collectionIds': collectionIds,
     'format': format.name,
     'fileRelativePath': fileRelativePath,
     'coverRelativePath': coverRelativePath,
@@ -145,7 +163,15 @@ class BookRecord {
       description: json['description'] as String?,
       seriesName: json['seriesName'] as String?,
       seriesPosition: json['seriesPosition'] as String?,
+      seriesIndex: (json['seriesIndex'] as num?)?.toDouble(),
       isbn: json['isbn'] as String?,
+      status: json['status'] as String? ?? 'unread',
+      tags: (json['tags'] as List<dynamic>? ?? const [])
+          .map((e) => '$e')
+          .toList(),
+      collectionIds: (json['collectionIds'] as List<dynamic>? ?? const [])
+          .map((e) => '$e')
+          .toList(),
       format: BookFormatX.fromName(json['format'] as String? ?? 'epub'),
       fileRelativePath: json['fileRelativePath'] as String,
       coverRelativePath: json['coverRelativePath'] as String?,

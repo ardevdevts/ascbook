@@ -15,11 +15,24 @@ import 'book_actions.dart';
 import 'book_detail_screen.dart';
 import 'book_importer.dart';
 import 'book_record.dart';
+import 'library_filter.dart';
 import 'library_store.dart';
 import 'management_dialogs.dart';
 import 'metadata_editor_screen.dart';
 
-/// The home screen: the local library with import and open actions.
+const List<(String, String)> _sortOptions = [
+  ('recent', AppStrings.sortRecent),
+  ('added', AppStrings.sortAdded),
+  ('title', AppStrings.sortTitle),
+  ('author', AppStrings.sortAuthor),
+  ('series', AppStrings.sortSeries),
+  ('progress', AppStrings.sortProgress),
+  ('published', AppStrings.sortPublished),
+  ('size', AppStrings.sortSize),
+];
+
+/// The home screen: the local library with search, filters, view modes,
+/// import, and open actions.
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({super.key, required this.settings});
 
@@ -34,10 +47,32 @@ class _LibraryScreenState extends State<LibraryScreen> {
   bool _loading = true;
   bool _importing = false;
 
+  final TextEditingController _searchController = TextEditingController();
+  String? _statusFilter;
+  BookFormat? _formatFilter;
+  String? _collectionFilter;
+  String? _tagFilter;
+  String? _authorFilter;
+
+  LibraryFilter get _filter => LibraryFilter(
+    query: _searchController.text,
+    status: _statusFilter,
+    format: _formatFilter,
+    collectionId: _collectionFilter,
+    tag: _tagFilter,
+    author: _authorFilter,
+  );
+
   @override
   void initState() {
     super.initState();
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -220,11 +255,298 @@ class _LibraryScreenState extends State<LibraryScreen> {
     unawaited(store.save());
   }
 
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() {});
+  }
+
+  void _clearFilters() {
+    _searchController.clear();
+    setState(() {
+      _statusFilter = null;
+      _formatFilter = null;
+      _collectionFilter = null;
+      _tagFilter = null;
+      _authorFilter = null;
+    });
+  }
+
+  Future<void> _openFilters() async {
+    final repository = _store?.repository;
+    if (repository == null) return;
+    final collections = repository.listCollections();
+    final tags = repository.listTags();
+    final authors = repository.listAuthors();
+    var status = _statusFilter;
+    var format = _formatFilter;
+    var collectionId = _collectionFilter;
+    var tag = _tagFilter;
+    var author = _authorFilter;
+
+    final result = await showDialog<
+      ({
+        String? status,
+        BookFormat? format,
+        String? collectionId,
+        String? tag,
+        String? author,
+      })
+    >(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final theme = Theme.of(context);
+          Widget label(String text) => Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 6),
+            child: Text(text, style: theme.textTheme.labelLarge),
+          );
+          return AlertDialog(
+            title: const Text(AppStrings.filters),
+            content: SizedBox(
+              width: 420,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    label(AppStrings.statusFilter),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text(AppStrings.anyOption),
+                          selected: status == null,
+                          onSelected: (_) => setDialogState(() => status = null),
+                        ),
+                        for (final entry in const [
+                          ('unread', AppStrings.statusUnread),
+                          ('reading', AppStrings.statusReading),
+                          ('finished', AppStrings.statusFinished),
+                          ('abandoned', AppStrings.statusAbandoned),
+                        ])
+                          ChoiceChip(
+                            label: Text(entry.$2),
+                            selected: status == entry.$1,
+                            onSelected: (_) =>
+                                setDialogState(() => status = entry.$1),
+                          ),
+                      ],
+                    ),
+                    label(AppStrings.formatFilter),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text(AppStrings.anyOption),
+                          selected: format == null,
+                          onSelected: (_) =>
+                              setDialogState(() => format = null),
+                        ),
+                        for (final value in BookFormat.values)
+                          ChoiceChip(
+                            label: Text(value.label),
+                            selected: format == value,
+                            onSelected: (_) =>
+                                setDialogState(() => format = value),
+                          ),
+                      ],
+                    ),
+                    label(AppStrings.collectionFilter),
+                    _filterDropdown(
+                      value: collectionId ?? '',
+                      options: [
+                        ('', AppStrings.anyOption),
+                        for (final c in collections) (c.id, c.name),
+                      ],
+                      onChanged: (value) => setDialogState(
+                        () => collectionId = value.isEmpty ? null : value,
+                      ),
+                    ),
+                    label(AppStrings.tagFilter),
+                    _filterDropdown(
+                      value: tag ?? '',
+                      options: [
+                        ('', AppStrings.anyOption),
+                        for (final t in tags) (t.name, t.name),
+                      ],
+                      onChanged: (value) =>
+                          setDialogState(() => tag = value.isEmpty ? null : value),
+                    ),
+                    label(AppStrings.authorFilter),
+                    _filterDropdown(
+                      value: author ?? '',
+                      options: [
+                        ('', AppStrings.anyOption),
+                        for (final a in authors) (a.name, a.name),
+                      ],
+                      onChanged: (value) => setDialogState(
+                        () => author = value.isEmpty ? null : value,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => setDialogState(() {
+                  status = null;
+                  format = null;
+                  collectionId = null;
+                  tag = null;
+                  author = null;
+                }),
+                child: const Text(AppStrings.clearAll),
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text(AppStrings.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop((
+                  status: status,
+                  format: format,
+                  collectionId: collectionId,
+                  tag: tag,
+                  author: author,
+                )),
+                child: const Text(AppStrings.apply),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (result == null) return;
+    setState(() {
+      _statusFilter = result.status;
+      _formatFilter = result.format;
+      _collectionFilter = result.collectionId;
+      _tagFilter = result.tag;
+      _authorFilter = result.author;
+    });
+  }
+
+  Widget _filterDropdown({
+    required String value,
+    required List<(String, String)> options,
+    required ValueChanged<String> onChanged,
+  }) {
+    final valid = options.any((option) => option.$1 == value) ? value : '';
+    return InputDecorator(
+      decoration: const InputDecoration(
+        isDense: true,
+        border: OutlineInputBorder(),
+        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: valid,
+          isExpanded: true,
+          items: [
+            for (final option in options)
+              DropdownMenuItem(
+                value: option.$1,
+                child: Text(option.$2, overflow: TextOverflow.ellipsis),
+              ),
+          ],
+          onChanged: (next) => onChanged(next ?? ''),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openSizeDialog() async {
+    final isGrid = widget.settings.libraryPrefs.viewMode == 'grid';
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final prefs = widget.settings.libraryPrefs;
+          final gridValue = prefs.gridColumns.toDouble().clamp(1.0, 8.0);
+          final listValue = prefs.listSize.clamp(48.0, 140.0);
+          return AlertDialog(
+            title: const Text(AppStrings.viewSize),
+            content: SizedBox(
+              width: 360,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isGrid ? AppStrings.columnsLabel : AppStrings.listSizeLabel,
+                  ),
+                  Slider(
+                    value: isGrid ? gridValue : listValue,
+                    min: isGrid ? 1 : 48,
+                    max: isGrid ? 8 : 140,
+                    divisions: isGrid ? 7 : 23,
+                    label: isGrid
+                        ? '${prefs.gridColumns}'
+                        : '${prefs.listSize.round()}',
+                    onChanged: (next) {
+                      if (isGrid) {
+                        widget.settings.setLibraryColumns(next.round());
+                      } else {
+                        widget.settings.setLibraryListSize(next);
+                      }
+                      setDialogState(() {});
+                    },
+                  ),
+                  Center(
+                    child: Text(
+                      isGrid
+                          ? '${prefs.gridColumns}'
+                          : '${prefs.listSize.round()} px',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text(AppStrings.close),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  List<String> _activeFilterLabels(LibraryFilter filter) {
+    final repository = _store?.repository;
+    final labels = <String>[];
+    if (filter.status != null) {
+      labels.add(AppStrings.statusLabelFor(filter.status!));
+    }
+    if (filter.format != null) labels.add(filter.format!.label);
+    if (filter.collectionId != null && repository != null) {
+      final match = repository
+          .listCollections()
+          .where((c) => c.id == filter.collectionId);
+      if (match.isNotEmpty) labels.add(match.first.name);
+    }
+    if (filter.tag != null) labels.add(filter.tag!);
+    if (filter.author != null) labels.add(filter.author!);
+    return labels;
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = _store;
-    final books = store?.books ?? const <BookRecord>[];
+    final allBooks = store?.books ?? const <BookRecord>[];
     final canImport = store != null && !_importing;
+    final prefs = widget.settings.libraryPrefs;
+    final filter = _filter;
+    final visible = sortLibraryBooks(
+      applyLibraryFilter(allBooks, filter),
+      librarySortFromName(prefs.sort),
+    );
+    final hasLibrary = allBooks.isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(
@@ -277,17 +599,31 @@ class _LibraryScreenState extends State<LibraryScreen> {
       body: Column(
         children: [
           if (_importing) const LinearProgressIndicator(),
+          if (hasLibrary) _toolbar(context, filter, prefs, visible.length, allBooks.length),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
-                : books.isEmpty
+                : !hasLibrary
                 ? _EmptyLibrary(
                     onAdd: canImport ? _addBooks : null,
                     importing: _importing,
                   )
-                : _BookGrid(
-                    books: books,
+                : visible.isEmpty
+                ? _NoResults(onClear: _clearFilters)
+                : prefs.viewMode == 'list'
+                ? _BookList(
+                    books: visible,
                     rootDirectory: store!.rootDirectory,
+                    rowSize: prefs.listSize,
+                    onOpen: _openBook,
+                    onDetails: _openDetails,
+                    onEdit: _editMetadata,
+                    onRemove: _removeBook,
+                  )
+                : _BookGrid(
+                    books: visible,
+                    rootDirectory: store!.rootDirectory,
+                    columns: prefs.gridColumns,
                     onOpen: _openBook,
                     onDetails: _openDetails,
                     onEdit: _editMetadata,
@@ -296,13 +632,194 @@ class _LibraryScreenState extends State<LibraryScreen> {
           ),
         ],
       ),
-      floatingActionButton: books.isEmpty || !canImport
+      floatingActionButton: allBooks.isEmpty || !canImport
           ? null
           : FloatingActionButton.extended(
               onPressed: _addBooks,
               icon: const Icon(Icons.add),
               label: const Text(AppStrings.addBooks),
             ),
+    );
+  }
+
+  Widget _toolbar(
+    BuildContext context,
+    LibraryFilter filter,
+    LibraryPrefs prefs,
+    int visibleCount,
+    int totalCount,
+  ) {
+    final theme = Theme.of(context);
+    final filterCount = [
+      _statusFilter != null,
+      _formatFilter != null,
+      _collectionFilter != null,
+      _tagFilter != null,
+      _authorFilter != null,
+    ].where((value) => value).length;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _searchController,
+            decoration: InputDecoration(
+              hintText: AppStrings.searchLibraryHint,
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _searchController.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: AppStrings.clearSearch,
+                      icon: const Icon(Icons.clear),
+                      onPressed: _clearSearch,
+                    ),
+              isDense: true,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(24),
+              ),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                IconButton(
+                  tooltip: AppStrings.filters,
+                  onPressed: _openFilters,
+                  icon: Badge(
+                    isLabelVisible: filterCount > 0,
+                    label: Text('$filterCount'),
+                    child: const Icon(Icons.filter_list),
+                  ),
+                ),
+                IconButton(
+                  tooltip: prefs.viewMode == 'grid'
+                      ? AppStrings.listView
+                      : AppStrings.gridView,
+                  onPressed: () => widget.settings.setLibraryViewMode(
+                    prefs.viewMode == 'grid' ? 'list' : 'grid',
+                  ),
+                  icon: Icon(
+                    prefs.viewMode == 'grid'
+                        ? Icons.view_list_outlined
+                        : Icons.grid_view_outlined,
+                  ),
+                ),
+                IconButton(
+                  tooltip: AppStrings.viewSize,
+                  onPressed: _openSizeDialog,
+                  icon: const Icon(Icons.photo_size_select_large),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: AppStrings.sortBy,
+                  icon: const Icon(Icons.sort),
+                  initialValue: prefs.sort,
+                  onSelected: widget.settings.setLibrarySort,
+                  itemBuilder: (context) => [
+                    for (final option in _sortOptions)
+                      PopupMenuItem(
+                        value: option.$1,
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 22,
+                              child: prefs.sort == option.$1
+                                  ? const Icon(Icons.check, size: 18)
+                                  : null,
+                            ),
+                            Text(option.$2),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (filter.isActive)
+            Padding(
+              padding: const EdgeInsets.only(top: 6, right: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          AppStrings.showingBooks(visibleCount, totalCount),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        if (_searchController.text.trim().isNotEmpty)
+                          InputChip(
+                            label: Text('"${_searchController.text.trim()}"'),
+                            onDeleted: _clearSearch,
+                          ),
+                        for (final label in _activeFilterLabels(filter))
+                          Chip(label: Text(label)),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _clearFilters,
+                    child: const Text(AppStrings.clearAll),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NoResults extends StatelessWidget {
+  const _NoResults({required this.onClear});
+
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.search_off,
+              size: 56,
+              color: theme.colorScheme.outline,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              AppStrings.noResultsTitle,
+              style: theme.textTheme.titleLarge,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              AppStrings.noResultsBody,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: onClear,
+              child: const Text(AppStrings.clearFilters),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -366,6 +883,7 @@ class _BookGrid extends StatelessWidget {
   const _BookGrid({
     required this.books,
     required this.rootDirectory,
+    required this.columns,
     required this.onOpen,
     required this.onDetails,
     required this.onEdit,
@@ -374,6 +892,7 @@ class _BookGrid extends StatelessWidget {
 
   final List<BookRecord> books;
   final Directory rootDirectory;
+  final int columns;
   final ValueChanged<BookRecord> onOpen;
   final ValueChanged<BookRecord> onDetails;
   final ValueChanged<BookRecord> onEdit;
@@ -384,13 +903,13 @@ class _BookGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final columns = (width / 190).floor().clamp(1, 8);
-        final tileWidth = (width - 32 - (columns - 1) * 16) / columns;
-        final coverHeight = tileWidth * 1.45;
+        final count = columns.clamp(1, 8);
+        final actualWidth = (width - 32 - (count - 1) * 16) / count;
+        final coverHeight = actualWidth * 1.45;
         return GridView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: columns,
+            crossAxisCount: count,
             crossAxisSpacing: 16,
             mainAxisSpacing: 20,
             mainAxisExtent: coverHeight + 96,
@@ -409,6 +928,168 @@ class _BookGrid extends StatelessWidget {
           },
         );
       },
+    );
+  }
+}
+
+String _authorLabel(BookRecord book) => book.authors.isEmpty
+    ? AppStrings.unknownAuthor
+    : book.displayAuthor;
+
+class _BookList extends StatelessWidget {
+  const _BookList({
+    required this.books,
+    required this.rootDirectory,
+    required this.rowSize,
+    required this.onOpen,
+    required this.onDetails,
+    required this.onEdit,
+    required this.onRemove,
+  });
+
+  final List<BookRecord> books;
+  final Directory rootDirectory;
+  final double rowSize;
+  final ValueChanged<BookRecord> onOpen;
+  final ValueChanged<BookRecord> onDetails;
+  final ValueChanged<BookRecord> onEdit;
+  final ValueChanged<BookRecord> onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final height = rowSize.clamp(48.0, 140.0);
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 96),
+      itemCount: books.length,
+      itemBuilder: (context, index) {
+        final book = books[index];
+        final coverPath = book.coverRelativePath == null
+            ? null
+            : p.join(rootDirectory.path, book.coverRelativePath!);
+        return SizedBox(
+          height: height + 12,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => onOpen(book),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: SizedBox(
+                      width: height * 0.68,
+                      height: height,
+                      child: coverPath != null && File(coverPath).existsSync()
+                          ? Image.file(
+                              File(coverPath),
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) =>
+                                  const _CoverPlaceholder(),
+                            )
+                          : const _CoverPlaceholder(),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          book.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _authorLabel(book),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        if (book.progress > 0) ...[
+                          const SizedBox(height: 6),
+                          LinearProgressIndicator(
+                            value: book.progress.clamp(0.0, 1.0),
+                            minHeight: 3,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _FormatBadge(label: book.format.label),
+                  _BookMenu(
+                    onDetails: () => onDetails(book),
+                    onEdit: () => onEdit(book),
+                    onRemove: () => onRemove(book),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _BookMenu extends StatelessWidget {
+  const _BookMenu({
+    required this.onDetails,
+    required this.onEdit,
+    required this.onRemove,
+  });
+
+  final VoidCallback onDetails;
+  final VoidCallback onEdit;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      tooltip: AppStrings.bookMenuTooltip,
+      icon: const Icon(Icons.more_vert, size: 20),
+      padding: EdgeInsets.zero,
+      onSelected: (value) {
+        if (value == 'details') onDetails();
+        if (value == 'edit') onEdit();
+        if (value == 'remove') onRemove();
+      },
+      itemBuilder: (context) => [
+        PopupMenuItem(
+          value: 'details',
+          child: ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.info_outline),
+            title: const Text(AppStrings.details),
+          ),
+        ),
+        PopupMenuItem(
+          value: 'edit',
+          child: ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.edit_outlined),
+            title: const Text(AppStrings.editMetadata),
+          ),
+        ),
+        PopupMenuItem(
+          value: 'remove',
+          child: ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.delete_outline),
+            title: const Text(AppStrings.removeBook),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -436,9 +1117,7 @@ class _BookCard extends StatelessWidget {
     final coverPath = book.coverRelativePath == null
         ? null
         : p.join(rootDirectory.path, book.coverRelativePath!);
-    final author = book.authors.isEmpty
-        ? AppStrings.unknownAuthor
-        : book.displayAuthor;
+    final author = _authorLabel(book);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -470,44 +1149,10 @@ class _BookCard extends StatelessWidget {
                   color: theme.colorScheme.surface.withValues(alpha: 0.85),
                   shape: const CircleBorder(),
                   clipBehavior: Clip.antiAlias,
-                  child: PopupMenuButton<String>(
-                    tooltip: AppStrings.bookMenuTooltip,
-                    icon: const Icon(Icons.more_vert, size: 20),
-                    padding: EdgeInsets.zero,
-                    onSelected: (value) {
-                      if (value == 'details') onDetails();
-                      if (value == 'edit') onEdit();
-                      if (value == 'remove') onRemove();
-                    },
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                        value: 'details',
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.info_outline),
-                          title: const Text(AppStrings.details),
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'edit',
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.edit_outlined),
-                          title: const Text(AppStrings.editMetadata),
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'remove',
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.delete_outline),
-                          title: const Text(AppStrings.removeBook),
-                        ),
-                      ),
-                    ],
+                  child: _BookMenu(
+                    onDetails: onDetails,
+                    onEdit: onEdit,
+                    onRemove: onRemove,
                   ),
                 ),
               ),
