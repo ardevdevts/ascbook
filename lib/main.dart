@@ -38,6 +38,7 @@ class AscBookApp extends StatelessWidget {
           listenable: settings,
           builder: (context, _) => MaterialApp(
             title: AppStrings.appTitle,
+            debugShowCheckedModeBanner: false,
             theme: ThemeData(colorScheme: lightScheme, useMaterial3: true),
             darkTheme: ThemeData(colorScheme: darkScheme, useMaterial3: true),
             themeMode: settings.isDark ? ThemeMode.dark : ThemeMode.light,
