@@ -129,6 +129,9 @@ enum ReaderPreferenceField {
   /// [ReaderPreferences.letterSpacing].
   letterSpacing,
 
+  /// [ReaderPreferences.fontWeight].
+  fontWeight,
+
   /// [ReaderPreferences.theme].
   theme,
 }
@@ -153,6 +156,7 @@ final class ReaderPreferences {
     this.hyphenation,
     this.wordSpacing,
     this.letterSpacing,
+    this.fontWeight,
     this.theme,
     this.genericFamilies = const {},
   });
@@ -192,6 +196,9 @@ final class ReaderPreferences {
   /// Extra space between letters, in em.
   final Preference<double>? letterSpacing;
 
+  /// Font weight (100 to 900).
+  final Preference<int>? fontWeight;
+
   /// Color theme.
   final Preference<ReaderTheme>? theme;
 
@@ -214,6 +221,7 @@ final class ReaderPreferences {
     Preference<bool>? hyphenation,
     Preference<double>? wordSpacing,
     Preference<double>? letterSpacing,
+    Preference<int>? fontWeight,
     Preference<ReaderTheme>? theme,
     Map<String, String>? genericFamilies,
     Set<ReaderPreferenceField> clear = const {},
@@ -248,6 +256,9 @@ final class ReaderPreferences {
       letterSpacing: c(ReaderPreferenceField.letterSpacing)
           ? null
           : letterSpacing ?? this.letterSpacing,
+      fontWeight: c(ReaderPreferenceField.fontWeight)
+          ? null
+          : fontWeight ?? this.fontWeight,
       theme: c(ReaderPreferenceField.theme) ? null : theme ?? this.theme,
       genericFamilies: genericFamilies ?? this.genericFamilies,
     );
@@ -273,6 +284,7 @@ final class ReaderPreferences {
       other.hyphenation == hyphenation &&
       other.wordSpacing == wordSpacing &&
       other.letterSpacing == letterSpacing &&
+      other.fontWeight == fontWeight &&
       other.theme == theme &&
       _mapEquals(other.genericFamilies, genericFamilies);
 
@@ -288,6 +300,7 @@ final class ReaderPreferences {
     hyphenation,
     wordSpacing,
     letterSpacing,
+    fontWeight,
     theme,
     // Independe da ordem de inserção: soma dos hashes das entradas.
     genericFamilies.entries.fold<int>(

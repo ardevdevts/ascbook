@@ -1,0 +1,190 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../l10n/strings.dart';
+import 'app_settings.dart';
+import 'reader_theme_editor_screen.dart';
+
+/// Theme settings: the app theme (light or dark) and the reader themes.
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key, required this.settings});
+
+  final AppSettingsController settings;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) => Scaffold(
+        appBar: AppBar(title: const Text(AppStrings.settings)),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                _appThemeSection(context),
+                const Divider(height: 32),
+                _readerThemesSection(context),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _appThemeSection(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppStrings.appThemeSection,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          AppStrings.appThemeDescription,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 12),
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(
+              value: false,
+              icon: Icon(Icons.light_mode_outlined),
+              label: Text(AppStrings.themeLight),
+            ),
+            ButtonSegment(
+              value: true,
+              icon: Icon(Icons.dark_mode_outlined),
+              label: Text(AppStrings.themeDark),
+            ),
+          ],
+          selected: {settings.isDark},
+          onSelectionChanged: (selection) {
+            settings.setAppThemeMode(selection.first ? 'dark' : 'light');
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _readerThemesSection(BuildContext context) {
+    final theme = Theme.of(context);
+    final themes = settings.readerThemes;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppStrings.readerThemesSection,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          AppStrings.readerThemesDescription,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 12),
+        for (final preset in themes)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            selected: settings.selectedReaderThemeId == preset.id,
+            leading: _ThemeSwatch(preset: preset),
+            title: Text(preset.name),
+            subtitle: settings.selectedReaderThemeId == preset.id
+                ? const Text(AppStrings.themeSelected)
+                : null,
+            onTap: () => settings.selectReaderTheme(preset.id),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (settings.selectedReaderThemeId == preset.id)
+                  const Padding(
+                    padding: EdgeInsets.only(right: 4),
+                    child: Icon(Icons.check_circle, size: 20),
+                  ),
+                IconButton(
+                  tooltip: AppStrings.editReaderTheme,
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: () => _openEditor(context, preset),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: () => _openEditor(context, null),
+          icon: const Icon(Icons.add),
+          label: const Text(AppStrings.newReaderTheme),
+        ),
+      ],
+    );
+  }
+
+  void _openEditor(BuildContext context, ReaderThemePreset? preset) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ReaderThemeEditorScreen(settings: settings, theme: preset),
+      ),
+    );
+  }
+}
+
+class _ThemeSwatch extends StatelessWidget {
+  const _ThemeSwatch({required this.preset});
+
+  final ReaderThemePreset preset;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          Expanded(child: _Half(colors: preset.light)),
+          Expanded(child: _Half(colors: preset.dark)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Half extends StatelessWidget {
+  const _Half({required this.colors});
+
+  final ReaderColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: colors.backgroundColor,
+      child: Center(
+        child: Text(
+          'A',
+          style: TextStyle(
+            color: colors.foregroundColor,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+}

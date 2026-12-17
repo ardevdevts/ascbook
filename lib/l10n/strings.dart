@@ -114,6 +114,93 @@ abstract final class AppStrings {
   static const bookNotFound = 'This book is no longer in the library.';
   static const authorNameLabel = 'Author name';
 
+  // Settings and themes
+  static const settings = 'Settings';
+  static const appThemeSection = 'App theme';
+  static const appThemeDescription =
+      'Choose light or dark for the app. The reader colors are separate.';
+  static const themeLight = 'Light';
+  static const themeDark = 'Dark';
+  static const readerThemesSection = 'Reader themes';
+  static const readerThemesDescription =
+      'Each theme has a light variant and a dark variant. The reader uses the variant that matches the app theme.';
+  static const newReaderTheme = 'New reader theme';
+  static const readerThemeName = 'Theme name';
+  static const lightVariant = 'Light variant';
+  static const darkVariant = 'Dark variant';
+  static const backgroundLabel = 'Background';
+  static const textColorLabel = 'Text color';
+  static const hexColorLabel = 'Hex color';
+  static const previewLabel = 'Preview';
+  static const sampleText = 'The quick brown fox jumps over the lazy dog.';
+  static const lowContrastWarning = 'Low contrast. The text may be hard to read.';
+  static const invalidColor = 'Use a hex color like #1A1A1A.';
+  static const deleteTheme = 'Delete theme';
+  static const themeNameRequired = 'Enter a name.';
+  static const editReaderTheme = 'Edit reader theme';
+  static const themeSelected = 'Selected';
+  static const lastThemeError = 'Keep at least one reader theme.';
+
+  // Reader ribbon and quick drawers
+  static const readerDrawerTheme = 'Theme';
+  static const readerDrawerLayout = 'Layout';
+  static const readerDrawerFont = 'Font';
+  static const readingModeLabel = 'Reading mode';
+  static const modeSinglePage = 'Single page';
+  static const modeSpread = 'Two pages';
+  static const modeScroll = 'Scroll';
+  static const marginsLabel = 'Margins';
+  static const marginCompact = 'Compact';
+  static const marginNormal = 'Normal';
+  static const marginWide = 'Wide';
+  static const layoutPdfNote = 'Layout settings apply to EPUB books.';
+  static const fontPdfNote = 'Font settings apply to EPUB books.';
+  static const fontSizeLabel = 'Text size';
+  static const lineSpacingLabel = 'Line spacing';
+  static const hyphenationLabel = 'Hyphenation';
+  static const spacingTight = 'Tight';
+  static const spacingNormal = 'Normal';
+  static const spacingRelaxed = 'Relaxed';
+  static const resetDefaults = 'Reset';
+  static const back = 'Back';
+  static const fontFamilyLabel = 'Font family';
+  static const publisherDefault = 'Publisher default';
+  static const preserveHeadingFontsLabel = 'Keep heading fonts';
+  static const fontWeightLabel = 'Font weight';
+  static const weightDefault = 'Default';
+  static const weightLight = 'Light';
+  static const weightRegular = 'Regular';
+  static const weightMedium = 'Medium';
+  static const weightSemiBold = 'Semi-bold';
+  static const weightBold = 'Bold';
+  static const weightExtraBold = 'Extra-bold';
+  static const weightBlack = 'Black';
+  static const alignmentLabel = 'Alignment';
+  static const alignStart = 'Start';
+  static const alignLeft = 'Left';
+  static const alignCenter = 'Center';
+  static const alignRight = 'Right';
+  static const alignJustify = 'Justify';
+  static const defaultOption = 'Default';
+  static const onOption = 'On';
+  static const offOption = 'Off';
+  static const paragraphSpacingLabel = 'Paragraph spacing';
+  static const letterSpacingLabel = 'Letter spacing';
+  static const wordSpacingLabel = 'Word spacing';
+  static const textIndentLabel = 'Text indent';
+  static const optionNone = 'None';
+  static const optionSmall = 'Small';
+  static const optionLarge = 'Large';
+  static const optionTight = 'Tight';
+  static const optionWide = 'Wide';
+  static const optionWider = 'Wider';
+  static const optionNarrow = 'Narrow';
+  static const importFont = 'Import font';
+  static const importedFontsLabel = 'Imported fonts';
+  static const systemFontsLabel = 'System fonts';
+  static const searchFontsHint = 'Search fonts';
+  static const noFontsFound = 'No fonts found.';
+
   // Manage authors and tags
   static const manageAuthors = 'Manage authors';
   static const manageTags = 'Manage tags';

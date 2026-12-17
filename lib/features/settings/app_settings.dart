@@ -1,0 +1,434 @@
+import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:ui';
+
+import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
+
+import '../library/library_repository.dart';
+import 'font_service.dart';
+
+/// Parses `#RRGGBB` into an opaque color; returns [fallback] when invalid.
+Color parseHexColor(String hex, {Color fallback = const Color(0xFF000000)}) {
+  final clean = hex.trim().replaceFirst('#', '');
+  if (!RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(clean)) return fallback;
+  return Color(0xFF000000 | int.parse(clean, radix: 16));
+}
+
+/// Formats a color as `#RRGGBB`.
+String colorToHex(Color color) {
+  final rgb = color.toARGB32() & 0xFFFFFF;
+  return '#${rgb.toRadixString(16).padLeft(6, '0').toUpperCase()}';
+}
+
+bool isValidHexColor(String value) =>
+    RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(value.trim());
+
+/// Background and text color of one reader variant.
+class ReaderColors {
+  const ReaderColors({required this.background, required this.foreground});
+
+  /// `#RRGGBB`.
+  final String background;
+
+  /// `#RRGGBB`.
+  final String foreground;
+
+  Color get backgroundColor => parseHexColor(background);
+  Color get foregroundColor => parseHexColor(foreground, fallback: const Color(0xFFFFFFFF));
+
+  /// WCAG contrast ratio between text and background.
+  double get contrastRatio {
+    final a = _luminance(backgroundColor);
+    final b = _luminance(foregroundColor);
+    final lighter = math.max(a, b);
+    final darker = math.min(a, b);
+    return (lighter + 0.05) / (darker + 0.05);
+  }
+
+  static double _luminance(Color color) {
+    double channel(double value) => value <= 0.03928
+        ? value / 12.92
+        : math.pow((value + 0.055) / 1.055, 2.4).toDouble();
+    return 0.2126 * channel(color.r) +
+        0.7152 * channel(color.g) +
+        0.0722 * channel(color.b);
+  }
+
+  Map<String, Object?> toJson() => {
+    'background': background,
+    'foreground': foreground,
+  };
+
+  static ReaderColors fromJson(Map<String, dynamic> json) => ReaderColors(
+    background: json['background'] as String? ?? '#FFFFFF',
+    foreground: json['foreground'] as String? ?? '#000000',
+  );
+}
+
+/// A saved reader theme with a light and a dark variant (FR-TYP-08, FR-SET-05).
+class ReaderThemePreset {
+  const ReaderThemePreset({
+    required this.id,
+    required this.name,
+    required this.light,
+    required this.dark,
+  });
+
+  final String id;
+  final String name;
+  final ReaderColors light;
+  final ReaderColors dark;
+
+  ReaderColors forDarkMode(bool isDark) => isDark ? dark : light;
+
+  ReaderThemePreset copyWith({
+    String? name,
+    ReaderColors? light,
+    ReaderColors? dark,
+  }) => ReaderThemePreset(
+    id: id,
+    name: name ?? this.name,
+    light: light ?? this.light,
+    dark: dark ?? this.dark,
+  );
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'light': light.toJson(),
+    'dark': dark.toJson(),
+  };
+
+  static ReaderThemePreset fromJson(Map<String, dynamic> json) =>
+      ReaderThemePreset(
+        id: json['id'] as String? ?? 'default',
+        name: json['name'] as String? ?? 'Theme',
+        light: ReaderColors.fromJson(
+          (json['light'] as Map<String, dynamic>?) ?? const {},
+        ),
+        dark: ReaderColors.fromJson(
+          (json['dark'] as Map<String, dynamic>?) ?? const {},
+        ),
+      );
+}
+
+const Object _unset = Object();
+
+/// Reader typography settings (FR-TYP-01..09).
+///
+/// `null` values mean the book's own style applies for that field.
+class ReaderTypography {
+  const ReaderTypography({
+    this.fontFamily,
+    this.preserveHeadingFonts = false,
+    this.fontScale = 1,
+    this.lineHeight,
+    this.paragraphSpacing,
+    this.textIndent,
+    this.textAlign,
+    this.hyphenation,
+    this.wordSpacing,
+    this.letterSpacing,
+    this.fontWeight,
+  });
+
+  final String? fontFamily;
+  final bool preserveHeadingFonts;
+  final double fontScale;
+
+  /// Unitless line height, forced on the text.
+  final double? lineHeight;
+
+  /// Space after a paragraph, in em.
+  final double? paragraphSpacing;
+
+  /// First-line indent, in em.
+  final double? textIndent;
+
+  /// `start`, `left`, `center`, `right`, or `justify`.
+  final String? textAlign;
+  final bool? hyphenation;
+
+  /// Extra word space, in em.
+  final double? wordSpacing;
+
+  /// Extra letter space, in em.
+  final double? letterSpacing;
+
+  /// 100 to 900.
+  final int? fontWeight;
+
+  ReaderTypography copyWith({
+    Object? fontFamily = _unset,
+    bool? preserveHeadingFonts,
+    double? fontScale,
+    Object? lineHeight = _unset,
+    Object? paragraphSpacing = _unset,
+    Object? textIndent = _unset,
+    Object? textAlign = _unset,
+    Object? hyphenation = _unset,
+    Object? wordSpacing = _unset,
+    Object? letterSpacing = _unset,
+    Object? fontWeight = _unset,
+  }) => ReaderTypography(
+    fontFamily: fontFamily == _unset ? this.fontFamily : fontFamily as String?,
+    preserveHeadingFonts: preserveHeadingFonts ?? this.preserveHeadingFonts,
+    fontScale: fontScale ?? this.fontScale,
+    lineHeight: lineHeight == _unset ? this.lineHeight : lineHeight as double?,
+    paragraphSpacing: paragraphSpacing == _unset
+        ? this.paragraphSpacing
+        : paragraphSpacing as double?,
+    textIndent: textIndent == _unset
+        ? this.textIndent
+        : textIndent as double?,
+    textAlign: textAlign == _unset ? this.textAlign : textAlign as String?,
+    hyphenation: hyphenation == _unset
+        ? this.hyphenation
+        : hyphenation as bool?,
+    wordSpacing: wordSpacing == _unset
+        ? this.wordSpacing
+        : wordSpacing as double?,
+    letterSpacing: letterSpacing == _unset
+        ? this.letterSpacing
+        : letterSpacing as double?,
+    fontWeight: fontWeight == _unset ? this.fontWeight : fontWeight as int?,
+  );
+
+  Map<String, Object?> toJson() => {
+    'fontFamily': fontFamily,
+    'preserveHeadingFonts': preserveHeadingFonts,
+    'fontScale': fontScale,
+    'lineHeight': lineHeight,
+    'paragraphSpacing': paragraphSpacing,
+    'textIndent': textIndent,
+    'textAlign': textAlign,
+    'hyphenation': hyphenation,
+    'wordSpacing': wordSpacing,
+    'letterSpacing': letterSpacing,
+    'fontWeight': fontWeight,
+  };
+
+  static ReaderTypography fromJson(Map<String, dynamic> json) {
+    double? number(Object? value) =>
+        value is num && value.isFinite ? value.toDouble() : null;
+    return ReaderTypography(
+      fontFamily: json['fontFamily'] as String?,
+      preserveHeadingFonts: json['preserveHeadingFonts'] as bool? ?? false,
+      fontScale: number(json['fontScale']) ?? 1,
+      lineHeight: number(json['lineHeight']),
+      paragraphSpacing: number(json['paragraphSpacing']),
+      textIndent: number(json['textIndent']),
+      textAlign: json['textAlign'] as String?,
+      hyphenation: json['hyphenation'] as bool?,
+      wordSpacing: number(json['wordSpacing']),
+      letterSpacing: number(json['letterSpacing']),
+      fontWeight: (json['fontWeight'] as num?)?.toInt(),
+    );
+  }
+}
+
+/// Built-in reader themes used when no saved themes exist yet.
+List<ReaderThemePreset> defaultReaderThemes() => List.of(const [
+  ReaderThemePreset(
+    id: 'default',
+    name: 'Default',
+    light: ReaderColors(background: '#FFFFFF', foreground: '#1A1A1A'),
+    dark: ReaderColors(background: '#121212', foreground: '#E6E6E6'),
+  ),
+  ReaderThemePreset(
+    id: 'sepia',
+    name: 'Sepia',
+    light: ReaderColors(background: '#F4ECD8', foreground: '#5B4636'),
+    dark: ReaderColors(background: '#2B2620', foreground: '#D9CBB6'),
+  ),
+  ReaderThemePreset(
+    id: 'black',
+    name: 'Black',
+    light: ReaderColors(background: '#FFFFFF', foreground: '#000000'),
+    dark: ReaderColors(background: '#000000', foreground: '#EEEEEE'),
+  ),
+]);
+
+/// App and reader theme settings, persisted in the `settings` table.
+class AppSettingsController extends ChangeNotifier {
+  static const _kAppTheme = 'app.theme_mode';
+  static const _kReaderThemes = 'reader.themes';
+  static const _kSelectedTheme = 'reader.selected_theme';
+  static const _kTypography = 'reader.typography';
+  static const _kImportedFonts = 'reader.imported_fonts';
+  static const _uuid = Uuid();
+
+  LibraryRepository? _repository;
+  String _appThemeMode = 'light';
+  List<ReaderThemePreset> _readerThemes = defaultReaderThemes();
+  String _selectedReaderThemeId = 'default';
+  ReaderTypography _typography = const ReaderTypography();
+  List<ImportedFont> _importedFonts = [];
+  List<String>? _systemFonts;
+
+  String get appThemeMode => _appThemeMode;
+  bool get isDark => _appThemeMode == 'dark';
+  List<ReaderThemePreset> get readerThemes => List.unmodifiable(_readerThemes);
+  String get selectedReaderThemeId => _selectedReaderThemeId;
+
+  ReaderThemePreset get selectedReaderTheme => _readerThemes.firstWhere(
+    (theme) => theme.id == _selectedReaderThemeId,
+    orElse: () => _readerThemes.first,
+  );
+
+  /// Colors for the current app mode: light or dark variant.
+  ReaderColors get activeReaderColors =>
+      selectedReaderTheme.forDarkMode(isDark);
+
+  ReaderTypography get typography => _typography;
+  List<ImportedFont> get importedFonts => List.unmodifiable(_importedFonts);
+
+  /// System font families, loaded once and cached.
+  Future<List<String>> systemFontFamilies() async {
+    if (_systemFonts != null) return _systemFonts!;
+    try {
+      _systemFonts = await loadSystemFontFamilies();
+    } on Object {
+      _systemFonts = const [];
+    }
+    return _systemFonts!;
+  }
+
+  void updateTypography(ReaderTypography typography) {
+    _typography = typography;
+    _writeSetting(_kTypography, typography.toJson());
+    notifyListeners();
+  }
+
+  void resetTypography() => updateTypography(const ReaderTypography());
+
+  /// Lets the reader pick font files and registers them.
+  Future<List<ImportedFont>> importFonts() async {
+    final fonts = await pickAndImportFonts();
+    if (fonts.isEmpty) return fonts;
+    for (final font in fonts) {
+      _importedFonts.removeWhere((f) => f.family == font.family);
+      _importedFonts.add(font);
+    }
+    _writeSetting(_kImportedFonts, [
+      for (final font in _importedFonts) font.toJson(),
+    ]);
+    notifyListeners();
+    return fonts;
+  }
+
+  String newThemeId() => _uuid.v4();
+
+  Future<void> load(LibraryRepository repository) async {
+    _repository = repository;
+    final mode = _readSetting(_kAppTheme);
+    if (mode == 'light' || mode == 'dark') _appThemeMode = mode as String;
+
+    final themesRaw = _readSetting(_kReaderThemes);
+    if (themesRaw is List) {
+      final parsed = <ReaderThemePreset>[];
+      for (final entry in themesRaw) {
+        if (entry is Map<String, dynamic>) {
+          try {
+            parsed.add(ReaderThemePreset.fromJson(entry));
+          } on Object {
+            // Skip a corrupt theme entry.
+          }
+        }
+      }
+      if (parsed.isNotEmpty) _readerThemes = parsed;
+    }
+
+    final selected = _readSetting(_kSelectedTheme);
+    if (selected is String &&
+        _readerThemes.any((theme) => theme.id == selected)) {
+      _selectedReaderThemeId = selected;
+    }
+    if (!_readerThemes.any((theme) => theme.id == _selectedReaderThemeId)) {
+      _selectedReaderThemeId = _readerThemes.first.id;
+    }
+
+    final typography = _readSetting(_kTypography);
+    if (typography is Map<String, dynamic>) {
+      try {
+        _typography = ReaderTypography.fromJson(typography);
+      } on Object {
+        _typography = const ReaderTypography();
+      }
+    }
+
+    final fontsRaw = _readSetting(_kImportedFonts);
+    if (fontsRaw is List) {
+      _importedFonts = [
+        for (final entry in fontsRaw)
+          if (ImportedFont.fromJson(entry) != null)
+            ImportedFont.fromJson(entry)!,
+      ];
+      for (final font in _importedFonts) {
+        try {
+          await registerFontFile(font.family, font.path);
+        } on Object {
+          // Skip a font whose file was moved or deleted.
+        }
+      }
+    }
+    notifyListeners();
+  }
+
+  Object? _readSetting(String key) {
+    final raw = _repository?.getSetting(key);
+    if (raw == null) return null;
+    try {
+      return jsonDecode(raw);
+    } on Object {
+      return null;
+    }
+  }
+
+  void _writeSetting(String key, Object value) {
+    _repository?.setSetting(key, jsonEncode(value));
+  }
+
+  void setAppThemeMode(String mode) {
+    if (mode != 'light' && mode != 'dark') return;
+    if (mode == _appThemeMode) return;
+    _appThemeMode = mode;
+    _writeSetting(_kAppTheme, mode);
+    notifyListeners();
+  }
+
+  void saveReaderTheme(ReaderThemePreset preset, {bool select = false}) {
+    final index = _readerThemes.indexWhere((theme) => theme.id == preset.id);
+    if (index >= 0) {
+      _readerThemes[index] = preset;
+    } else {
+      _readerThemes.add(preset);
+    }
+    if (select || !_readerThemes.any((t) => t.id == _selectedReaderThemeId)) {
+      _selectedReaderThemeId = preset.id;
+    }
+    _writeSetting(_kReaderThemes, [for (final t in _readerThemes) t.toJson()]);
+    _writeSetting(_kSelectedTheme, _selectedReaderThemeId);
+    notifyListeners();
+  }
+
+  void selectReaderTheme(String id) {
+    if (!_readerThemes.any((theme) => theme.id == id)) return;
+    if (_selectedReaderThemeId == id) return;
+    _selectedReaderThemeId = id;
+    _writeSetting(_kSelectedTheme, id);
+    notifyListeners();
+  }
+
+  void deleteReaderTheme(String id) {
+    if (_readerThemes.length <= 1) return;
+    _readerThemes.removeWhere((theme) => theme.id == id);
+    if (!_readerThemes.any((theme) => theme.id == _selectedReaderThemeId)) {
+      _selectedReaderThemeId = _readerThemes.first.id;
+    }
+    _writeSetting(_kReaderThemes, [for (final t in _readerThemes) t.toJson()]);
+    _writeSetting(_kSelectedTheme, _selectedReaderThemeId);
+    notifyListeners();
+  }
+}

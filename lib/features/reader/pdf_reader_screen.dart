@@ -6,6 +6,8 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../../l10n/strings.dart';
 import '../library/book_record.dart';
+import '../settings/app_settings.dart';
+import 'reader_ribbon.dart';
 
 /// Opens one PDF with the `pdfrx` engine.
 ///
@@ -17,6 +19,7 @@ class PdfReaderScreen extends StatefulWidget {
     super.key,
     required this.book,
     required this.rootDirectory,
+    required this.settings,
     required this.onPosition,
   });
 
@@ -24,6 +27,9 @@ class PdfReaderScreen extends StatefulWidget {
 
   /// App documents directory; the book file is resolved relative to it.
   final Directory rootDirectory;
+
+  /// App settings; supplies the reader colors for the current app mode.
+  final AppSettingsController settings;
 
   final void Function(Map<String, Object?> positionJson, double progress)
   onPosition;
@@ -37,6 +43,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   int? _pageCount;
   int _pageNumber = 1;
   double _zoom = 1;
+  bool _chromeVisible = false;
+
+  ReaderColors get _colors => widget.settings.activeReaderColors;
 
   int get _initialPage {
     final saved = widget.book.positionJson;
@@ -74,6 +83,38 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     if (mounted) setState(() {});
   }
 
+  void _toggleChrome() {
+    setState(() => _chromeVisible = !_chromeVisible);
+  }
+
+  Future<void> _openThemeDrawer() async {
+    await showReaderThemeDrawer(context, settings: widget.settings);
+    if (!mounted) return;
+    setState(() => _chromeVisible = false);
+  }
+
+  Future<void> _openLayoutDrawer() async {
+    await showReaderLayoutDrawer(
+      context,
+      isEpub: false,
+      mode: 'single',
+      margin: 24,
+      onModeChanged: (_) {},
+      onMarginChanged: (_) {},
+    );
+    if (mounted) setState(() => _chromeVisible = false);
+  }
+
+  Future<void> _openFontDrawer() async {
+    await showReaderFontDrawer(
+      context,
+      isEpub: false,
+      settings: widget.settings,
+      onChanged: () {},
+    );
+    if (mounted) setState(() => _chromeVisible = false);
+  }
+
   @override
   Widget build(BuildContext context) {
     final path = p.join(
@@ -81,33 +122,77 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       widget.book.fileRelativePath,
     );
     final pageCount = _pageCount;
+    final colors = _colors;
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.book.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        actions: [
-          if (pageCount != null)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  AppStrings.pdfPageOf(_pageNumber, pageCount),
+      backgroundColor: colors.backgroundColor,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: _toggleChrome,
+              child: PdfViewer.file(
+                path,
+                controller: _controller,
+                initialPageNumber: _initialPage,
+                params: PdfViewerParams(
+                  backgroundColor: colors.backgroundColor,
+                  onViewerReady: _onViewerReady,
+                  onPageChanged: _onPageChanged,
                 ),
               ),
             ),
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              ignoring: !_chromeVisible,
+              child: AnimatedSlide(
+                offset: _chromeVisible ? Offset.zero : const Offset(0, -1.2),
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
+                child: AnimatedOpacity(
+                  opacity: _chromeVisible ? 1 : 0,
+                  duration: const Duration(milliseconds: 150),
+                  child: ReaderTopBar(
+                    colors: colors,
+                    title: widget.book.title,
+                    trailing: pageCount == null
+                        ? null
+                        : Text(
+                            AppStrings.pdfPageOf(_pageNumber, pageCount),
+                          ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              ignoring: !_chromeVisible,
+              child: AnimatedSlide(
+                offset: _chromeVisible ? Offset.zero : const Offset(0, 1.2),
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeOut,
+                child: AnimatedOpacity(
+                  opacity: _chromeVisible ? 1 : 0,
+                  duration: const Duration(milliseconds: 150),
+                  child: ReaderBottomBar(
+                    colors: colors,
+                    onTheme: _openThemeDrawer,
+                    onLayout: _openLayoutDrawer,
+                    onFont: _openFontDrawer,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
-      ),
-      body: PdfViewer.file(
-        path,
-        controller: _controller,
-        initialPageNumber: _initialPage,
-        params: PdfViewerParams(
-          onViewerReady: _onViewerReady,
-          onPageChanged: _onPageChanged,
-        ),
       ),
     );
   }

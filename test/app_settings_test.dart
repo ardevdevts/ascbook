@@ -1,0 +1,99 @@
+import 'package:ascbook/core/db/app_database.dart';
+import 'package:ascbook/features/library/library_repository.dart';
+import 'package:ascbook/features/settings/app_settings.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('app theme and reader themes persist with light and dark variants', () async {
+    final db = AppDatabase.inMemory();
+    addTearDown(db.close);
+    final repo = LibraryRepository(db);
+    final settings = AppSettingsController();
+    await settings.load(repo);
+    expect(settings.isDark, isFalse);
+    expect(settings.activeReaderColors.background, '#FFFFFF');
+
+    settings.setAppThemeMode('dark');
+    expect(settings.isDark, isTrue);
+    expect(settings.activeReaderColors.background, '#121212');
+
+    const preset = ReaderThemePreset(
+      id: 'custom',
+      name: 'Mine',
+      light: ReaderColors(background: '#EEEEEE', foreground: '#111111'),
+      dark: ReaderColors(background: '#222222', foreground: '#DDDDDD'),
+    );
+    settings.saveReaderTheme(preset, select: true);
+    expect(settings.selectedReaderThemeId, 'custom');
+    expect(settings.activeReaderColors.background, '#222222');
+    settings.setAppThemeMode('light');
+    expect(settings.activeReaderColors.background, '#EEEEEE');
+
+    // Reload from the same database.
+    final reloaded = AppSettingsController();
+    await reloaded.load(repo);
+    expect(reloaded.isDark, isFalse);
+    expect(reloaded.selectedReaderThemeId, 'custom');
+    expect(reloaded.readerThemes.any((t) => t.name == 'Mine'), isTrue);
+    expect(
+      reloaded.readerThemes.firstWhere((t) => t.id == 'custom').dark.foreground,
+      '#DDDDDD',
+    );
+
+    reloaded.deleteReaderTheme('custom');
+    expect(reloaded.readerThemes.any((t) => t.id == 'custom'), isFalse);
+    expect(reloaded.readerThemes, isNotEmpty);
+  });
+
+  test('reader typography settings persist and reset', () async {
+    final db = AppDatabase.inMemory();
+    addTearDown(db.close);
+    final repo = LibraryRepository(db);
+    final settings = AppSettingsController();
+    await settings.load(repo);
+    expect(settings.typography.fontScale, 1);
+
+    settings.updateTypography(
+      const ReaderTypography(
+        fontFamily: 'Georgia',
+        preserveHeadingFonts: true,
+        fontScale: 1.2,
+        lineHeight: 1.5,
+        paragraphSpacing: 0.5,
+        textIndent: 1.0,
+        textAlign: 'justify',
+        hyphenation: true,
+        wordSpacing: 0.1,
+        letterSpacing: 0.04,
+        fontWeight: 700,
+      ),
+    );
+
+    final reloaded = AppSettingsController();
+    await reloaded.load(repo);
+    final t = reloaded.typography;
+    expect(t.fontFamily, 'Georgia');
+    expect(t.preserveHeadingFonts, isTrue);
+    expect(t.fontScale, 1.2);
+    expect(t.lineHeight, 1.5);
+    expect(t.paragraphSpacing, 0.5);
+    expect(t.textIndent, 1.0);
+    expect(t.textAlign, 'justify');
+    expect(t.hyphenation, isTrue);
+    expect(t.wordSpacing, 0.1);
+    expect(t.letterSpacing, 0.04);
+    expect(t.fontWeight, 700);
+
+    reloaded.resetTypography();
+    expect(reloaded.typography.fontFamily, isNull);
+    expect(reloaded.typography.fontWeight, isNull);
+    expect(reloaded.typography.fontScale, 1);
+  });
+
+  test('contrast ratio warns on unreadable color pairs', () {
+    const good = ReaderColors(background: '#FFFFFF', foreground: '#000000');
+    const bad = ReaderColors(background: '#FFFFFF', foreground: '#EEEEEE');
+    expect(good.contrastRatio, closeTo(21, 0.1));
+    expect(bad.contrastRatio, lessThan(4.5));
+  });
+}

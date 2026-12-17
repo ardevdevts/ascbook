@@ -9,6 +9,8 @@ import 'package:path_provider/path_provider.dart';
 import '../../l10n/strings.dart';
 import '../reader/epub_reader_screen.dart';
 import '../reader/pdf_reader_screen.dart';
+import '../settings/app_settings.dart';
+import '../settings/settings_screen.dart';
 import 'book_actions.dart';
 import 'book_detail_screen.dart';
 import 'book_importer.dart';
@@ -19,7 +21,9 @@ import 'metadata_editor_screen.dart';
 
 /// The home screen: the local library with import and open actions.
 class LibraryScreen extends StatefulWidget {
-  const LibraryScreen({super.key});
+  const LibraryScreen({super.key, required this.settings});
+
+  final AppSettingsController settings;
 
   @override
   State<LibraryScreen> createState() => _LibraryScreenState();
@@ -41,6 +45,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       final documents = await getApplicationDocumentsDirectory();
       final store = LibraryStore(documents);
       await store.load();
+      await widget.settings.load(store.repository!);
       if (!mounted) return;
       setState(() {
         _store = store;
@@ -142,6 +147,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _openSettings() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsScreen(settings: widget.settings),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
   Future<void> _manageAuthors() async {
     final store = _store;
     if (store == null) return;
@@ -169,12 +183,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
       BookFormat.epub => EpubReaderScreen(
         book: book,
         rootDirectory: store.rootDirectory,
+        settings: widget.settings,
         onPosition: (positionJson, progress) =>
             _saveProgress(book, positionJson, progress),
       ),
       BookFormat.pdf => PdfReaderScreen(
         book: book,
         rootDirectory: store.rootDirectory,
+        settings: widget.settings,
         onPosition: (positionJson, progress) =>
             _saveProgress(book, positionJson, progress),
       ),
@@ -232,6 +248,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
               icon: const Icon(Icons.add),
               label: const Text(AppStrings.addBooks),
             ),
+          ),
+          IconButton(
+            tooltip: AppStrings.settings,
+            onPressed: _openSettings,
+            icon: const Icon(Icons.settings_outlined),
           ),
           if (store != null)
             PopupMenuButton<String>(

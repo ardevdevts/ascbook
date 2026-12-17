@@ -67,6 +67,7 @@ final class PreferencePass {
       hyphenation: active(preferences.hyphenation),
       wordSpacing: number(preferences.wordSpacing),
       letterSpacing: number(preferences.letterSpacing),
+      fontWeight: active(preferences.fontWeight),
       theme: active(preferences.theme)?.value,
       genericFamilies: preferences.genericFamilies,
     );
@@ -83,9 +84,11 @@ final class PreferencePass {
     required this._hyphenation,
     required this._wordSpacing,
     required this._letterSpacing,
+    required Preference<int>? fontWeight,
     required this.theme,
     required this._genericFamilies,
-  }) : _family = family,
+  }) :        _fontWeight = fontWeight,
+       _family = family,
        _familyValue = family == null
            ? null
            : CssFontFamilies(List.unmodifiable([FontFamilyName(family.value)]));
@@ -107,6 +110,7 @@ final class PreferencePass {
   final Preference<bool>? _hyphenation;
   final Preference<double>? _wordSpacing;
   final Preference<double>? _letterSpacing;
+  final Preference<int>? _fontWeight;
   final Map<String, String> _genericFamilies;
 
   /// Se alguma preferência age (sem nenhuma, o resultado é o do livro).
@@ -120,6 +124,7 @@ final class PreferencePass {
       _hyphenation != null ||
       _wordSpacing != null ||
       _letterSpacing != null ||
+      _fontWeight != null ||
       theme != null ||
       _genericFamilies.isNotEmpty;
 
@@ -296,6 +301,14 @@ final class PreferencePass {
                 vh: old.vh,
               )
             : CssLength(px: extra);
+      }
+    }
+
+    final fontWeight = _fontWeight;
+    if (fontWeight != null) {
+      const p = PropertyId.fontWeight;
+      if (fontWeight.policy == PreferencePolicy.force || runBorn(p)) {
+        values[p] = CssNumber(fontWeight.value.clamp(100, 900).toDouble());
       }
     }
 
