@@ -6,6 +6,7 @@ import '../../core/db/app_database.dart';
 import '../metadata/book_metadata.dart';
 import '../metadata/metadata_rules.dart';
 import '../metadata/metadata_service.dart';
+import 'book_details.dart';
 import 'book_record.dart';
 
 /// SQLite-backed library and metadata persistence.
@@ -85,7 +86,9 @@ class LibraryRepository {
           seriesId,
           seriesIndex,
           seriesDisplay,
-          'file',
+          seriesName == null
+              ? 'derived'
+              : (cleanText(meta?.seriesName) != null ? 'file' : 'derived'),
           cleanText(record.description),
           record.coverRelativePath,
           probed?.cover?.source ?? 'placeholder',
@@ -217,6 +220,7 @@ class LibraryRepository {
     final authorRows = _db.raw.select(
       'SELECT ba.book_id, a.name FROM book_authors ba '
       'JOIN authors a ON a.id = ba.author_id '
+      "WHERE ba.role = 'author' "
       'ORDER BY ba.position ASC',
     );
     final authorsByBook = <String, List<String>>{};
@@ -363,11 +367,269 @@ class LibraryRepository {
     return id;
   }
 
+  /// Undoes a soft delete for one book.
+  bool restoreBook(String bookId) {
+    final rows = _db.raw.select(
+      'SELECT id FROM books WHERE id = ? AND deleted_at IS NOT NULL',
+      [bookId],
+    );
+    if (rows.isEmpty) return false;
+    _db.raw.execute('UPDATE books SET deleted_at = NULL WHERE id = ?', [bookId]);
+    metadata.rebuildSearchRow(bookId);
+    return true;
+  }
+
+  // ---- Book details and reader metadata edits (FR-LIB-05, FR-MET-06) ----
+
+  BookDetails? loadBookDetails(String bookId) {
+    final rows = _db.raw.select(
+      'SELECT b.*, s.name AS series_name, '
+      'r.position_json, r.progress AS state_progress, '
+      'r.status AS reading_status, r.started_at, r.finished_at, '
+      'st.total_active_seconds, st.session_count '
+      'FROM books b '
+      'LEFT JOIN series s ON s.id = b.series_id '
+      'LEFT JOIN reading_state r ON r.book_id = b.id '
+      'LEFT JOIN book_stats st ON st.book_id = b.id '
+      'WHERE b.id = ?',
+      [bookId],
+    );
+    if (rows.isEmpty) return null;
+    final row = rows.first;
+
+    final authorRows = _db.raw.select(
+      'SELECT a.id, a.name, a.sort_name, ba.role FROM book_authors ba '
+      'JOIN authors a ON a.id = ba.author_id '
+      'WHERE ba.book_id = ? ORDER BY ba.position ASC',
+      [bookId],
+    );
+    final authors = [
+      for (final a in authorRows)
+        AuthorEntry(
+          authorId: a['id'] as String,
+          name: a['name'] as String,
+          role: a['role'] as String? ?? 'author',
+          sortName: a['sort_name'] as String?,
+        ),
+    ];
+
+    final tagRows = _db.raw.select(
+      'SELECT t.name FROM book_tags bt JOIN tags t ON t.id = bt.tag_id '
+      'WHERE bt.book_id = ? ORDER BY t.name COLLATE NOCASE',
+      [bookId],
+    );
+    final collectionRows = _db.raw.select(
+      'SELECT c.id, c.name FROM collection_books cb '
+      'JOIN collections c ON c.id = cb.collection_id '
+      'WHERE cb.book_id = ? ORDER BY c.position ASC',
+      [bookId],
+    );
+    final identifierRows = _db.raw.select(
+      'SELECT scheme, value, is_valid FROM identifiers WHERE book_id = ? '
+      "ORDER BY scheme IN ('isbn13','isbn10') DESC, scheme ASC",
+      [bookId],
+    );
+    final subjectRows = _db.raw.select(
+      'SELECT value FROM book_subjects WHERE book_id = ? ORDER BY value',
+      [bookId],
+    );
+    final progress =
+        (row['state_progress'] as num?)?.toDouble() ??
+        (row['progress_percent'] as num?)?.toDouble() ??
+        0;
+    final publishDate = row['publish_date'] as String?;
+    return BookDetails(
+      id: row['id'] as String,
+      title: row['title'] as String,
+      subtitle: row['subtitle'] as String?,
+      authors: authors,
+      publisher: row['publisher'] as String?,
+      language: row['language'] as String? ?? 'und',
+      publishDate: publishDate,
+      publishDatePrecision: row['publish_date_precision'] as String?,
+      description: row['description'] as String?,
+      seriesName: row['series_name'] as String?,
+      seriesIndex: (row['series_index'] as num?)?.toDouble(),
+      seriesIndexDisplay: row['series_index_display'] as String?,
+      seriesTotal: (row['series_total'] as num?)?.toInt(),
+      tags: [for (final t in tagRows) t['name'] as String],
+      collections: [
+        for (final c in collectionRows)
+          CollectionRef(id: c['id'] as String, name: c['name'] as String),
+      ],
+      identifiers: [
+        for (final i in identifierRows)
+          IdentifierRef(
+            scheme: i['scheme'] as String,
+            value: i['value'] as String,
+            isValid: i['is_valid'] == null ? null : (i['is_valid'] as int) == 1,
+          ),
+      ],
+      subjects: [for (final s in subjectRows) s['value'] as String],
+      provenance: metadata.provenance(bookId),
+      locks: metadata.lockedFields(bookId),
+      format: row['format'] as String? ?? 'epub',
+      originalFileName: row['file_name'] as String,
+      fileRelativePath: row['file_path'] as String,
+      coverRelativePath: row['cover_path'] as String?,
+      fileSizeBytes: (row['file_size'] as num).toInt(),
+      addedAt: _fromMs(row['added_at']) ?? DateTime.now(),
+      lastReadAt: _fromMs(row['last_read_at']),
+      progress: progress.clamp(0.0, 1.0).toDouble(),
+      status: row['reading_status'] as String? ?? 'unread',
+      pageCount: (row['page_count_file'] as num?)?.toInt(),
+      wordCount: (row['word_count'] as num?)?.toInt(),
+      totalActiveSeconds: (row['total_active_seconds'] as num?)?.toInt(),
+      sessionCount: (row['session_count'] as num?)?.toInt(),
+    );
+  }
+
+  /// Saves reader edits to the core metadata fields (FR-MET-06).
+  ///
+  /// Only changed fields are written, and each becomes `reader` provenance and
+  /// locked, so later automatic updates cannot overwrite the reader's edits.
+  void saveReaderMetadata(String bookId, BookMetadataEdits edits) {
+    final current = loadBookDetails(bookId);
+    if (current == null) return;
+    final title = cleanText(edits.title) ??
+        fallbackTitle(current.originalFileName);
+    if (title != current.title) {
+      metadata.setReaderField(bookId, 'title', title);
+    }
+    final subtitle = cleanText(edits.subtitle);
+    if (subtitle != current.subtitle) {
+      metadata.setReaderField(bookId, 'subtitle', subtitle);
+    }
+    final publisher = cleanText(edits.publisher);
+    if (publisher != current.publisher) {
+      metadata.setReaderField(bookId, 'publisher', publisher);
+    }
+    final language = normalizeLanguage(edits.language);
+    if (language != normalizeLanguage(current.language)) {
+      metadata.setReaderField(bookId, 'language', language);
+    }
+    final description = cleanText(edits.description);
+    if (description != current.description) {
+      metadata.setReaderField(bookId, 'description', description);
+    }
+    final date = cleanText(edits.publishDate);
+    final precision = date == null ? null : edits.publishDatePrecision;
+    if (date != current.publishDate || precision != current.publishDatePrecision) {
+      metadata.setReaderField(bookId, 'publishDate', date);
+      metadata.setReaderField(bookId, 'publishDatePrecision', precision);
+    }
+
+    final seriesName = cleanText(edits.seriesName);
+    final seriesIndex = edits.seriesIndex;
+    final seriesDisplay = cleanText(edits.seriesIndexDisplay);
+    final seriesTotal = edits.seriesTotal;
+    var seriesChanged = false;
+    if (seriesName != current.seriesName) {
+      metadata.setReaderField(bookId, 'seriesName', seriesName);
+      seriesChanged = true;
+    }
+    if (seriesIndex != current.seriesIndex) {
+      metadata.setReaderField(bookId, 'seriesIndex', seriesIndex);
+      seriesChanged = true;
+    }
+    if (seriesDisplay != current.seriesIndexDisplay) {
+      metadata.setReaderField(bookId, 'seriesIndexDisplay', seriesDisplay);
+      seriesChanged = true;
+    }
+    if (seriesTotal != current.seriesTotal) {
+      metadata.setReaderField(bookId, 'seriesTotal', seriesTotal);
+      seriesChanged = true;
+    }
+    if (seriesChanged) {
+      metadata.setReaderField(bookId, 'seriesSource', 'reader');
+    }
+
+    final authorChanged = _authorsDiffer(current.authors, edits.authors);
+    if (authorChanged) {
+      _replaceBookAuthors(bookId, edits.authors);
+    }
+
+    final currentTags = current.tags.toSet();
+    final nextTags = {
+      for (final tag in edits.tags)
+        if (cleanText(tag) != null) cleanText(tag)!,
+    };
+    if (currentTags.length != nextTags.length ||
+        !currentTags.containsAll(nextTags)) {
+      setBookTags(bookId, nextTags);
+    }
+
+    metadata.rebuildSearchRow(bookId);
+  }
+
+  bool _authorsDiffer(List<AuthorEntry> current, List<AuthorEntry> next) {
+    final a = [
+      for (final e in current)
+        '${cleanText(e.name) ?? ''}\u0000${e.role}',
+    ];
+    final b = [
+      for (final e in next)
+        if (cleanText(e.name) != null) '${cleanText(e.name)}\u0000${e.role}',
+    ];
+    if (a.length != b.length) return true;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return true;
+    }
+    return false;
+  }
+
+  void _replaceBookAuthors(String bookId, List<AuthorEntry> authors) {
+    _db.transaction(() {
+      _db.raw.execute('DELETE FROM book_authors WHERE book_id = ?', [bookId]);
+      var position = 0;
+      for (final entry in authors) {
+        final name = cleanText(entry.name);
+        if (name == null) continue;
+        final role = cleanText(entry.role) ?? 'author';
+        final authorId = _findOrCreateAuthor(name);
+        _db.raw.execute(
+          'INSERT OR IGNORE INTO book_authors(book_id, author_id, role, position) '
+          'VALUES (?,?,?,?)',
+          [bookId, authorId, role, position++],
+        );
+      }
+      metadata.markReaderField(bookId, 'authors');
+    });
+  }
+
+  /// Authors with the number of active books each has (FR-MET-10).
+  List<({String id, String name, String sortName, int count})> listAuthors() {
+    final rows = _db.raw.select(
+      'SELECT a.id, a.name, a.sort_name, COUNT(b.id) AS count FROM authors a '
+      'LEFT JOIN book_authors ba ON ba.author_id = a.id '
+      'LEFT JOIN books b ON b.id = ba.book_id AND b.deleted_at IS NULL '
+      'GROUP BY a.id ORDER BY a.sort_name COLLATE NOCASE',
+    );
+    return [
+      for (final row in rows)
+        (
+          id: row['id'] as String,
+          name: row['name'] as String,
+          sortName: row['sort_name'] as String,
+          count: (row['count'] as num).toInt(),
+        ),
+    ];
+  }
+
+  /// Collection ids that contain [bookId].
+  Set<String> collectionIdsForBook(String bookId) {
+    final rows = _db.raw.select(
+      'SELECT collection_id FROM collection_books WHERE book_id = ?',
+      [bookId],
+    );
+    return {for (final row in rows) row['collection_id'] as String};
+  }
+
   // ---- Tags (FR-MET-12) ----
 
   List<({String id, String name, int count})> listTags() {
     final rows = _db.raw.select(
-      'SELECT t.id, t.name, COUNT(bt.book_id) AS count FROM tags t '
+      'SELECT t.id, t.name, COUNT(b.id) AS count FROM tags t '
       'LEFT JOIN book_tags bt ON bt.tag_id = t.id '
       'LEFT JOIN books b ON b.id = bt.book_id AND b.deleted_at IS NULL '
       'GROUP BY t.id ORDER BY t.name COLLATE NOCASE',

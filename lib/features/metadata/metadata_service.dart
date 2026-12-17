@@ -1,3 +1,5 @@
+import 'package:uuid/uuid.dart';
+
 import '../../core/db/app_database.dart';
 import 'metadata_rules.dart';
 
@@ -68,7 +70,23 @@ class MetadataService {
     (m) => '_${m.group(0)!.toLowerCase()}',
   );
 
+  static const _uuid = Uuid();
+
   static int _now() => DateTime.now().toUtc().millisecondsSinceEpoch;
+
+  String _findOrCreateSeries(String name) {
+    final existing = _db.raw.select(
+      'SELECT id FROM series WHERE lower(name) = lower(?) LIMIT 1',
+      [name],
+    );
+    if (existing.isNotEmpty) return existing.first['id'] as String;
+    final id = _uuid.v4();
+    _db.raw.execute(
+      'INSERT INTO series(id, name, sort_name) VALUES (?,?,?)',
+      [id, name, sortTitle(name)],
+    );
+    return id;
+  }
 
   Object? _toDb(String field, Object? value) {
     final type = _columnTypes[field];
@@ -103,15 +121,23 @@ class MetadataService {
 
   /// Reader edit: writes the value, records `reader`, and locks the field.
   void setReaderField(String bookId, String field, Object? value) {
-    final column = _columnNames[field];
+    final column = field == 'seriesName' ? 'series_id' : _columnNames[field];
     if (column == null) {
       throw ArgumentError.value(field, 'field', 'Unknown metadata field');
     }
     final now = _now();
-    final dbValue = field == 'sortTitle' && value is String
-        ? sortTitle(value)
-        : _toDb(field, value);
     _db.transaction(() {
+      final Object? dbValue;
+      if (field == 'seriesName') {
+        final name = cleanText(value as String?);
+        dbValue = name == null ? null : _findOrCreateSeries(name);
+      } else if (field == 'language') {
+        dbValue = normalizeLanguage(value as String?);
+      } else if (field == 'sortTitle' && value is String) {
+        dbValue = sortTitle(value);
+      } else {
+        dbValue = _toDb(field, value);
+      }
       _db.raw.execute(
         'UPDATE books SET $column = ?, metadata_updated_at = ? WHERE id = ?',
         [dbValue, now, bookId],
@@ -127,6 +153,18 @@ class MetadataService {
     });
   }
 
+  /// Records that the reader set [field], without writing a column.
+  ///
+  /// Used for value sets stored in their own tables, such as authors.
+  void markReaderField(String bookId, String field) {
+    final now = _now();
+    _recordProvenance(bookId, field, MetadataSource.reader, now);
+    _db.raw.execute(
+      'INSERT OR IGNORE INTO metadata_locks(book_id, field) VALUES (?, ?)',
+      [bookId, field],
+    );
+  }
+
   void unlockField(String bookId, String field) {
     _db.transaction(() {
       _db.raw.execute(
@@ -138,6 +176,21 @@ class MetadataService {
         'UPDATE metadata_provenance SET source = ? '
         'WHERE book_id = ? AND field = ? AND source = ?',
         [MetadataSource.derived, bookId, field, MetadataSource.reader],
+      );
+    });
+  }
+
+  /// Unlocks every reader-set field for one book.
+  void unlockAllFields(String bookId) {
+    _db.transaction(() {
+      _db.raw.execute(
+        'DELETE FROM metadata_locks WHERE book_id = ?',
+        [bookId],
+      );
+      _db.raw.execute(
+        'UPDATE metadata_provenance SET source = ? '
+        'WHERE book_id = ? AND source = ?',
+        [MetadataSource.derived, bookId, MetadataSource.reader],
       );
     });
   }

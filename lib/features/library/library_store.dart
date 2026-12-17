@@ -86,17 +86,62 @@ class LibraryStore {
     _books.add(book);
   }
 
+  /// Reloads the in-memory list after metadata or entity changes.
+  void reload() {
+    final repository = _repository;
+    if (repository == null) return;
+    _books
+      ..clear()
+      ..addAll(repository.loadBooks());
+  }
+
   void replace(BookRecord book) {
     final index = _books.indexWhere((b) => b.id == book.id);
     if (index >= 0) _books[index] = book;
     _repository!.updateProgress(book);
   }
 
-  /// Soft-deletes the book: files are removed by the caller, the row and stats
-  /// stay for a later re-import.
+  /// Soft-deletes the book: the row and stats stay for a later re-import.
   void remove(String id) {
     _repository!.softDeleteBook(id);
     _books.removeWhere((b) => b.id == id);
+  }
+
+  /// Deletes a book with the reader's choices (FR-LIB-09).
+  ///
+  /// [keepStats] keeps the row (soft delete) so stats survive a later import.
+  /// [deleteFile] removes the copied book file and its cover from the library
+  /// folder.
+  Future<void> deleteBook(
+    String id, {
+    required bool keepStats,
+    required bool deleteFile,
+  }) async {
+    final repository = _repository!;
+    final index = _books.indexWhere((b) => b.id == id);
+    final book = index < 0 ? null : _books[index];
+    if (keepStats) {
+      repository.softDeleteBook(id);
+    } else {
+      repository.hardDeleteBook(id);
+    }
+    _books.removeWhere((b) => b.id == id);
+    if (deleteFile && book != null) {
+      await _deleteRelative(book.fileRelativePath);
+      final cover = book.coverRelativePath;
+      if (cover != null) await _deleteRelative(cover);
+    }
+  }
+
+  bool restoreBook(String id) {
+    final restored = _repository!.restoreBook(id);
+    if (restored) reload();
+    return restored;
+  }
+
+  Future<void> _deleteRelative(String relativePath) async {
+    final file = File(p.join(rootDirectory.path, relativePath));
+    if (await file.exists()) await file.delete();
   }
 
   bool containsHash(String sha256) {

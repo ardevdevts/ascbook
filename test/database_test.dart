@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:ascbook/core/db/app_database.dart';
+import 'package:ascbook/features/library/book_details.dart';
 import 'package:ascbook/features/library/book_record.dart';
 import 'package:ascbook/features/library/library_repository.dart';
 import 'package:ascbook/features/library/library_store.dart';
@@ -143,5 +144,123 @@ void main() {
     await reopened.load();
     addTearDown(reopened.close);
     expect(reopened.books, hasLength(1));
+  });
+
+  test('reader metadata edits lock fields and update authors, series, tags', () {
+    final db = AppDatabase.inMemory();
+    addTearDown(db.close);
+    final repo = LibraryRepository(db);
+    BookRecord makeBook(String id, String hash, List<String> authors) =>
+        BookRecord(
+          id: id,
+          title: 'Old Title',
+          authors: authors,
+          language: 'en',
+          format: BookFormat.epub,
+          fileRelativePath: 'library/$id.epub',
+          originalFileName: '$id.epub',
+          fileSizeBytes: 100,
+          sha256: hash,
+          addedAt: DateTime(2026, 12, 17),
+        );
+    repo.insertBook(makeBook('book-1', 'hash1', ['Jane Doe']));
+    repo.insertBook(makeBook('book-2', 'hash2', ['J. Doe']));
+
+    repo.saveReaderMetadata(
+      'book-1',
+      const BookMetadataEdits(
+        title: 'New Title',
+        subtitle: 'A Subtitle',
+        authors: [
+          AuthorEntry(name: 'Jane Doe', role: 'author'),
+          AuthorEntry(name: 'Trans One', role: 'translator'),
+        ],
+        seriesName: 'Saga',
+        seriesIndex: 2.5,
+        seriesIndexDisplay: '2.5',
+        seriesTotal: 3,
+        publisher: 'Test Press',
+        publishDate: '1965',
+        publishDatePrecision: 'year',
+        language: 'de',
+        description: 'A description',
+        tags: ['Fav', 'Sci-Fi'],
+      ),
+    );
+
+    final details = repo.loadBookDetails('book-1')!;
+    expect(details.title, 'New Title');
+    expect(details.subtitle, 'A Subtitle');
+    expect(details.displayAuthors.map((a) => a.name), ['Jane Doe']);
+    expect(details.authors.map((a) => a.role), ['author', 'translator']);
+    expect(details.seriesName, 'Saga');
+    expect(details.seriesIndex, 2.5);
+    expect(details.seriesIndexDisplay, '2.5');
+    expect(details.seriesTotal, 3);
+    expect(details.publishDate, '1965');
+    expect(details.publishDatePrecision, 'year');
+    expect(details.language, 'de');
+    expect(details.tags, containsAll(['Fav', 'Sci-Fi']));
+    expect(details.provenance['title'], 'reader');
+    expect(details.locks, containsAll(['title', 'authors', 'seriesName']));
+
+    // A later file update must not overwrite the reader's edit.
+    repo.metadata.setFileFields('book-1', {'title': 'File Title'});
+    expect(repo.loadBookDetails('book-1')!.title, 'New Title');
+    expect(repo.searchBookIds('sci-fi'), contains('book-1'));
+    expect(repo.listTags().map((t) => t.name), containsAll(['Fav', 'Sci-Fi']));
+
+    // Rename an author across books, then merge duplicate entries.
+    final authors = repo.listAuthors();
+    final jane = authors.firstWhere((a) => a.name == 'Jane Doe');
+    expect(jane.count, 1);
+    repo.metadata.renameAuthor(jane.id, 'Jane A. Doe');
+    expect(repo.loadBooks().first.authors, ['Jane A. Doe']);
+    final renamed = repo.listAuthors().firstWhere((a) => a.name == 'Jane A. Doe');
+    final initial = repo.listAuthors().firstWhere((a) => a.name == 'J. Doe');
+    repo.metadata.mergeAuthors(initial.id, renamed.id);
+    expect(repo.listAuthors().map((a) => a.name), isNot(contains('J. Doe')));
+    final book2 = repo.loadBooks().firstWhere((b) => b.id == 'book-2');
+    expect(book2.authors, ['Jane A. Doe']);
+  });
+
+  test('deleting a book keeps or removes the row, stats, and file', () async {
+    final dir = await Directory.systemTemp.createTemp('ascbook_delete_test');
+    addTearDown(() => dir.delete(recursive: true));
+    final libraryDir = Directory('${dir.path}/library');
+    libraryDir.createSync(recursive: true);
+    final file = File('${libraryDir.path}/book-1.epub');
+    file.writeAsStringSync('book bytes');
+
+    final store = LibraryStore(dir);
+    await store.load();
+    addTearDown(store.close);
+    store.add(
+      BookRecord(
+        id: 'book-1',
+        title: 'Delete Me',
+        authors: const ['Jane Doe'],
+        format: BookFormat.epub,
+        fileRelativePath: 'library/book-1.epub',
+        originalFileName: 'delete-me.epub',
+        fileSizeBytes: 10,
+        sha256: 'deletehash',
+        addedAt: DateTime(2026, 12, 17),
+      ),
+    );
+
+    // Keep stats and file: the book hides and can be restored.
+    await store.deleteBook('book-1', keepStats: true, deleteFile: false);
+    expect(store.books, isEmpty);
+    expect(store.containsHash('deletehash'), isFalse);
+    expect(file.existsSync(), isTrue);
+    expect(store.restoreBook('book-1'), isTrue);
+    expect(store.books, hasLength(1));
+
+    // Discard stats and delete the file: nothing stays.
+    await store.deleteBook('book-1', keepStats: false, deleteFile: true);
+    expect(store.books, isEmpty);
+    expect(file.existsSync(), isFalse);
+    expect(store.restoreBook('book-1'), isFalse);
   });
 }

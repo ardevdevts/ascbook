@@ -9,9 +9,13 @@ import 'package:path_provider/path_provider.dart';
 import '../../l10n/strings.dart';
 import '../reader/epub_reader_screen.dart';
 import '../reader/pdf_reader_screen.dart';
+import 'book_actions.dart';
+import 'book_detail_screen.dart';
 import 'book_importer.dart';
 import 'book_record.dart';
 import 'library_store.dart';
+import 'management_dialogs.dart';
+import 'metadata_editor_screen.dart';
 
 /// The home screen: the local library with import and open actions.
 class LibraryScreen extends StatefulWidget {
@@ -94,39 +98,68 @@ class _LibraryScreenState extends State<LibraryScreen> {
   Future<void> _removeBook(BookRecord book) async {
     final store = _store;
     if (store == null) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text(AppStrings.removeBook),
-        content: Text('${book.title}\n\n${AppStrings.removeBookBody}'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text(AppStrings.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text(AppStrings.remove),
-          ),
-        ],
-      ),
+    await deleteBookWithFeedback(
+      context,
+      store,
+      book,
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
     );
-    if (confirmed != true || !mounted) return;
-
-    store.remove(book.id);
-    await store.save();
-    await _deleteFile(book.fileRelativePath);
-    final cover = book.coverRelativePath;
-    if (cover != null) await _deleteFile(cover);
-    if (!mounted) return;
-    setState(() {});
   }
 
-  Future<void> _deleteFile(String relativePath) async {
+  void _openDetails(BookRecord book) {
     final store = _store;
     if (store == null) return;
-    final file = File(p.join(store.rootDirectory.path, relativePath));
-    if (await file.exists()) await file.delete();
+    unawaited(
+      Navigator.of(context)
+          .push(
+            MaterialPageRoute<void>(
+              builder: (_) => BookDetailScreen(
+                store: store,
+                bookId: book.id,
+                onOpen: _openBook,
+                onChanged: () {
+                  if (mounted) setState(() {});
+                },
+              ),
+            ),
+          )
+          .then((_) {
+            if (mounted) setState(() {});
+          }),
+    );
+  }
+
+  Future<void> _editMetadata(BookRecord book) async {
+    final store = _store;
+    if (store == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MetadataEditorScreen(store: store, bookId: book.id),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _manageAuthors() async {
+    final store = _store;
+    if (store == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => AuthorsDialog(store: store),
+    );
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _manageTags() async {
+    final store = _store;
+    if (store == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => TagsDialog(store: store),
+    );
+    if (mounted) setState(() {});
   }
 
   void _openBook(BookRecord book) {
@@ -193,13 +226,31 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
             ),
           Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsets.only(right: 4),
             child: TextButton.icon(
               onPressed: canImport ? _addBooks : null,
               icon: const Icon(Icons.add),
               label: const Text(AppStrings.addBooks),
             ),
           ),
+          if (store != null)
+            PopupMenuButton<String>(
+              tooltip: AppStrings.bookMenuTooltip,
+              onSelected: (value) {
+                if (value == 'authors') _manageAuthors();
+                if (value == 'tags') _manageTags();
+              },
+              itemBuilder: (context) => const [
+                PopupMenuItem(
+                  value: 'authors',
+                  child: Text(AppStrings.manageAuthors),
+                ),
+                PopupMenuItem(
+                  value: 'tags',
+                  child: Text(AppStrings.manageTags),
+                ),
+              ],
+            ),
         ],
       ),
       body: Column(
@@ -217,6 +268,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     books: books,
                     rootDirectory: store!.rootDirectory,
                     onOpen: _openBook,
+                    onDetails: _openDetails,
+                    onEdit: _editMetadata,
                     onRemove: _removeBook,
                   ),
           ),
@@ -293,12 +346,16 @@ class _BookGrid extends StatelessWidget {
     required this.books,
     required this.rootDirectory,
     required this.onOpen,
+    required this.onDetails,
+    required this.onEdit,
     required this.onRemove,
   });
 
   final List<BookRecord> books;
   final Directory rootDirectory;
   final ValueChanged<BookRecord> onOpen;
+  final ValueChanged<BookRecord> onDetails;
+  final ValueChanged<BookRecord> onEdit;
   final ValueChanged<BookRecord> onRemove;
 
   @override
@@ -324,6 +381,8 @@ class _BookGrid extends StatelessWidget {
               book: book,
               rootDirectory: rootDirectory,
               onTap: () => onOpen(book),
+              onDetails: () => onDetails(book),
+              onEdit: () => onEdit(book),
               onRemove: () => onRemove(book),
             );
           },
@@ -338,12 +397,16 @@ class _BookCard extends StatelessWidget {
     required this.book,
     required this.rootDirectory,
     required this.onTap,
+    required this.onDetails,
+    required this.onEdit,
     required this.onRemove,
   });
 
   final BookRecord book;
   final Directory rootDirectory;
   final VoidCallback onTap;
+  final VoidCallback onDetails;
+  final VoidCallback onEdit;
   final VoidCallback onRemove;
 
   @override
@@ -391,9 +454,29 @@ class _BookCard extends StatelessWidget {
                     icon: const Icon(Icons.more_vert, size: 20),
                     padding: EdgeInsets.zero,
                     onSelected: (value) {
+                      if (value == 'details') onDetails();
+                      if (value == 'edit') onEdit();
                       if (value == 'remove') onRemove();
                     },
                     itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: 'details',
+                        child: ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.info_outline),
+                          title: const Text(AppStrings.details),
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'edit',
+                        child: ListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.edit_outlined),
+                          title: const Text(AppStrings.editMetadata),
+                        ),
+                      ),
                       PopupMenuItem(
                         value: 'remove',
                         child: ListTile(
