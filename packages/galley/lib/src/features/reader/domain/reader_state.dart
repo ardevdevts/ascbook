@@ -1,0 +1,347 @@
+/// The observable state of the reader: status, position, chapter, display
+/// page number, progress, and the page and interaction event types.
+library;
+
+import 'package:galley/src/core/errors/galley_exception.dart';
+import 'package:galley/src/features/container/domain/models/navigation.dart';
+import 'package:galley/src/features/container/domain/models/spine.dart';
+import 'package:galley/src/features/layout/domain/document_position.dart';
+import 'package:meta/meta.dart';
+
+/// How long a navigation request (or a repagination) may take before the
+/// state reports `isRepaginating`.
+const Duration kRepaginatingDelay = Duration(milliseconds: 300);
+
+/// The reader's status.
+///
+/// This type is `sealed`, and subtypes may be added in a minor release. A
+/// `switch` that lists every subtype stops compiling when one is added:
+/// handle the subtypes you need and end with `case _`.
+@immutable
+sealed class ReaderStatus {
+  const ReaderStatus();
+}
+
+/// No book is open.
+final class ReaderIdle extends ReaderStatus {
+  /// Creates the status.
+  const ReaderIdle();
+
+  @override
+  bool operator ==(Object other) => other is ReaderIdle;
+
+  @override
+  int get hashCode => (ReaderIdle).hashCode;
+
+  @override
+  String toString() => 'ReaderIdle()';
+}
+
+/// A book is opening and the first page is not ready yet.
+final class ReaderOpening extends ReaderStatus {
+  /// Creates the status.
+  const ReaderOpening();
+
+  @override
+  bool operator ==(Object other) => other is ReaderOpening;
+
+  @override
+  int get hashCode => (ReaderOpening).hashCode;
+
+  @override
+  String toString() => 'ReaderOpening()';
+}
+
+/// The current page is on screen.
+final class ReaderReady extends ReaderStatus {
+  /// Creates the status.
+  const ReaderReady();
+
+  @override
+  bool operator ==(Object other) => other is ReaderReady;
+
+  @override
+  int get hashCode => (ReaderReady).hashCode;
+
+  @override
+  String toString() => 'ReaderReady()';
+}
+
+/// The book could not be opened, or the reader cannot continue.
+final class ReaderFailed extends ReaderStatus {
+  /// Creates the status with the [error] that caused it.
+  const ReaderFailed(this.error);
+
+  /// The cause.
+  final GalleyException error;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ReaderFailed && identical(other.error, error);
+
+  @override
+  int get hashCode => identityHashCode(error);
+
+  @override
+  String toString() => 'ReaderFailed($error)';
+}
+
+/// Where a page change came from.
+///
+/// New values can be added in a minor version: end a `switch` with `case _`.
+enum PageChangeOrigin {
+  /// The user's drag, edge tap or scroll.
+  gesture,
+
+  /// A call from the app (`next`, `goTo`, ...) or an open without a saved
+  /// position.
+  program,
+
+  /// An accessibility action (screen reader).
+  accessibility,
+
+  /// An open that restores a saved position.
+  restore,
+
+  /// Following the spoken text (`showSpoken`).
+  speech,
+}
+
+/// The kind of reading activity in a [ReaderInteraction].
+///
+/// New values can be added in a minor version: end a `switch` with `case _`.
+enum InteractionKind {
+  /// A tap. A button on the app's own screen counts as a tap.
+  tap,
+
+  /// A drag.
+  drag,
+
+  /// A scroll.
+  scroll,
+
+  /// An accessibility action.
+  accessibility,
+
+  /// A text selection (long press, handle adjustment).
+  select,
+
+  /// Speech: a `showSpoken` call, or speech the app reports.
+  speech,
+
+  /// A key: keyboard, volume buttons, remote control or page-turn pedal,
+  /// reported by the app.
+  key,
+}
+
+/// The chapter of the current position.
+@immutable
+final class ReaderChapter {
+  /// Creates the chapter.
+  const ReaderChapter({
+    required this.spineIndex,
+    required this.item,
+    this.tocEntry,
+  });
+
+  /// Index in the spine.
+  final int spineIndex;
+
+  /// The spine item.
+  final SpineItem item;
+
+  /// The deepest table-of-contents entry with the item's `path`, or `null`
+  /// if there is none.
+  final NavPoint? tocEntry;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ReaderChapter &&
+      other.spineIndex == spineIndex &&
+      identical(other.item, item) &&
+      identical(other.tocEntry, tocEntry);
+
+  @override
+  int get hashCode => Object.hash(
+    spineIndex,
+    identityHashCode(item),
+    identityHashCode(tocEntry),
+  );
+
+  @override
+  String toString() => 'ReaderChapter($spineIndex)';
+}
+
+/// The immutable state of the reader.
+///
+/// This is a `final class`; the `sealed` types are [ReaderStatus] and
+/// `ReaderEvent`.
+///
+/// - [position]: the start of the page (or view) on screen, always with an
+///   `href` (in scroll mode, the top of the viewport). It is for display.
+/// - [resumePosition]: the place to resume reading: the requested position until
+///   the user moves, then the start of the page (scroll: the top of the
+///   screen); it stays put across repagination. Save `resumePosition` to
+///   resume reading (when `PositionSettled` is emitted, and on pause);
+///   `position` is for display.
+/// - [page]: the page number to display, 1-based ("page X of Y");
+///   [pageIsEstimate] is `!layoutComplete`.
+/// - [pagesLeftInChapter]: exact once the chapter is fully laid out;
+///   otherwise `null`.
+/// - [progress]: from 0 to 1 across the book; an estimate while
+///   [pageIsEstimate].
+@immutable
+final class ReaderState {
+  /// Creates the state.
+  const ReaderState({
+    this.status = const ReaderIdle(),
+    this.position,
+    this.resumePosition,
+    this.chapter,
+    this.page,
+    this.estimatedTotalPages = 0,
+    this.pageIsEstimate = true,
+    this.progress = 0,
+    this.pagesLeftInChapter,
+    this.isFirstPage = false,
+    this.isLastPage = false,
+    this.layoutComplete = false,
+    this.isRepaginating = false,
+  });
+
+  /// The state before any book is opened.
+  static const ReaderState initial = ReaderState();
+
+  /// The reader's status.
+  final ReaderStatus status;
+
+  /// The start of the page (or view) on screen, with an `href`; in scroll
+  /// mode, the top of the viewport. `null` without a book.
+  final DocumentPosition? position;
+
+  /// The position to save to resume reading here (with an `href`): the
+  /// position requested on open or `goTo` until the user moves, then the
+  /// start of the page (scroll: the top of the viewport). Stays put across
+  /// repaginations. `null` without a book.
+  final DocumentPosition? resumePosition;
+
+  /// The chapter of [position].
+  final ReaderChapter? chapter;
+
+  /// The 1-based number of the page on screen, for display; `null` when
+  /// there is no page.
+  final int? page;
+
+  /// The total number of pages to display (an estimate until
+  /// [layoutComplete]).
+  final int estimatedTotalPages;
+
+  /// Whether [page] and [estimatedTotalPages] are still estimates.
+  final bool pageIsEstimate;
+
+  /// Reading progress, from 0 to 1.
+  final double progress;
+
+  /// Pages in the chapter after the current view; `null` until the chapter
+  /// is fully laid out.
+  final int? pagesLeftInChapter;
+
+  /// Whether there is no previous view.
+  final bool isFirstPage;
+
+  /// Whether there is no next view.
+  final bool isLastPage;
+
+  /// Whether the whole book has been laid out.
+  final bool layoutComplete;
+
+  /// Whether the requested page (or the repagination) has taken longer than
+  /// about 300 ms; the current page stays on screen.
+  final bool isRepaginating;
+
+  /// Returns a copy with the given fields replaced; the `clearX` flags reset
+  /// nullable fields to `null`.
+  ReaderState copyWith({
+    ReaderStatus? status,
+    DocumentPosition? position,
+    bool clearPosition = false,
+    DocumentPosition? resumePosition,
+    bool clearResumePosition = false,
+    ReaderChapter? chapter,
+    bool clearChapter = false,
+    int? page,
+    bool clearPage = false,
+    int? estimatedTotalPages,
+    bool? pageIsEstimate,
+    double? progress,
+    int? pagesLeftInChapter,
+    bool clearPagesLeftInChapter = false,
+    bool? isFirstPage,
+    bool? isLastPage,
+    bool? layoutComplete,
+    bool? isRepaginating,
+  }) => ReaderState(
+    status: status ?? this.status,
+    position: clearPosition ? null : (position ?? this.position),
+    resumePosition: clearResumePosition
+        ? null
+        : (resumePosition ?? this.resumePosition),
+    chapter: clearChapter ? null : (chapter ?? this.chapter),
+    page: clearPage ? null : (page ?? this.page),
+    estimatedTotalPages: estimatedTotalPages ?? this.estimatedTotalPages,
+    pageIsEstimate: pageIsEstimate ?? this.pageIsEstimate,
+    progress: progress ?? this.progress,
+    pagesLeftInChapter: clearPagesLeftInChapter
+        ? null
+        : (pagesLeftInChapter ?? this.pagesLeftInChapter),
+    isFirstPage: isFirstPage ?? this.isFirstPage,
+    isLastPage: isLastPage ?? this.isLastPage,
+    layoutComplete: layoutComplete ?? this.layoutComplete,
+    isRepaginating: isRepaginating ?? this.isRepaginating,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ReaderState &&
+      other.status == status &&
+      other.position == position &&
+      other.position?.href == position?.href &&
+      other.resumePosition == resumePosition &&
+      other.resumePosition?.href == resumePosition?.href &&
+      other.chapter == chapter &&
+      other.page == page &&
+      other.estimatedTotalPages == estimatedTotalPages &&
+      other.pageIsEstimate == pageIsEstimate &&
+      other.progress == progress &&
+      other.pagesLeftInChapter == pagesLeftInChapter &&
+      other.isFirstPage == isFirstPage &&
+      other.isLastPage == isLastPage &&
+      other.layoutComplete == layoutComplete &&
+      other.isRepaginating == isRepaginating;
+
+  @override
+  int get hashCode => Object.hash(
+    status,
+    position,
+    resumePosition,
+    chapter,
+    page,
+    estimatedTotalPages,
+    pageIsEstimate,
+    progress,
+    pagesLeftInChapter,
+    isFirstPage,
+    isLastPage,
+    layoutComplete,
+    isRepaginating,
+  );
+
+  @override
+  String toString() =>
+      'ReaderState($status, posição $position, retomar $resumePosition, '
+      'página $page de '
+      '$estimatedTotalPages${pageIsEstimate ? ' (estimado)' : ''}, '
+      'progresso ${progress.toStringAsFixed(3)}, '
+      'primeira $isFirstPage, última $isLastPage'
+      '${isRepaginating ? ', repaginando' : ''})';
+}

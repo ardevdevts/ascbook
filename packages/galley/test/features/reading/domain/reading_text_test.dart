@@ -1,0 +1,636 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:galley/src/features/document/data/parse_document.dart';
+import 'package:galley/src/features/document/domain/document_tree.dart';
+import 'package:galley/src/features/document/domain/names.dart';
+import 'package:galley/src/features/layout/domain/document_position.dart';
+import 'package:galley/src/features/reading/domain/chapter_links.dart';
+import 'package:galley/src/features/reading/domain/chapter_reading.dart';
+import 'package:galley/src/features/reading/domain/notes.dart';
+import 'package:galley/src/features/reading/domain/reading_text.dart';
+import 'package:galley/src/features/style/data/book_style_context.dart';
+import 'package:galley/src/features/style/data/style_document.dart';
+import 'package:galley/src/features/style/domain/matched_document.dart';
+import 'package:galley/src/features/style/domain/reader_preferences.dart';
+import 'package:galley/src/features/style/domain/styled_document.dart';
+
+import '../../../support/notes_fixture.dart';
+import '../../../support/style_fixture.dart';
+
+const int _spine = 3;
+
+/// Capítulo montado do corpo [body] (com a folha padrão e [css]).
+({
+  DocumentTree tree,
+  StyledDocument styled,
+  ChapterLinks links,
+  ReadingText text,
+})
+_build(
+  String body, {
+  String css = '',
+  String htmlAttrs = '',
+  bool notes = false,
+}) {
+  final matched = matchSource(
+    '<html xmlns="http://www.w3.org/1999/xhtml"'
+    ' xmlns:epub="http://www.idpf.org/2007/ops" $htmlAttrs>'
+    '<head><title>n</title><style>$css</style></head>'
+    '<body>$body</body></html>',
+    defaultSheet: true,
+  );
+  final styled = restyleChecked(matched, ReaderPreferences.none);
+  final links = linkPass(matched.tree, path: matched.path);
+  return (
+    tree: matched.tree,
+    styled: styled,
+    links: links,
+    text: buildReadingText(
+      _spine,
+      matched.tree,
+      styled,
+      links,
+      notes: notes ? NoteContext(path: matched.path) : null,
+    ),
+  );
+}
+
+/// [file] do livro de notas [book], estilizado com a folha padrão.
+Future<({DocumentTree tree, ReadingText text})> _buildFromBook(
+  NotesBook book,
+  String file, {
+  NoteContext? notes,
+}) async {
+  final document = await parseDocument(book.book, notesPath(file));
+  final matched = checkedMatch(
+    matchDocument(
+      BookStyleContext(resolve: (_) => null, bookKey: 'notas'),
+      document,
+      testEnvironment,
+    ),
+  );
+  final styled = restyleChecked(matched, ReaderPreferences.none);
+  final links = linkPass(document.tree, path: notesPath(file));
+  return (
+    tree: document.tree,
+    text: buildReadingText(_spine, document.tree, styled, links, notes: notes),
+  );
+}
+
+/// O primeiro nó de texto que começa com [prefix].
+int _textNode(DocumentTree tree, String prefix) {
+  for (var n = 0; n < tree.nodeCount; n++) {
+    if (tree.kindOf(n) == NodeKind.text && tree.textOf(n).startsWith(prefix)) {
+      return n;
+    }
+  }
+  throw StateError('sem texto "$prefix"');
+}
+
+DocumentPosition _p(int node, int offset) =>
+    DocumentPosition(_spine, node, offset);
+
+List<String> _rolesText(ReadingText t, TextRole role) => [
+  for (final r in t.roles)
+    if (r.role == role) t.text.substring(r.start, r.end),
+];
+
+void _expectRoundTrip(ReadingText t) {
+  for (var i = 0; i < t.text.length; i++) {
+    if (t.text.codeUnitAt(i) == 0x0A) continue;
+    expect(t.offsetOf(t.positionAt(i)), i, reason: 'offset $i');
+  }
+}
+
+void main() {
+  group('buildReadingText', () {
+    test('blocos, espaço colapsado e posições', () {
+      final c = _build('<h1>Título</h1><p>Um  <b>dois</b>\n três</p>');
+      final t = c.text;
+      expect(t.text, 'Título\nUm dois três');
+      expect(t.spine, _spine);
+      expect(t.positionAt(7), _p(_textNode(c.tree, 'Um'), 0));
+      expect(t.offsetOf(_p(_textNode(c.tree, 'dois'), 1)), 11);
+      // O `\n` entre blocos não é ponto visível: o elemento do bloco e o
+      // fim do texto anterior caem no começo do bloco seguinte.
+      final p = c.tree.elementsNamed(Namespaces.xhtml, 'p').single;
+      expect(t.offsetOf(_p(p, 0)), 7);
+      expect(t.offsetOf(_p(_textNode(c.tree, 'Título'), 6)), 7);
+      expect(
+        t.textBetween(_p(_textNode(c.tree, 'Título'), 0), _p(p, 0)),
+        'Título',
+      );
+      _expectRoundTrip(t);
+    });
+
+    test('U+00AD do livro sai e o trecho pula o caractere', () {
+      final c = _build('<p>extra­ordinário</p>');
+      expect(c.text.text, 'extraordinário');
+      expect(c.text.positionAt(5), _p(_textNode(c.tree, 'extra'), 6));
+      _expectRoundTrip(c.text);
+    });
+
+    test('sem text-transform', () {
+      final c = _build('<p style="text-transform:uppercase">straße</p>');
+      expect(c.text.text, 'straße');
+    });
+
+    test('br vira \\n na posição do br', () {
+      final c = _build('<p>um<br/>dois</p>');
+      expect(c.text.text, 'um\ndois');
+      final br = c.tree.elementsNamed(Namespaces.xhtml, 'br').single;
+      expect(c.text.positionAt(2), _p(br, 0));
+      _expectRoundTrip(c.text);
+    });
+
+    test('imagem vira U+FFFC com o alt à parte', () {
+      final c = _build('<p>a<img src="m.png" alt="Mapa"/>b</p>');
+      final t = c.text;
+      expect(t.text, 'a￼b');
+      expect(t.imageAlts[1], 'Mapa');
+      final a = _textNode(c.tree, 'a');
+      expect(t.textBetween(_p(a, 0), t.end), 'ab');
+      expect(t.textBetween(t.end, _p(a, 0)), 'ab');
+      _expectRoundTrip(t);
+    });
+
+    test('pre preserva os espaços', () {
+      expect(_build('<pre>a  b</pre>').text.text, 'a  b');
+    });
+
+    test('display:none, visibility:hidden e a nota oculta ficam fora', () {
+      final c = _build(
+        '<p>Texto<a epub:type="noteref" href="#n1">1</a> fim.</p>'
+        '<p style="display:none">sumido</p>'
+        '<p>a<span style="visibility:hidden">oculto</span>b</p>'
+        '<aside epub:type="footnote" id="n1"><p>A nota.</p></aside>'
+        '<p>depois</p>',
+      );
+      expect(c.links.hiddenNotes, hasLength(1));
+      expect(c.text.text, 'Texto1 fim.\nab\ndepois');
+      _expectRoundTrip(c.text);
+    });
+
+    test('um só \\n entre blocos seguidos e nenhum no início', () {
+      final c = _build('<div>\n<p> a </p>\n<p></p><div><p>b</p></div></div>');
+      expect(c.text.text, 'a\nb');
+      _expectRoundTrip(c.text);
+    });
+
+    test('pre-line colapsa espaços e mantém as quebras', () {
+      final c = _build('<p style="white-space:pre-line">a  b\n  c</p>');
+      expect(c.text.text, 'a b\nc');
+      _expectRoundTrip(c.text);
+    });
+
+    test('callIsSuperscript: sup ou vertical-align até o bloco', () {
+      final c = _build(
+        '<p><sup><a href="#x">1</a></sup>'
+        '<span style="vertical-align:super"><a href="#x">2</a></span>'
+        '<a href="#x">3</a></p>'
+        '<p style="vertical-align:super"><a href="#x">4</a></p>',
+      );
+      final as = c.tree.elementsNamed(Namespaces.xhtml, 'a');
+      expect(
+        [for (final a in as) callIsSuperscript(c.tree, c.styled, a)],
+        [true, true, false, false],
+      );
+    });
+
+    test('callIsSuperscript: todo o texto do link em sobrescrito', () {
+      final c = _build(
+        '<p>a<a href="#n1"><sup>1</sup></a> b'
+        '<a href="#n1"> <span style="vertical-align:super">2</span> </a> c'
+        '<a href="#n1">3 <sup>a</sup></a> d'
+        '<a href="#n1"><sup>4</sup><span style="display:none">x</span></a>'
+        '</p><p id="n1">Nota.</p>',
+      );
+      final as = c.tree.elementsNamed(Namespaces.xhtml, 'a');
+      expect(
+        [for (final a in as) callIsSuperscript(c.tree, c.styled, a)],
+        [true, true, false, true],
+      );
+      // A faixa do papel é a do link inteiro (com os espaços dele).
+      expect(_rolesText(c.text, TextRole.noteRef).take(2), ['1', ' 2 ']);
+      expect(_rolesText(c.text, TextRole.link), contains('3 a'));
+    });
+
+    test('ruby: rubyAnnotation na anotação', () {
+      final c = _build('<p><ruby>漢<rt>かん</rt></ruby></p>');
+      expect(_rolesText(c.text, TextRole.rubyAnnotation), ['かん']);
+    });
+
+    test('nota semântica no fluxo é noteBody', () {
+      final c = _build(
+        '<p>Texto.</p>'
+        '<section epub:type="endnotes"><ol>'
+        '<li epub:type="endnote" id="e1"><p>Nota de fim.</p></li>'
+        '</ol></section>',
+      );
+      expect(_rolesText(c.text, TextRole.noteBody), ['Nota de fim.']);
+    });
+
+    test('(d) chamada sobrescrita é noteRef; sem sobrescrito é link', () async {
+      final book = await notesEpub2SeparateFile();
+      final c = await _buildFromBook(book, 'cap1.xhtml');
+      expect(_rolesText(c.text, TextRole.noteRef), ['1', '3']);
+      expect(_rolesText(c.text, TextRole.link), ['2']);
+      _expectRoundTrip(c.text);
+    });
+
+    test('(g) sumário interno é link', () async {
+      final book = await notesFalsePositives();
+      final c = await _buildFromBook(book, 'cap1.xhtml');
+      expect(_rolesText(c.text, TextRole.noteRef), isEmpty);
+      expect(_rolesText(c.text, TextRole.link), contains('Capítulo 3'));
+    });
+
+    group('papéis de nota com NoteContext', () {
+      test('(c) corpo, link de volta e chamada no mesmo arquivo', () async {
+        final book = await notesEpub2SameFile();
+        final c = await _buildFromBook(
+          book,
+          'cap1.xhtml',
+          notes: NoteContext(path: notesPath('cap1.xhtml')),
+        );
+        expect(_rolesText(c.text, TextRole.noteBody), ['1 Texto. ↩']);
+        expect(_rolesText(c.text, TextRole.backlink), ['1', '↩']);
+        expect(_rolesText(c.text, TextRole.noteRef), ['1']);
+        expect(_rolesText(c.text, TextRole.link), isEmpty);
+      });
+
+      test('(c) sem NoteContext: só o ↩ (pelo texto) é de volta', () async {
+        final book = await notesEpub2SameFile();
+        final c = await _buildFromBook(book, 'cap1.xhtml');
+        expect(_rolesText(c.text, TextRole.noteBody), isEmpty);
+        expect(_rolesText(c.text, TextRole.backlink), ['↩']);
+        expect(_rolesText(c.text, TextRole.noteRef), ['1']);
+        expect(_rolesText(c.text, TextRole.link), ['1']);
+      });
+
+      test('(d) notas.xhtml com a chamada recebida de cap1', () async {
+        final book = await notesEpub2SeparateFile();
+        final call = callSignals(
+          book.tree('cap1.xhtml'),
+          book.byId('cap1.xhtml', 'r1'),
+          path: notesPath('cap1.xhtml'),
+          superscript: true,
+        );
+        final c = await _buildFromBook(
+          book,
+          'notas.xhtml',
+          notes: NoteContext(
+            path: notesPath('notas.xhtml'),
+            incoming: {
+              'n1': [call],
+            },
+          ),
+        );
+        expect(_rolesText(c.text, TextRole.noteBody), ['1. Texto da nota. ↩']);
+        expect(_rolesText(c.text, TextRole.backlink), ['↩']);
+      });
+
+      test('volta numérica em sobrescrito de outro arquivo não é chamada: o '
+          'capítulo da chamada fica só com noteRef', () async {
+        final book = await notesBook({
+          'cap1.xhtml':
+              '<h1>Capítulo 1</h1>'
+              '<p>Texto<sup><a href="notas.xhtml#n1" id="r1">1</a></sup> e '
+              'mais.</p>',
+          'notas.xhtml':
+              '<h1>Notas</h1>'
+              '<p id="n1"><sup><a href="cap1.xhtml#r1">1</a></sup> Texto da '
+              'nota.</p>',
+        }, epub2: true);
+        final back = callSignals(
+          book.tree('notas.xhtml'),
+          book.named('notas.xhtml', 'a').single,
+          path: notesPath('notas.xhtml'),
+          superscript: true,
+        );
+        final cap1 = await _buildFromBook(
+          book,
+          'cap1.xhtml',
+          notes: NoteContext(
+            path: notesPath('cap1.xhtml'),
+            incoming: {
+              'r1': [back],
+            },
+          ),
+        );
+        expect(_rolesText(cap1.text, TextRole.noteBody), isEmpty);
+        expect(_rolesText(cap1.text, TextRole.noteRef), ['1']);
+        // O arquivo de notas, com a chamada de cap1, segue com o corpo, e o
+        // número de volta é de volta.
+        final call = callSignals(
+          book.tree('cap1.xhtml'),
+          book.byId('cap1.xhtml', 'r1'),
+          path: notesPath('cap1.xhtml'),
+          superscript: true,
+        );
+        final notas = await _buildFromBook(
+          book,
+          'notas.xhtml',
+          notes: NoteContext(
+            path: notesPath('notas.xhtml'),
+            incoming: {
+              'n1': [call],
+            },
+          ),
+        );
+        expect(_rolesText(notas.text, TextRole.noteBody), ['1 Texto da nota.']);
+        expect(_rolesText(notas.text, TextRole.backlink), ['1']);
+      });
+
+      test('nota cujo alvo é o próprio link de volta (chamada e nota apontam '
+          'uma para a outra) segue com noteBody', () async {
+        final book = await notesBook({
+          'cap1.xhtml':
+              '<h1>Capítulo 1</h1>'
+              '<p>Texto<sup><a href="notas.xhtml#n1" id="r1">1</a></sup> e '
+              'mais.</p>',
+          'notas.xhtml':
+              '<h1>Notas</h1>'
+              '<p><a id="n1" href="cap1.xhtml#r1">1</a> Texto da nota.</p>',
+        }, epub2: true);
+        final call = callSignals(
+          book.tree('cap1.xhtml'),
+          book.byId('cap1.xhtml', 'r1'),
+          path: notesPath('cap1.xhtml'),
+          superscript: true,
+        );
+        final notas = await _buildFromBook(
+          book,
+          'notas.xhtml',
+          notes: NoteContext(
+            path: notesPath('notas.xhtml'),
+            incoming: {
+              'n1': [call],
+            },
+          ),
+        );
+        expect(_rolesText(notas.text, TextRole.noteBody), ['1 Texto da nota.']);
+      });
+
+      test('(d) notas.xhtml sem incoming: sem corpo, ↩ pelo texto', () async {
+        final book = await notesEpub2SeparateFile();
+        for (final notes in [
+          null,
+          NoteContext(path: notesPath('notas.xhtml')),
+        ]) {
+          final c = await _buildFromBook(book, 'notas.xhtml', notes: notes);
+          expect(_rolesText(c.text, TextRole.noteBody), isEmpty);
+          expect(_rolesText(c.text, TextRole.backlink), ['↩']);
+        }
+      });
+
+      test('(g) falsos positivos: nenhum corpo novo', () async {
+        final book = await notesFalsePositives();
+        final c = await _buildFromBook(
+          book,
+          'cap1.xhtml',
+          notes: NoteContext(path: notesPath('cap1.xhtml')),
+        );
+        expect(_rolesText(c.text, TextRole.noteBody), isEmpty);
+        expect(_rolesText(c.text, TextRole.backlink), isEmpty);
+        expect(_rolesText(c.text, TextRole.link), contains('Capítulo 3'));
+
+        NoteCallSignals call(String id) => callSignals(
+          book.tree('cap1.xhtml'),
+          book.byId('cap1.xhtml', id),
+          path: notesPath('cap1.xhtml'),
+          superscript: true,
+        );
+        final cap2 = await _buildFromBook(
+          book,
+          'cap2.xhtml',
+          notes: NoteContext(
+            path: notesPath('cap2.xhtml'),
+            incoming: {
+              'c2': [call('l2')],
+              's2': [call('ls')],
+            },
+            isNavTarget: (path, id) =>
+                path == notesPath('cap2.xhtml') && id == 's2',
+          ),
+        );
+        expect(_rolesText(cap2.text, TextRole.noteBody), isEmpty);
+      });
+
+      test('link de volta pelo texto "Voltar" com href para a chamada', () {
+        const body =
+            '<p>Texto<sup><a href="#n1" id="r1">1</a></sup> mais.</p>'
+            '<p id="n1">Nota. <a href="#r1">Voltar</a></p>';
+        final c = _build(body, notes: true);
+        expect(_rolesText(c.text, TextRole.backlink), ['Voltar']);
+        expect(_rolesText(c.text, TextRole.noteBody), ['Nota. Voltar']);
+        expect(_rolesText(_build(body).text, TextRole.link), ['Voltar']);
+      });
+
+      test('link de volta por marca, mesmo sem NoteContext', () {
+        final c = _build(
+          '<p>Texto<a href="#n1" id="r1">ver</a>.</p>'
+          '<p id="n1">Nota. <a epub:type="backlink" href="#r1">a</a> '
+          '<a role="doc-backlink" href="#r1">b</a></p>',
+        );
+        expect(_rolesText(c.text, TextRole.backlink), ['a', 'b']);
+        // Só epub:type, sem nenhum role no documento.
+        final typeOnly = _build(
+          '<p>Texto<a href="#n1" id="r1">ver</a>.</p>'
+          '<p id="n1">Nota. <a epub:type="backlink" href="#r1">a</a></p>',
+        );
+        expect(_rolesText(typeOnly.text, TextRole.backlink), ['a']);
+      });
+
+      test('número sobrescrito de volta na nota não vira nota', () {
+        final c = _build(
+          '<p>Texto<sup><a href="#n1" id="r1">1</a></sup> mais.</p>'
+          '<p id="n1"><sup><a href="#r1">1</a></sup> Nota.</p>',
+          notes: true,
+        );
+        expect(_rolesText(c.text, TextRole.noteBody), ['1 Nota.']);
+        expect(_rolesText(c.text, TextRole.noteRef), ['1']);
+        expect(_rolesText(c.text, TextRole.backlink), ['1']);
+      });
+    });
+
+    test('textBetween entre capítulos → ArgumentError', () {
+      final t = _build('<p>a</p>').text;
+      expect(
+        () => t.textBetween(
+          DocumentPosition(_spine, 0, 0),
+          DocumentPosition(_spine + 1, 0, 0),
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('end é o fim do capítulo', () {
+      final c = _build('<p>abc</p>');
+      expect(c.text.end, _p(c.tree.nodeCount, 0));
+      expect(c.text.offsetOf(c.text.end), 3);
+      expect(c.text.positionAt(3), c.text.end);
+      expect(c.text.retainedBytes, greaterThan(0));
+    });
+
+    test('ChapterReading junta texto e links', () {
+      final c = _build('<p>a</p>');
+      final r = ChapterReading(c.text, c.links);
+      expect(r.spine, _spine);
+    });
+  });
+
+  group('sameReadingStyle', () {
+    MatchedDocument matched(String css) => matchSource(
+      '<html xmlns="http://www.w3.org/1999/xhtml"><head><title>n</title>'
+      '<style>$css</style></head>'
+      '<body><p>a <span class="w">b</span> <sup>1</sup></p></body></html>',
+      defaultSheet: true,
+    );
+
+    test('fonte, tamanho, espaçamento e cor: mesmo texto', () {
+      final m = matched('');
+      final base = restyleChecked(m, ReaderPreferences.none);
+      for (final prefs in const [
+        ReaderPreferences(fontSize: Preference(1.5)),
+        ReaderPreferences(lineHeight: Preference(2)),
+        ReaderPreferences(fontFamily: Preference('serif')),
+        ReaderPreferences(
+          theme: Preference(
+            ReaderTheme(
+              background: 0xFF000000,
+              text: 0xFFFFFFFF,
+              link: 0xFF00FF00,
+            ),
+          ),
+        ),
+      ]) {
+        expect(sameReadingStyle(base, restyleChecked(m, prefs)), isTrue);
+      }
+    });
+
+    test(
+      'display, visibility, white-space ou vertical-align mudam o texto',
+      () {
+        final base = restyleChecked(matched(''), ReaderPreferences.none);
+        for (final css in [
+          '.w{display:none}',
+          '.w{visibility:hidden}',
+          'p{white-space:pre}',
+          '.w{vertical-align:super}',
+        ]) {
+          expect(
+            sameReadingStyle(
+              base,
+              restyleChecked(matched(css), ReaderPreferences.none),
+            ),
+            isFalse,
+            reason: css,
+          );
+        }
+      },
+    );
+  });
+
+  group('quebra de bloco, idioma e fim de intervalo', () {
+    int nodeOf(DocumentTree tree, String text) {
+      for (var n = 0; n < tree.nodeCount; n++) {
+        if (tree.kindOf(n) == NodeKind.text && tree.textOf(n) == text) return n;
+      }
+      throw StateError('sem o nó "$text"');
+    }
+
+    test('isBlockBreak é só o \\n entre blocos', () {
+      final t = _build('<p>um<br/>dois</p><p>três</p>').text;
+      expect(t.text, 'um\ndois\ntrês');
+      expect(t.isBlockBreak(2), isFalse);
+      expect(t.isBlockBreak(7), isTrue);
+      expect(t.isBlockBreak(0), isFalse);
+      expect(() => t.isBlockBreak(t.text.length), throwsRangeError);
+    });
+
+    test('o \\n que fecha o bloco faz as vezes da fronteira', () {
+      final br = _build('<p>um<br/></p><p>dois</p>').text;
+      expect(br.text, 'um\ndois');
+      expect(br.isBlockBreak(2), isTrue);
+      final pre = _build('<pre>a\n</pre><p>b</p>').text;
+      expect(pre.text, 'a\nb');
+      expect(pre.isBlockBreak(1), isTrue);
+      expect(_build('<p>um<br/>dois</p>').text.isBlockBreak(2), isFalse);
+    });
+
+    test('o \\n de pre e de pre-line não é quebra de bloco', () {
+      expect(_build('<pre>a\nb</pre>').text.isBlockBreak(1), isFalse);
+      final t = _build('<p style="white-space:pre-line">a\nb</p>').text;
+      expect(t.text, 'a\nb');
+      expect(t.isBlockBreak(1), isFalse);
+    });
+
+    test('languageAt: o mais próximo, com herança e xml:lang', () {
+      final t = _build(
+        '<p>Olá <span xml:lang="en">world</span>.</p><p lang="">x</p>',
+        htmlAttrs: 'lang="pt-BR"',
+      ).text;
+      expect(t.text, 'Olá world.\nx');
+      expect(t.languageAt(0), 'pt-BR');
+      expect(t.languageAt(3), 'pt-BR'); // o espaço é do `p`
+      expect(t.languageAt(4), 'en');
+      expect(t.languageAt(9), 'pt-BR');
+      expect(t.languageAt(11), '');
+    });
+
+    test('languageAt: sem declaração é null; valor aparado', () {
+      expect(_build('<p>x</p>').text.languageAt(0), isNull);
+      expect(_build('<p lang=" fr ">x</p>').text.languageAt(0), 'fr');
+    });
+
+    test('languageAt: xml:lang vence lang no mesmo elemento', () {
+      final t = _build('<p><span lang="fr" xml:lang="de">x</span></p>').text;
+      expect(t.languageAt(0), 'de');
+    });
+
+    test('as corridas só mudam com o idioma', () {
+      final t = _build(
+        '<p>a <b>b</b> <i lang="en">c</i> d</p>',
+        htmlAttrs: 'lang="pt"',
+      ).text;
+      expect(t.languageRunValue, ['pt', 'en', 'pt']);
+      expect(t.languageRunStart.length, 3);
+    });
+
+    test('endPositionAt: logo depois do caractere end − 1', () {
+      final b = _build('<p>Um <b>dois</b></p>');
+      final t = b.text;
+      final um = nodeOf(b.tree, 'Um ');
+      final dois = nodeOf(b.tree, 'dois');
+      expect(t.endPositionAt(7), DocumentPosition(_spine, dois, 4));
+      expect(t.endPositionAt(2), DocumentPosition(_spine, um, 2));
+      expect(t.endPositionAt(0), t.positionAt(0));
+    });
+
+    test('endPositionAt conta o U+00AD do livro no nó', () {
+      final b = _build('<p>extra\u00ADordinário</p>');
+      expect(b.text.text, 'extraordinário');
+      expect(
+        b.text.endPositionAt(14),
+        DocumentPosition(_spine, nodeOf(b.tree, 'extra\u00ADordinário'), 15),
+      );
+    });
+
+    test('endPositionAt de elemento e do \\n entre blocos', () {
+      final t = _build('<p>a<img alt="x"/></p><p>b</p>').text;
+      expect(t.endPositionAt(2), t.positionAt(2));
+      expect(t.text, 'a\uFFFC\nb');
+      expect(t.endPositionAt(3), t.positionAt(3));
+    });
+
+    test('retainedBytes cresce com as corridas de idioma', () {
+      final plain = _build('<p>a <i>b</i> c</p>').text;
+      final langs = _build(
+        '<p>a <i lang="en">b</i> c</p>',
+        htmlAttrs: 'lang="pt"',
+      ).text;
+      expect(plain.text, langs.text);
+      expect(langs.retainedBytes, greaterThan(plain.retainedBytes));
+    });
+  });
+}

@@ -1,0 +1,224 @@
+/// The reader's events: page changes, interactions, and taps on highlights,
+/// notes and links.
+library;
+
+import 'dart:ui' show Rect;
+
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:galley/src/features/layout/domain/document_position.dart';
+import 'package:galley/src/features/reader/domain/reader_state.dart';
+import 'package:galley/src/features/reading/presentation/reader_note.dart';
+import 'package:meta/meta.dart';
+
+/// An event emitted by the reader: a page change, an interaction, or a tap on
+/// a highlight, note or link.
+///
+/// This type is `sealed`, and subtypes may be added in a minor release. A
+/// `switch` that lists every subtype stops compiling when one is added:
+/// handle the subtypes you need and end with `case _`.
+@immutable
+sealed class ReaderEvent {
+  const ReaderEvent();
+}
+
+/// The page (or view) on screen changed.
+final class PageChanged extends ReaderEvent {
+  /// Creates the event.
+  const PageChanged({
+    required this.origin,
+    required this.page,
+    required this.position,
+  });
+
+  /// Where the change came from.
+  final PageChangeOrigin origin;
+
+  /// The page number to display (1-based; provisional until the layout is
+  /// complete, see [ReaderState.pageIsEstimate]).
+  final int page;
+
+  /// The start of the new page (or view), with an `href`.
+  final DocumentPosition position;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PageChanged &&
+      other.origin == origin &&
+      other.page == page &&
+      other.position == position;
+
+  @override
+  int get hashCode => Object.hash(origin, page, position);
+
+  @override
+  String toString() => 'PageChanged(${origin.name}, $page, $position)';
+}
+
+/// The reading position came to rest after the reader moved: a page turn or
+/// a scroll finished, or a jump landed. This is the event to save the
+/// reading position on.
+///
+/// Opening a book does not emit it, and neither does a relayout (a font or
+/// size change); the same position is never emitted twice in a row, and a
+/// page turn that is undone before it finishes emits nothing.
+final class PositionSettled extends ReaderEvent {
+  /// Creates the event.
+  const PositionSettled({
+    required this.origin,
+    required this.position,
+    required this.progress,
+  });
+
+  /// Where the last move came from.
+  final PageChangeOrigin origin;
+
+  /// The reading position, with an `href`: the same as
+  /// [ReaderState.resumePosition] when the event is emitted.
+  final DocumentPosition position;
+
+  /// Reading progress, from 0 to 1: [ReaderState.progress] when the event is
+  /// emitted.
+  ///
+  /// It is the progress of the page on screen, so it can be slightly behind
+  /// [position] when the position is in the middle of that page.
+  final double progress;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PositionSettled &&
+      other.origin == origin &&
+      other.position == position &&
+      other.progress == progress;
+
+  @override
+  int get hashCode => Object.hash(origin, position, progress);
+
+  @override
+  String toString() => 'PositionSettled(${origin.name}, $position, $progress)';
+}
+
+/// A reading activity signal: a user interaction (tap, drag, scroll,
+/// accessibility, selection, key) or speech. An app can use it to mark session
+/// activity, and can report its own with [GalleyController.reportInteraction].
+/// See the active reading time recipe in the Reading guide.
+final class ReaderInteraction extends ReaderEvent {
+  /// Creates the event.
+  const ReaderInteraction({required this.kind});
+
+  /// The kind of interaction.
+  final InteractionKind kind;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ReaderInteraction && other.kind == kind;
+
+  @override
+  int get hashCode => kind.hashCode;
+
+  @override
+  String toString() => 'ReaderInteraction(${kind.name})';
+}
+
+/// A tap on one or more highlights (those that overlap at the tapped point).
+final class HighlightTapped extends ReaderEvent {
+  /// Creates the event.
+  HighlightTapped({required List<String> ids, required this.anchorRect})
+    : ids = List.unmodifiable(ids);
+
+  /// The ids of the tapped highlights, unmodifiable, in the reverse order of
+  /// `controller.highlights` (the most recent highlight first).
+  ///
+  /// The event carries only ids: look the highlights up in your own data.
+  final List<String> ids;
+
+  /// Rectangle of the tapped highlight, in the local coordinates of the
+  /// `GalleyReader`, for anchoring a menu.
+  ///
+  /// These coincide with the coordinates of a `Stack` only when the reader
+  /// fills it (for example with `Positioned.fill`); if the reader is offset
+  /// within the `Stack`, convert the rectangle before positioning the menu.
+  final Rect anchorRect;
+
+  @override
+  bool operator ==(Object other) =>
+      other is HighlightTapped &&
+      listEquals(other.ids, ids) &&
+      other.anchorRect == anchorRect;
+
+  @override
+  int get hashCode => Object.hash(Object.hashAll(ids), anchorRect);
+
+  @override
+  String toString() => 'HighlightTapped($ids, $anchorRect)';
+}
+
+/// A tap on a note call.
+final class NoteTapped extends ReaderEvent {
+  /// Creates the event. [fromNote] is `true` when the tap came from inside an
+  /// already open note.
+  const NoteTapped({required this.note, this.fromNote = false});
+
+  /// The tapped note.
+  final ReaderNote note;
+
+  /// Whether the tap came from inside an open note.
+  final bool fromNote;
+
+  @override
+  bool operator ==(Object other) =>
+      other is NoteTapped && other.note == note && other.fromNote == fromNote;
+
+  @override
+  int get hashCode => Object.hash(note, fromNote);
+
+  @override
+  String toString() => 'NoteTapped($note, fromNote: $fromNote)';
+}
+
+/// A tap on an internal link that is not a note.
+final class InternalLinkTapped extends ReaderEvent {
+  /// Creates the event.
+  const InternalLinkTapped({required this.target, this.fromNote = false});
+
+  /// The target in the book.
+  final DocumentPosition target;
+
+  /// Whether the tap came from inside an open note.
+  final bool fromNote;
+
+  @override
+  bool operator ==(Object other) =>
+      other is InternalLinkTapped &&
+      other.target == target &&
+      other.fromNote == fromNote;
+
+  @override
+  int get hashCode => Object.hash(target, fromNote);
+
+  @override
+  String toString() => 'InternalLinkTapped($target, fromNote: $fromNote)';
+}
+
+/// A tap on an external link (the app decides whether to open it).
+final class ExternalLinkTapped extends ReaderEvent {
+  /// Creates the event.
+  const ExternalLinkTapped({required this.uri, this.fromNote = false});
+
+  /// The address.
+  final Uri uri;
+
+  /// Whether the tap came from inside an open note.
+  final bool fromNote;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ExternalLinkTapped &&
+      other.uri == uri &&
+      other.fromNote == fromNote;
+
+  @override
+  int get hashCode => Object.hash(uri, fromNote);
+
+  @override
+  String toString() => 'ExternalLinkTapped($uri, fromNote: $fromNote)';
+}

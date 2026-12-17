@@ -1,0 +1,166 @@
+enum BookFormat { epub, pdf }
+
+extension BookFormatX on BookFormat {
+  String get label => switch (this) {
+    BookFormat.epub => 'EPUB',
+    BookFormat.pdf => 'PDF',
+  };
+
+  static BookFormat fromName(String name) => switch (name) {
+    'pdf' => BookFormat.pdf,
+    _ => BookFormat.epub,
+  };
+}
+
+/// One book in the local library.
+///
+/// [fileRelativePath] and [coverRelativePath] are relative to the app documents
+/// directory, so the library folder can move as a unit.
+class BookRecord {
+  const BookRecord({
+    required this.id,
+    required this.title,
+    required this.authors,
+    required this.format,
+    required this.fileRelativePath,
+    required this.originalFileName,
+    required this.fileSizeBytes,
+    required this.sha256,
+    required this.addedAt,
+    this.subtitle,
+    this.publisher,
+    this.language,
+    this.publishedYear,
+    this.description,
+    this.seriesName,
+    this.seriesPosition,
+    this.isbn,
+    this.coverRelativePath,
+    this.wordCount,
+    this.pageCount,
+    this.lastOpenedAt,
+    this.progress = 0,
+    this.positionJson,
+  });
+
+  final String id;
+  final String title;
+  final String? subtitle;
+  final List<String> authors;
+  final String? publisher;
+  final String? language;
+  final int? publishedYear;
+  final String? description;
+  final String? seriesName;
+  final String? seriesPosition;
+  final String? isbn;
+  final BookFormat format;
+  final String fileRelativePath;
+  final String? coverRelativePath;
+  final String originalFileName;
+  final int fileSizeBytes;
+  final String sha256;
+  final int? wordCount;
+  final int? pageCount;
+  final DateTime addedAt;
+  final DateTime? lastOpenedAt;
+
+  /// Layout-independent progress in `[0, 1]` (see docs/06 for EPUB).
+  final double progress;
+
+  /// Serialized engine position (Galley `DocumentPosition.toJson()`), if any.
+  final Map<String, Object?>? positionJson;
+
+  String get displayAuthor => authors.join(', ');
+
+  BookRecord copyWith({
+    DateTime? lastOpenedAt,
+    double? progress,
+    Map<String, Object?>? positionJson,
+  }) {
+    return BookRecord(
+      id: id,
+      title: title,
+      subtitle: subtitle,
+      authors: authors,
+      publisher: publisher,
+      language: language,
+      publishedYear: publishedYear,
+      description: description,
+      seriesName: seriesName,
+      seriesPosition: seriesPosition,
+      isbn: isbn,
+      format: format,
+      fileRelativePath: fileRelativePath,
+      coverRelativePath: coverRelativePath,
+      originalFileName: originalFileName,
+      fileSizeBytes: fileSizeBytes,
+      sha256: sha256,
+      wordCount: wordCount,
+      pageCount: pageCount,
+      addedAt: addedAt,
+      lastOpenedAt: lastOpenedAt ?? this.lastOpenedAt,
+      progress: progress ?? this.progress,
+      positionJson: positionJson ?? this.positionJson,
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'title': title,
+    'subtitle': subtitle,
+    'authors': authors,
+    'publisher': publisher,
+    'language': language,
+    'publishedYear': publishedYear,
+    'description': description,
+    'seriesName': seriesName,
+    'seriesPosition': seriesPosition,
+    'isbn': isbn,
+    'format': format.name,
+    'fileRelativePath': fileRelativePath,
+    'coverRelativePath': coverRelativePath,
+    'originalFileName': originalFileName,
+    'fileSizeBytes': fileSizeBytes,
+    'sha256': sha256,
+    'wordCount': wordCount,
+    'pageCount': pageCount,
+    'addedAt': addedAt.toIso8601String(),
+    'lastOpenedAt': lastOpenedAt?.toIso8601String(),
+    'progress': progress,
+    'positionJson': positionJson,
+  };
+
+  factory BookRecord.fromJson(Map<String, dynamic> json) {
+    return BookRecord(
+      id: json['id'] as String,
+      title: json['title'] as String,
+      subtitle: json['subtitle'] as String?,
+      authors: (json['authors'] as List<dynamic>? ?? const [])
+          .map((e) => e as String)
+          .toList(),
+      publisher: json['publisher'] as String?,
+      language: json['language'] as String?,
+      publishedYear: json['publishedYear'] as int?,
+      description: json['description'] as String?,
+      seriesName: json['seriesName'] as String?,
+      seriesPosition: json['seriesPosition'] as String?,
+      isbn: json['isbn'] as String?,
+      format: BookFormatX.fromName(json['format'] as String? ?? 'epub'),
+      fileRelativePath: json['fileRelativePath'] as String,
+      coverRelativePath: json['coverRelativePath'] as String?,
+      originalFileName: json['originalFileName'] as String,
+      fileSizeBytes: (json['fileSizeBytes'] as num).toInt(),
+      sha256: json['sha256'] as String? ?? '',
+      wordCount: json['wordCount'] as int?,
+      pageCount: json['pageCount'] as int?,
+      addedAt: DateTime.parse(json['addedAt'] as String),
+      lastOpenedAt: json['lastOpenedAt'] == null
+          ? null
+          : DateTime.parse(json['lastOpenedAt'] as String),
+      progress: (json['progress'] as num? ?? 0).toDouble(),
+      positionJson: (json['positionJson'] as Map<String, dynamic>?)
+          ?.cast<String, Object?>(),
+    );
+  }
+}

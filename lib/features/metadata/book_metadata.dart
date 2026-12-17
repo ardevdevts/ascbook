@@ -1,0 +1,85 @@
+/// Format-neutral bibliographic metadata extracted from a book file.
+///
+/// Probes (EPUB, PDF, and later formats) fill this model; the importer and the
+/// library only see this model, never format-specific fields.
+class BookMetadata {
+  const BookMetadata({
+    this.title,
+    this.subtitle,
+    this.authors = const [],
+    this.publisher,
+    this.language,
+    this.publishedYear,
+    this.description,
+    this.seriesName,
+    this.seriesPosition,
+    this.isbn,
+  });
+
+  final String? title;
+  final String? subtitle;
+  final List<String> authors;
+  final String? publisher;
+  final String? language;
+  final int? publishedYear;
+  final String? description;
+  final String? seriesName;
+  final String? seriesPosition;
+  final String? isbn;
+}
+
+/// A cover image produced by a probe.
+class BookCover {
+  const BookCover({required this.bytes, required this.extension});
+
+  final List<int> bytes;
+
+  /// File extension with the leading dot, e.g. `.jpg`.
+  final String extension;
+}
+
+/// Everything a probe returns for one book file.
+class ProbedBook {
+  const ProbedBook({
+    required this.metadata,
+    this.cover,
+    this.pageCount,
+    this.wordCount,
+  });
+
+  final BookMetadata metadata;
+  final BookCover? cover;
+  final int? pageCount;
+  final int? wordCount;
+}
+
+/// Thrown by a probe with a message that can be shown to the user.
+class MetadataProbeException implements Exception {
+  const MetadataProbeException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Trims [value] and returns null when it is empty.
+String? normalizeText(String? value) {
+  final trimmed = value?.trim();
+  return (trimmed == null || trimmed.isEmpty) ? null : trimmed;
+}
+
+/// Reads a four-digit year from the start of a date string.
+int? parseYear(String? raw) {
+  if (raw == null) return null;
+  final match = RegExp(r'^(\d{4})').firstMatch(raw.trim());
+  return match == null ? null : int.tryParse(match.group(1)!);
+}
+
+/// Maps an image MIME type to a file extension.
+String extensionForMediaType(String mediaType) => switch (mediaType) {
+  'image/png' => '.png',
+  'image/gif' => '.gif',
+  'image/webp' => '.webp',
+  _ => '.jpg',
+};

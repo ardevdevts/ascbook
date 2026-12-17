@@ -1,0 +1,31 @@
+name: galley
+version: 0.2.2+ascbook.1
+publish_to: none
+description: >-
+  Native EPUB reader for Flutter in pure Dart, no WebView: fast, lightweight
+  pagination with typography, hyphenation, search and TTS across many languages.
+homepage: https://galley.eduardoalves.online
+repository: https://github.com/EduardoSA8006/galley
+issue_tracker: https://github.com/EduardoSA8006/galley/issues
+topics: [epub, ebook, reader, typography, pagination]
+platforms:
+  android:
+  ios:
+  linux:
+  macos:
+  windows:
+
+environment:
+  sdk: ">=3.13.0 <4.0.0"
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  meta: ^1.15.0
+  xml: ^6.5.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

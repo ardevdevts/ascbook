@@ -1,0 +1,74 @@
+## 0.2.2
+
+### Fixed
+
+* Fixed idle layout work never running when a frame callback was pending but no frame was requested (as with flutter_riverpod 3.x's `ProviderScope`): the book could stay unpaginated (`layoutComplete` stayed `false`) and features that depend on it stalled (#51).
+* Fixed jumps in scroll mode to an element with no text of its own (a heading targeted by `goTo`, `goToTocEntry`, a link or a note) landing at the top of the strip instead of on the element, and `resumePosition` moving away from the requested position (such as the start of a section, on open) without the reader scrolling (#50).
+* Fixed scroll mode opening or jumping to the middle of a section showing a blank screen until the app went idle (forever while the app kept animating): the target section is now finished as urgent work (#52).
+* Fixed dragging in paged mode not turning the page while the app ran a continuous animation (a spinner, `AnimationController.repeat()`): the next or previous page was only built in idle time, which never comes while frames are always scheduled; the page the drag pulls toward is now built as urgent work (#53).
+
+## 0.2.1
+
+### Fixed
+
+* Fixed spine items that are not documents opening as blank chapters: the manifest `fallback` chain is followed to a document, an image with none (JPEG, PNG, GIF, WebP) shows as a page with just the image, scaled to fit, and other types stay empty with the new `document.unsupportedMediaType` diagnostic instead of `document.unparseable` (#34).
+* A position saved in 0.2.0 in one of these chapters keeps its chapter, but the exact point inside it may change: the chapter was empty before and now has the image or the fallback document; it opens at the start of the chapter (#34).
+* Fixed `ReaderState.layoutComplete` staying `false` (and `pageIsEstimate` `true`) after the whole book was paginated, when the last chapter finished in a layout step that added no page (#37).
+* Fixed a pending idle-slice timer left behind by `GalleyController.dispose`, which made widget tests fail with "A Timer is still pending" after the controller was disposed. On Flutter 3.47 and earlier, `flutter_test` checks timers before `addTearDown` callbacks run, so dispose the controller in the test body (see the testing guide) (#36).
+* Fixed the rest of the screen staying blank in scroll mode after a jump to the middle of a section until the user scrolled: every strip on screen is now built as urgent work (#42).
+* Fixed navigation requested right after `ReaderReady` in scroll mode (`goToSpine`, `goTo`, `goToTocEntry`, `showSearchHit`, `next`, `previous`) being dropped without moving or emitting `PositionSettled`: the view's opening jump no longer cancels a newer request; only the user's scrolling does (#41).
+* Fixed `goToTocEntry` with a fragment jumping away after the reader turned, dragged or scrolled the page while the fragment was being looked up: the user's gesture now wins and the jump is dropped (#38).
+
+## 0.2.0
+
+### Breaking
+
+* `InteractionKind` gains `speech` and `key`. A `switch` that lists every value needs a `case _`.
+* `ReaderEvent` gains the subtype `PositionSettled` (see below). A `switch` that lists every `ReaderEvent` subtype stops compiling: add a case for it or end with `case _`.
+* `showSpoken` now emits `ReaderInteraction(speech)` on every call with a position in the book, so speech counts as reading activity. Code that treats every `ReaderInteraction` as a touch should check its `kind`.
+* `DocumentPosition.fromJson` now rejects a non-integer `v` (such as `1.0`) with `InvalidPositionException`.
+
+### New
+
+* Saveable reading position: the `PositionSettled` event and `ReaderState.resumePosition`. `PositionSettled` is emitted at the end of a page turn, 200 ms after a scroll comes to rest (touch, fling, wheel, keys and accessibility merge into one event) and when a jump (`goTo`, a table-of-contents entry, speech reaching another page or screen of text) lands. It is not emitted on open, on background repagination, for an undone turn or twice in a row for the same position. `resumePosition` is the place to resume (the requested position until the reader moves, then the start of the page or the top of the screen) and stays put across repagination; `position` stays the start of the page on screen, for display. Save `resumePosition`, show `position`: a saved `position` can drift back a little on each reopen.
+* `GalleyController.reportInteraction` reports an interaction the app handled (a key, a button, its own speech) as a `ReaderInteraction`.
+* New `contentFingerprint` on `EpubBook` and `EpubInfo`: a content fingerprint of the edition (16 hex digits) to key saved positions and caches. It survives repacking the `.epub`, is cheap to compute and is an optional key in the `readInfo` JSON v1.
+* New `EpubMetadata.releaseIdentifier`: the identifier plus modification date (`uid@dcterms:modified`) declared by the publisher.
+* New text anchors, so saved highlights and notes can follow the text when the book changes (another edition, a corrected file): `TextQuote`, `TextAnchor` (JSON v1 with `toJson`/`fromJson` and `TextAnchor.fromQuote`), `AnchorStatus` and `AnchorResolution`.
+* New `GalleyController.anchorBetween` (builds an anchor from two positions), `resolveAnchor` and `resolveAnchors` (find anchors again in the open book, in the background, with `exact`, `relocated`, `ambiguous` and `notFound` results). A whitespace-only range throws `ArgumentError`.
+* New `GalleyController.positionAfter(start, length)`: the position a number of characters after another, to turn "position plus length" into a range.
+* Experimental: `TextAnchor.toReadiumLocator` / `fromReadiumLocator` and `toWebAnnotationTarget` / `fromWebAnnotationTarget` convert anchors to and from a Readium Locator and a W3C Web Annotation target (quoted text, `href` and progression; no positions). They may change in any release.
+
+### Changed
+
+* `textBetween` now reports a `reading.positionOutOfText` warning when it moves an end that falls on hidden content or past the end of the chapter, instead of moving it silently.
+* `showSpoken` with an `end` before `start` (also in an earlier chapter) draws nothing.
+
+### Fixed
+
+* Embedded fonts of different books that share an identifier (or have none) no longer collide.
+* A `next()` merged into a repagination could skip `PageChanged`.
+* In scroll mode, the top of the viewport no longer freezes inside a long paragraph that crosses strips.
+* Highlights, selection and taps on justified lines follow the stretched glyphs instead of ending short of the last letter.
+* Ruby and other inline boxes on justified lines sit where they are painted instead of overlapping the stretched text.
+* Right-to-left text: a hyphen or trailing Latin punctuation at the end of a hyphenated or justified line no longer jumps to the wrong edge, and a tap past the end of such a line no longer lands in the next line.
+* Background layout no longer busy-loops while it waits for a frame (this also made `pump` hang in widget tests under fake time).
+
+### Docs
+
+* Recipe for active reading time with `controller.events` (Reading guide, EN and pt-BR).
+
+## 0.1.0
+
+First public beta.
+
+* Opens EPUB 2 and EPUB 3 books, with diagnostics for malformed content.
+* Own CSS engine, layout and pagination, with page, two-page and scroll modes.
+* Reader preferences (theme, font, units, layout).
+* Selection, highlights, notes and link handling.
+* Full-text search.
+* Sentences for text-to-speech.
+* Typed metadata, cover extraction and `readInfo` with JSON v1.
+* Built-in hyphenation for pt, en-us, es, fr and de.
+
+API stability: see https://github.com/EduardoSA8006/galley/blob/main/doc/en/stability.md
