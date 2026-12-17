@@ -3,63 +3,112 @@ import 'dart:io';
 
 import 'package:path/path.dart' as p;
 
+import '../../core/db/app_database.dart';
+import '../metadata/book_metadata.dart';
 import 'book_record.dart';
+import 'library_repository.dart';
 
-/// Owns the on-disk library index: a JSON manifest of [BookRecord]s in the app
-/// documents directory. Book files live under `library/`.
+/// Owns the library index backed by SQLite (`.ascbook/library.db`).
 ///
-/// This is the phase-1 store; the Drift/SQLite schema in docs/09 replaces it
-/// without changing [BookRecord].
+/// Book files and covers stay under `library/` in [rootDirectory]. A legacy
+/// `library_index.json` is imported once on first open.
 class LibraryStore {
   LibraryStore(this.rootDirectory);
 
-  /// App documents directory. Book files are stored under `library/` inside it.
+  /// App documents directory. The database lives in `.ascbook/` inside it and
+  /// book files live under `library/`.
   final Directory rootDirectory;
 
   final List<BookRecord> _books = [];
 
+  AppDatabase? _db;
+  LibraryRepository? _repository;
+
   List<BookRecord> get books => List.unmodifiable(_books);
+
+  LibraryRepository? get repository => _repository;
 
   Directory get libraryDirectory =>
       Directory(p.join(rootDirectory.path, 'library'));
 
-  File get _indexFile => File(p.join(rootDirectory.path, 'library_index.json'));
+  File get _legacyIndexFile =>
+      File(p.join(rootDirectory.path, 'library_index.json'));
 
   Future<void> load() async {
     _books.clear();
-    final index = _indexFile;
-    if (!await index.exists()) return;
-    final decoded = jsonDecode(await index.readAsString());
-    if (decoded is! List<dynamic>) return;
-    for (final entry in decoded) {
-      if (entry is Map<String, dynamic>) {
+    final db = AppDatabase.open(rootDirectory);
+    _db = db;
+    final repository = LibraryRepository(db);
+    _repository = repository;
+
+    await _migrateLegacyIndex(repository);
+
+    _books.addAll(repository.loadBooks());
+  }
+
+  Future<void> _migrateLegacyIndex(LibraryRepository repository) async {
+    final legacy = _legacyIndexFile;
+    if (!await legacy.exists()) return;
+    // Only migrate when the database has no books yet.
+    final existing = db.raw.select('SELECT COUNT(*) AS c FROM books');
+    if ((existing.first['c'] as num).toInt() > 0) return;
+    try {
+      final decoded = jsonDecode(await legacy.readAsString());
+      if (decoded is! List<dynamic>) return;
+      for (final entry in decoded) {
+        if (entry is! Map<String, dynamic>) continue;
         try {
-          _books.add(BookRecord.fromJson(entry));
+          final record = BookRecord.fromJson(entry);
+          repository.insertBook(record);
         } on Object {
           // Skip a corrupt entry rather than losing the whole library.
-          continue;
         }
       }
+      await legacy.rename('${legacy.path}.migrated');
+    } on Object {
+      // Leave the legacy file in place if it cannot be read.
     }
   }
 
-  Future<void> save() async {
-    await rootDirectory.create(recursive: true);
-    final payload = jsonEncode(_books.map((b) => b.toJson()).toList());
-    final temp = File('${_indexFile.path}.tmp');
-    await temp.writeAsString(payload);
-    await temp.rename(_indexFile.path);
+  AppDatabase get db {
+    final value = _db;
+    if (value == null) {
+      throw StateError('LibraryStore.load() must run before using the store');
+    }
+    return value;
   }
 
-  void add(BookRecord book) => _books.add(book);
+  /// Kept for callers of the old JSON store; SQLite writes commit at once.
+  Future<void> save() async {}
+
+  void add(BookRecord book, {ProbedBook? probed}) {
+    _repository!.insertBook(book, probed: probed);
+    _books.add(book);
+  }
 
   void replace(BookRecord book) {
     final index = _books.indexWhere((b) => b.id == book.id);
     if (index >= 0) _books[index] = book;
+    _repository!.updateProgress(book);
   }
 
-  void remove(String id) => _books.removeWhere((b) => b.id == id);
+  /// Soft-deletes the book: files are removed by the caller, the row and stats
+  /// stay for a later re-import.
+  void remove(String id) {
+    _repository!.softDeleteBook(id);
+    _books.removeWhere((b) => b.id == id);
+  }
 
-  bool containsHash(String sha256) =>
-      sha256.isNotEmpty && _books.any((b) => b.sha256 == sha256);
+  bool containsHash(String sha256) {
+    if (sha256.isEmpty) return false;
+    final repository = _repository;
+    if (repository != null) return repository.containsFingerprint(sha256);
+    return _books.any((b) => b.sha256 == sha256);
+  }
+
+  void close() {
+    _db?.close();
+    _db = null;
+    _repository = null;
+  }
 }

@@ -14,11 +14,17 @@ import 'library_store.dart';
 
 /// Outcome of importing one picked file.
 class ImportResult {
-  const ImportResult({this.book, this.errorMessage, this.isDuplicate = false});
+  const ImportResult({
+    this.book,
+    this.errorMessage,
+    this.isDuplicate = false,
+    this.probed,
+  });
 
   final BookRecord? book;
   final String? errorMessage;
   final bool isDuplicate;
+  final ProbedBook? probed;
 
   bool get isSuccess => book != null;
 }
@@ -115,7 +121,7 @@ class BookImporter {
         pageCount: probed.pageCount,
         addedAt: DateTime.now(),
       );
-      return ImportResult(book: record);
+      return ImportResult(book: record, probed: probed);
     } on MetadataProbeException catch (error) {
       await destination.delete();
       return ImportResult(errorMessage: error.message);

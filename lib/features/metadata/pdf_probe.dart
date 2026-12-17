@@ -32,6 +32,7 @@ class PdfProbe implements MetadataProbe {
       final info = await _readInfoDictionary(document);
       final title = normalizeText(info['Title']);
       final authors = _splitAuthors(info['Author']);
+      final keywords = normalizeText(info['Keywords']);
 
       BookCover? cover;
       if (document.pages.isNotEmpty) {
@@ -43,6 +44,12 @@ class PdfProbe implements MetadataProbe {
           title: title,
           authors: authors,
           description: normalizeText(info['Subject']),
+          subjects: keywords == null
+              ? const []
+              : [
+                  for (final part in keywords.split(RegExp(r'[,;]')))
+                    if (normalizeText(part) != null) part.trim(),
+                ],
         ),
         cover: cover,
         pageCount: document.pages.length,
@@ -136,7 +143,7 @@ class PdfProbe implements MetadataProbe {
         order: img.ChannelOrder.bgra,
       );
       final jpg = img.encodeJpg(image, quality: 85);
-      return BookCover(bytes: jpg, extension: '.jpg');
+      return BookCover(bytes: jpg, extension: '.jpg', source: 'rendered');
     } finally {
       rendered.dispose();
     }

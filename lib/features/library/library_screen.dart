@@ -68,7 +68,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       final outcome = await importer.importFile(path);
       final book = outcome.book;
       if (book != null) {
-        store.add(book);
+        store.add(book, probed: outcome.probed);
         added++;
         if (mounted) setState(() {});
       } else if (outcome.isDuplicate) {

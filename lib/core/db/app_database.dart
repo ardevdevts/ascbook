@@ -1,0 +1,350 @@
+import 'dart:io';
+
+import 'package:path/path.dart' as p;
+import 'package:sqlite3/sqlite3.dart';
+
+/// SQLite storage for the library, metadata, reading state, and stats.
+///
+/// The schema follows docs/09 §7 and docs/05. Timestamps are Unix milliseconds
+/// in UTC. Only [AppDatabase.open] creates a connection.
+class AppDatabase {
+  AppDatabase._(this.raw, this.file);
+
+  final Database raw;
+  final File file;
+
+  static const int schemaVersion = 1;
+
+  /// Opens (or creates) `<root>/.ascbook/library.db`.
+  static AppDatabase open(Directory rootDirectory) {
+    final dir = Directory(p.join(rootDirectory.path, '.ascbook'));
+    dir.createSync(recursive: true);
+    final file = File(p.join(dir.path, 'library.db'));
+    final db = sqlite3.open(file.path);
+    db.execute('PRAGMA foreign_keys = ON');
+    db.execute('PRAGMA journal_mode = WAL');
+    final instance = AppDatabase._(db, file);
+    instance._migrate();
+    return instance;
+  }
+
+  /// In-memory database, for tests.
+  static AppDatabase inMemory() {
+    final db = sqlite3.openInMemory();
+    db.execute('PRAGMA foreign_keys = ON');
+    final instance = AppDatabase._(db, File(':memory:'));
+    instance._migrate();
+    return instance;
+  }
+
+  void close() => raw.close();
+
+  void _migrate() {
+    final current = raw.select('PRAGMA user_version').first.values.first as int;
+    if (current >= schemaVersion) return;
+    raw.execute('BEGIN');
+    try {
+      if (current == 0) {
+        for (final statement in _schema) {
+          raw.execute(statement);
+        }
+      }
+      // Future versions add numbered steps above schemaVersion 1 here.
+      raw.execute('PRAGMA user_version = $schemaVersion');
+      raw.execute('COMMIT');
+    } on Object {
+      raw.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  /// Runs [action] in one transaction.
+  T transaction<T>(T Function() action) {
+    raw.execute('BEGIN');
+    try {
+      final result = action();
+      raw.execute('COMMIT');
+      return result;
+    } on Object {
+      raw.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+}
+
+const List<String> _schema = [
+  '''
+  CREATE TABLE books (
+    id TEXT PRIMARY KEY,
+    fingerprint TEXT NOT NULL,
+    format TEXT NOT NULL,
+    file_name TEXT NOT NULL,
+    file_path TEXT NOT NULL,
+    file_size INTEGER NOT NULL,
+    file_modified_at INTEGER,
+    added_at INTEGER NOT NULL,
+    source_path TEXT,
+    drm TEXT NOT NULL DEFAULT 'none',
+    encryption TEXT NOT NULL DEFAULT 'none',
+    readable INTEGER NOT NULL DEFAULT 1,
+    unreadable_reason TEXT,
+    title TEXT NOT NULL,
+    subtitle TEXT,
+    sort_title TEXT NOT NULL,
+    original_title TEXT,
+    language TEXT NOT NULL DEFAULT 'und',
+    original_language TEXT,
+    edition_statement TEXT,
+    credits TEXT,
+    publisher TEXT,
+    imprint TEXT,
+    publish_date TEXT,
+    publish_date_precision TEXT,
+    edition_date TEXT,
+    publish_place TEXT,
+    rights TEXT,
+    page_count_print INTEGER,
+    word_count INTEGER,
+    page_count_file INTEGER,
+    audience TEXT NOT NULL DEFAULT 'unknown',
+    age_range TEXT,
+    grade_level TEXT,
+    series_id TEXT REFERENCES series(id),
+    series_index REAL,
+    series_index_display TEXT,
+    series_total INTEGER,
+    series_source TEXT NOT NULL DEFAULT 'derived',
+    work_id TEXT,
+    edition_id TEXT,
+    description TEXT,
+    rating INTEGER,
+    review TEXT,
+    chapter_count INTEGER,
+    fixed_layout INTEGER NOT NULL DEFAULT 0,
+    page_progression TEXT NOT NULL DEFAULT 'ltr',
+    text_direction TEXT NOT NULL DEFAULT 'ltr',
+    embedded_fonts_json TEXT,
+    accessibility_json TEXT,
+    parse_warnings_json TEXT,
+    cover_path TEXT,
+    cover_source TEXT NOT NULL DEFAULT 'placeholder',
+    cover_updated_at INTEGER,
+    metadata_updated_at INTEGER NOT NULL,
+    schema_version INTEGER NOT NULL DEFAULT 1,
+    external_ids_json TEXT,
+    narrator TEXT,
+    audio_length INTEGER,
+    highlights_json TEXT,
+    notes_json TEXT,
+    citations_json TEXT,
+    custom_fields_json TEXT,
+    related_works_json TEXT,
+    last_read_at INTEGER,
+    progress_percent REAL NOT NULL DEFAULT 0,
+    deleted_at INTEGER
+  )
+  ''',
+  'CREATE INDEX books_fingerprint ON books(fingerprint)',
+  'CREATE INDEX books_recent ON books(deleted_at, last_read_at DESC)',
+  'CREATE INDEX books_sort_title ON books(sort_title)',
+  '''
+  CREATE TABLE authors (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    sort_name TEXT NOT NULL
+  )
+  ''',
+  'CREATE INDEX authors_name ON authors(name)',
+  '''
+  CREATE TABLE book_authors (
+    book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    author_id TEXT NOT NULL REFERENCES authors(id),
+    role TEXT NOT NULL DEFAULT 'author',
+    position INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (book_id, author_id, role)
+  )
+  ''',
+  'CREATE INDEX book_authors_author ON book_authors(author_id)',
+  '''
+  CREATE TABLE identifiers (
+    book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    scheme TEXT NOT NULL,
+    value TEXT NOT NULL,
+    normalized TEXT NOT NULL,
+    is_valid INTEGER,
+    PRIMARY KEY (book_id, scheme, normalized)
+  )
+  ''',
+  '''
+  CREATE TABLE series (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    sort_name TEXT NOT NULL
+  )
+  ''',
+  '''
+  CREATE TABLE tags (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL
+  )
+  ''',
+  '''
+  CREATE TABLE book_tags (
+    book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    tag_id TEXT NOT NULL REFERENCES tags(id) ON DELETE CASCADE,
+    PRIMARY KEY (book_id, tag_id)
+  )
+  ''',
+  'CREATE INDEX book_tags_tag ON book_tags(tag_id)',
+  '''
+  CREATE TABLE collections (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    position INTEGER NOT NULL DEFAULT 0
+  )
+  ''',
+  '''
+  CREATE TABLE collection_books (
+    collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (collection_id, book_id)
+  )
+  ''',
+  '''
+  CREATE TABLE book_subjects (
+    book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    value TEXT NOT NULL,
+    PRIMARY KEY (book_id, value)
+  )
+  ''',
+  '''
+  CREATE TABLE metadata_provenance (
+    book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    field TEXT NOT NULL,
+    source TEXT NOT NULL,
+    confidence REAL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (book_id, field)
+  )
+  ''',
+  '''
+  CREATE TABLE metadata_locks (
+    book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    field TEXT NOT NULL,
+    PRIMARY KEY (book_id, field)
+  )
+  ''',
+  '''
+  CREATE TABLE reading_state (
+    book_id TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+    position_json TEXT,
+    resume_json TEXT,
+    progress REAL NOT NULL DEFAULT 0,
+    furthest_json TEXT,
+    accounted_json TEXT,
+    status TEXT NOT NULL DEFAULT 'unread',
+    started_at INTEGER,
+    finished_at INTEGER,
+    abandoned_at INTEGER,
+    last_read_at INTEGER
+  )
+  ''',
+  '''
+  CREATE TABLE read_throughs (
+    id TEXT PRIMARY KEY,
+    book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    ordinal INTEGER NOT NULL,
+    started_at INTEGER,
+    finished_at INTEGER,
+    furthest_percent REAL NOT NULL DEFAULT 0
+  )
+  ''',
+  '''
+  CREATE TABLE bookmarks (
+    id TEXT PRIMARY KEY,
+    book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    position_json TEXT NOT NULL,
+    label TEXT,
+    created_at INTEGER NOT NULL
+  )
+  ''',
+  '''
+  CREATE TABLE sessions (
+    id TEXT PRIMARY KEY,
+    book_id TEXT NOT NULL REFERENCES books(id),
+    read_through_id TEXT NOT NULL REFERENCES read_throughs(id),
+    started_at_utc INTEGER NOT NULL,
+    ended_at_utc INTEGER,
+    end_reason TEXT NOT NULL,
+    active_seconds INTEGER NOT NULL,
+    start_position TEXT,
+    end_position TEXT,
+    furthest_position TEXT,
+    pages_read INTEGER NOT NULL DEFAULT 0,
+    words_read INTEGER,
+    jumps INTEGER NOT NULL DEFAULT 0,
+    device TEXT,
+    intervals_json TEXT,
+    checkpoint_at_utc INTEGER,
+    recovered INTEGER NOT NULL DEFAULT 0
+  )
+  ''',
+  'CREATE INDEX sessions_book_time ON sessions(book_id, started_at_utc)',
+  '''
+  CREATE TABLE session_days (
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    date TEXT NOT NULL,
+    active_seconds INTEGER NOT NULL,
+    pages_read INTEGER NOT NULL DEFAULT 0,
+    words_read INTEGER,
+    PRIMARY KEY (session_id, date)
+  )
+  ''',
+  'CREATE INDEX session_days_date ON session_days(date)',
+  '''
+  CREATE TABLE reading_days (
+    date TEXT PRIMARY KEY,
+    active_seconds INTEGER NOT NULL,
+    pages_read INTEGER NOT NULL DEFAULT 0,
+    words_read INTEGER,
+    goal_kind TEXT NOT NULL,
+    goal_value INTEGER NOT NULL,
+    goal_met INTEGER NOT NULL DEFAULT 0
+  )
+  ''',
+  '''
+  CREATE TABLE book_stats (
+    book_id TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+    total_active_seconds INTEGER NOT NULL DEFAULT 0,
+    session_count INTEGER NOT NULL DEFAULT 0,
+    first_session_at INTEGER,
+    last_session_at INTEGER,
+    pages_read INTEGER NOT NULL DEFAULT 0,
+    words_read INTEGER,
+    pace_value REAL,
+    pace_unit TEXT,
+    estimated_finish_at INTEGER,
+    finish_count INTEGER NOT NULL DEFAULT 0
+  )
+  ''',
+  '''
+  CREATE TABLE settings (
+    key TEXT PRIMARY KEY,
+    value_json TEXT NOT NULL
+  )
+  ''',
+  '''
+  CREATE TABLE book_settings (
+    book_id TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+    override_json TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  )
+  ''',
+  '''
+  CREATE TABLE book_search (
+    book_id TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
+    text TEXT NOT NULL
+  )
+  ''',
+];

@@ -13,7 +13,11 @@ class BookMetadata {
     this.description,
     this.seriesName,
     this.seriesPosition,
+    this.seriesIndex,
     this.isbn,
+    this.subjects = const [],
+    this.identifiers = const [],
+    this.originalTitle,
   });
 
   final String? title;
@@ -25,17 +29,43 @@ class BookMetadata {
   final String? description;
   final String? seriesName;
   final String? seriesPosition;
+  final double? seriesIndex;
   final String? isbn;
+  final List<String> subjects;
+  final List<BookIdentifier> identifiers;
+  final String? originalTitle;
+}
+
+/// A bibliographic identifier such as ISBN-10, ISBN-13, or DOI.
+class BookIdentifier {
+  const BookIdentifier({
+    required this.scheme,
+    required this.value,
+    required this.normalized,
+    this.isValid,
+  });
+
+  final String scheme;
+  final String value;
+  final String normalized;
+  final bool? isValid;
 }
 
 /// A cover image produced by a probe.
 class BookCover {
-  const BookCover({required this.bytes, required this.extension});
+  const BookCover({
+    required this.bytes,
+    required this.extension,
+    this.source = 'embedded',
+  });
 
   final List<int> bytes;
 
   /// File extension with the leading dot, e.g. `.jpg`.
   final String extension;
+
+  /// `embedded` or `rendered` (PDF first page).
+  final String source;
 }
 
 /// Everything a probe returns for one book file.

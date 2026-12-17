@@ -3,6 +3,7 @@ import 'package:galley/galley.dart';
 import '../../l10n/strings.dart';
 import 'book_metadata.dart';
 import 'metadata_probe.dart';
+import 'metadata_rules.dart';
 
 /// Reads EPUB metadata and the embedded cover with Galley.
 class EpubProbe implements MetadataProbe {
@@ -17,7 +18,10 @@ class EpubProbe implements MetadataProbe {
     final metadata = info.metadata;
     final cover = info.coverImage;
 
+    final wordCount = await _countWords(filePath);
+
     return ProbedBook(
+      wordCount: wordCount,
       metadata: BookMetadata(
         title: normalizeText(metadata.title),
         subtitle: normalizeText(metadata.subtitle),
@@ -31,7 +35,22 @@ class EpubProbe implements MetadataProbe {
         description: normalizeText(metadata.descriptionText),
         seriesName: normalizeText(metadata.series?.name),
         seriesPosition: normalizeText(metadata.series?.positionLabel),
+        seriesIndex: metadata.series?.position,
         isbn: normalizeText(metadata.isbn),
+        subjects: [
+          for (final subject in metadata.subjects)
+            if (cleanText(subject.label) != null) cleanText(subject.label)!,
+        ],
+        identifiers: [
+          for (final id in metadata.identifiers)
+            if (normalizeIdentifier(id.value).isNotEmpty)
+              BookIdentifier(
+                scheme: identifierScheme(id.rawScheme, id.value),
+                value: id.value.trim(),
+                normalized: normalizeIdentifier(id.value),
+                isValid: _isbnValid(identifierScheme(id.rawScheme, id.value), normalizeIdentifier(id.value)),
+              ),
+        ],
       ),
       cover: (cover != null && cover.isRaster)
           ? BookCover(
@@ -40,5 +59,44 @@ class EpubProbe implements MetadataProbe {
             )
           : null,
     );
+  }
+
+  /// Counts words across linear spine documents (FR-MET-04).
+  Future<int?> _countWords(String filePath) async {
+    EpubBook? book;
+    try {
+      book = await EpubBook.open(filePath);
+      var words = 0;
+      for (final spineItem in book.spine.items) {
+        if (!spineItem.linear) continue;
+        final item = spineItem.item;
+        if (!item.mediaType.contains('html')) continue;
+        final raw = await book.resourceText(item.path);
+        var text = raw
+            .replaceAll(RegExp(r'<(script|style|nav)\b[^>]*>[\s\S]*?</\1>', caseSensitive: false), ' ')
+            .replaceAll(RegExp(r'<[^>]*>'), ' ');
+        text = text
+            .replaceAll('&nbsp;', ' ')
+            .replaceAll('&amp;', '&')
+            .replaceAll('&lt;', '<')
+            .replaceAll('&gt;', '>')
+            .replaceAll('&quot;', '"')
+            .replaceAll('&#39;', "'");
+        words += RegExp(r'[\p{L}\p{N}]+', unicode: true)
+            .allMatches(text)
+            .length;
+      }
+      return words;
+    } on Object {
+      return null;
+    } finally {
+      await book?.close();
+    }
+  }
+
+  bool? _isbnValid(String scheme, String normalized) {
+    if (scheme == 'isbn13') return isValidIsbn13(normalized);
+    if (scheme == 'isbn10') return isValidIsbn10(normalized);
+    return null;
   }
 }
