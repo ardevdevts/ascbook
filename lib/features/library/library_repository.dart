@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../../core/db/app_database.dart';
@@ -851,6 +852,922 @@ class LibraryRepository {
       'override_json = excluded.override_json, updated_at = excluded.updated_at',
       [bookId, jsonEncode(overrides), _now()],
     );
+  }
+
+  // ---- Reading statistics ----
+
+  void setReadestMd5(String bookId, String md5) {
+    _db.raw.execute(
+      'UPDATE books SET readest_md5 = ? WHERE id = ?',
+      [md5, bookId],
+    );
+  }
+
+  Map<String, String> readestMd5Map() {
+    final rows = _db.raw.select(
+      'SELECT id, readest_md5 FROM books '
+      'WHERE readest_md5 IS NOT NULL AND deleted_at IS NULL',
+    );
+    return {
+      for (final row in rows)
+        row['id'] as String: row['readest_md5'] as String,
+    };
+  }
+
+  /// Stores one Readest-compatible page event (times in Unix seconds).
+  ///
+  /// A repeated key keeps the longer duration, matching Readest's merge rule.
+  void recordPageEvent({
+    required String bookId,
+    required int page,
+    required int startTime,
+    required int duration,
+    required int totalPages,
+    String? sessionId,
+    String? speedJson,
+  }) {
+    if (duration <= 0) return;
+    _insertPageEvent(
+      bookId: bookId,
+      page: page,
+      startTime: startTime,
+      duration: duration,
+      totalPages: totalPages,
+      sessionId: sessionId,
+      speedJson: speedJson,
+    );
+    recomputeBookStats(bookId);
+  }
+
+  void _insertPageEvent({
+    required String bookId,
+    required int page,
+    required int startTime,
+    required int duration,
+    required int totalPages,
+    String? sessionId,
+    String? speedJson,
+  }) {
+    _db.raw.execute(
+      'INSERT INTO reading_events(book_id, page, start_time, duration, '
+      'total_pages, speed_json, session_id) VALUES (?,?,?,?,?,?,?) '
+      'ON CONFLICT(book_id, page, start_time) DO UPDATE SET '
+      'duration = MAX(duration, excluded.duration), '
+      'total_pages = CASE WHEN excluded.total_pages > 0 '
+      'THEN excluded.total_pages ELSE total_pages END, '
+      'speed_json = COALESCE(excluded.speed_json, speed_json), '
+      'session_id = COALESCE(session_id, excluded.session_id)',
+      [bookId, page, startTime, duration, totalPages, speedJson, sessionId],
+    );
+  }
+
+  /// Rebuilds the cached per-book totals from page events.
+  void recomputeBookStats(String bookId) {
+    final rows = _db.raw.select(
+      'SELECT COALESCE(SUM(duration), 0) AS seconds, '
+      'COALESCE(COUNT(DISTINCT page), 0) AS pages, '
+      'MIN(start_time) AS first_at, MAX(start_time + duration) AS last_at, '
+      'COUNT(DISTINCT session_id) AS sessions '
+      'FROM reading_events WHERE book_id = ?',
+      [bookId],
+    );
+    final row = rows.first;
+    final seconds = (row['seconds'] as num).toInt();
+    if (seconds <= 0) {
+      _db.raw.execute('DELETE FROM book_stats WHERE book_id = ?', [bookId]);
+      return;
+    }
+    final first = row['first_at'] as int?;
+    final last = row['last_at'] as int?;
+    _db.raw.execute(
+      'INSERT INTO book_stats(book_id, total_active_seconds, session_count, '
+      'first_session_at, last_session_at, pages_read, finish_count) '
+      'VALUES (?,?,?,?,?,?,0) '
+      'ON CONFLICT(book_id) DO UPDATE SET '
+      'total_active_seconds = excluded.total_active_seconds, '
+      'session_count = excluded.session_count, '
+      'first_session_at = excluded.first_session_at, '
+      'last_session_at = excluded.last_session_at, '
+      'pages_read = excluded.pages_read',
+      [
+        bookId,
+        seconds,
+        (row['sessions'] as num).toInt(),
+        first == null ? null : first * 1000,
+        last == null ? null : last * 1000,
+        (row['pages'] as num).toInt(),
+      ],
+    );
+  }
+
+  /// Every active book's page events for a Readest backup, newest last.
+  List<Map<String, Object?>> eventsForExport() {
+    final rows = _db.raw.select(
+      'SELECT e.book_id, e.page, e.start_time, e.duration, '
+      'e.total_pages, e.speed_json, b.title, '
+      'GROUP_CONCAT(a.name, \', \') AS authors '
+      'FROM reading_events e '
+      'JOIN books b ON b.id = e.book_id AND b.deleted_at IS NULL '
+      'LEFT JOIN book_authors ba ON ba.book_id = b.id AND ba.role = \'author\' '
+      'LEFT JOIN authors a ON a.id = ba.author_id '
+      'GROUP BY e.id ORDER BY e.start_time ASC',
+    );
+    return [
+      for (final row in rows)
+        {
+          'bookId': row['book_id'] as String,
+          'page': (row['page'] as num).toInt(),
+          'startTime': (row['start_time'] as num).toInt(),
+          'duration': (row['duration'] as num).toInt(),
+          'totalPages': (row['total_pages'] as num).toInt(),
+          'speedJson': row['speed_json'] as String?,
+          'title': row['title'] as String,
+          'authors': row['authors'] as String? ?? '',
+        },
+    ];
+  }
+
+  /// Applies Readest's `statistics.json` data onto local books.
+  ///
+  /// [md5ToBookId] maps Readest book hashes to local book ids. Events are
+  /// grouped into sessions with a 180-second gap rule. Books with `deletedAt`
+  /// remove earlier events, as Readest does on a stats sync pull.
+  int applyReadestStats({
+    required List<Map<String, dynamic>> books,
+    required List<Map<String, dynamic>> events,
+    required Map<String, String> md5ToBookId,
+  }) {
+    var imported = 0;
+    final touched = <String>{};
+    _db.transaction(() {
+      for (final book in books) {
+        final md5 = book['bookMd5'] as String?;
+        final deletedAt = book['deletedAt'];
+        if (md5 == null || deletedAt is! num) continue;
+        final bookId = md5ToBookId[md5];
+        if (bookId == null) continue;
+        _db.raw.execute(
+          'DELETE FROM reading_events WHERE book_id = ? AND start_time < ?',
+          [bookId, deletedAt.toInt()],
+        );
+        touched.add(bookId);
+      }
+
+      final grouped = <String, List<Map<String, dynamic>>>{};
+      for (final event in events) {
+        final md5 = event['bookMd5'] as String?;
+        final bookId = md5 == null ? null : md5ToBookId[md5];
+        if (bookId == null) continue;
+        grouped.putIfAbsent(bookId, () => []).add(event);
+      }
+
+      const uuid = Uuid();
+      for (final entry in grouped.entries) {
+        final bookId = entry.key;
+        final list = entry.value
+          ..sort(
+            (a, b) => ((a['startTime'] as num?)?.toInt() ?? 0).compareTo(
+              (b['startTime'] as num?)?.toInt() ?? 0,
+            ),
+          );
+        String? sessionId;
+        var previousEnd = 0;
+        for (final event in list) {
+          final page = (event['page'] as num?)?.toInt() ?? 1;
+          final start = (event['startTime'] as num?)?.toInt() ?? 0;
+          final duration = (event['duration'] as num?)?.toInt() ?? 0;
+          final totalPages = (event['totalPages'] as num?)?.toInt() ?? 0;
+          if (page < 1 || start <= 0 || duration <= 0) continue;
+          if (sessionId == null || start - previousEnd > 180) {
+            sessionId = uuid.v4();
+          }
+          final speed = event['speed'];
+          _insertPageEvent(
+            bookId: bookId,
+            page: page,
+            startTime: start,
+            duration: duration,
+            totalPages: totalPages < 0 ? 0 : totalPages,
+            sessionId: sessionId,
+            speedJson: speed == null ? null : jsonEncode(speed),
+          );
+          final end = start + duration;
+          if (end > previousEnd) previousEnd = end;
+          imported++;
+        }
+        touched.add(bookId);
+      }
+      for (final bookId in touched) {
+        recomputeBookStats(bookId);
+      }
+    });
+    return imported;
+  }
+
+  // ---- Backup and restore ----
+
+  /// Runs [action] in the database transaction; nested calls use savepoints.
+  T transaction<T>(T Function() action) => _db.transaction(action);
+
+  String? readestMd5ForBook(String bookId) {
+    final rows = _db.raw.select(
+      'SELECT readest_md5 FROM books WHERE id = ?',
+      [bookId],
+    );
+    if (rows.isEmpty) return null;
+    return rows.first['readest_md5'] as String?;
+  }
+
+  /// Full snapshots of every active book for a backup archive.
+  ///
+  /// The shape is JSON-friendly. `library.json` in a backup is Readest-like
+  /// on the surface; the complete AscBook record lives in its `ascbook` key.
+  List<Map<String, Object?>> backupBookSnapshots() {
+    final rows = _db.raw.select(
+      'SELECT b.*, r.position_json, r.progress AS state_progress, '
+      'r.status AS reading_status, r.started_at, r.finished_at, '
+      'r.abandoned_at, r.last_read_at AS state_last_read_at, '
+      's.name AS series_name '
+      'FROM books b '
+      'LEFT JOIN reading_state r ON r.book_id = b.id '
+      'LEFT JOIN series s ON s.id = b.series_id '
+      'WHERE b.deleted_at IS NULL ORDER BY b.added_at ASC',
+    );
+    final snapshots = <Map<String, Object?>>[];
+    for (final row in rows) {
+      final bookId = row['id'] as String;
+      final authorRows = _db.raw.select(
+        'SELECT a.name, ba.role, ba.position FROM book_authors ba '
+        'JOIN authors a ON a.id = ba.author_id WHERE ba.book_id = ? '
+        'ORDER BY ba.position ASC',
+        [bookId],
+      );
+      final identifierRows = _db.raw.select(
+        'SELECT scheme, value, normalized, is_valid FROM identifiers '
+        'WHERE book_id = ?',
+        [bookId],
+      );
+      final subjectRows = _db.raw.select(
+        'SELECT value FROM book_subjects WHERE book_id = ? ORDER BY value',
+        [bookId],
+      );
+      final tagRows = _db.raw.select(
+        'SELECT t.name FROM book_tags bt JOIN tags t ON t.id = bt.tag_id '
+        'WHERE bt.book_id = ? ORDER BY t.name COLLATE NOCASE',
+        [bookId],
+      );
+      final collectionRows = _db.raw.select(
+        'SELECT c.id, c.name FROM collection_books cb '
+        'JOIN collections c ON c.id = cb.collection_id '
+        'WHERE cb.book_id = ? ORDER BY c.position ASC',
+        [bookId],
+      );
+      final bookmarkRows = _db.raw.select(
+        'SELECT id, position_json, label, created_at FROM bookmarks '
+        'WHERE book_id = ? ORDER BY created_at ASC',
+        [bookId],
+      );
+      final lockRows = _db.raw.select(
+        'SELECT field FROM metadata_locks WHERE book_id = ?',
+        [bookId],
+      );
+      final bookSettings = _asMap(_decodeJsonValue(getBookSettings(bookId)));
+      final progress =
+          ((row['state_progress'] as num?)?.toDouble() ??
+                  (row['progress_percent'] as num?)?.toDouble() ??
+                  0)
+              .clamp(0.0, 1.0)
+              .toDouble();
+      snapshots.add({
+        'id': bookId,
+        'fingerprint': row['fingerprint'] as String? ?? '',
+        'readestMd5': row['readest_md5'] as String?,
+        'format': row['format'] as String? ?? 'epub',
+        'title': row['title'] as String? ?? '',
+        'subtitle': row['subtitle'] as String?,
+        'sortTitle': row['sort_title'] as String? ?? '',
+        'originalTitle': row['original_title'] as String?,
+        'authors': [
+          for (final a in authorRows)
+            {
+              'name': a['name'] as String? ?? '',
+              'role': a['role'] as String? ?? 'author',
+              'position': (a['position'] as num?)?.toInt() ?? 0,
+            },
+        ],
+        'seriesName': row['series_name'] as String?,
+        'seriesIndex': (row['series_index'] as num?)?.toDouble(),
+        'seriesIndexDisplay': row['series_index_display'] as String?,
+        'seriesTotal': (row['series_total'] as num?)?.toInt(),
+        'seriesSource': row['series_source'] as String? ?? 'derived',
+        'publisher': row['publisher'] as String?,
+        'language': row['language'] as String? ?? 'und',
+        'publishDate': row['publish_date'] as String?,
+        'publishDatePrecision': row['publish_date_precision'] as String?,
+        'description': row['description'] as String?,
+        'identifiers': [
+          for (final i in identifierRows)
+            {
+              'scheme': i['scheme'] as String? ?? '',
+              'value': i['value'] as String? ?? '',
+              'normalized': i['normalized'] as String? ?? '',
+              'isValid': i['is_valid'] == null
+                  ? null
+                  : (i['is_valid'] as num).toInt() == 1,
+            },
+        ],
+        'subjects': [for (final s in subjectRows) s['value'] as String],
+        'tags': [for (final t in tagRows) t['name'] as String],
+        'collections': [
+          for (final c in collectionRows)
+            {'id': c['id'] as String, 'name': c['name'] as String},
+        ],
+        'fileName': row['file_name'] as String? ?? '',
+        'filePath': row['file_path'] as String? ?? '',
+        'fileSize': (row['file_size'] as num?)?.toInt() ?? 0,
+        'coverPath': row['cover_path'] as String?,
+        'coverSource': row['cover_source'] as String? ?? 'placeholder',
+        'coverUpdatedAt': (row['cover_updated_at'] as num?)?.toInt(),
+        'wordCount': (row['word_count'] as num?)?.toInt(),
+        'pageCount': (row['page_count_file'] as num?)?.toInt(),
+        'addedAt': (row['added_at'] as num?)?.toInt() ?? _now(),
+        'metadataUpdatedAt':
+            (row['metadata_updated_at'] as num?)?.toInt() ?? _now(),
+        'lastReadAt':
+            (row['state_last_read_at'] as num?)?.toInt() ??
+            (row['last_read_at'] as num?)?.toInt(),
+        'progress': progress,
+        'status': row['reading_status'] as String? ?? 'unread',
+        'positionJson': _decodeJsonValue(row['position_json']),
+        'startedAt': (row['started_at'] as num?)?.toInt(),
+        'finishedAt': (row['finished_at'] as num?)?.toInt(),
+        'abandonedAt': (row['abandoned_at'] as num?)?.toInt(),
+        'bookSettings': bookSettings,
+        'bookmarks': [
+          for (final b in bookmarkRows)
+            {
+              'id': b['id'] as String,
+              'positionJson': _decodeJsonValue(b['position_json']),
+              'rawPositionJson': b['position_json'],
+              'label': b['label'] as String?,
+              'createdAt': (b['created_at'] as num?)?.toInt() ?? 0,
+            },
+        ],
+        'provenance': metadata.provenance(bookId),
+        'locks': [
+          for (final lock in lockRows)
+            if (lock['field'] is String) lock['field'] as String,
+        ]..sort(),
+      });
+    }
+    return snapshots;
+  }
+
+  /// All collections, for standalone collection restore.
+  List<Map<String, Object?>> backupCollections() {
+    final rows = _db.raw.select(
+      'SELECT id, name, position FROM collections ORDER BY position ASC',
+    );
+    return [
+      for (final row in rows)
+        {
+          'id': row['id'] as String,
+          'name': row['name'] as String,
+          'position': (row['position'] as num).toInt(),
+        },
+    ];
+  }
+
+  /// Resolves an existing book for a restore by fingerprint, Readest md5, or id.
+  ///
+  /// Active rows win over soft-deleted ones so a backup revives a tombstone
+  /// only when no live copy exists.
+  String? findRestorableBookId({
+    String? fingerprint,
+    String? readestMd5,
+    String? id,
+  }) {
+    if (fingerprint != null && fingerprint.isNotEmpty) {
+      final rows = _db.raw.select(
+        'SELECT id FROM books WHERE fingerprint = ? '
+        'ORDER BY deleted_at IS NOT NULL ASC LIMIT 1',
+        [fingerprint],
+      );
+      if (rows.isNotEmpty) return rows.first['id'] as String;
+    }
+    if (readestMd5 != null && readestMd5.isNotEmpty) {
+      final rows = _db.raw.select(
+        'SELECT id FROM books WHERE readest_md5 = ? '
+        'ORDER BY deleted_at IS NOT NULL ASC LIMIT 1',
+        [readestMd5],
+      );
+      if (rows.isNotEmpty) return rows.first['id'] as String;
+    }
+    if (id != null && id.isNotEmpty) {
+      final rows = _db.raw.select('SELECT id FROM books WHERE id = ?', [id]);
+      if (rows.isNotEmpty) return rows.first['id'] as String;
+    }
+    return null;
+  }
+
+  /// Removes every book and its related metadata for a replace restore.
+  ///
+  /// Settings stay because the archive's `settings.json` is applied
+  /// separately, so a settings-free backup does not reset the device.
+  void deleteAllBooks() {
+    _db.transaction(() {
+      for (final table in const [
+        'session_days',
+        'sessions',
+        'read_throughs',
+        'reading_events',
+        'book_stats',
+        'book_search',
+        'book_settings',
+        'bookmarks',
+        'reading_state',
+        'collection_books',
+        'book_tags',
+        'book_subjects',
+        'metadata_locks',
+        'metadata_provenance',
+        'identifiers',
+        'book_authors',
+        'books',
+        'collections',
+        'tags',
+        'series',
+        'authors',
+      ]) {
+        _db.raw.execute('DELETE FROM $table');
+      }
+    });
+  }
+
+  /// Inserts or updates one book from a backup snapshot.
+  ///
+  /// The caller has already resolved [bookId] and placed the book file at
+  /// [filePath] (relative to the library root). Metadata is replaced when the
+  /// row is new, when [replaceMetadata] is set, or when the snapshot is at
+  /// least as new as the local metadata. Reading state, progress, tags, and
+  /// collections are always merged in. Returns `true` when the book was added.
+  bool restoreBackupSnapshot({
+    required String bookId,
+    required Map<String, Object?> snapshot,
+    required String filePath,
+    String? coverPath,
+    required bool replaceMetadata,
+  }) {
+    return _db.transaction(() {
+      final now = _now();
+      final existingRows = _db.raw.select(
+        'SELECT metadata_updated_at FROM books WHERE id = ?',
+        [bookId],
+      );
+      final exists = existingRows.isNotEmpty;
+      final existingUpdated = exists
+          ? (existingRows.first['metadata_updated_at'] as num?)?.toInt() ?? 0
+          : 0;
+      final snapshotUpdated = _intOr(snapshot['metadataUpdatedAt'], now);
+      final useMetadata =
+          !exists || replaceMetadata || snapshotUpdated >= existingUpdated;
+
+      final fingerprint = _stringOr(snapshot['fingerprint'], '');
+      final readestMd5 = _stringOrNull(snapshot['readestMd5']);
+      final format = _stringOr(snapshot['format'], 'epub');
+      final title = _stringOr(snapshot['title'], 'Untitled');
+      final subtitle = _stringOrNull(snapshot['subtitle']);
+      final language = _stringOr(snapshot['language'], 'und');
+      final sort = _stringOr(
+        snapshot['sortTitle'],
+        sortTitle(title, language: language),
+      );
+      final originalTitle = _stringOrNull(snapshot['originalTitle']);
+      final publisher = _stringOrNull(snapshot['publisher']);
+      final publishDate = _stringOrNull(snapshot['publishDate']);
+      final publishPrecision = _stringOrNull(snapshot['publishDatePrecision']);
+      final description = _stringOrNull(snapshot['description']);
+      final seriesName = _stringOrNull(snapshot['seriesName']);
+      final seriesId = seriesName == null
+          ? null
+          : _findOrCreateSeries(seriesName);
+      final seriesIndex = snapshot['seriesIndex'] is num
+          ? (snapshot['seriesIndex'] as num).toDouble()
+          : null;
+      final seriesDisplay = _stringOrNull(snapshot['seriesIndexDisplay']);
+      final seriesTotal = snapshot['seriesTotal'] is num
+          ? (snapshot['seriesTotal'] as num).toInt()
+          : null;
+      final seriesSource = _stringOr(snapshot['seriesSource'], 'derived');
+      final wordCount = snapshot['wordCount'] is num
+          ? (snapshot['wordCount'] as num).toInt()
+          : null;
+      final pageCount = snapshot['pageCount'] is num
+          ? (snapshot['pageCount'] as num).toInt()
+          : null;
+      final addedAt = _intOr(snapshot['addedAt'], now);
+      final metadataUpdatedAt = snapshotUpdated;
+      final fileName = _stringOr(snapshot['fileName'], p.basename(filePath));
+      final fileSize = _intOr(snapshot['fileSize'], 0);
+      final coverSource = _stringOr(
+        snapshot['coverSource'],
+        coverPath == null ? 'placeholder' : 'derived',
+      );
+      final coverUpdatedAt = snapshot['coverUpdatedAt'] is num
+          ? (snapshot['coverUpdatedAt'] as num).toInt()
+          : (coverPath == null ? null : now);
+      final lastReadAt = snapshot['lastReadAt'] is num
+          ? (snapshot['lastReadAt'] as num).toInt()
+          : null;
+      final progress = ((snapshot['progress'] as num?)?.toDouble() ?? 0)
+          .clamp(0.0, 1.0)
+          .toDouble();
+
+      if (!exists) {
+        _db.raw.execute(
+          'INSERT INTO books ('
+          'id, fingerprint, readest_md5, format, file_name, file_path, '
+          'file_size, added_at, title, subtitle, sort_title, original_title, '
+          'language, publisher, publish_date, publish_date_precision, '
+          'series_id, series_index, series_index_display, series_total, '
+          'series_source, description, word_count, page_count_file, '
+          'cover_path, cover_source, cover_updated_at, metadata_updated_at, '
+          'schema_version, progress_percent, last_read_at'
+          ') VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'
+          '1,?,?)',
+          [
+            bookId,
+            fingerprint.isEmpty ? 'backup-$bookId' : fingerprint,
+            readestMd5,
+            format,
+            fileName,
+            filePath,
+            fileSize,
+            addedAt,
+            title,
+            subtitle,
+            sort,
+            originalTitle,
+            language,
+            publisher,
+            publishDate,
+            publishPrecision,
+            seriesId,
+            seriesIndex,
+            seriesDisplay,
+            seriesTotal,
+            seriesSource,
+            description,
+            wordCount,
+            pageCount,
+            coverPath,
+            coverSource,
+            coverUpdatedAt,
+            metadataUpdatedAt,
+            progress,
+            lastReadAt,
+          ],
+        );
+      } else if (useMetadata) {
+        _db.raw.execute(
+          'UPDATE books SET '
+          "fingerprint = CASE WHEN ? = '' THEN fingerprint ELSE ? END, "
+          'readest_md5 = COALESCE(?, readest_md5), format = ?, '
+          'file_name = ?, file_path = ?, file_size = ?, title = ?, '
+          'subtitle = ?, sort_title = ?, original_title = ?, language = ?, '
+          'publisher = ?, publish_date = ?, publish_date_precision = ?, '
+          'series_id = ?, series_index = ?, series_index_display = ?, '
+          'series_total = ?, series_source = ?, description = ?, '
+          'word_count = ?, page_count_file = ?, cover_path = ?, '
+          'cover_source = ?, cover_updated_at = ?, metadata_updated_at = ?, '
+          'added_at = MIN(added_at, ?), progress_percent = ?, '
+          'last_read_at = ?, deleted_at = NULL WHERE id = ?',
+          [
+            fingerprint,
+            fingerprint,
+            readestMd5,
+            format,
+            fileName,
+            filePath,
+            fileSize,
+            title,
+            subtitle,
+            sort,
+            originalTitle,
+            language,
+            publisher,
+            publishDate,
+            publishPrecision,
+            seriesId,
+            seriesIndex,
+            seriesDisplay,
+            seriesTotal,
+            seriesSource,
+            description,
+            wordCount,
+            pageCount,
+            coverPath,
+            coverSource,
+            coverUpdatedAt,
+            metadataUpdatedAt,
+            addedAt,
+            progress,
+            lastReadAt,
+            bookId,
+          ],
+        );
+      } else {
+        _db.raw.execute(
+          'UPDATE books SET '
+          "fingerprint = CASE WHEN ? = '' THEN fingerprint ELSE ? END, "
+          'readest_md5 = COALESCE(?, readest_md5), file_name = ?, '
+          'file_path = ?, file_size = ?, cover_path = ?, cover_source = ?, '
+          'cover_updated_at = ?, progress_percent = ?, last_read_at = ?, '
+          'deleted_at = NULL WHERE id = ?',
+          [
+            fingerprint,
+            fingerprint,
+            readestMd5,
+            fileName,
+            filePath,
+            fileSize,
+            coverPath,
+            coverSource,
+            coverUpdatedAt,
+            progress,
+            lastReadAt,
+            bookId,
+          ],
+        );
+      }
+
+      if (useMetadata) {
+        _writeSnapshotMetadata(bookId, snapshot, now);
+      }
+
+      final tags = snapshot['tags'];
+      if (tags is List) {
+        if (useMetadata) {
+          _db.raw.execute('DELETE FROM book_tags WHERE book_id = ?', [bookId]);
+        }
+        for (final tag in tags) {
+          final name = cleanText(tag?.toString());
+          if (name == null) continue;
+          final tagId = createTag(name);
+          _db.raw.execute(
+            'INSERT OR IGNORE INTO book_tags(book_id, tag_id) VALUES (?,?)',
+            [bookId, tagId],
+          );
+        }
+      }
+
+      final collections = snapshot['collections'];
+      if (collections is List) {
+        for (final entry in collections) {
+          final map = _asMap(entry);
+          if (map == null) continue;
+          final name = cleanText(map['name']?.toString());
+          if (name == null) continue;
+          final collectionId = _findOrCreateCollection(name);
+          final rows = _db.raw.select(
+            'SELECT COALESCE(MAX(position), -1) + 1 AS p '
+            'FROM collection_books WHERE collection_id = ?',
+            [collectionId],
+          );
+          _db.raw.execute(
+            'INSERT OR IGNORE INTO collection_books(collection_id, book_id, '
+            'position) VALUES (?,?,?)',
+            [collectionId, bookId, (rows.first['p'] as num).toInt()],
+          );
+        }
+      }
+
+      // Reading state and progress always follow the backup.
+      final position = snapshot['positionJson'];
+      final positionText = position == null ? null : jsonEncode(position);
+      final status = _stringOr(snapshot['status'], 'unread');
+      final startedAt = snapshot['startedAt'] is num
+          ? (snapshot['startedAt'] as num).toInt()
+          : null;
+      final finishedAt = snapshot['finishedAt'] is num
+          ? (snapshot['finishedAt'] as num).toInt()
+          : null;
+      final abandonedAt = snapshot['abandonedAt'] is num
+          ? (snapshot['abandonedAt'] as num).toInt()
+          : null;
+      _db.raw.execute(
+        'INSERT INTO reading_state(book_id, position_json, resume_json, '
+        'progress, status, started_at, finished_at, abandoned_at, '
+        'last_read_at) VALUES (?,?,?,?,?,?,?,?,?) '
+        'ON CONFLICT(book_id) DO UPDATE SET '
+        'position_json = excluded.position_json, '
+        'resume_json = excluded.resume_json, progress = excluded.progress, '
+        'status = excluded.status, started_at = excluded.started_at, '
+        'finished_at = excluded.finished_at, '
+        'abandoned_at = excluded.abandoned_at, '
+        'last_read_at = excluded.last_read_at',
+        [
+          bookId,
+          positionText,
+          positionText,
+          progress,
+          status,
+          startedAt,
+          finishedAt,
+          abandonedAt,
+          lastReadAt,
+        ],
+      );
+      _db.raw.execute(
+        'UPDATE books SET progress_percent = ?, last_read_at = ? WHERE id = ?',
+        [progress, lastReadAt, bookId],
+      );
+
+      final bookSettings = _asMap(snapshot['bookSettings']);
+      if (bookSettings != null) {
+        _db.raw.execute(
+          'INSERT INTO book_settings(book_id, override_json, updated_at) '
+          'VALUES (?,?,?) ON CONFLICT(book_id) DO UPDATE SET '
+          'override_json = excluded.override_json, '
+          'updated_at = excluded.updated_at',
+          [bookId, jsonEncode(bookSettings), now],
+        );
+      }
+
+      final bookmarks = snapshot['bookmarks'];
+      if (bookmarks is List) {
+        if (useMetadata && exists) {
+          _db.raw.execute('DELETE FROM bookmarks WHERE book_id = ?', [bookId]);
+        }
+        for (final entry in bookmarks) {
+          final map = _asMap(entry);
+          if (map == null) continue;
+          final rawPosition = map['rawPositionJson'];
+          final parsed = map['positionJson'];
+          final positionJson = rawPosition is String
+              ? rawPosition
+              : (parsed == null ? '{}' : jsonEncode(parsed));
+          final bookmarkId = _stringOr(map['id'], _uuid.v4());
+          _db.raw.execute(
+            'INSERT INTO bookmarks(id, book_id, position_json, label, '
+            'created_at) VALUES (?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET '
+            'position_json = excluded.position_json, label = excluded.label, '
+            'created_at = excluded.created_at',
+            [
+              bookmarkId,
+              bookId,
+              positionJson,
+              cleanText(map['label']?.toString()),
+              _intOr(map['createdAt'], now),
+            ],
+          );
+        }
+      }
+
+      metadata.rebuildSearchRow(bookId);
+      return !exists;
+    });
+  }
+
+  void _writeSnapshotMetadata(
+    String bookId,
+    Map<String, Object?> snapshot,
+    int now,
+  ) {
+    _db.raw.execute('DELETE FROM book_authors WHERE book_id = ?', [bookId]);
+    final authors = snapshot['authors'];
+    if (authors is List) {
+      var position = 0;
+      for (final entry in authors) {
+        final map = _asMap(entry);
+        final name = cleanText(map?['name']?.toString());
+        if (name == null) continue;
+        final role = cleanText(map?['role']?.toString()) ?? 'author';
+        final authorId = _findOrCreateAuthor(name);
+        _db.raw.execute(
+          'INSERT OR IGNORE INTO book_authors(book_id, author_id, role, '
+          'position) VALUES (?,?,?,?)',
+          [bookId, authorId, role, position++],
+        );
+      }
+    }
+
+    _db.raw.execute('DELETE FROM identifiers WHERE book_id = ?', [bookId]);
+    final identifiers = snapshot['identifiers'];
+    if (identifiers is List) {
+      for (final entry in identifiers) {
+        final map = _asMap(entry);
+        if (map == null) continue;
+        final scheme = _stringOr(map['scheme'], '');
+        final value = _stringOr(map['value'], '');
+        final normalized = _stringOr(
+          map['normalized'],
+          normalizeIdentifier(value),
+        );
+        if (scheme.isEmpty || normalized.isEmpty) continue;
+        _db.raw.execute(
+          'INSERT OR IGNORE INTO identifiers(book_id, scheme, value, '
+          'normalized, is_valid) VALUES (?,?,?,?,?)',
+          [
+            bookId,
+            scheme,
+            value.isEmpty ? normalized : value,
+            normalized,
+            map['isValid'] is bool ? ((map['isValid'] as bool) ? 1 : 0) : null,
+          ],
+        );
+      }
+    }
+
+    _db.raw.execute('DELETE FROM book_subjects WHERE book_id = ?', [bookId]);
+    final subjects = snapshot['subjects'];
+    if (subjects is List) {
+      for (final subject in subjects) {
+        final value = cleanText(subject?.toString());
+        if (value == null) continue;
+        _db.raw.execute(
+          'INSERT OR IGNORE INTO book_subjects(book_id, value) VALUES (?,?)',
+          [bookId, value],
+        );
+      }
+    }
+
+    _db.raw.execute('DELETE FROM metadata_provenance WHERE book_id = ?', [bookId]);
+    final provenance = _asMap(snapshot['provenance']);
+    if (provenance != null) {
+      for (final entry in provenance.entries) {
+        final source = entry.value?.toString();
+        if (source == null || source.isEmpty) continue;
+        _db.raw.execute(
+          'INSERT OR REPLACE INTO metadata_provenance(book_id, field, source, '
+          'confidence, updated_at) VALUES (?,?,?,NULL,?)',
+          [bookId, entry.key, source, now],
+        );
+      }
+    }
+
+    _db.raw.execute('DELETE FROM metadata_locks WHERE book_id = ?', [bookId]);
+    final locks = snapshot['locks'];
+    if (locks is List) {
+      for (final field in locks) {
+        final name = field?.toString();
+        if (name == null || name.isEmpty) continue;
+        _db.raw.execute(
+          'INSERT OR IGNORE INTO metadata_locks(book_id, field) VALUES (?,?)',
+          [bookId, name],
+        );
+      }
+    }
+  }
+
+  String _findOrCreateCollection(String name) {
+    final existing = _db.raw.select(
+      'SELECT id FROM collections WHERE lower(name) = lower(?) LIMIT 1',
+      [name],
+    );
+    if (existing.isNotEmpty) return existing.first['id'] as String;
+    final id = _uuid.v4();
+    final rows = _db.raw.select(
+      'SELECT COALESCE(MAX(position), -1) + 1 AS p FROM collections',
+    );
+    _db.raw.execute(
+      'INSERT INTO collections(id, name, position) VALUES (?,?,?)',
+      [id, name, (rows.first['p'] as num).toInt()],
+    );
+    return id;
+  }
+
+  Object? _decodeJsonValue(Object? raw) {
+    if (raw is! String || raw.isEmpty) return null;
+    try {
+      return jsonDecode(raw);
+    } on Object {
+      return null;
+    }
+  }
+
+  Map<String, Object?>? _asMap(Object? value) {
+    if (value is Map<String, Object?>) return value;
+    if (value is Map) {
+      return {for (final entry in value.entries) '${entry.key}': entry.value};
+    }
+    return null;
+  }
+
+  String _stringOr(Object? value, String fallback) {
+    if (value is String && value.isNotEmpty) return value;
+    return fallback;
+  }
+
+  String? _stringOrNull(Object? value) {
+    if (value is String && value.isNotEmpty) return value;
+    return null;
+  }
+
+  int _intOr(Object? value, int fallback) {
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value) ?? fallback;
+    return fallback;
   }
 
   // ---- Search (FR-LIB-04) ----

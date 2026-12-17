@@ -175,6 +175,44 @@ abstract final class AppStrings {
   static const dynamicThemeNote = 'Follows the system accent color.';
   static const lastThemeError = 'Keep at least one reader theme.';
 
+  // Backup and restore (FR-DAT-02)
+  static const backupSection = 'Backup and restore';
+  static const backupDescription =
+      'Save books, reading positions, statistics, and settings in one archive, or restore an archive.';
+  static const createBackup = 'Back up library';
+  static const backupOptionsBody =
+      'The archive holds metadata, reading positions, bookmarks, statistics, and settings. It uses the same layout as a Readest backup.';
+  static const includeBookFiles = 'Include book files';
+  static const restoreBackup = 'Restore backup';
+  static const restoreModeLabel = 'Restore mode';
+  static const restoreModeMerge = 'Merge';
+  static const restoreModeReplace = 'Replace';
+  static const restoreMergeHint =
+      'Keep the books on this device and add or update from the archive.';
+  static const restoreReplaceHint =
+      'Erase this library first, then restore the archive.';
+  static const restoreIncludesSettings = 'Settings';
+  static const restoreIncludesFiles = 'Book files';
+  static const readestBackupNote = 'Readest backup';
+  static const ascbookBackupNote = 'AscBook backup';
+
+  static String backupCreated(int books, String path) =>
+      'Backed up $books book${books == 1 ? '' : 's'} to $path';
+
+  static String backupFailed(String reason) =>
+      'Could not create the backup: $reason';
+
+  static String restorePreview(int books, int events) =>
+      'The archive has $books book${books == 1 ? '' : 's'} and '
+      '$events reading event${events == 1 ? '' : 's'}.';
+
+  static String restoreDone(int added, int updated, int events) =>
+      'Restore finished: $added added, $updated updated, '
+      '$events reading events.';
+
+  static String restoreError(String reason) =>
+      'Could not restore the backup: $reason';
+
   // Reader ribbon and quick drawers
   static const readerDrawerContents = 'Contents';
   static const readerDrawerTheme = 'Theme';

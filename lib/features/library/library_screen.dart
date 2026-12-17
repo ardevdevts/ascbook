@@ -183,9 +183,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }
 
   Future<void> _openSettings() async {
+    final store = _store;
+    if (store == null) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => SettingsScreen(settings: widget.settings),
+        builder: (_) => SettingsScreen(
+          settings: widget.settings,
+          store: store,
+        ),
       ),
     );
     if (mounted) setState(() {});
@@ -219,6 +224,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         book: book,
         rootDirectory: store.rootDirectory,
         settings: widget.settings,
+        repository: store.repository,
         onPosition: (positionJson, progress) =>
             _saveProgress(book, positionJson, progress),
       ),
@@ -226,6 +232,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         book: book,
         rootDirectory: store.rootDirectory,
         settings: widget.settings,
+        repository: store.repository,
         onPosition: (positionJson, progress) =>
             _saveProgress(book, positionJson, progress),
       ),

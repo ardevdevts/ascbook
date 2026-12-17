@@ -13,7 +13,9 @@ class AppDatabase {
   final Database raw;
   final File file;
 
-  static const int schemaVersion = 1;
+  int _transactionDepth = 0;
+
+  static const int schemaVersion = 2;
 
   /// Opens (or creates) `<root>/.ascbook/library.db`.
   static AppDatabase open(Directory rootDirectory) {
@@ -48,8 +50,28 @@ class AppDatabase {
         for (final statement in _schema) {
           raw.execute(statement);
         }
+      } else if (current < 2) {
+        raw.execute('ALTER TABLE books ADD COLUMN readest_md5 TEXT');
+        raw.execute('CREATE INDEX books_readest_md5 ON books(readest_md5)');
+        raw.execute('''
+        CREATE TABLE reading_events (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+          page INTEGER NOT NULL DEFAULT 1,
+          start_time INTEGER NOT NULL,
+          duration INTEGER NOT NULL,
+          total_pages INTEGER NOT NULL DEFAULT 0,
+          speed_json TEXT,
+          session_id TEXT,
+          UNIQUE(book_id, page, start_time)
+        )
+        ''');
+        raw.execute(
+          'CREATE INDEX reading_events_book_time '
+          'ON reading_events(book_id, start_time)',
+        );
       }
-      // Future versions add numbered steps above schemaVersion 1 here.
+      // Future versions add numbered steps above schemaVersion here.
       raw.execute('PRAGMA user_version = $schemaVersion');
       raw.execute('COMMIT');
     } on Object {
@@ -59,14 +81,27 @@ class AppDatabase {
   }
 
   /// Runs [action] in one transaction.
+  ///
+  /// Nested calls use SQLite savepoints, so a restore can wrap several
+  /// repository operations atomically.
   T transaction<T>(T Function() action) {
-    raw.execute('BEGIN');
+    final nested = _transactionDepth > 0;
+    final savepoint = nested ? 'ascbook_sp_$_transactionDepth' : null;
+    raw.execute(nested ? 'SAVEPOINT $savepoint' : 'BEGIN');
+    _transactionDepth++;
     try {
       final result = action();
-      raw.execute('COMMIT');
+      _transactionDepth--;
+      raw.execute(nested ? 'RELEASE SAVEPOINT $savepoint' : 'COMMIT');
       return result;
     } on Object {
-      raw.execute('ROLLBACK');
+      _transactionDepth--;
+      if (nested) {
+        raw.execute('ROLLBACK TO SAVEPOINT $savepoint');
+        raw.execute('RELEASE SAVEPOINT $savepoint');
+      } else {
+        raw.execute('ROLLBACK');
+      }
       rethrow;
     }
   }
@@ -77,6 +112,7 @@ const List<String> _schema = [
   CREATE TABLE books (
     id TEXT PRIMARY KEY,
     fingerprint TEXT NOT NULL,
+    readest_md5 TEXT,
     format TEXT NOT NULL,
     file_name TEXT NOT NULL,
     file_path TEXT NOT NULL,
@@ -145,6 +181,7 @@ const List<String> _schema = [
   )
   ''',
   'CREATE INDEX books_fingerprint ON books(fingerprint)',
+  'CREATE INDEX books_readest_md5 ON books(readest_md5)',
   'CREATE INDEX books_recent ON books(deleted_at, last_read_at DESC)',
   'CREATE INDEX books_sort_title ON books(sort_title)',
   '''
@@ -347,4 +384,18 @@ const List<String> _schema = [
     text TEXT NOT NULL
   )
   ''',
+  '''
+  CREATE TABLE reading_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    page INTEGER NOT NULL DEFAULT 1,
+    start_time INTEGER NOT NULL,
+    duration INTEGER NOT NULL,
+    total_pages INTEGER NOT NULL DEFAULT 0,
+    speed_json TEXT,
+    session_id TEXT,
+    UNIQUE(book_id, page, start_time)
+  )
+  ''',
+  'CREATE INDEX reading_events_book_time ON reading_events(book_id, start_time)',
 ];

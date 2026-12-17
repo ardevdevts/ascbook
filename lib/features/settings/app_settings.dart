@@ -568,4 +568,77 @@ class AppSettingsController extends ChangeNotifier {
     _writeSetting(_kSelectedTheme, _selectedReaderThemeId);
     notifyListeners();
   }
+
+  /// Applies the portable AscBook snapshot from a Readest-compatible
+  /// `settings.json` backup. Device-local font paths are kept.
+  void applyBackupSnapshot(Map<String, dynamic> snapshot) {
+    final mode = snapshot['themeMode'];
+    if (mode == 'light' || mode == 'dark') {
+      _appThemeMode = mode as String;
+      _writeSetting(_kAppTheme, _appThemeMode);
+    }
+
+    final themesRaw = snapshot['readerThemes'];
+    if (themesRaw is List) {
+      final parsed = <ReaderThemePreset>[];
+      for (final entry in themesRaw) {
+        if (entry is Map<String, dynamic>) {
+          try {
+            parsed.add(ReaderThemePreset.fromJson(entry));
+          } on Object {
+            // Skip a corrupt theme entry.
+          }
+        }
+      }
+      if (parsed.isNotEmpty) {
+        _readerThemes = parsed;
+        _writeSetting(_kReaderThemes, [
+          for (final theme in _readerThemes) theme.toJson(),
+        ]);
+      }
+    }
+
+    final selected = snapshot['selectedReaderTheme'];
+    if (selected is String &&
+        (selected == dynamicThemeId ||
+            _readerThemes.any((theme) => theme.id == selected))) {
+      _selectedReaderThemeId = selected;
+      _writeSetting(_kSelectedTheme, _selectedReaderThemeId);
+    } else if (!_readerThemes.any(
+      (theme) => theme.id == _selectedReaderThemeId,
+    )) {
+      _selectedReaderThemeId = _readerThemes.first.id;
+      _writeSetting(_kSelectedTheme, _selectedReaderThemeId);
+    }
+
+    final typography = snapshot['typography'];
+    if (typography is Map<String, dynamic>) {
+      try {
+        _typography = ReaderTypography.fromJson(typography);
+        _writeSetting(_kTypography, _typography.toJson());
+      } on Object {
+        // Keep the current typography on a corrupt snapshot.
+      }
+    }
+
+    final libraryView = snapshot['libraryView'];
+    if (libraryView is Map<String, dynamic>) {
+      try {
+        _libraryPrefs = LibraryPrefs.fromJson(libraryView);
+        _writeSetting(_kLibraryPrefs, _libraryPrefs.toJson());
+      } on Object {
+        // Keep the current library view on a corrupt snapshot.
+      }
+    }
+    notifyListeners();
+  }
+
+  /// Portable settings snapshot written into a backup's `settings.json`.
+  Map<String, Object?> backupSnapshot() => {
+    'themeMode': _appThemeMode,
+    'readerThemes': [for (final theme in _readerThemes) theme.toJson()],
+    'selectedReaderTheme': _selectedReaderThemeId,
+    'typography': _typography.toJson(),
+    'libraryView': _libraryPrefs.toJson(),
+  };
 }

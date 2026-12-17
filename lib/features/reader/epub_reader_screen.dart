@@ -13,6 +13,7 @@ import '../settings/app_settings.dart';
 import '../stats/reading_tracker.dart';
 import 'contents_drawer.dart';
 import 'reader_ribbon.dart';
+import 'reading_position.dart';
 
 /// Opens one EPUB with the vendored Galley engine.
 ///
@@ -119,6 +120,9 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
           at = null;
         }
       }
+      at ??= resumePositionForEpub(widget.book, [
+        for (final item in book.spine.items) item.item.path,
+      ]);
       await controller.open(book, at: at);
       if (!mounted) {
         controller.dispose();
@@ -157,10 +161,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     return ReaderPreferences(
       fontFamily: t.fontFamily == null
           ? null
-          : Preference<String>(
-              t.fontFamily!,
-              policy: PreferencePolicy.force,
-            ),
+          : Preference<String>(t.fontFamily!, policy: PreferencePolicy.force),
       preserveHeadingFonts: t.preserveHeadingFonts,
       fontSize: Preference<double>(t.fontScale.clamp(0.7, 2).toDouble()),
       lineHeight: t.lineHeight == null
@@ -174,10 +175,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
           : Preference<double>(t.textIndent!),
       textAlign: align == null
           ? null
-          : Preference<ReaderTextAlign>(
-              align,
-              policy: PreferencePolicy.force,
-            ),
+          : Preference<ReaderTextAlign>(align, policy: PreferencePolicy.force),
       hyphenation: t.hyphenation == null
           ? null
           : Preference<bool>(t.hyphenation!, policy: PreferencePolicy.force),
@@ -394,10 +392,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                 child: AnimatedOpacity(
                   opacity: showTopBar ? 1 : 0,
                   duration: const Duration(milliseconds: 150),
-                  child: ReaderTopBar(
-                    colors: colors,
-                    title: widget.book.title,
-                  ),
+                  child: ReaderTopBar(colors: colors, title: widget.book.title),
                 ),
               ),
             ),
@@ -410,9 +405,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
               child: IgnorePointer(
                 ignoring: !_chromeVisible,
                 child: AnimatedSlide(
-                  offset: _chromeVisible
-                      ? Offset.zero
-                      : const Offset(0, 1.2),
+                  offset: _chromeVisible ? Offset.zero : const Offset(0, 1.2),
                   duration: const Duration(milliseconds: 200),
                   curve: Curves.easeOut,
                   child: AnimatedOpacity(

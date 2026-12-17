@@ -1,0 +1,1122 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:crypto/crypto.dart';
+import 'package:path/path.dart' as p;
+import 'package:uuid/uuid.dart';
+
+import '../library/library_repository.dart';
+import '../settings/app_settings.dart';
+import 'backup_isolate.dart';
+import 'readest_hash.dart';
+
+/// Root entry names in a backup zip.
+///
+/// The layout mirrors Readest's backup: `library.json`, `settings.json`,
+/// `statistics.json`, and one `<hash>/` directory per book holding its file,
+/// cover, and `config.json`.
+abstract final class BackupFiles {
+  static const library = 'library.json';
+  static const settings = 'settings.json';
+  static const statistics = 'statistics.json';
+  static const config = 'config.json';
+}
+
+/// Options controlling what a backup archive includes.
+class BackupOptions {
+  const BackupOptions({this.includeBooks = true});
+
+  final bool includeBooks;
+}
+
+/// Summary of a newly written backup archive.
+class BackupSummary {
+  const BackupSummary({
+    required this.path,
+    required this.books,
+    required this.events,
+    required this.files,
+    required this.includesBooks,
+    required this.bytes,
+  });
+
+  final String path;
+  final int books;
+  final int events;
+
+  /// Book and cover files written into the archive.
+  final int files;
+  final bool includesBooks;
+  final int bytes;
+}
+
+/// What an archive contains, shown before a restore starts.
+class BackupPreview {
+  const BackupPreview({
+    required this.books,
+    required this.events,
+    required this.hasSettings,
+    required this.hasStatistics,
+    required this.hasBookFiles,
+    required this.isReadest,
+  });
+
+  final int books;
+  final int events;
+  final bool hasSettings;
+  final bool hasStatistics;
+  final bool hasBookFiles;
+
+  /// True when the archive was produced by Readest rather than AscBook.
+  final bool isReadest;
+}
+
+enum RestoreMode { merge, replace }
+
+class RestoreResult {
+  const RestoreResult({
+    required this.booksAdded,
+    required this.booksUpdated,
+    required this.booksSkipped,
+    required this.eventsImported,
+    required this.settingsRestored,
+    required this.replaced,
+  });
+
+  final int booksAdded;
+  final int booksUpdated;
+  final int booksSkipped;
+  final int eventsImported;
+  final bool settingsRestored;
+  final bool replaced;
+}
+
+/// Thrown when an archive is corrupt, incomplete, or holds no backup data.
+class BackupFormatException implements Exception {
+  const BackupFormatException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Creates and restores Readest-compatible backup archives for AscBook.
+class BackupService {
+  BackupService({
+    required this.rootDirectory,
+    required this.repository,
+    required this.settings,
+  });
+
+  final Directory rootDirectory;
+  final LibraryRepository repository;
+  final AppSettingsController settings;
+
+  static const _uuid = Uuid();
+  static const _json = JsonEncoder.withIndent('  ');
+  static const _bookExtensions = {'epub', 'pdf'};
+
+  Directory get backupDirectory =>
+      Directory(p.join(rootDirectory.path, 'backups'));
+
+  /// Builds one archive and writes it under `backups/` unless
+  /// [destinationPath] is given.
+  Future<BackupSummary> createBackup({
+    BackupOptions options = const BackupOptions(),
+    String? destinationPath,
+  }) async {
+    final md5ByBook = await _ensureReadestMd5s();
+    final snapshots = repository.backupBookSnapshots();
+    final libraryEntries = <Map<String, Object?>>[];
+    final statBooks = <Map<String, Object?>>[];
+    final archive = Archive();
+    var filesAdded = 0;
+
+    for (final snapshot in snapshots) {
+      final bookId = snapshot['id'] as String;
+      final md5 =
+          md5ByBook[bookId] ??
+          readestFallbackMd5('${snapshot['fingerprint'] ?? ''}');
+      final enriched = {...snapshot, 'readestMd5': md5};
+      final authors = _authorNames(enriched);
+      final metaHash = _metaHash(enriched, authors);
+      final progress = _readestProgress(enriched);
+      libraryEntries.add(
+        _readestEntry(
+          enriched,
+          md5: md5,
+          metaHash: metaHash,
+          authors: authors,
+          progress: progress,
+        ),
+      );
+      statBooks.add({
+        'bookMd5': md5,
+        'title': enriched['title'],
+        'authors': authors.join(', '),
+      });
+
+      // config.json carries reading position and bookmarks, so it belongs in
+      // every backup even when the book files themselves are excluded.
+      if (options.includeBooks) {
+        final bookFile = File(
+          p.join(rootDirectory.path, enriched['filePath'] as String? ?? ''),
+        );
+        if (await bookFile.exists()) {
+          final bytes = await bookFile.readAsBytes();
+          archive.add(
+            ArchiveFile.bytes('$md5/${_archiveBookName(enriched)}', bytes)
+              ..compression = CompressionType.none,
+          );
+          filesAdded++;
+          final cover = enriched['coverPath'] as String?;
+          if (cover != null) {
+            final coverFile = File(p.join(rootDirectory.path, cover));
+            if (await coverFile.exists()) {
+              final ext = p
+                  .extension(cover)
+                  .replaceFirst('.', '')
+                  .toLowerCase();
+              archive.add(
+                ArchiveFile.bytes(
+                  '$md5/cover.${ext.isEmpty ? 'jpg' : ext}',
+                  await coverFile.readAsBytes(),
+                ),
+              );
+              filesAdded++;
+            }
+          }
+        }
+      }
+      archive.add(
+        ArchiveFile.string(
+          '$md5/${BackupFiles.config}',
+          _json.convert(
+            _readestConfig(
+              enriched,
+              md5: md5,
+              metaHash: metaHash,
+              progress: progress,
+            ),
+          ),
+        ),
+      );
+    }
+
+    archive.add(
+      ArchiveFile.string(BackupFiles.library, _json.convert(libraryEntries)),
+    );
+    archive.add(
+      ArchiveFile.string(
+        BackupFiles.settings,
+        _json.convert(settings.backupSnapshot()),
+      ),
+    );
+
+    final statEvents = <Map<String, Object?>>[];
+    for (final event in repository.eventsForExport()) {
+      final md5 = md5ByBook[event['bookId']];
+      if (md5 == null) continue;
+      statEvents.add({
+        'bookMd5': md5,
+        'page': event['page'],
+        'startTime': event['startTime'],
+        'duration': event['duration'],
+        'totalPages': event['totalPages'],
+      });
+    }
+    archive.add(
+      ArchiveFile.string(
+        BackupFiles.statistics,
+        _json.convert({'books': statBooks, 'events': statEvents}),
+      ),
+    );
+
+    final target = File(
+      destinationPath ??
+          p.join(
+            backupDirectory.path,
+            'ascbook-backup-${_timestamp(DateTime.now().toUtc())}.zip',
+          ),
+    );
+    await target.parent.create(recursive: true);
+    final bytes = ZipEncoder().encodeBytes(archive);
+    await target.writeAsBytes(bytes, flush: true);
+    return BackupSummary(
+      path: target.path,
+      books: libraryEntries.length,
+      events: statEvents.length,
+      files: filesAdded,
+      includesBooks: options.includeBooks,
+      bytes: bytes.length,
+    );
+  }
+
+  Future<Map<String, String>> _ensureReadestMd5s() async {
+    final result = <String, String>{};
+    for (final book in repository.loadBooks()) {
+      var md5 = repository.readestMd5ForBook(book.id);
+      if (md5 == null || md5.isEmpty) {
+        final file = File(p.join(rootDirectory.path, book.fileRelativePath));
+        if (await file.exists()) {
+          md5 = await readestPartialMd5(file);
+        } else {
+          md5 = readestFallbackMd5(book.sha256);
+        }
+        repository.setReadestMd5(book.id, md5);
+      }
+      result[book.id] = md5;
+    }
+    return result;
+  }
+
+  List<String> _authorNames(Map<String, Object?> snapshot) {
+    final all = <String>[];
+    final primaries = <String>[];
+    final raw = snapshot['authors'];
+    if (raw is List) {
+      for (final entry in raw) {
+        final map = _asMap(entry);
+        final name = map?['name']?.toString().trim() ?? '';
+        if (name.isEmpty) continue;
+        all.add(name);
+        final role = map?['role']?.toString() ?? 'author';
+        if (role == 'author') primaries.add(name);
+      }
+    }
+    return primaries.isNotEmpty ? primaries : all;
+  }
+
+  String _metaHash(Map<String, Object?> snapshot, List<String> authors) {
+    final identifiers = <String>[];
+    final raw = snapshot['identifiers'];
+    if (raw is List) {
+      for (final entry in raw) {
+        final map = _asMap(entry);
+        final value =
+            map?['normalized']?.toString() ?? map?['value']?.toString() ?? '';
+        if (value.isNotEmpty) identifiers.add(value);
+      }
+    }
+    return readestMetaHash(
+      title: '${snapshot['title'] ?? ''}',
+      authors: authors,
+      identifiers: identifiers,
+    );
+  }
+
+  List<int>? _readestProgress(Map<String, Object?> snapshot) {
+    final position = snapshot['positionJson'];
+    final pageCount = snapshot['pageCount'];
+    final progress = (snapshot['progress'] as num?)?.toDouble() ?? 0;
+    if (position is Map && position['page'] is num) {
+      final page = (position['page'] as num).toInt();
+      final total =
+          (position['pageCount'] as num?)?.toInt() ??
+          (pageCount is num ? pageCount.toInt() : 0);
+      if (total > 0) {
+        return [page.clamp(1, total), total];
+      }
+    }
+    if (pageCount is num && pageCount > 0 && progress > 0) {
+      final total = pageCount.toInt();
+      return [(progress * total).round().clamp(1, total), total];
+    }
+    if (progress > 0) {
+      return [(progress * 1000).round().clamp(1, 1000), 1000];
+    }
+    return null;
+  }
+
+  String _archiveBookName(Map<String, Object?> snapshot) {
+    final format = snapshot['format']?.toString() == 'pdf' ? 'pdf' : 'epub';
+    var name = _safeName(snapshot['fileName']?.toString() ?? '');
+    if (name.isEmpty) {
+      name = _safeName(snapshot['title']?.toString() ?? 'book');
+    }
+    if (name.isEmpty) name = 'book';
+    final ext = p.extension(name).replaceFirst('.', '').toLowerCase();
+    if (ext != format) name = '$name.$format';
+    return name;
+  }
+
+  String _safeName(String value) {
+    return p.basename(value).replaceAll(RegExp(r'[\\/:*?"<>|]'), '_').trim();
+  }
+
+  String _timestamp(DateTime time) {
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${time.year}${two(time.month)}${two(time.day)}-'
+        '${two(time.hour)}${two(time.minute)}${two(time.second)}';
+  }
+
+  Map<String, Object?> _readestEntry(
+    Map<String, Object?> snapshot, {
+    required String md5,
+    required String metaHash,
+    required List<String> authors,
+    required List<int>? progress,
+  }) {
+    final updated = _maxInt(
+      snapshot['metadataUpdatedAt'],
+      snapshot['lastReadAt'],
+    );
+    final identifiers = snapshot['identifiers'];
+    final subjects = snapshot['subjects'];
+    return {
+      'hash': md5,
+      'metaHash': metaHash,
+      'format': snapshot['format']?.toString() == 'pdf' ? 'PDF' : 'EPUB',
+      'title': snapshot['title'],
+      'sourceTitle': snapshot['fileName'],
+      'author': authors.join(', '),
+      'tags': snapshot['tags'] ?? const <Object?>[],
+      'progress': ?progress,
+      'readingStatus': snapshot['status'] ?? 'unread',
+      'primaryLanguage': snapshot['language'],
+      'createdAt': snapshot['addedAt'],
+      'updatedAt': updated,
+      'deletedAt': null,
+      'metadata': {
+        'title': snapshot['title'],
+        if (snapshot['subtitle'] != null) 'subtitle': snapshot['subtitle'],
+        'author': authors.join(', '),
+        if (snapshot['publisher'] != null) 'publisher': snapshot['publisher'],
+        if (snapshot['language'] != null) 'language': snapshot['language'],
+        if (snapshot['description'] != null)
+          'description': snapshot['description'],
+        if (snapshot['seriesName'] != null) 'series': snapshot['seriesName'],
+        if (snapshot['seriesIndex'] != null)
+          'seriesIndex': snapshot['seriesIndex'],
+        if (subjects is List && subjects.isNotEmpty) 'subjects': subjects,
+        if (identifiers is List && identifiers.isNotEmpty)
+          'identifiers': identifiers,
+      },
+      'ascbook': snapshot,
+    };
+  }
+
+  Map<String, Object?> _readestConfig(
+    Map<String, Object?> snapshot, {
+    required String md5,
+    required String metaHash,
+    required List<int>? progress,
+  }) {
+    final position = snapshot['positionJson'];
+    final location = position is Map ? position['cfi']?.toString() : null;
+    final notes = <Map<String, Object?>>[];
+    final bookmarks = snapshot['bookmarks'];
+    if (bookmarks is List) {
+      for (final entry in bookmarks) {
+        final map = _asMap(entry);
+        if (map == null) continue;
+        final bookmarkPosition = map['positionJson'];
+        final cfi = bookmarkPosition is Map
+            ? (bookmarkPosition['cfi']?.toString() ?? '')
+            : '';
+        notes.add({
+          'id': map['id'],
+          'type': 'bookmark',
+          'cfi': cfi,
+          'note': map['label'] ?? '',
+          'createdAt': map['createdAt'],
+          'updatedAt': map['createdAt'],
+        });
+      }
+    }
+    return {
+      'schemaVersion': 1,
+      'bookHash': md5,
+      'metaHash': metaHash,
+      'progress': ?progress,
+      if (location != null && location.isNotEmpty) 'location': location,
+      if (notes.isNotEmpty) 'booknotes': notes,
+      'updatedAt': snapshot['metadataUpdatedAt'] ?? snapshot['addedAt'],
+      'ascbook': {
+        'positionJson': snapshot['positionJson'],
+        'progress': snapshot['progress'],
+        'status': snapshot['status'],
+        'startedAt': snapshot['startedAt'],
+        'finishedAt': snapshot['finishedAt'],
+        'abandonedAt': snapshot['abandonedAt'],
+        'lastReadAt': snapshot['lastReadAt'],
+      },
+    };
+  }
+
+  int _maxInt(Object? a, Object? b) {
+    final first = a is num ? a.toInt() : 0;
+    final second = b is num ? b.toInt() : 0;
+    return first > second ? first : second;
+  }
+
+  /// Reads an archive's structure on a background isolate so decoding a large
+  /// zip cannot freeze the UI while the restore dialog is prepared.
+  static Future<BackupPreview> inspect(File archiveFile) async {
+    final data = await BackupIsolate.inspect(archiveFile.path);
+    _throwRemoteError(data);
+    return BackupPreview(
+      books: data['books'] as int,
+      events: data['events'] as int,
+      hasSettings: data['hasSettings'] as bool,
+      hasStatistics: data['hasStatistics'] as bool,
+      hasBookFiles: data['hasBookFiles'] as bool,
+      isReadest: data['isReadest'] as bool,
+    );
+  }
+
+  /// Synchronous inspection, called inside `BackupIsolate`.
+  static BackupPreview inspectBytes(Uint8List bytes) {
+    final archive = _decodeArchive(bytes);
+    final files = _fileMap(archive);
+    final hasLibrary = files.containsKey(BackupFiles.library);
+    final hasSettings = files.containsKey(BackupFiles.settings);
+    final hasStatistics = files.containsKey(BackupFiles.statistics);
+    if (!hasLibrary && !hasSettings && !hasStatistics) {
+      throw const BackupFormatException(
+        'Not an AscBook or Readest backup archive.',
+      );
+    }
+    var books = 0;
+    var isReadest = false;
+    if (hasLibrary) {
+      final decoded = _decodeJsonBytes(
+        _readArchiveBytes(files[BackupFiles.library]!),
+        BackupFiles.library,
+      );
+      if (decoded is! List) {
+        throw const BackupFormatException('library.json is not a list.');
+      }
+      final entries = [
+        for (final entry in decoded)
+          if (entry is Map) entry,
+      ];
+      books = entries.length;
+      isReadest =
+          entries.isNotEmpty &&
+          entries.every((entry) => entry['ascbook'] is! Map);
+    }
+    var events = 0;
+    if (hasStatistics) {
+      final decoded = _decodeJsonBytes(
+        _readArchiveBytes(files[BackupFiles.statistics]!),
+        BackupFiles.statistics,
+      );
+      if (decoded is Map) {
+        final rawEvents = decoded['events'];
+        if (rawEvents is List) events = rawEvents.length;
+      } else {
+        throw const BackupFormatException(
+          'statistics.json is not a valid JSON object.',
+        );
+      }
+    }
+    final hasBookFiles = files.keys.any((name) {
+      final slash = name.indexOf('/');
+      if (slash <= 0) return false;
+      final ext = p.extension(name).replaceFirst('.', '').toLowerCase();
+      return _bookExtensions.contains(ext);
+    });
+    return BackupPreview(
+      books: books,
+      events: events,
+      hasSettings: hasSettings,
+      hasStatistics: hasStatistics,
+      hasBookFiles: hasBookFiles,
+      isReadest: isReadest,
+    );
+  }
+
+  static void _throwRemoteError(Map<String, Object?> data) {
+    final message = data['error'] as String?;
+    if (message == null) return;
+    if (data['format'] == true) throw BackupFormatException(message);
+    throw Exception(message);
+  }
+
+  /// Restores an archive on a background isolate.
+  ///
+  /// The zip decoding, database writes, and file extraction all happen off the
+  /// UI isolate. Only the small result is sent back, then portable settings
+  /// are applied to the live [settings] controller so the UI updates.
+  Future<RestoreResult> restoreBackup(
+    File archiveFile, {
+    RestoreMode mode = RestoreMode.merge,
+  }) async {
+    final data = await BackupIsolate.restore(
+      rootPath: rootDirectory.path,
+      archivePath: archiveFile.path,
+      replace: mode == RestoreMode.replace,
+    );
+    _throwRemoteError(data);
+    final restoredSettings = data['settings'];
+    if (restoredSettings is Map) {
+      settings.applyBackupSnapshot(Map<String, dynamic>.from(restoredSettings));
+    }
+    return RestoreResult(
+      booksAdded: data['added'] as int,
+      booksUpdated: data['updated'] as int,
+      booksSkipped: data['skipped'] as int,
+      eventsImported: data['events'] as int,
+      settingsRestored: data['settingsRestored'] as bool,
+      replaced: data['replaced'] as bool,
+    );
+  }
+
+  /// Applies an archive using this service's repository and settings.
+  ///
+  /// Called by [BackupIsolate] on its own connection. [settingsOut] receives
+  /// the portable settings instead of applying them, because the isolate's
+  /// controller is not the one bound to the UI.
+  Future<RestoreResult> restoreArchive(
+    File archiveFile, {
+    RestoreMode mode = RestoreMode.merge,
+    Map<String, dynamic>? settingsOut,
+  }) async {
+    final archive = _decodeArchive(await archiveFile.readAsBytes());
+    final files = _fileMap(archive);
+    final hasLibrary = files.containsKey(BackupFiles.library);
+    final hasSettings = files.containsKey(BackupFiles.settings);
+    final hasStatistics = files.containsKey(BackupFiles.statistics);
+    if (!hasLibrary && !hasSettings && !hasStatistics) {
+      throw const BackupFormatException(
+        'Not an AscBook or Readest backup archive.',
+      );
+    }
+
+    Map<String, dynamic> decodeMap(String name) {
+      final decoded = _decodeJsonBytes(_readArchiveBytes(files[name]!), name);
+      if (decoded is Map) return decoded.cast<String, dynamic>();
+      throw BackupFormatException('$name is not a valid JSON object.');
+    }
+
+    Uint8List readEntry(String name) => _readArchiveBytes(files[name]!);
+
+    var libraryEntries = <Map<String, dynamic>>[];
+    if (hasLibrary) {
+      final decoded = _decodeJsonBytes(
+        readEntry(BackupFiles.library),
+        BackupFiles.library,
+      );
+      if (decoded is! List) {
+        throw const BackupFormatException('library.json is not a list.');
+      }
+      libraryEntries = [
+        for (final entry in decoded)
+          if (entry is Map) entry.cast<String, dynamic>(),
+      ];
+    }
+    final settingsJson = hasSettings ? decodeMap(BackupFiles.settings) : null;
+    var statBooks = <Map<String, dynamic>>[];
+    var statEvents = <Map<String, dynamic>>[];
+    if (hasStatistics) {
+      final stats = decodeMap(BackupFiles.statistics);
+      statBooks = [
+        for (final book in stats['books'] as List? ?? const [])
+          if (book is Map) book.cast<String, dynamic>(),
+      ];
+      statEvents = [
+        for (final event in stats['events'] as List? ?? const [])
+          if (event is Map) event.cast<String, dynamic>(),
+      ];
+    }
+
+    final byDir = <String, List<String>>{};
+    for (final name in files.keys) {
+      final slash = name.indexOf('/');
+      if (slash <= 0) continue;
+      byDir.putIfAbsent(name.substring(0, slash), () => []).add(name);
+    }
+
+    final plans = <_RestorePlan>[];
+    final usedIds = <String>{};
+    final md5ToBookId = <String, String>{};
+    var skipped = 0;
+    for (final entry in libraryEntries) {
+      final asc = entry['ascbook'];
+      Map<String, Object?> snapshot;
+      var hash = (entry['hash'] as String? ?? '').trim();
+      if (asc is Map) {
+        snapshot = {for (final e in asc.entries) '${e.key}': e.value};
+        if (hash.isEmpty) {
+          hash = (snapshot['readestMd5'] as String? ?? '').trim();
+        }
+        if (hash.isEmpty) {
+          hash = readestFallbackMd5('${snapshot['fingerprint'] ?? ''}');
+        }
+      } else {
+        if (hash.isEmpty) {
+          skipped++;
+          continue;
+        }
+        snapshot = const {};
+      }
+
+      final dirEntries = byDir[hash] ?? const <String>[];
+      Map<String, Object?>? config;
+      final configPaths = dirEntries.where(
+        (name) => name == '$hash/${BackupFiles.config}',
+      );
+      if (configPaths.isNotEmpty) config = decodeMap(configPaths.first);
+      if (asc is! Map) snapshot = _snapshotFromReadest(entry, config);
+
+      final bookName = _findBookEntry(
+        dirEntries,
+        snapshot['format']?.toString(),
+      );
+      final coverName = _findCoverEntry(dirEntries);
+      final bookBytes = bookName == null ? null : readEntry(bookName);
+      final coverBytes = coverName == null ? null : readEntry(coverName);
+      var fingerprint = '${snapshot['fingerprint'] ?? ''}';
+      if (fingerprint.isEmpty && bookBytes != null) {
+        fingerprint = sha256.convert(bookBytes).toString();
+      }
+      final snapshotId = snapshot['id']?.toString();
+      final existingId = mode == RestoreMode.merge
+          ? repository.findRestorableBookId(
+              fingerprint: fingerprint,
+              readestMd5: hash,
+              id: snapshotId,
+            )
+          : null;
+      final existing = existingId == null
+          ? null
+          : repository.loadBookDetails(existingId);
+      final String targetId;
+      if (existingId != null) {
+        targetId = existingId;
+      } else if (snapshotId != null &&
+          snapshotId.isNotEmpty &&
+          !usedIds.contains(snapshotId)) {
+        targetId = snapshotId;
+      } else {
+        targetId = _uuid.v4();
+      }
+      usedIds.add(targetId);
+
+      final format = _normalizeFormat(snapshot['format']?.toString());
+      final ext = format == 'pdf' ? '.pdf' : '.epub';
+      Uint8List? bookToWrite;
+      Uint8List? coverToWrite;
+      String? targetFile;
+      String? targetCover;
+      var originalName = '';
+      if (bookBytes != null && bookName != null) {
+        targetFile = p.join('library', '$targetId$ext').replaceAll('\\', '/');
+        originalName = _stringOr(snapshot['fileName'], p.basename(bookName));
+        if (p.extension(originalName).isEmpty) {
+          originalName = '$originalName$ext';
+        }
+        bookToWrite = bookBytes;
+        if (coverBytes != null && coverName != null) {
+          var coverExt = p.extension(coverName).toLowerCase();
+          if (coverExt.isEmpty) coverExt = '.jpg';
+          targetCover = p
+              .join('library', '$targetId$ext-cover$coverExt')
+              .replaceAll('\\', '/');
+          coverToWrite = coverBytes;
+        }
+      } else if (existing != null) {
+        targetFile = existing.fileRelativePath;
+        targetCover = existing.coverRelativePath;
+        originalName = _stringOr(
+          snapshot['fileName'],
+          existing.originalFileName,
+        );
+      } else {
+        skipped++;
+        continue;
+      }
+
+      snapshot['id'] = targetId;
+      snapshot['format'] = format;
+      snapshot['fingerprint'] = fingerprint;
+      snapshot['readestMd5'] = hash;
+      snapshot['filePath'] = targetFile;
+      snapshot['coverPath'] = targetCover;
+      snapshot['fileName'] = originalName;
+      snapshot['fileSize'] =
+          bookBytes?.length ??
+          existing?.fileSizeBytes ??
+          snapshot['fileSize'] ??
+          0;
+      if ((snapshot['title']?.toString() ?? '').trim().isEmpty) {
+        snapshot['title'] = p.basenameWithoutExtension(originalName);
+      }
+      plans.add(
+        _RestorePlan(
+          bookId: targetId,
+          snapshot: snapshot,
+          isExisting: existing != null,
+          fileRelativePath: targetFile,
+          coverRelativePath: targetCover,
+          bookBytes: bookToWrite,
+          coverBytes: coverToWrite,
+        ),
+      );
+      md5ToBookId[hash] = targetId;
+    }
+
+    final oldFiles = <String>[];
+    if (mode == RestoreMode.replace) {
+      for (final book in repository.loadBooks()) {
+        oldFiles.add(book.fileRelativePath);
+        final cover = book.coverRelativePath;
+        if (cover != null) oldFiles.add(cover);
+      }
+    }
+
+    var added = 0;
+    var updated = 0;
+    var eventsImported = 0;
+    repository.transaction(() {
+      if (mode == RestoreMode.replace) repository.deleteAllBooks();
+      for (final plan in plans) {
+        final created = repository.restoreBackupSnapshot(
+          bookId: plan.bookId,
+          snapshot: plan.snapshot,
+          filePath: plan.fileRelativePath!,
+          coverPath: plan.coverRelativePath,
+          replaceMetadata: mode == RestoreMode.replace,
+        );
+        if (created) {
+          added++;
+        } else {
+          updated++;
+        }
+      }
+      if (hasStatistics) {
+        final byMd5 = <String, String>{
+          for (final entry in repository.readestMd5Map().entries)
+            entry.value: entry.key,
+          ...md5ToBookId,
+        };
+        eventsImported = repository.applyReadestStats(
+          books: statBooks,
+          events: statEvents,
+          md5ToBookId: byMd5,
+        );
+      }
+    });
+
+    // Write decoded files only after the database commit succeeded.
+    final newFiles = <String>{};
+    for (final plan in plans) {
+      final bookBytes = plan.bookBytes;
+      if (bookBytes != null && plan.fileRelativePath != null) {
+        await _writeRelative(plan.fileRelativePath!, bookBytes);
+        newFiles.add(plan.fileRelativePath!);
+      }
+      final coverBytes = plan.coverBytes;
+      if (coverBytes != null && plan.coverRelativePath != null) {
+        await _writeRelative(plan.coverRelativePath!, coverBytes);
+        newFiles.add(plan.coverRelativePath!);
+      }
+    }
+    if (mode == RestoreMode.replace) {
+      for (final path in oldFiles) {
+        if (newFiles.contains(path)) continue;
+        final file = File(p.join(rootDirectory.path, path));
+        try {
+          if (await file.exists()) await file.delete();
+        } on Object {
+          // A leftover file does not invalidate the restore.
+        }
+      }
+    }
+
+    var settingsRestored = false;
+    if (settingsJson != null) {
+      if (settingsOut != null) {
+        settingsOut.addAll(settingsJson);
+      } else {
+        settings.applyBackupSnapshot(settingsJson);
+      }
+      settingsRestored = true;
+    }
+    return RestoreResult(
+      booksAdded: added,
+      booksUpdated: updated,
+      booksSkipped: skipped,
+      eventsImported: eventsImported,
+      settingsRestored: settingsRestored,
+      replaced: mode == RestoreMode.replace,
+    );
+  }
+
+  Future<void> _writeRelative(String relativePath, Uint8List bytes) async {
+    final file = File(p.join(rootDirectory.path, relativePath));
+    await file.parent.create(recursive: true);
+    final temp = File('${file.path}.restore-tmp');
+    await temp.writeAsBytes(bytes, flush: true);
+    if (await file.exists()) await file.delete();
+    await temp.rename(file.path);
+  }
+
+  Map<String, Object?> _snapshotFromReadest(
+    Map<String, dynamic> entry,
+    Map<String, Object?>? config,
+  ) {
+    final metadata = _asMap(entry['metadata']) ?? const <String, Object?>{};
+    final authors = <Map<String, Object?>>[];
+    void addAuthor(Object? raw) {
+      final name = raw?.toString().trim() ?? '';
+      if (name.isEmpty) return;
+      authors.add({'name': name, 'role': 'author', 'position': authors.length});
+    }
+
+    final authorRaw = entry['author'];
+    if (authorRaw is String && authorRaw.trim().isNotEmpty) {
+      for (final part in authorRaw.split(',')) {
+        addAuthor(part);
+      }
+    } else if (authorRaw is List) {
+      for (final part in authorRaw) {
+        addAuthor(part);
+      }
+    } else {
+      final metaAuthors = metadata['authors'] ?? metadata['author'];
+      if (metaAuthors is List) {
+        for (final part in metaAuthors) {
+          final map = _asMap(part);
+          addAuthor(map != null ? (map['name'] ?? map['author']) : part);
+        }
+      } else if (metaAuthors is String) {
+        for (final part in metaAuthors.split(',')) {
+          addAuthor(part);
+        }
+      }
+    }
+
+    final tags = <String>[];
+    final rawTags = entry['tags'] ?? metadata['tags'];
+    if (rawTags is List) {
+      for (final tag in rawTags) {
+        final name = tag?.toString().trim() ?? '';
+        if (name.isNotEmpty) tags.add(name);
+      }
+    }
+
+    final asc = _asMap(config?['ascbook']) ?? const <String, Object?>{};
+    final progressRaw =
+        asc['progress'] ?? config?['progress'] ?? entry['progress'];
+    final progress = asc['progress'] is num
+        ? (asc['progress'] as num).toDouble()
+        : _fractionFromReadestProgress(progressRaw);
+    final updatedAt = _intOr(entry['updatedAt'], _nowMs());
+    final createdAt = _intOr(entry['createdAt'], updatedAt);
+    final title = (entry['title'] ?? metadata['title'] ?? '').toString().trim();
+
+    final bookmarks = <Map<String, Object?>>[];
+    final notes = config?['booknotes'];
+    if (notes is List) {
+      for (final note in notes) {
+        final map = _asMap(note);
+        if (map == null) continue;
+        final type = map['type']?.toString();
+        if (type != null && type != 'bookmark') continue;
+        final cfi =
+            map['cfi']?.toString() ?? map['xpointer0']?.toString() ?? '';
+        bookmarks.add({
+          'id': _stringOr(map['id'], _uuid.v4()),
+          'positionJson': {'cfi': cfi},
+          'label': map['note']?.toString() ?? map['text']?.toString(),
+          'createdAt': _intOr(map['createdAt'], updatedAt),
+        });
+      }
+    }
+
+    final seriesIndex = metadata['seriesIndex'];
+    // Readest keeps the current page in config.json's progress pair, not in a
+    // position object. Carry it over so the PDF reader opens on that page.
+    Object? positionJson = asc['positionJson'];
+    if (positionJson == null &&
+        _normalizeFormat(entry['format']?.toString()) == 'pdf') {
+      final pageProgress = config?['progress'];
+      if (pageProgress is List && pageProgress.isNotEmpty) {
+        final page = pageProgress.first;
+        if (page is num && page >= 1) {
+          positionJson = {'page': page.toInt()};
+        }
+      }
+    }
+    return {
+      'id': null,
+      'fingerprint': '',
+      'readestMd5': entry['hash']?.toString(),
+      'format': _normalizeFormat(entry['format']?.toString()),
+      'title': title,
+      'subtitle': _stringOrNull(metadata['subtitle']),
+      'publisher': _stringOrNull(metadata['publisher']),
+      'language': _stringOr(
+        entry['primaryLanguage'],
+        _stringOrNull(metadata['language']) ?? 'und',
+      ),
+      'publishDate': _stringOrNull(metadata['publishDate'] ?? metadata['date']),
+      'publishDatePrecision': _stringOrNull(metadata['publishDatePrecision']),
+      'description': _stringOrNull(metadata['description']),
+      'seriesName': _stringOrNull(metadata['series'] ?? metadata['seriesName']),
+      'seriesIndex': seriesIndex is num ? seriesIndex.toDouble() : null,
+      'seriesIndexDisplay': seriesIndex == null ? null : '$seriesIndex',
+      'authors': authors,
+      'tags': tags,
+      'identifiers': const <Object?>[],
+      'subjects': metadata['subjects'] is List
+          ? metadata['subjects'] as List
+          : const <Object?>[],
+      'collections': const <Object?>[],
+      'fileName': entry['sourceTitle']?.toString() ?? '',
+      'filePath': '',
+      'fileSize': 0,
+      'coverPath': null,
+      'wordCount': null,
+      'pageCount': null,
+      'addedAt': createdAt,
+      'metadataUpdatedAt': updatedAt,
+      'lastReadAt': updatedAt,
+      'progress': progress.clamp(0.0, 1.0).toDouble(),
+      'status': _stringOr(
+        asc['status'],
+        _stringOr(entry['readingStatus'], 'unread'),
+      ),
+      'positionJson': positionJson,
+      'startedAt': asc['startedAt'],
+      'finishedAt': asc['finishedAt'],
+      'abandonedAt': asc['abandonedAt'],
+      'bookmarks': bookmarks,
+      'provenance': const <String, Object?>{},
+      'locks': const <Object?>[],
+    };
+  }
+
+  String? _findBookEntry(List<String> dirEntries, String? format) {
+    final preferred = format?.toLowerCase() == 'pdf' ? 'pdf' : 'epub';
+    for (final name in dirEntries) {
+      final ext = p.extension(name).replaceFirst('.', '').toLowerCase();
+      if (ext == preferred) return name;
+    }
+    for (final name in dirEntries) {
+      final ext = p.extension(name).replaceFirst('.', '').toLowerCase();
+      if (_bookExtensions.contains(ext)) return name;
+    }
+    return null;
+  }
+
+  String? _findCoverEntry(List<String> dirEntries) {
+    for (final name in dirEntries) {
+      final base = p.basename(name).toLowerCase();
+      if (base == 'cover.png' || base.startsWith('cover.')) return name;
+    }
+    return null;
+  }
+
+  String _normalizeFormat(String? value) {
+    return value?.trim().toLowerCase() == 'pdf' ? 'pdf' : 'epub';
+  }
+
+  double _fractionFromReadestProgress(Object? raw) {
+    if (raw is! List || raw.length < 2) return 0;
+    final current = raw[0] is num ? (raw[0] as num).toDouble() : 0;
+    final total = raw[1] is num ? (raw[1] as num).toDouble() : 0;
+    if (total <= 1) return 0;
+    return ((current - 1) / (total - 1)).clamp(0.0, 1.0).toDouble();
+  }
+
+  int _nowMs() => DateTime.now().toUtc().millisecondsSinceEpoch;
+
+  static Archive _decodeArchive(Uint8List bytes) {
+    try {
+      return ZipDecoder().decodeBytes(bytes, verify: true);
+    } on Object {
+      throw const BackupFormatException(
+        'The backup file is not a valid zip archive.',
+      );
+    }
+  }
+
+  static Map<String, ArchiveFile> _fileMap(Archive archive) {
+    final files = <String, ArchiveFile>{};
+    for (final entry in archive) {
+      if (!entry.isFile) continue;
+      final name = entry.name.replaceAll('\\', '/');
+      if (name.isEmpty || name.startsWith('/') || name.contains('..')) {
+        throw const BackupFormatException(
+          'The backup contains an unsafe file path.',
+        );
+      }
+      files[name] = entry;
+    }
+    return files;
+  }
+
+  static Uint8List _readArchiveBytes(ArchiveFile entry) {
+    try {
+      final bytes = entry.readBytes();
+      if (bytes == null) {
+        throw const BackupFormatException('The backup archive is incomplete.');
+      }
+      return bytes;
+    } on BackupFormatException {
+      rethrow;
+    } on Object {
+      throw const BackupFormatException(
+        'The backup archive failed its integrity check.',
+      );
+    }
+  }
+
+  static Object? _decodeJsonBytes(Uint8List bytes, String name) {
+    try {
+      return jsonDecode(utf8.decode(bytes));
+    } on Object {
+      throw BackupFormatException('$name is not valid JSON.');
+    }
+  }
+
+  Map<String, Object?>? _asMap(Object? value) {
+    if (value is Map<String, Object?>) return value;
+    if (value is Map) {
+      return {for (final entry in value.entries) '${entry.key}': entry.value};
+    }
+    return null;
+  }
+
+  String _stringOr(Object? value, String fallback) {
+    if (value is String && value.isNotEmpty) return value;
+    return fallback;
+  }
+
+  String? _stringOrNull(Object? value) {
+    if (value is String && value.isNotEmpty) return value;
+    return null;
+  }
+
+  int _intOr(Object? value, int fallback) {
+    if (value is num) return value.toInt();
+    if (value is String) return int.tryParse(value) ?? fallback;
+    return fallback;
+  }
+}
+
+class _RestorePlan {
+  const _RestorePlan({
+    required this.bookId,
+    required this.snapshot,
+    required this.isExisting,
+    required this.fileRelativePath,
+    required this.coverRelativePath,
+    required this.bookBytes,
+    required this.coverBytes,
+  });
+
+  final String bookId;
+  final Map<String, Object?> snapshot;
+  final bool isExisting;
+  final String? fileRelativePath;
+  final String? coverRelativePath;
+  final Uint8List? bookBytes;
+  final Uint8List? coverBytes;
+}

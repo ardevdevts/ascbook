@@ -12,6 +12,7 @@ import '../settings/app_settings.dart';
 import '../stats/reading_tracker.dart';
 import 'contents_drawer.dart';
 import 'reader_ribbon.dart';
+import 'reading_position.dart';
 
 /// Opens one PDF with the `pdfrx` engine.
 ///
@@ -59,12 +60,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
 
   ReaderColors get _colors => widget.settings.activeReaderColors;
 
-  int get _initialPage {
-    final saved = widget.book.positionJson;
-    final page = saved?['page'];
-    if (page is int && page >= 1) return page;
-    return 1;
-  }
+  int get _initialPage => resumePageForPdf(widget.book);
 
   @override
   void initState() {
@@ -91,10 +87,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   void _startTracker() {
     final repository = widget.repository;
     if (repository == null || _tracker != null) return;
-    _tracker = ReadingTracker(
-      repository: repository,
-      bookId: widget.book.id,
-    )..start();
+    _tracker = ReadingTracker(repository: repository, bookId: widget.book.id)
+      ..start();
   }
 
   void _report(int page, int? pageCount, double zoom) {
@@ -103,10 +97,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     final progress = (pages == null || pages <= 1)
         ? 0.0
         : ((clampedPage - 1) / (pages - 1)).clamp(0.0, 1.0).toDouble();
-    widget.onPosition(
-      {'page': clampedPage, 'pageCount': pages, 'zoom': zoom},
-      progress,
-    );
+    widget.onPosition({
+      'page': clampedPage,
+      'pageCount': pages,
+      'zoom': zoom,
+    }, progress);
   }
 
   void _onViewerReady(PdfDocument document, PdfViewerController controller) {
@@ -219,12 +214,6 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   }
 
   @override
-  void dispose() {
-    _document = null;
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final path = p.join(
       widget.rootDirectory.path,
@@ -270,9 +259,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                     title: widget.book.title,
                     trailing: pageCount == null
                         ? null
-                        : Text(
-                            AppStrings.pdfPageOf(_pageNumber, pageCount),
-                          ),
+                        : Text(AppStrings.pdfPageOf(_pageNumber, pageCount)),
                   ),
                 ),
               ),
@@ -297,10 +284,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                         ? null
                         : pageCount <= 1
                         ? 0.0
-                        : ((_pageNumber - 1) / (pageCount - 1)).clamp(
-                            0.0,
-                            1.0,
-                          ),
+                        : ((_pageNumber - 1) / (pageCount - 1)).clamp(0.0, 1.0),
                     pageLabel: pageCount == null
                         ? null
                         : AppStrings.pageOf(_pageNumber, pageCount),
