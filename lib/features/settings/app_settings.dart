@@ -305,6 +305,9 @@ List<ReaderThemePreset> defaultReaderThemes() => List.of(const [
 
 /// App and reader theme settings, persisted in the `settings` table.
 class AppSettingsController extends ChangeNotifier {
+  /// Built-in reader theme that follows the system accent color.
+  static const dynamicThemeId = 'dynamic';
+
   static const _kAppTheme = 'app.theme_mode';
   static const _kReaderThemes = 'reader.themes';
   static const _kSelectedTheme = 'reader.selected_theme';
@@ -321,20 +324,54 @@ class AppSettingsController extends ChangeNotifier {
   List<ImportedFont> _importedFonts = [];
   List<String>? _systemFonts;
   LibraryPrefs _libraryPrefs = const LibraryPrefs();
+  ReaderColors? _dynamicLight;
+  ReaderColors? _dynamicDark;
 
   String get appThemeMode => _appThemeMode;
   bool get isDark => _appThemeMode == 'dark';
-  List<ReaderThemePreset> get readerThemes => List.unmodifiable(_readerThemes);
-  String get selectedReaderThemeId => _selectedReaderThemeId;
-
-  ReaderThemePreset get selectedReaderTheme => _readerThemes.firstWhere(
-    (theme) => theme.id == _selectedReaderThemeId,
-    orElse: () => _readerThemes.first,
+  ReaderThemePreset get dynamicReaderTheme => const ReaderThemePreset(
+    id: dynamicThemeId,
+    name: 'Dynamic',
+    light: ReaderColors(background: '#FFFFFF', foreground: '#1A1A1A'),
+    dark: ReaderColors(background: '#121212', foreground: '#E6E6E6'),
   );
 
+  /// Saved themes plus the built-in Dynamic theme.
+  List<ReaderThemePreset> get readerThemes =>
+      List.unmodifiable([..._readerThemes, dynamicReaderTheme]);
+
+  String get selectedReaderThemeId => _selectedReaderThemeId;
+
+  ReaderThemePreset get selectedReaderTheme {
+    if (_selectedReaderThemeId == dynamicThemeId) return dynamicReaderTheme;
+    return _readerThemes.firstWhere(
+      (theme) => theme.id == _selectedReaderThemeId,
+      orElse: () => _readerThemes.first,
+    );
+  }
+
+  /// Stores the colors the app theme derived from the system accent color.
+  ///
+  /// Called by the widget tree on build, so it does not notify listeners.
+  void setDynamicReaderColors({
+    required ReaderColors light,
+    required ReaderColors dark,
+  }) {
+    _dynamicLight = light;
+    _dynamicDark = dark;
+  }
+
   /// Colors for the current app mode: light or dark variant.
-  ReaderColors get activeReaderColors =>
-      selectedReaderTheme.forDarkMode(isDark);
+  ReaderColors get activeReaderColors {
+    if (_selectedReaderThemeId == dynamicThemeId) {
+      final dynamic = isDark ? _dynamicDark : _dynamicLight;
+      if (dynamic != null) return dynamic;
+      return isDark
+          ? const ReaderColors(background: '#121212', foreground: '#E6E6E6')
+          : const ReaderColors(background: '#FFFFFF', foreground: '#1A1A1A');
+    }
+    return selectedReaderTheme.forDarkMode(isDark);
+  }
 
   ReaderTypography get typography => _typography;
   List<ImportedFont> get importedFonts => List.unmodifiable(_importedFonts);
@@ -427,10 +464,12 @@ class AppSettingsController extends ChangeNotifier {
 
     final selected = _readSetting(_kSelectedTheme);
     if (selected is String &&
-        _readerThemes.any((theme) => theme.id == selected)) {
+        (selected == dynamicThemeId ||
+            _readerThemes.any((theme) => theme.id == selected))) {
       _selectedReaderThemeId = selected;
     }
-    if (!_readerThemes.any((theme) => theme.id == _selectedReaderThemeId)) {
+    if (_selectedReaderThemeId != dynamicThemeId &&
+        !_readerThemes.any((theme) => theme.id == _selectedReaderThemeId)) {
       _selectedReaderThemeId = _readerThemes.first.id;
     }
 
@@ -493,6 +532,7 @@ class AppSettingsController extends ChangeNotifier {
   }
 
   void saveReaderTheme(ReaderThemePreset preset, {bool select = false}) {
+    if (preset.id == dynamicThemeId) return;
     final index = _readerThemes.indexWhere((theme) => theme.id == preset.id);
     if (index >= 0) {
       _readerThemes[index] = preset;
@@ -508,7 +548,10 @@ class AppSettingsController extends ChangeNotifier {
   }
 
   void selectReaderTheme(String id) {
-    if (!_readerThemes.any((theme) => theme.id == id)) return;
+    if (id != dynamicThemeId &&
+        !_readerThemes.any((theme) => theme.id == id)) {
+      return;
+    }
     if (_selectedReaderThemeId == id) return;
     _selectedReaderThemeId = id;
     _writeSetting(_kSelectedTheme, id);
@@ -516,7 +559,7 @@ class AppSettingsController extends ChangeNotifier {
   }
 
   void deleteReaderTheme(String id) {
-    if (_readerThemes.length <= 1) return;
+    if (id == dynamicThemeId || _readerThemes.length <= 1) return;
     _readerThemes.removeWhere((theme) => theme.id == id);
     if (!_readerThemes.any((theme) => theme.id == _selectedReaderThemeId)) {
       _selectedReaderThemeId = _readerThemes.first.id;

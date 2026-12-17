@@ -795,6 +795,19 @@ class _ThemeSwatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final light = preset.id == AppSettingsController.dynamicThemeId
+        ? ReaderColors(
+            background: colorToHex(scheme.surface),
+            foreground: colorToHex(scheme.onSurface),
+          )
+        : preset.light;
+    final dark = preset.id == AppSettingsController.dynamicThemeId
+        ? ReaderColors(
+            background: colorToHex(scheme.inverseSurface),
+            foreground: colorToHex(scheme.onInverseSurface),
+          )
+        : preset.dark;
     return Container(
       width: 44,
       height: 44,
@@ -805,8 +818,8 @@ class _ThemeSwatch extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Row(
         children: [
-          Expanded(child: _Half(colors: preset.light)),
-          Expanded(child: _Half(colors: preset.dark)),
+          Expanded(child: _Half(colors: light)),
+          Expanded(child: _Half(colors: dark)),
         ],
       ),
     );

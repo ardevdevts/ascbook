@@ -172,6 +172,7 @@ abstract final class AppStrings {
   static const themeNameRequired = 'Enter a name.';
   static const editReaderTheme = 'Edit reader theme';
   static const themeSelected = 'Selected';
+  static const dynamicThemeNote = 'Follows the system accent color.';
   static const lastThemeError = 'Keep at least one reader theme.';
 
   // Reader ribbon and quick drawers

@@ -90,6 +90,42 @@ void main() {
     expect(reloaded.typography.fontScale, 1);
   });
 
+  test('dynamic reader theme follows the app light and dark modes', () async {
+    final db = AppDatabase.inMemory();
+    addTearDown(db.close);
+    final repo = LibraryRepository(db);
+    final settings = AppSettingsController();
+    await settings.load(repo);
+    expect(
+      settings.readerThemes.any(
+        (theme) => theme.id == AppSettingsController.dynamicThemeId,
+      ),
+      isTrue,
+    );
+
+    const lightColors = ReaderColors(
+      background: '#EEF2FF',
+      foreground: '#101828',
+    );
+    const darkColors = ReaderColors(
+      background: '#1A1B22',
+      foreground: '#E4E6F0',
+    );
+    settings.setDynamicReaderColors(light: lightColors, dark: darkColors);
+    settings.selectReaderTheme(AppSettingsController.dynamicThemeId);
+    expect(settings.selectedReaderThemeId, 'dynamic');
+    expect(settings.activeReaderColors.background, '#EEF2FF');
+    settings.setAppThemeMode('dark');
+    expect(settings.activeReaderColors.background, '#1A1B22');
+
+    // The dynamic choice persists; the theme itself cannot be deleted.
+    final reloaded = AppSettingsController();
+    await reloaded.load(repo);
+    expect(reloaded.selectedReaderThemeId, 'dynamic');
+    reloaded.deleteReaderTheme(AppSettingsController.dynamicThemeId);
+    expect(reloaded.selectedReaderThemeId, 'dynamic');
+  });
+
   test('contrast ratio warns on unreadable color pairs', () {
     const good = ReaderColors(background: '#FFFFFF', foreground: '#000000');
     const bad = ReaderColors(background: '#FFFFFF', foreground: '#EEEEEE');

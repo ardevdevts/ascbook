@@ -912,7 +912,7 @@ class _BookGrid extends StatelessWidget {
             crossAxisCount: count,
             crossAxisSpacing: 16,
             mainAxisSpacing: 20,
-            mainAxisExtent: coverHeight + 96,
+            mainAxisExtent: coverHeight + 114,
           ),
           itemCount: books.length,
           itemBuilder: (context, index) {
@@ -1061,38 +1061,40 @@ class _BookMenu extends StatelessWidget {
         if (value == 'edit') onEdit();
         if (value == 'remove') onRemove();
       },
-      itemBuilder: (context) => [
-        PopupMenuItem(
-          value: 'details',
-          child: ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.info_outline),
-            title: const Text(AppStrings.details),
-          ),
-        ),
-        PopupMenuItem(
-          value: 'edit',
-          child: ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.edit_outlined),
-            title: const Text(AppStrings.editMetadata),
-          ),
-        ),
-        PopupMenuItem(
-          value: 'remove',
-          child: ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: const Icon(Icons.delete_outline),
-            title: const Text(AppStrings.removeBook),
-          ),
-        ),
-      ],
+      itemBuilder: (context) => _bookMenuEntries(),
     );
   }
 }
+
+List<PopupMenuEntry<String>> _bookMenuEntries() => const [
+  PopupMenuItem(
+    value: 'details',
+    child: ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(Icons.info_outline),
+      title: Text(AppStrings.details),
+    ),
+  ),
+  PopupMenuItem(
+    value: 'edit',
+    child: ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(Icons.edit_outlined),
+      title: Text(AppStrings.editMetadata),
+    ),
+  ),
+  PopupMenuItem(
+    value: 'remove',
+    child: ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(Icons.delete_outline),
+      title: Text(AppStrings.removeBook),
+    ),
+  ),
+];
 
 class _BookCard extends StatelessWidget {
   const _BookCard({
@@ -1111,6 +1113,25 @@ class _BookCard extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onRemove;
 
+  Future<void> _showMenu(BuildContext context, Offset globalPosition) async {
+    final overlay = Overlay.of(context).context.findRenderObject();
+    if (overlay is! RenderBox) return;
+    final local = overlay.globalToLocal(globalPosition);
+    final selected = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        local.dx,
+        local.dy,
+        overlay.size.width - local.dx,
+        overlay.size.height - local.dy,
+      ),
+      items: _bookMenuEntries(),
+    );
+    if (selected == 'details') onDetails();
+    if (selected == 'edit') onEdit();
+    if (selected == 'remove') onRemove();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -1118,80 +1139,74 @@ class _BookCard extends StatelessWidget {
         ? null
         : p.join(rootDirectory.path, book.coverRelativePath!);
     final author = _authorLabel(book);
+    final progress = book.progress.clamp(0.0, 1.0);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Material(
-                color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(8),
-                clipBehavior: Clip.antiAlias,
-                elevation: 1,
-                child: InkWell(
-                  onTap: onTap,
-                  child: coverPath != null && File(coverPath).existsSync()
-                      ? Image.file(
-                          File(coverPath),
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const _CoverPlaceholder(),
-                        )
-                      : const _CoverPlaceholder(),
-                ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onLongPressStart: (details) => _showMenu(context, details.globalPosition),
+      onSecondaryTapDown: (details) => _showMenu(context, details.globalPosition),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Material(
+              color: theme.colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(10),
+              clipBehavior: Clip.antiAlias,
+              elevation: 1,
+              child: InkWell(
+                onTap: onTap,
+                child: coverPath != null && File(coverPath).existsSync()
+                    ? Image.file(
+                        File(coverPath),
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const _CoverPlaceholder(),
+                      )
+                    : const _CoverPlaceholder(),
               ),
-              Positioned(
-                top: 4,
-                right: 4,
-                child: Material(
-                  color: theme.colorScheme.surface.withValues(alpha: 0.85),
-                  shape: const CircleBorder(),
-                  clipBehavior: Clip.antiAlias,
-                  child: _BookMenu(
-                    onDetails: onDetails,
-                    onEdit: onEdit,
-                    onRemove: onRemove,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            book.title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleSmall,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            author,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              _FormatBadge(label: book.format.label),
+              const Spacer(),
+              if (progress > 0)
+                Text(
+                  '${(progress * 100).round()}%',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
-              ),
-              Positioned(
-                top: 8,
-                left: 8,
-                child: _FormatBadge(label: book.format.label),
-              ),
             ],
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          book.title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleSmall,
-        ),
-        const SizedBox(height: 2),
-        Text(
-          author,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 6),
-        SizedBox(
-          height: 4,
-          child: ClipRRect(
+          const SizedBox(height: 6),
+          ClipRRect(
             borderRadius: BorderRadius.circular(2),
             child: LinearProgressIndicator(
-              value: book.progress.clamp(0.0, 1.0),
+              value: progress,
+              minHeight: 3,
               backgroundColor: theme.colorScheme.surfaceContainerHighest,
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -1207,12 +1222,13 @@ class _FormatBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surface.withValues(alpha: 0.85),
+        color: theme.colorScheme.secondaryContainer,
         borderRadius: BorderRadius.circular(4),
       ),
       child: Text(
         label,
         style: theme.textTheme.labelSmall?.copyWith(
+          color: theme.colorScheme.onSecondaryContainer,
           fontWeight: FontWeight.w600,
         ),
       ),

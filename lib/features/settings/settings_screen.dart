@@ -100,7 +100,9 @@ class SettingsScreen extends StatelessWidget {
             selected: settings.selectedReaderThemeId == preset.id,
             leading: _ThemeSwatch(preset: preset),
             title: Text(preset.name),
-            subtitle: settings.selectedReaderThemeId == preset.id
+            subtitle: preset.id == AppSettingsController.dynamicThemeId
+                ? const Text(AppStrings.dynamicThemeNote)
+                : settings.selectedReaderThemeId == preset.id
                 ? const Text(AppStrings.themeSelected)
                 : null,
             onTap: () => settings.selectReaderTheme(preset.id),
@@ -112,11 +114,12 @@ class SettingsScreen extends StatelessWidget {
                     padding: EdgeInsets.only(right: 4),
                     child: Icon(Icons.check_circle, size: 20),
                   ),
-                IconButton(
-                  tooltip: AppStrings.editReaderTheme,
-                  icon: const Icon(Icons.edit_outlined),
-                  onPressed: () => _openEditor(context, preset),
-                ),
+                if (preset.id != AppSettingsController.dynamicThemeId)
+                  IconButton(
+                    tooltip: AppStrings.editReaderTheme,
+                    icon: const Icon(Icons.edit_outlined),
+                    onPressed: () => _openEditor(context, preset),
+                  ),
               ],
             ),
           ),
@@ -148,6 +151,19 @@ class _ThemeSwatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final light = preset.id == AppSettingsController.dynamicThemeId
+        ? ReaderColors(
+            background: colorToHex(scheme.surface),
+            foreground: colorToHex(scheme.onSurface),
+          )
+        : preset.light;
+    final dark = preset.id == AppSettingsController.dynamicThemeId
+        ? ReaderColors(
+            background: colorToHex(scheme.inverseSurface),
+            foreground: colorToHex(scheme.onInverseSurface),
+          )
+        : preset.dark;
     return Container(
       width: 44,
       height: 44,
@@ -158,8 +174,8 @@ class _ThemeSwatch extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Row(
         children: [
-          Expanded(child: _Half(colors: preset.light)),
-          Expanded(child: _Half(colors: preset.dark)),
+          Expanded(child: _Half(colors: light)),
+          Expanded(child: _Half(colors: dark)),
         ],
       ),
     );
