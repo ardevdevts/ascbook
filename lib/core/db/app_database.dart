@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -15,7 +16,7 @@ class AppDatabase {
 
   int _transactionDepth = 0;
 
-  static const int schemaVersion = 2;
+  static const int schemaVersion = 3;
 
   /// Opens (or creates) `<root>/.ascbook/library.db`.
   static AppDatabase open(Directory rootDirectory) {
@@ -50,26 +51,60 @@ class AppDatabase {
         for (final statement in _schema) {
           raw.execute(statement);
         }
-      } else if (current < 2) {
-        raw.execute('ALTER TABLE books ADD COLUMN readest_md5 TEXT');
-        raw.execute('CREATE INDEX books_readest_md5 ON books(readest_md5)');
-        raw.execute('''
-        CREATE TABLE reading_events (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
-          page INTEGER NOT NULL DEFAULT 1,
-          start_time INTEGER NOT NULL,
-          duration INTEGER NOT NULL,
-          total_pages INTEGER NOT NULL DEFAULT 0,
-          speed_json TEXT,
-          session_id TEXT,
-          UNIQUE(book_id, page, start_time)
-        )
-        ''');
-        raw.execute(
-          'CREATE INDEX reading_events_book_time '
-          'ON reading_events(book_id, start_time)',
-        );
+      } else {
+        if (current < 2) {
+          raw.execute('ALTER TABLE books ADD COLUMN readest_md5 TEXT');
+          raw.execute('CREATE INDEX books_readest_md5 ON books(readest_md5)');
+          raw.execute('''
+          CREATE TABLE reading_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+            page INTEGER NOT NULL DEFAULT 1,
+            start_time INTEGER NOT NULL,
+            duration INTEGER NOT NULL,
+            total_pages INTEGER NOT NULL DEFAULT 0,
+            speed_json TEXT,
+            session_id TEXT,
+            UNIQUE(book_id, page, start_time)
+          )
+          ''');
+          raw.execute(
+            'CREATE INDEX reading_events_book_time '
+            'ON reading_events(book_id, start_time)',
+          );
+        }
+        if (current < 3) {
+          raw.execute('''
+          CREATE TABLE book_notes (
+            id TEXT PRIMARY KEY,
+            book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+            type TEXT NOT NULL,
+            book_hash TEXT,
+            meta_hash TEXT,
+            cfi TEXT NOT NULL DEFAULT '',
+            xpointer0 TEXT,
+            xpointer1 TEXT,
+            page INTEGER,
+            text TEXT,
+            style TEXT,
+            color TEXT,
+            note TEXT NOT NULL DEFAULT '',
+            is_global INTEGER NOT NULL DEFAULT 0,
+            ink_json TEXT,
+            crosspoint_json TEXT,
+            position_json TEXT,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            deleted_at INTEGER,
+            raw_json TEXT NOT NULL DEFAULT '{}'
+          )
+          ''');
+          raw.execute(
+            'CREATE INDEX book_notes_book_type '
+            'ON book_notes(book_id, type)',
+          );
+          _migrateLegacyBookmarks();
+        }
       }
       // Future versions add numbered steps above schemaVersion here.
       raw.execute('PRAGMA user_version = $schemaVersion');
@@ -78,6 +113,42 @@ class AppDatabase {
       raw.execute('ROLLBACK');
       rethrow;
     }
+  }
+
+  /// Moves v1 bookmarks into the unified Readest-style note table.
+  void _migrateLegacyBookmarks() {
+    final rows = raw.select(
+      'SELECT id, book_id, position_json, label, created_at FROM bookmarks',
+    );
+    for (final row in rows) {
+      String cfi = '';
+      final position = row['position_json'] as String?;
+      if (position != null) {
+        try {
+          cfi = (jsonDecode(position) as Map)['cfi']?.toString() ?? '';
+        } on Object {
+          // Keep the row even when its old position cannot be decoded.
+        }
+      }
+      final time = (row['created_at'] as num?)?.toInt() ?? 0;
+      raw.execute(
+        'INSERT OR IGNORE INTO book_notes('
+        'id, book_id, type, cfi, note, position_json, '
+        'created_at, updated_at, raw_json) VALUES (?,?,?,?,?,?,?,?,?)',
+        [
+          row['id'],
+          row['book_id'],
+          'bookmark',
+          cfi,
+          row['label'] ?? '',
+          position,
+          time,
+          time,
+          '{}',
+        ],
+      );
+    }
+    raw.execute('DROP TABLE bookmarks');
   }
 
   /// Runs [action] in one transaction.
@@ -298,14 +369,31 @@ const List<String> _schema = [
   )
   ''',
   '''
-  CREATE TABLE bookmarks (
+  CREATE TABLE book_notes (
     id TEXT PRIMARY KEY,
     book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
-    position_json TEXT NOT NULL,
-    label TEXT,
-    created_at INTEGER NOT NULL
+    type TEXT NOT NULL,
+    book_hash TEXT,
+    meta_hash TEXT,
+    cfi TEXT NOT NULL DEFAULT '',
+    xpointer0 TEXT,
+    xpointer1 TEXT,
+    page INTEGER,
+    text TEXT,
+    style TEXT,
+    color TEXT,
+    note TEXT NOT NULL DEFAULT '',
+    is_global INTEGER NOT NULL DEFAULT 0,
+    ink_json TEXT,
+    crosspoint_json TEXT,
+    position_json TEXT,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    deleted_at INTEGER,
+    raw_json TEXT NOT NULL DEFAULT '{}'
   )
   ''',
+  'CREATE INDEX book_notes_book_type ON book_notes(book_id, type)',
   '''
   CREATE TABLE sessions (
     id TEXT PRIMARY KEY,

@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
+import '../annotations/book_note.dart';
 import '../library/library_repository.dart';
 import '../settings/app_settings.dart';
 import 'backup_isolate.dart';
@@ -408,23 +409,35 @@ class BackupService {
     final position = snapshot['positionJson'];
     final location = position is Map ? position['cfi']?.toString() : null;
     final notes = <Map<String, Object?>>[];
-    final bookmarks = snapshot['bookmarks'];
-    if (bookmarks is List) {
-      for (final entry in bookmarks) {
-        final map = _asMap(entry);
-        if (map == null) continue;
-        final bookmarkPosition = map['positionJson'];
-        final cfi = bookmarkPosition is Map
-            ? (bookmarkPosition['cfi']?.toString() ?? '')
-            : '';
-        notes.add({
-          'id': map['id'],
-          'type': 'bookmark',
-          'cfi': cfi,
-          'note': map['label'] ?? '',
-          'createdAt': map['createdAt'],
-          'updatedAt': map['createdAt'],
-        });
+    final portableNotes = snapshot['bookNotes'];
+    if (portableNotes is List) {
+      for (final entry in portableNotes) {
+        final note = BookNote.fromJson(entry)
+            .copyWith(bookHash: md5, metaHash: metaHash);
+        if (note.isDeleted) continue;
+        notes.add(note.toReadestJson());
+      }
+    } else {
+      // Older AscBook backups only stored bookmarks.
+      final bookmarks = snapshot['bookmarks'];
+      if (bookmarks is List) {
+        for (final entry in bookmarks) {
+          final map = _asMap(entry);
+          if (map == null) continue;
+          final bookmarkPosition = map['positionJson'];
+          final cfi = bookmarkPosition is Map
+              ? (bookmarkPosition['cfi']?.toString() ?? '')
+              : '';
+          final time = _intOr(map['createdAt'], 0);
+          notes.add({
+            'id': map['id'],
+            'type': 'bookmark',
+            'cfi': cfi,
+            'note': map['label'] ?? '',
+            'createdAt': time,
+            'updatedAt': time,
+          });
+        }
       }
     }
     return {
@@ -910,22 +923,26 @@ class BackupService {
     final createdAt = _intOr(entry['createdAt'], updatedAt);
     final title = (entry['title'] ?? metadata['title'] ?? '').toString().trim();
 
+    final bookNotes = <Map<String, Object?>>[];
     final bookmarks = <Map<String, Object?>>[];
-    final notes = config?['booknotes'];
-    if (notes is List) {
-      for (final note in notes) {
-        final map = _asMap(note);
+    final rawNotes = config?['booknotes'];
+    if (rawNotes is List) {
+      for (final entry in rawNotes) {
+        final map = _asMap(entry);
         if (map == null) continue;
-        final type = map['type']?.toString();
-        if (type != null && type != 'bookmark') continue;
-        final cfi =
-            map['cfi']?.toString() ?? map['xpointer0']?.toString() ?? '';
-        bookmarks.add({
-          'id': _stringOr(map['id'], _uuid.v4()),
-          'positionJson': {'cfi': cfi},
-          'label': map['note']?.toString() ?? map['text']?.toString(),
-          'createdAt': _intOr(map['createdAt'], updatedAt),
-        });
+        final note = BookNote.fromJson(map, fallbackTime: updatedAt);
+        bookNotes.add(note.toJson());
+        if (note.isBookmark && !note.isDeleted) {
+          bookmarks.add({
+            'id': note.id,
+            'positionJson': note.positionJson ?? {'cfi': note.cfi},
+            'rawPositionJson': note.cfi.isEmpty
+                ? null
+                : jsonEncode({'cfi': note.cfi}),
+            'label': note.note.isEmpty ? note.text : note.note,
+            'createdAt': note.createdAt,
+          });
+        }
       }
     }
 
@@ -986,6 +1003,7 @@ class BackupService {
       'startedAt': asc['startedAt'],
       'finishedAt': asc['finishedAt'],
       'abandonedAt': asc['abandonedAt'],
+      'bookNotes': bookNotes,
       'bookmarks': bookmarks,
       'provenance': const <String, Object?>{},
       'locks': const <Object?>[],

@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:ascbook/features/annotations/book_note.dart';
 import 'package:ascbook/features/backup/backup_isolate.dart';
 import 'package:ascbook/features/backup/backup_service.dart';
 import 'package:ascbook/features/backup/readest_hash.dart';
@@ -74,10 +75,17 @@ Future<_Library> _createLibrary() async {
     "UPDATE reading_state SET status = 'finished', started_at = 1000, "
     "finished_at = 2000 WHERE book_id = 'book-1'",
   );
-  store.db.raw.execute(
-    "INSERT INTO bookmarks(id, book_id, position_json, label, created_at) "
-    "VALUES ('bm-1', 'book-1', '{\"cfi\":\"epubcfi(/6/4)\"}', 'Here', 3000)",
-  );
+  repository.saveBookNotes('book-1', [
+    BookNote(
+      id: 'bm-1',
+      type: BookNoteType.bookmark.value,
+      cfi: 'epubcfi(/6/4)',
+      positionJson: {'cfi': 'epubcfi(/6/4)'},
+      note: 'Here',
+      createdAt: 3000,
+      updatedAt: 3000,
+    ),
+  ]);
   repository.recordPageEvent(
     bookId: 'book-1',
     page: 3,
@@ -230,15 +238,12 @@ void main() {
     expect(jsonDecode(target.repository.getBookSettings('book-1')!), {
       'fontScale': 1.4,
     });
-    final bookmarks = target.store.db.raw.select(
-      'SELECT position_json, label FROM bookmarks WHERE book_id = ?',
-      ['book-1'],
-    );
-    expect(bookmarks, hasLength(1));
-    expect(jsonDecode(bookmarks.first['position_json'] as String), {
-      'cfi': 'epubcfi(/6/4)',
-    });
-    expect(bookmarks.first['label'], 'Here');
+    final notes = target.repository.bookNotes('book-1');
+    expect(notes, hasLength(1));
+    expect(notes.first.isBookmark, isTrue);
+    expect(notes.first.cfi, 'epubcfi(/6/4)');
+    expect(notes.first.positionJson, {'cfi': 'epubcfi(/6/4)'});
+    expect(notes.first.note, 'Here');
     expect(
       await File(p.join(target.root.path, 'library/book-1.epub'))
           .readAsString(),
@@ -451,21 +456,162 @@ void main() {
     expect(details.status, 'reading');
     expect(details.progress, closeTo(4 / 9, 1e-9));
     expect(details.totalActiveSeconds, 60);
-    final bookmarks = target.store.db.raw.select(
-      'SELECT position_json, label FROM bookmarks WHERE book_id = ?',
-      [books.first.id],
-    );
-    expect(bookmarks, hasLength(1));
-    expect(
-      jsonDecode(bookmarks.first['position_json'] as String)['cfi'],
-      'epubcfi(/6/4)',
-    );
-    expect(bookmarks.first['label'], 'Readest note');
+    final notes = target.repository.bookNotes(books.first.id);
+    expect(notes, hasLength(1));
+    expect(notes.first.isBookmark, isTrue);
+    expect(notes.first.cfi, 'epubcfi(/6/4)');
+    expect(notes.first.note, 'Readest note');
     expect(
       await File(p.join(target.root.path, books.first.fileRelativePath))
           .readAsString(),
       'readest bytes',
     );
+  });
+
+  test('round-trips Readest bookmarks, highlights, and notes', () async {
+    final md5 = readestFallbackMd5('all-notes');
+    final booknotes = [
+      {
+        'id': 'bm',
+        'type': 'bookmark',
+        'cfi': 'epubcfi(/6/2)',
+        'note': 'Bookmark',
+        'createdAt': 1000,
+        'updatedAt': 1000,
+      },
+      {
+        'id': 'hl',
+        'type': 'annotation',
+        'cfi': 'epubcfi(/6/4,/1:0,/1:20)',
+        'xpointer0': '/body/p/text().1',
+        'text': 'A passage',
+        'style': 'highlight',
+        'color': 'green',
+        'note': 'Important',
+        'createdAt': 1100,
+        'updatedAt': 1200,
+        'customFlag': 'keep',
+      },
+      {
+        'id': 'nt',
+        'type': 'annotation',
+        'cfi': 'epubcfi(/6/6)',
+        'text': 'Another passage',
+        'note': 'Just a note',
+        'createdAt': 1300,
+        'updatedAt': 1300,
+      },
+      {
+        'id': 'ex',
+        'type': 'excerpt',
+        'cfi': 'epubcfi(/6/8)',
+        'text': 'Copied text',
+        'note': '',
+        'createdAt': 1400,
+        'updatedAt': 1400,
+      },
+      {
+        'id': 'nk',
+        'type': 'notebook',
+        'cfi': 'epubcfi(/6/10)',
+        'note': 'Notebook entry',
+        'createdAt': 1500,
+        'updatedAt': 1500,
+      },
+      {
+        'id': 'ik',
+        'type': 'ink',
+        'cfi': 'epubcfi(/6/12)',
+        'page': 3,
+        'note': '',
+        'ink': [
+          {
+            'points': [1, 2],
+          },
+        ],
+        'createdAt': 1600,
+        'updatedAt': 1600,
+      },
+    ];
+    final archive = Archive()
+      ..add(
+        ArchiveFile.string(
+          BackupFiles.library,
+          jsonEncode([
+            {
+              'hash': md5,
+              'format': 'EPUB',
+              'title': 'Annotated Book',
+              'author': 'Ada',
+              'metadata': {'title': 'Annotated Book'},
+            },
+          ]),
+        ),
+      )
+      ..add(
+        ArchiveFile.string(
+          '$md5/${BackupFiles.config}',
+          jsonEncode({
+            'schemaVersion': 3,
+            'bookHash': md5,
+            'booknotes': booknotes,
+          }),
+        ),
+      )
+      ..add(ArchiveFile.bytes('$md5/book.epub', utf8.encode('epub')));
+
+    final dir = await Directory.systemTemp.createTemp('ascbook_notes_zip');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = await _writeZip(p.join(dir.path, 'notes.zip'), archive);
+    final target = await _createEmptyLibrary();
+    addTearDown(() => _cleanup(target));
+    await BackupService(
+      rootDirectory: target.root,
+      repository: target.repository,
+      settings: target.settings,
+    ).restoreBackup(file);
+
+    final book = target.repository.loadBooks().single;
+    final saved = target.repository.bookNotes(book.id);
+    expect(
+      saved.map((note) => note.id),
+      containsAll(['bm', 'hl', 'nt', 'ex', 'nk', 'ik']),
+    );
+    final highlight = saved.firstWhere((note) => note.id == 'hl');
+    expect(highlight.isHighlight, isTrue);
+    expect(highlight.noteType, BookNoteType.annotation);
+    expect(highlight.style, 'highlight');
+    expect(highlight.color, 'green');
+    expect(highlight.note, 'Important');
+    expect(highlight.raw['customFlag'], 'keep');
+    final ink = saved.firstWhere((note) => note.id == 'ik');
+    expect(ink.noteType, BookNoteType.ink);
+    expect(ink.page, 3);
+    expect(ink.ink, isA<List>());
+
+    final summary = await BackupService(
+      rootDirectory: target.root,
+      repository: target.repository,
+      settings: target.settings,
+    ).createBackup();
+    final exportedArchive = ZipDecoder().decodeBytes(
+      File(summary.path).readAsBytesSync(),
+    );
+    final configEntry = exportedArchive.files.firstWhere(
+      (entry) => entry.name.endsWith('/config.json'),
+    );
+    final exported =
+        (jsonDecode(utf8.decode(configEntry.readBytes()!)) as Map)['booknotes']
+            as List;
+    expect(exported, hasLength(6));
+    final exportedHighlight =
+        exported.firstWhere((note) => (note as Map)['id'] == 'hl') as Map;
+    expect(exportedHighlight['type'], 'annotation');
+    expect(exportedHighlight['style'], 'highlight');
+    expect(exportedHighlight['color'], 'green');
+    expect(exportedHighlight['note'], 'Important');
+    expect(exportedHighlight.containsKey('positionJson'), isFalse);
+    expect(exportedHighlight['customFlag'], 'keep');
   });
 
   test('restores the Readest page so the PDF reader can resume', () async {

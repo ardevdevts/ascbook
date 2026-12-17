@@ -4,6 +4,7 @@ import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../../core/db/app_database.dart';
+import '../annotations/book_note.dart';
 import '../metadata/book_metadata.dart';
 import '../metadata/metadata_rules.dart';
 import '../metadata/metadata_service.dart';
@@ -25,8 +26,10 @@ class LibraryRepository {
 
   DateTime? _fromMs(Object? value) {
     if (value == null) return null;
-    return DateTime.fromMillisecondsSinceEpoch(value as int, isUtc: true)
-        .toLocal();
+    return DateTime.fromMillisecondsSinceEpoch(
+      value as int,
+      isUtc: true,
+    ).toLocal();
   }
 
   /// Inserts a newly imported book with authors, identifiers, subjects,
@@ -37,14 +40,16 @@ class LibraryRepository {
     final language = normalizeLanguage(record.language);
     final publishedYear = record.publishedYear;
     final publishDate = publishedYear == null ? null : '$publishedYear';
-    final title = cleanText(record.title) ?? fallbackTitle(record.originalFileName);
+    final title =
+        cleanText(record.title) ?? fallbackTitle(record.originalFileName);
     final authorNames = [
       for (final a in record.authors)
         if (cleanText(a) != null) cleanText(a)!,
     ];
-    final seriesName = cleanText(record.seriesName) ??
-        cleanText(meta?.seriesName);
-    final seriesIndex = meta?.seriesIndex ?? double.tryParse(record.seriesPosition ?? '');
+    final seriesName =
+        cleanText(record.seriesName) ?? cleanText(meta?.seriesName);
+    final seriesIndex =
+        meta?.seriesIndex ?? double.tryParse(record.seriesPosition ?? '');
     final seriesDisplay = cleanText(record.seriesPosition);
 
     _db.transaction(() {
@@ -186,10 +191,11 @@ class LibraryRepository {
     );
     if (existing.isNotEmpty) return existing.first['id'] as String;
     final id = _uuid.v4();
-    _db.raw.execute(
-      'INSERT INTO authors(id, name, sort_name) VALUES (?,?,?)',
-      [id, name, authorSortName(name)],
-    );
+    _db.raw.execute('INSERT INTO authors(id, name, sort_name) VALUES (?,?,?)', [
+      id,
+      name,
+      authorSortName(name),
+    ]);
     return id;
   }
 
@@ -200,10 +206,11 @@ class LibraryRepository {
     );
     if (existing.isNotEmpty) return existing.first['id'] as String;
     final id = _uuid.v4();
-    _db.raw.execute(
-      'INSERT INTO series(id, name, sort_name) VALUES (?,?,?)',
-      [id, name, sortTitle(name)],
-    );
+    _db.raw.execute('INSERT INTO series(id, name, sort_name) VALUES (?,?,?)', [
+      id,
+      name,
+      sortTitle(name),
+    ]);
     return id;
   }
 
@@ -270,8 +277,7 @@ class LibraryRepository {
           authors: authorsByBook[row['id'] as String] ?? const [],
           isbn: isbnByBook[row['id'] as String],
           tags: tagsByBook[row['id'] as String] ?? const [],
-          collectionIds:
-              collectionsByBook[row['id'] as String] ?? const [],
+          collectionIds: collectionsByBook[row['id'] as String] ?? const [],
         ),
     ];
   }
@@ -288,7 +294,8 @@ class LibraryRepository {
       [row['id']],
     );
     Map<String, Object?>? position;
-    final positionRaw = row['position_json'] as String? ??
+    final positionRaw =
+        row['position_json'] as String? ??
         (read.isEmpty ? null : read.first['position_json'] as String?);
     if (positionRaw != null) {
       try {
@@ -302,7 +309,8 @@ class LibraryRepository {
     final year = publishDate == null
         ? null
         : int.tryParse(publishDate.split('-').first);
-    final progress = (row['state_progress'] as num?)?.toDouble() ??
+    final progress =
+        (row['state_progress'] as num?)?.toDouble() ??
         (row['progress_percent'] as num?)?.toDouble() ??
         0;
     return BookRecord(
@@ -371,10 +379,10 @@ class LibraryRepository {
   /// Soft-deletes a book: the row and stats stay for a later re-import.
   void softDeleteBook(String bookId) {
     _db.transaction(() {
-      _db.raw.execute(
-        'UPDATE books SET deleted_at = ? WHERE id = ?',
-        [_now(), bookId],
-      );
+      _db.raw.execute('UPDATE books SET deleted_at = ? WHERE id = ?', [
+        _now(),
+        bookId,
+      ]);
       _db.raw.execute('DELETE FROM book_search WHERE book_id = ?', [bookId]);
     });
   }
@@ -405,7 +413,9 @@ class LibraryRepository {
       [bookId],
     );
     if (rows.isEmpty) return false;
-    _db.raw.execute('UPDATE books SET deleted_at = NULL WHERE id = ?', [bookId]);
+    _db.raw.execute('UPDATE books SET deleted_at = NULL WHERE id = ?', [
+      bookId,
+    ]);
     metadata.rebuildSearchRow(bookId);
     return true;
   }
@@ -522,8 +532,8 @@ class LibraryRepository {
   void saveReaderMetadata(String bookId, BookMetadataEdits edits) {
     final current = loadBookDetails(bookId);
     if (current == null) return;
-    final title = cleanText(edits.title) ??
-        fallbackTitle(current.originalFileName);
+    final title =
+        cleanText(edits.title) ?? fallbackTitle(current.originalFileName);
     if (title != current.title) {
       metadata.setReaderField(bookId, 'title', title);
     }
@@ -545,7 +555,8 @@ class LibraryRepository {
     }
     final date = cleanText(edits.publishDate);
     final precision = date == null ? null : edits.publishDatePrecision;
-    if (date != current.publishDate || precision != current.publishDatePrecision) {
+    if (date != current.publishDate ||
+        precision != current.publishDatePrecision) {
       metadata.setReaderField(bookId, 'publishDate', date);
       metadata.setReaderField(bookId, 'publishDatePrecision', precision);
     }
@@ -595,8 +606,7 @@ class LibraryRepository {
 
   bool _authorsDiffer(List<AuthorEntry> current, List<AuthorEntry> next) {
     final a = [
-      for (final e in current)
-        '${cleanText(e.name) ?? ''}\u0000${e.role}',
+      for (final e in current) '${cleanText(e.name) ?? ''}\u0000${e.role}',
     ];
     final b = [
       for (final e in next)
@@ -768,7 +778,9 @@ class LibraryRepository {
   String createCollection(String name) {
     final cleaned = cleanText(name);
     if (cleaned == null) throw ArgumentError.value(name, 'name');
-    final rows = _db.raw.select('SELECT COALESCE(MAX(position), -1) + 1 AS p FROM collections');
+    final rows = _db.raw.select(
+      'SELECT COALESCE(MAX(position), -1) + 1 AS p FROM collections',
+    );
     final position = (rows.first['p'] as num).toInt();
     final id = _uuid.v4();
     _db.raw.execute(
@@ -790,10 +802,10 @@ class LibraryRepository {
   void reorderCollections(List<String> idsInOrder) {
     _db.transaction(() {
       for (var i = 0; i < idsInOrder.length; i++) {
-        _db.raw.execute(
-          'UPDATE collections SET position = ? WHERE id = ?',
-          [i, idsInOrder[i]],
-        );
+        _db.raw.execute('UPDATE collections SET position = ? WHERE id = ?', [
+          i,
+          idsInOrder[i],
+        ]);
       }
     });
   }
@@ -825,7 +837,10 @@ class LibraryRepository {
   // ---- Settings ----
 
   String? getSetting(String key) {
-    final rows = _db.raw.select('SELECT value_json FROM settings WHERE key = ?', [key]);
+    final rows = _db.raw.select(
+      'SELECT value_json FROM settings WHERE key = ?',
+      [key],
+    );
     return rows.isEmpty ? null : rows.first['value_json'] as String;
   }
 
@@ -857,10 +872,10 @@ class LibraryRepository {
   // ---- Reading statistics ----
 
   void setReadestMd5(String bookId, String md5) {
-    _db.raw.execute(
-      'UPDATE books SET readest_md5 = ? WHERE id = ?',
-      [md5, bookId],
-    );
+    _db.raw.execute('UPDATE books SET readest_md5 = ? WHERE id = ?', [
+      md5,
+      bookId,
+    ]);
   }
 
   Map<String, String> readestMd5Map() {
@@ -869,8 +884,7 @@ class LibraryRepository {
       'WHERE readest_md5 IS NOT NULL AND deleted_at IS NULL',
     );
     return {
-      for (final row in rows)
-        row['id'] as String: row['readest_md5'] as String,
+      for (final row in rows) row['id'] as String: row['readest_md5'] as String,
     };
   }
 
@@ -1064,16 +1078,128 @@ class LibraryRepository {
     return imported;
   }
 
+  // ---- Book notes (Readest-compatible) ----
+
+  /// Active bookmarks, highlights, and notes for one book.
+  List<BookNote> bookNotes(String bookId, {bool includeDeleted = false}) {
+    final rows = _db.raw.select(
+      'SELECT * FROM book_notes WHERE book_id = ? '
+      'ORDER BY created_at ASC, id ASC',
+      [bookId],
+    );
+    return [
+      for (final row in rows)
+        if (includeDeleted || row['deleted_at'] == null) _noteFromRow(row),
+    ];
+  }
+
+  /// Merges notes by id: a local note wins when it has a newer `updatedAt`.
+  /// [replace] clears the book's notes first, as a replace restore does.
+  void saveBookNotes(
+    String bookId,
+    Iterable<BookNote> notes, {
+    bool replace = false,
+  }) {
+    _db.transaction(() {
+      if (replace) {
+        _db.raw.execute('DELETE FROM book_notes WHERE book_id = ?', [bookId]);
+        for (final note in notes) {
+          _insertBookNote(bookId, note);
+        }
+        return;
+      }
+      for (final note in notes) {
+        final rows = _db.raw.select(
+          'SELECT updated_at FROM book_notes WHERE id = ?',
+          [note.id],
+        );
+        if (rows.isNotEmpty &&
+            ((rows.first['updated_at'] as num?)?.toInt() ?? 0) >
+                note.updatedAt) {
+          continue;
+        }
+        _insertBookNote(bookId, note);
+      }
+    });
+  }
+
+  void _insertBookNote(String bookId, BookNote note) {
+    _db.raw.execute(
+      'INSERT INTO book_notes(id, book_id, type, book_hash, meta_hash, cfi, '
+      'xpointer0, xpointer1, page, text, style, color, note, is_global, '
+      'ink_json, crosspoint_json, position_json, created_at, updated_at, '
+      'deleted_at, raw_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) '
+      'ON CONFLICT(id) DO UPDATE SET '
+      'book_id = excluded.book_id, type = excluded.type, '
+      'book_hash = excluded.book_hash, meta_hash = excluded.meta_hash, '
+      'cfi = excluded.cfi, xpointer0 = excluded.xpointer0, '
+      'xpointer1 = excluded.xpointer1, page = excluded.page, '
+      'text = excluded.text, style = excluded.style, color = excluded.color, '
+      'note = excluded.note, is_global = excluded.is_global, '
+      'ink_json = excluded.ink_json, crosspoint_json = excluded.crosspoint_json, '
+      'position_json = excluded.position_json, created_at = excluded.created_at, '
+      'updated_at = excluded.updated_at, deleted_at = excluded.deleted_at, '
+      'raw_json = excluded.raw_json',
+      [
+        note.id,
+        bookId,
+        note.type,
+        note.bookHash,
+        note.metaHash,
+        note.cfi,
+        note.xpointer0,
+        note.xpointer1,
+        note.page,
+        note.text,
+        note.style,
+        note.color,
+        note.note,
+        note.global ? 1 : 0,
+        note.ink == null ? null : jsonEncode(note.ink),
+        note.crosspoint == null ? null : jsonEncode(note.crosspoint),
+        note.positionJson == null ? null : jsonEncode(note.positionJson),
+        note.createdAt,
+        note.updatedAt,
+        note.deletedAt,
+        jsonEncode(note.toJson()),
+      ],
+    );
+  }
+
+  BookNote _noteFromRow(dynamic row) {
+    return BookNote(
+      id: row['id'] as String,
+      type: _stringOr(row['type'], BookNoteType.annotation.value),
+      bookHash: row['book_hash'] as String?,
+      metaHash: row['meta_hash'] as String?,
+      cfi: _stringOr(row['cfi'], ''),
+      xpointer0: row['xpointer0'] as String?,
+      xpointer1: row['xpointer1'] as String?,
+      page: (row['page'] as num?)?.toInt(),
+      text: row['text'] as String?,
+      style: row['style'] as String?,
+      color: row['color'] as String?,
+      note: _stringOr(row['note'], ''),
+      global: (row['is_global'] as num?)?.toInt() == 1,
+      ink: _decodeJsonValue(row['ink_json']),
+      crosspoint: _decodeJsonValue(row['crosspoint_json']),
+      positionJson: _asMap(_decodeJsonValue(row['position_json'])),
+      createdAt: (row['created_at'] as num?)?.toInt() ?? 0,
+      updatedAt: (row['updated_at'] as num?)?.toInt() ?? 0,
+      deletedAt: (row['deleted_at'] as num?)?.toInt(),
+      raw: _asMap(_decodeJsonValue(row['raw_json'])) ?? const {},
+    );
+  }
+
   // ---- Backup and restore ----
 
   /// Runs [action] in the database transaction; nested calls use savepoints.
   T transaction<T>(T Function() action) => _db.transaction(action);
 
   String? readestMd5ForBook(String bookId) {
-    final rows = _db.raw.select(
-      'SELECT readest_md5 FROM books WHERE id = ?',
-      [bookId],
-    );
+    final rows = _db.raw.select('SELECT readest_md5 FROM books WHERE id = ?', [
+      bookId,
+    ]);
     if (rows.isEmpty) return null;
     return rows.first['readest_md5'] as String?;
   }
@@ -1122,11 +1248,7 @@ class LibraryRepository {
         'WHERE cb.book_id = ? ORDER BY c.position ASC',
         [bookId],
       );
-      final bookmarkRows = _db.raw.select(
-        'SELECT id, position_json, label, created_at FROM bookmarks '
-        'WHERE book_id = ? ORDER BY created_at ASC',
-        [bookId],
-      );
+      final notes = bookNotes(bookId);
       final lockRows = _db.raw.select(
         'SELECT field FROM metadata_locks WHERE book_id = ?',
         [bookId],
@@ -1203,14 +1325,17 @@ class LibraryRepository {
         'finishedAt': (row['finished_at'] as num?)?.toInt(),
         'abandonedAt': (row['abandoned_at'] as num?)?.toInt(),
         'bookSettings': bookSettings,
+        'bookNotes': [for (final note in notes) note.toJson()],
         'bookmarks': [
-          for (final b in bookmarkRows)
+          for (final note in notes.where((note) => note.isBookmark))
             {
-              'id': b['id'] as String,
-              'positionJson': _decodeJsonValue(b['position_json']),
-              'rawPositionJson': b['position_json'],
-              'label': b['label'] as String?,
-              'createdAt': (b['created_at'] as num?)?.toInt() ?? 0,
+              'id': note.id,
+              'positionJson': note.positionJson,
+              'rawPositionJson': note.positionJson == null
+                  ? null
+                  : jsonEncode(note.positionJson),
+              'label': note.note,
+              'createdAt': note.createdAt,
             },
         ],
         'provenance': metadata.provenance(bookId),
@@ -1284,7 +1409,7 @@ class LibraryRepository {
         'book_stats',
         'book_search',
         'book_settings',
-        'bookmarks',
+        'book_notes',
         'reading_state',
         'collection_books',
         'book_tags',
@@ -1594,34 +1719,41 @@ class LibraryRepository {
         );
       }
 
-      final bookmarks = snapshot['bookmarks'];
-      if (bookmarks is List) {
-        if (useMetadata && exists) {
-          _db.raw.execute('DELETE FROM bookmarks WHERE book_id = ?', [bookId]);
+      final rawNotes = snapshot['bookNotes'];
+      final notes = <BookNote>[];
+      if (rawNotes is List) {
+        for (final entry in rawNotes) {
+          notes.add(BookNote.fromJson(entry, fallbackTime: now));
         }
-        for (final entry in bookmarks) {
-          final map = _asMap(entry);
-          if (map == null) continue;
-          final rawPosition = map['rawPositionJson'];
-          final parsed = map['positionJson'];
-          final positionJson = rawPosition is String
-              ? rawPosition
-              : (parsed == null ? '{}' : jsonEncode(parsed));
-          final bookmarkId = _stringOr(map['id'], _uuid.v4());
-          _db.raw.execute(
-            'INSERT INTO bookmarks(id, book_id, position_json, label, '
-            'created_at) VALUES (?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET '
-            'position_json = excluded.position_json, label = excluded.label, '
-            'created_at = excluded.created_at',
-            [
-              bookmarkId,
-              bookId,
-              positionJson,
-              cleanText(map['label']?.toString()),
-              _intOr(map['createdAt'], now),
-            ],
-          );
+      } else {
+        // Backups written before note support only had bookmarks.
+        final bookmarks = snapshot['bookmarks'];
+        if (bookmarks is List) {
+          for (final entry in bookmarks) {
+            final map = _asMap(entry);
+            if (map == null) continue;
+            final position = _asMap(
+              map['rawPositionJson'] is String
+                  ? _decodeJsonValue(map['rawPositionJson'])
+                  : map['positionJson'],
+            );
+            final created = _intOr(map['createdAt'], now);
+            notes.add(
+              BookNote(
+                id: _stringOr(map['id'], _uuid.v4()),
+                type: BookNoteType.bookmark.value,
+                cfi: position?['cfi']?.toString() ?? '',
+                note: _stringOr(map['label'], ''),
+                positionJson: position,
+                createdAt: created,
+                updatedAt: created,
+              ),
+            );
+          }
         }
+      }
+      if (notes.isNotEmpty || replaceMetadata) {
+        saveBookNotes(bookId, notes, replace: replaceMetadata);
       }
 
       metadata.rebuildSearchRow(bookId);
@@ -1692,7 +1824,9 @@ class LibraryRepository {
       }
     }
 
-    _db.raw.execute('DELETE FROM metadata_provenance WHERE book_id = ?', [bookId]);
+    _db.raw.execute('DELETE FROM metadata_provenance WHERE book_id = ?', [
+      bookId,
+    ]);
     final provenance = _asMap(snapshot['provenance']);
     if (provenance != null) {
       for (final entry in provenance.entries) {
