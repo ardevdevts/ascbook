@@ -176,9 +176,16 @@ abstract final class AppStrings {
   static const lastThemeError = 'Keep at least one reader theme.';
 
   // Reader ribbon and quick drawers
+  static const readerDrawerContents = 'Contents';
   static const readerDrawerTheme = 'Theme';
   static const readerDrawerLayout = 'Layout';
   static const readerDrawerFont = 'Font';
+  static const contentsTitle = 'Contents';
+  static const contentsEmptyEpub = 'This book has no chapters.';
+  static const contentsEmptyPdf = 'This PDF has no table of contents.';
+  static const untitledChapter = 'Untitled';
+  static const previousPage = 'Previous page';
+  static const nextPage = 'Next page';
   static const readingModeLabel = 'Reading mode';
   static const modeSinglePage = 'Single page';
   static const modeSpread = 'Two pages';
@@ -259,6 +266,12 @@ abstract final class AppStrings {
       'Added $count book${count == 1 ? '' : 's'}.';
 
   static String pdfPageOf(int page, int total) => 'Page $page of $total';
+
+  static String pageOf(int page, int total) => 'Page $page of $total';
+
+  static String pageNumberLabel(int page) => 'Page $page';
+
+  static String chapterNumber(int number) => 'Chapter $number';
 
   static String bookCount(int count) => '$count book${count == 1 ? '' : 's'}';
 

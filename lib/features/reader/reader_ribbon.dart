@@ -3,24 +3,34 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/strings.dart';
 import '../settings/app_settings.dart';
 
-/// Full-width bottom bar with quick drawers for theme, layout, and font.
+/// Full-width bottom bar with page navigation and quick drawers for contents,
+/// theme, layout, and font.
 ///
-/// Shows the reading progress above the buttons when [progress] is given.
+/// Shows the reading progress and page position above the buttons when given.
+/// Previous and next are disabled when their callback is `null`.
 class ReaderBottomBar extends StatelessWidget {
   const ReaderBottomBar({
     super.key,
     required this.colors,
+    required this.onContents,
     required this.onTheme,
     required this.onLayout,
     required this.onFont,
+    this.onPrevious,
+    this.onNext,
     this.progress,
+    this.pageLabel,
   });
 
   final ReaderColors colors;
+  final VoidCallback onContents;
   final VoidCallback onTheme;
   final VoidCallback onLayout;
   final VoidCallback onFont;
+  final VoidCallback? onPrevious;
+  final VoidCallback? onNext;
   final double? progress;
+  final String? pageLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +57,24 @@ class ReaderBottomBar extends StatelessWidget {
       );
     }
 
+    Widget navButton(IconData icon, String tooltip, VoidCallback? onTap) {
+      return IconButton(
+        tooltip: tooltip,
+        onPressed: onTap,
+        icon: Icon(
+          icon,
+          size: 28,
+          color: onTap == null ? fg.withValues(alpha: 0.3) : fg,
+        ),
+      );
+    }
+
     final value = progress?.clamp(0.0, 1.0);
+    final showPosition =
+        value != null ||
+        pageLabel != null ||
+        onPrevious != null ||
+        onNext != null;
     return Material(
       color: colors.backgroundColor,
       elevation: 8,
@@ -60,28 +87,77 @@ class ReaderBottomBar extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (value != null)
+              if (showPosition)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
                   child: Row(
                     children: [
+                      navButton(
+                        Icons.chevron_left,
+                        AppStrings.previousPage,
+                        onPrevious,
+                      ),
                       Expanded(
-                        child: LinearProgressIndicator(
-                          value: value,
-                          backgroundColor: fg.withValues(alpha: 0.15),
-                          color: fg,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (value != null)
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(2),
+                                child: LinearProgressIndicator(
+                                  value: value,
+                                  minHeight: 4,
+                                  backgroundColor: fg.withValues(alpha: 0.15),
+                                  color: fg,
+                                ),
+                              ),
+                            if (pageLabel != null || value != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: pageLabel == null
+                                          ? const SizedBox.shrink()
+                                          : Text(
+                                              pageLabel!,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: fg,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                    ),
+                                    if (value != null)
+                                      Text(
+                                        '${(value * 100).round()}%',
+                                        style: TextStyle(
+                                          color: fg,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Text(
-                        '${(value * 100).round()}%',
-                        style: TextStyle(color: fg, fontSize: 12),
+                      navButton(
+                        Icons.chevron_right,
+                        AppStrings.nextPage,
+                        onNext,
                       ),
                     ],
                   ),
                 ),
               Row(
                 children: [
+                  button(
+                    Icons.toc,
+                    AppStrings.readerDrawerContents,
+                    onContents,
+                  ),
                   button(
                     Icons.palette_outlined,
                     AppStrings.readerDrawerTheme,

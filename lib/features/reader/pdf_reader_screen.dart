@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
@@ -6,7 +7,10 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../../l10n/strings.dart';
 import '../library/book_record.dart';
+import '../library/library_repository.dart';
 import '../settings/app_settings.dart';
+import '../stats/reading_tracker.dart';
+import 'contents_drawer.dart';
 import 'reader_ribbon.dart';
 
 /// Opens one PDF with the `pdfrx` engine.
@@ -20,6 +24,7 @@ class PdfReaderScreen extends StatefulWidget {
     required this.book,
     required this.rootDirectory,
     required this.settings,
+    this.repository,
     required this.onPosition,
   });
 
@@ -31,6 +36,9 @@ class PdfReaderScreen extends StatefulWidget {
   /// App settings; supplies the reader colors for the current app mode.
   final AppSettingsController settings;
 
+  /// Database repository used to record reading statistics.
+  final LibraryRepository? repository;
+
   final void Function(Map<String, Object?> positionJson, double progress)
   onPosition;
 
@@ -38,8 +46,12 @@ class PdfReaderScreen extends StatefulWidget {
   State<PdfReaderScreen> createState() => _PdfReaderScreenState();
 }
 
-class _PdfReaderScreenState extends State<PdfReaderScreen> {
+class _PdfReaderScreenState extends State<PdfReaderScreen>
+    with WidgetsBindingObserver {
   final PdfViewerController _controller = PdfViewerController();
+  ReadingTracker? _tracker;
+  PdfDocument? _document;
+  Future<List<PdfOutlineNode>>? _outline;
   int? _pageCount;
   int _pageNumber = 1;
   double _zoom = 1;
@@ -52,6 +64,37 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     final page = saved?['page'];
     if (page is int && page >= 1) return page;
     return 1;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _tracker?.resume();
+    } else {
+      _tracker?.pause();
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _tracker?.dispose();
+    super.dispose();
+  }
+
+  void _startTracker() {
+    final repository = widget.repository;
+    if (repository == null || _tracker != null) return;
+    _tracker = ReadingTracker(
+      repository: repository,
+      bookId: widget.book.id,
+    )..start();
   }
 
   void _report(int page, int? pageCount, double zoom) {
@@ -69,10 +112,13 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
   void _onViewerReady(PdfDocument document, PdfViewerController controller) {
     final pageCount = document.pages.length;
     final page = controller.pageNumber ?? _initialPage;
+    _document = document;
     _pageCount = pageCount;
     _pageNumber = page;
     _zoom = controller.currentZoom;
     _report(page, pageCount, _zoom);
+    _startTracker();
+    _tracker?.pageChanged(page, pageCount);
   }
 
   void _onPageChanged(int? pageNumber) {
@@ -80,11 +126,68 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
     _pageNumber = pageNumber;
     _zoom = _controller.currentZoom;
     _report(pageNumber, _pageCount, _zoom);
+    _tracker?.pageChanged(pageNumber, _pageCount);
     if (mounted) setState(() {});
   }
 
   void _toggleChrome() {
+    _tracker?.activity();
     setState(() => _chromeVisible = !_chromeVisible);
+  }
+
+  void _goToPage(int page) {
+    final count = _pageCount;
+    if (count == null) return;
+    final target = page.clamp(1, count);
+    if (target == _pageNumber) return;
+    unawaited(_controller.goToPage(pageNumber: target));
+  }
+
+  Future<List<PdfOutlineNode>> _loadOutline() {
+    final existing = _outline;
+    if (existing != null) return existing;
+    final document = _document;
+    final future = document == null
+        ? Future.value(const <PdfOutlineNode>[])
+        : document.loadOutline().catchError(
+            (Object _) => const <PdfOutlineNode>[],
+          );
+    _outline = future;
+    return future;
+  }
+
+  Future<void> _openContentsDrawer() async {
+    final outline = await _loadOutline();
+    if (!mounted) return;
+    await showReaderContentsDrawer(
+      context,
+      title: AppStrings.contentsTitle,
+      entries: _outlineEntries(outline),
+      emptyMessage: AppStrings.contentsEmptyPdf,
+    );
+    if (mounted) setState(() => _chromeVisible = false);
+  }
+
+  List<ContentsEntry> _outlineEntries(List<PdfOutlineNode> nodes) {
+    return [
+      for (final node in nodes)
+        ContentsEntry(
+          title: node.title.trim().isEmpty
+              ? (node.dest == null
+                    ? AppStrings.untitledChapter
+                    : AppStrings.pageNumberLabel(node.dest!.pageNumber))
+              : node.title.trim(),
+          trailing: node.dest == null ? null : '${node.dest!.pageNumber}',
+          selected: node.dest != null && node.dest!.pageNumber == _pageNumber,
+          onTap: node.dest == null
+              ? null
+              : () {
+                  if (_pageCount == null) return;
+                  unawaited(_controller.goToDest(node.dest));
+                },
+          children: _outlineEntries(node.children),
+        ),
+    ];
   }
 
   Future<void> _openThemeDrawer() async {
@@ -113,6 +216,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
       onChanged: () {},
     );
     if (mounted) setState(() => _chromeVisible = false);
+  }
+
+  @override
+  void dispose() {
+    _document = null;
+    super.dispose();
   }
 
   @override
@@ -184,6 +293,24 @@ class _PdfReaderScreenState extends State<PdfReaderScreen> {
                   duration: const Duration(milliseconds: 150),
                   child: ReaderBottomBar(
                     colors: colors,
+                    progress: pageCount == null
+                        ? null
+                        : pageCount <= 1
+                        ? 0.0
+                        : ((_pageNumber - 1) / (pageCount - 1)).clamp(
+                            0.0,
+                            1.0,
+                          ),
+                    pageLabel: pageCount == null
+                        ? null
+                        : AppStrings.pageOf(_pageNumber, pageCount),
+                    onPrevious: pageCount == null || _pageNumber <= 1
+                        ? null
+                        : () => _goToPage(_pageNumber - 1),
+                    onNext: pageCount == null || _pageNumber >= pageCount
+                        ? null
+                        : () => _goToPage(_pageNumber + 1),
+                    onContents: _openContentsDrawer,
                     onTheme: _openThemeDrawer,
                     onLayout: _openLayoutDrawer,
                     onFont: _openFontDrawer,

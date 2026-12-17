@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:galley/galley.dart';
@@ -7,7 +8,10 @@ import 'package:path/path.dart' as p;
 
 import '../../l10n/strings.dart';
 import '../library/book_record.dart';
+import '../library/library_repository.dart';
 import '../settings/app_settings.dart';
+import '../stats/reading_tracker.dart';
+import 'contents_drawer.dart';
 import 'reader_ribbon.dart';
 
 /// Opens one EPUB with the vendored Galley engine.
@@ -20,6 +24,7 @@ class EpubReaderScreen extends StatefulWidget {
     required this.book,
     required this.rootDirectory,
     required this.settings,
+    this.repository,
     required this.onPosition,
   });
 
@@ -31,6 +36,9 @@ class EpubReaderScreen extends StatefulWidget {
   /// App settings; supplies the reader colors for the current app mode.
   final AppSettingsController settings;
 
+  /// Database repository used to record reading statistics.
+  final LibraryRepository? repository;
+
   final void Function(Map<String, Object?> positionJson, double progress)
   onPosition;
 
@@ -38,10 +46,12 @@ class EpubReaderScreen extends StatefulWidget {
   State<EpubReaderScreen> createState() => _EpubReaderScreenState();
 }
 
-class _EpubReaderScreenState extends State<EpubReaderScreen> {
+class _EpubReaderScreenState extends State<EpubReaderScreen>
+    with WidgetsBindingObserver {
   EpubBook? _book;
   GalleyController? _controller;
   StreamSubscription<ReaderEvent>? _subscription;
+  ReadingTracker? _tracker;
   Object? _error;
   GalleyLayout _layout = const GalleyLayout(
     mode: ReadingMode.singlePage,
@@ -54,7 +64,27 @@ class _EpubReaderScreenState extends State<EpubReaderScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_open());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _tracker?.resume();
+    } else {
+      _tracker?.pause();
+    }
+  }
+
+  int get _trackTotalPages =>
+      math.max(1, ((widget.book.wordCount ?? 0) / 300).ceil());
+
+  int _trackPage(double progress) =>
+      1 + (progress.clamp(0.0, 1.0) * (_trackTotalPages - 1)).round();
+
+  void _trackProgress(double progress) {
+    _tracker?.pageChanged(_trackPage(progress), _trackTotalPages);
   }
 
   Future<void> _open() async {
@@ -72,8 +102,10 @@ class _EpubReaderScreenState extends State<EpubReaderScreen> {
         switch (event) {
           case PositionSettled(:final position, :final progress):
             widget.onPosition(position.toJson(), progress);
+            _trackProgress(progress);
           case PageChanged(:final position):
             widget.onPosition(position.toJson(), widget.book.progress);
+            _trackProgress(widget.book.progress);
           case _:
             break;
         }
@@ -97,6 +129,14 @@ class _EpubReaderScreenState extends State<EpubReaderScreen> {
         _book = book;
         _controller = controller;
       });
+      final repository = widget.repository;
+      if (repository != null) {
+        _tracker = ReadingTracker(
+          repository: repository,
+          bookId: widget.book.id,
+        )..pageChanged(_trackPage(widget.book.progress), _trackTotalPages);
+        _tracker!.start();
+      }
     } on Object catch (error) {
       if (mounted) setState(() => _error = error);
     }
@@ -200,11 +240,64 @@ class _EpubReaderScreenState extends State<EpubReaderScreen> {
   };
 
   void _toggleChrome() {
+    _tracker?.activity();
     setState(() => _chromeVisible = !_chromeVisible);
   }
 
   void _hideChrome() {
     if (mounted) setState(() => _chromeVisible = false);
+  }
+
+  Future<void> _openContentsDrawer() async {
+    final book = _book;
+    final controller = _controller;
+    if (book == null || controller == null) return;
+    final toc = book.navigation.toc;
+    final entries = toc.isEmpty
+        ? _spineEntries(book, controller)
+        : _tocEntries(toc, controller, controller.value.chapter?.tocEntry);
+    await showReaderContentsDrawer(
+      context,
+      title: AppStrings.contentsTitle,
+      entries: entries,
+      emptyMessage: AppStrings.contentsEmptyEpub,
+    );
+    _hideChrome();
+  }
+
+  List<ContentsEntry> _tocEntries(
+    List<NavPoint> points,
+    GalleyController controller,
+    NavPoint? current,
+  ) {
+    return [
+      for (final point in points)
+        ContentsEntry(
+          title: point.label.trim().isEmpty
+              ? AppStrings.untitledChapter
+              : point.label.trim(),
+          selected: identical(point, current),
+          onTap: point.path == null
+              ? null
+              : () => unawaited(controller.goToTocEntry(point)),
+          children: _tocEntries(point.children, controller, current),
+        ),
+    ];
+  }
+
+  List<ContentsEntry> _spineEntries(
+    EpubBook book,
+    GalleyController controller,
+  ) {
+    final currentSpine = controller.value.chapter?.spineIndex;
+    return [
+      for (var i = 0; i < book.spine.items.length; i++)
+        ContentsEntry(
+          title: AppStrings.chapterNumber(i + 1),
+          selected: currentSpine == i,
+          onTap: () => unawaited(controller.goToSpine(i)),
+        ),
+    ];
   }
 
   Future<void> _openThemeDrawer() async {
@@ -238,6 +331,8 @@ class _EpubReaderScreenState extends State<EpubReaderScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _tracker?.dispose();
     unawaited(_subscription?.cancel());
     final controller = _controller;
     final book = _book;
@@ -326,13 +421,23 @@ class _EpubReaderScreenState extends State<EpubReaderScreen> {
                     child: AnimatedBuilder(
                       animation: controller,
                       builder: (context, _) {
-                        final progress = controller.value.progress.clamp(
-                          0.0,
-                          1.0,
-                        );
+                        final state = controller.value;
+                        final progress = state.progress.clamp(0.0, 1.0);
+                        final page = state.page;
+                        final total = state.estimatedTotalPages;
                         return ReaderBottomBar(
                           colors: colors,
                           progress: progress,
+                          pageLabel: page == null || total <= 0
+                              ? null
+                              : AppStrings.pageOf(page, total),
+                          onPrevious: state.isFirstPage
+                              ? null
+                              : () => unawaited(controller.previous()),
+                          onNext: state.isLastPage
+                              ? null
+                              : () => unawaited(controller.next()),
+                          onContents: _openContentsDrawer,
                           onTheme: _openThemeDrawer,
                           onLayout: _openLayoutDrawer,
                           onFont: _openFontDrawer,
