@@ -6,11 +6,12 @@ import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
 
 import '../../l10n/strings.dart';
+import '../annotations/book_note.dart';
 import '../library/book_record.dart';
 import '../library/library_repository.dart';
 import '../settings/app_settings.dart';
 import '../stats/reading_tracker.dart';
-import 'contents_drawer.dart';
+import 'reader_navigation_screen.dart';
 import 'reader_ribbon.dart';
 import 'reading_position.dart';
 
@@ -151,16 +152,30 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     return future;
   }
 
-  Future<void> _openContentsDrawer() async {
+  Future<void> _openContents() async {
     final outline = await _loadOutline();
     if (!mounted) return;
-    await showReaderContentsDrawer(
-      context,
-      title: AppStrings.contentsTitle,
-      entries: _outlineEntries(outline),
-      emptyMessage: AppStrings.contentsEmptyPdf,
-    );
     if (mounted) setState(() => _chromeVisible = false);
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ReaderNavigationScreen(
+          title: AppStrings.contentsTitle,
+          contents: _outlineEntries(outline),
+          notes: widget.repository?.bookNotes(widget.book.id) ?? const [],
+          emptyContentsMessage: AppStrings.contentsEmptyPdf,
+          onOpenNote: _openNote,
+        ),
+      ),
+    );
+  }
+
+  void _openNote(BookNote note) {
+    // Imported notes usually carry a page; otherwise return to the saved spot.
+    var page = note.page ?? resumePageForPdf(widget.book);
+    if (page < 1) page = 1;
+    final pages = _pageCount ?? widget.book.pageCount;
+    if (pages != null && page > pages) page = pages;
+    unawaited(_controller.goToPage(pageNumber: page));
   }
 
   List<ContentsEntry> _outlineEntries(List<PdfOutlineNode> nodes) {
@@ -174,15 +189,23 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
               : node.title.trim(),
           trailing: node.dest == null ? null : '${node.dest!.pageNumber}',
           selected: node.dest != null && node.dest!.pageNumber == _pageNumber,
-          onTap: node.dest == null
-              ? null
-              : () {
-                  if (_pageCount == null) return;
-                  unawaited(_controller.goToDest(node.dest));
-                },
+          onTap: () {
+            if (_pageCount == null) return;
+            final dest = _firstOpenableOutline(node)?.dest;
+            if (dest != null) unawaited(_controller.goToDest(dest));
+          },
           children: _outlineEntries(node.children),
         ),
     ];
+  }
+
+  PdfOutlineNode? _firstOpenableOutline(PdfOutlineNode node) {
+    if (node.dest != null) return node;
+    for (final child in node.children) {
+      final found = _firstOpenableOutline(child);
+      if (found != null) return found;
+    }
+    return null;
   }
 
   Future<void> _openThemeDrawer() async {
@@ -294,7 +317,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                     onNext: pageCount == null || _pageNumber >= pageCount
                         ? null
                         : () => _goToPage(_pageNumber + 1),
-                    onContents: _openContentsDrawer,
+                    onContents: _openContents,
                     onTheme: _openThemeDrawer,
                     onLayout: _openLayoutDrawer,
                     onFont: _openFontDrawer,

@@ -7,11 +7,12 @@ import 'package:galley/galley.dart';
 import 'package:path/path.dart' as p;
 
 import '../../l10n/strings.dart';
+import '../annotations/book_note.dart';
 import '../library/book_record.dart';
 import '../library/library_repository.dart';
 import '../settings/app_settings.dart';
 import '../stats/reading_tracker.dart';
-import 'contents_drawer.dart';
+import 'reader_navigation_screen.dart';
 import 'reader_ribbon.dart';
 import 'reading_position.dart';
 
@@ -246,7 +247,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     if (mounted) setState(() => _chromeVisible = false);
   }
 
-  Future<void> _openContentsDrawer() async {
+  Future<void> _openContents() async {
     final book = _book;
     final controller = _controller;
     if (book == null || controller == null) return;
@@ -254,13 +255,38 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     final entries = toc.isEmpty
         ? _spineEntries(book, controller)
         : _tocEntries(toc, controller, controller.value.chapter?.tocEntry);
-    await showReaderContentsDrawer(
-      context,
-      title: AppStrings.contentsTitle,
-      entries: entries,
-      emptyMessage: AppStrings.contentsEmptyEpub,
-    );
     _hideChrome();
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ReaderNavigationScreen(
+          title: AppStrings.contentsTitle,
+          contents: entries,
+          notes: widget.repository?.bookNotes(widget.book.id) ?? const [],
+          emptyContentsMessage: AppStrings.contentsEmptyEpub,
+          onOpenNote: _openNote,
+        ),
+      ),
+    );
+  }
+
+  void _openNote(BookNote note) {
+    final controller = _controller;
+    final book = _book;
+    if (controller == null || book == null) return;
+    final saved = note.positionJson;
+    if (saved != null) {
+      try {
+        unawaited(controller.goTo(DocumentPosition.fromJson(saved)));
+        return;
+      } on Object {
+        // A stale position falls back to the note's CFI.
+      }
+    }
+    final hrefs = [for (final item in book.spine.items) item.item.path];
+    final at =
+        epubPositionFromCfi(note.cfi, hrefs) ??
+        DocumentPosition(0, 0, 0, href: hrefs.isEmpty ? null : hrefs.first);
+    unawaited(controller.goTo(at));
   }
 
   List<ContentsEntry> _tocEntries(
@@ -275,12 +301,22 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
               ? AppStrings.untitledChapter
               : point.label.trim(),
           selected: identical(point, current),
-          onTap: point.path == null
-              ? null
-              : () => unawaited(controller.goToTocEntry(point)),
+          onTap: () {
+            final target = _firstOpenableNavPoint(point);
+            if (target != null) unawaited(controller.goToTocEntry(target));
+          },
           children: _tocEntries(point.children, controller, current),
         ),
     ];
+  }
+
+  NavPoint? _firstOpenableNavPoint(NavPoint point) {
+    if (point.path != null) return point;
+    for (final child in point.children) {
+      final found = _firstOpenableNavPoint(child);
+      if (found != null) return found;
+    }
+    return null;
   }
 
   List<ContentsEntry> _spineEntries(
@@ -430,7 +466,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                           onNext: state.isLastPage
                               ? null
                               : () => unawaited(controller.next()),
-                          onContents: _openContentsDrawer,
+                          onContents: _openContents,
                           onTheme: _openThemeDrawer,
                           onLayout: _openLayoutDrawer,
                           onFont: _openFontDrawer,

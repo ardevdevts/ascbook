@@ -38,7 +38,8 @@ abstract final class AppStrings {
   static const deleteTitle = 'Delete book';
   static const deleteBody =
       'Choose what happens to the file and the reading history.';
-  static const deleteFileOption = 'Delete the book file from the library folder';
+  static const deleteFileOption =
+      'Delete the book file from the library folder';
   static const discardStatsOption = 'Discard reading history and stats';
   static const delete = 'Delete';
   static const undo = 'Undo';
@@ -166,7 +167,8 @@ abstract final class AppStrings {
   static const hexColorLabel = 'Hex color';
   static const previewLabel = 'Preview';
   static const sampleText = 'The quick brown fox jumps over the lazy dog.';
-  static const lowContrastWarning = 'Low contrast. The text may be hard to read.';
+  static const lowContrastWarning =
+      'Low contrast. The text may be hard to read.';
   static const invalidColor = 'Use a hex color like #1A1A1A.';
   static const deleteTheme = 'Delete theme';
   static const themeNameRequired = 'Enter a name.';
@@ -221,6 +223,14 @@ abstract final class AppStrings {
   static const contentsTitle = 'Contents';
   static const contentsEmptyEpub = 'This book has no chapters.';
   static const contentsEmptyPdf = 'This PDF has no table of contents.';
+  static const readerTabContents = 'Contents';
+  static const readerTabNotes = 'Notes';
+  static const readerTabHighlights = 'Highlights';
+  static const readerTabBookmarks = 'Bookmarks';
+  static const readerNotesEmpty = 'No notes in this book.';
+  static const readerHighlightsEmpty = 'No highlights in this book.';
+  static const readerBookmarksEmpty = 'No bookmarks in this book.';
+  static const readerNoteUntitled = 'Untitled note';
   static const untitledChapter = 'Untitled';
   static const previousPage = 'Previous page';
   static const nextPage = 'Next page';
@@ -295,7 +305,8 @@ abstract final class AppStrings {
   static const renameTagTitle = 'Rename tag';
   static const mergeAuthorTitle = 'Merge author';
   static const mergeTagTitle = 'Merge tag';
-  static const mergeBody = 'All books from the selected entry move to the target.';
+  static const mergeBody =
+      'All books from the selected entry move to the target.';
   static const deleteTagBody =
       'The tag is removed from every book. Books are not deleted.';
   static const nameLabel = 'Name';
