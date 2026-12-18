@@ -21,77 +21,39 @@ class AscBookApp extends StatelessWidget {
 
   static const _readerSeed = Color(0xFF5B4A8A);
 
-  // Muted deep blue accent and iOS green switch color.
-  static const _iosBlueLight = Color(0xFF27476E);
-  static const _iosBlueDark = Color(0xFF6C8CB5);
-  static const _iosGreen = Color(0xFF34C759);
+  ColorScheme _appScheme(Brightness brightness, ColorScheme? dynamicScheme) {
+    final base = settings.usesDynamicColors && dynamicScheme != null
+        ? dynamicScheme
+        : ColorScheme.fromSeed(seedColor: _readerSeed, brightness: brightness);
+    final isDark = base.brightness == Brightness.dark;
+    final surfaceTone = isDark ? 0.46 : 0.07;
+    final accentTone = isDark ? 0.16 : 0.10;
+    final accentContainerTone = isDark ? 0.24 : 0.16;
+    final outlineTone = isDark ? 0.12 : 0.05;
+    Color shade(Color color, double amount) =>
+        Color.lerp(color, Colors.black, amount)!;
 
-  ColorScheme _iosScheme(Brightness brightness, ColorScheme? accent) {
-    final isDark = brightness == Brightness.dark;
-    final seed = ColorScheme.fromSeed(
-      seedColor: isDark ? _iosBlueDark : _iosBlueLight,
-      brightness: brightness,
-    );
-    final primary = accent?.primary ?? (isDark ? _iosBlueDark : _iosBlueLight);
-    final onPrimary =
-        accent?.onPrimary ??
-        (isDark ? const Color(0xFF0E1A2B) : Colors.white);
-    return seed.copyWith(
-      primary: primary,
-      onPrimary: onPrimary,
-      primaryContainer:
-          accent?.primaryContainer ??
-          (isDark ? const Color(0xFF1E2F47) : const Color(0xFFD7E1EE)),
-      onPrimaryContainer:
-          accent?.onPrimaryContainer ??
-          (isDark ? const Color(0xFFDCE7F5) : const Color(0xFF10223A)),
-      secondary: isDark ? const Color(0xFFB3B3B8) : const Color(0xFF6D6D72),
-      onSecondary: isDark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF),
-      secondaryContainer: isDark
-          ? const Color(0xFF1F3324)
-          : const Color(0xFFD6F1DC),
-      onSecondaryContainer: isDark
-          ? const Color(0xFFC8E6D0)
-          : const Color(0xFF11351D),
-      error: isDark ? const Color(0xFFFF453A) : const Color(0xFFFF3B30),
-      onError: Colors.white,
-      errorContainer: isDark
-          ? const Color(0xFF3A1A18)
-          : const Color(0xFFFFE0DD),
-      onErrorContainer: isDark
-          ? const Color(0xFFFFDAD6)
-          : const Color(0xFF6B120E),
-      surface: isDark ? const Color(0xFF0B0B0D) : const Color(0xFFF2F2F7),
-      onSurface: isDark ? const Color(0xFFFFFFFF) : const Color(0xFF000000),
-      surfaceContainerLowest: isDark
-          ? const Color(0xFF050506)
-          : const Color(0xFFFFFFFF),
-      surfaceContainerLow: isDark
-          ? const Color(0xFF111113)
-          : const Color(0xFFFFFFFF),
-      surfaceContainer: isDark
-          ? const Color(0xFF19191B)
-          : const Color(0xFFFFFFFF),
-      surfaceContainerHigh: isDark
-          ? const Color(0xFF242426)
-          : const Color(0xFFFFFFFF),
-      surfaceContainerHighest: isDark
-          ? const Color(0xFF343438)
-          : const Color(0xFFE5E5EA),
-      onSurfaceVariant: isDark
-          ? const Color(0xFFB3B3B8)
-          : const Color(0xFF6D6D72),
-      outline: isDark ? const Color(0xFF6E6E73) : const Color(0xFFC7C7CC),
-      outlineVariant: isDark
-          ? const Color(0xFF48484D)
-          : const Color(0xFFD1D1D6),
+    return base.copyWith(
+      primary: shade(base.primary, accentTone),
+      primaryContainer: shade(base.primaryContainer, accentContainerTone),
+      secondary: shade(base.secondary, accentTone),
+      secondaryContainer: shade(base.secondaryContainer, accentContainerTone),
+      tertiary: shade(base.tertiary, accentTone),
+      tertiaryContainer: shade(base.tertiaryContainer, accentContainerTone),
+      error: shade(base.error, accentTone),
+      errorContainer: shade(base.errorContainer, accentContainerTone),
+      surface: shade(base.surface, surfaceTone),
+      surfaceDim: shade(base.surfaceDim, surfaceTone),
+      surfaceBright: shade(base.surfaceBright, surfaceTone),
+      surfaceContainerLowest: shade(base.surfaceContainerLowest, surfaceTone),
+      surfaceContainerLow: shade(base.surfaceContainerLow, surfaceTone),
+      surfaceContainer: shade(base.surfaceContainer, surfaceTone),
+      surfaceContainerHigh: shade(base.surfaceContainerHigh, surfaceTone),
+      surfaceContainerHighest: shade(base.surfaceContainerHighest, surfaceTone),
+      outline: shade(base.outline, outlineTone),
+      outlineVariant: shade(base.outlineVariant, outlineTone),
+      inversePrimary: shade(base.inversePrimary, accentTone),
       surfaceTint: Colors.transparent,
-      inverseSurface: isDark
-          ? const Color(0xFFE5E5EA)
-          : const Color(0xFF1C1C1E),
-      onInverseSurface: isDark
-          ? const Color(0xFF1C1C1E)
-          : const Color(0xFFF2F2F7),
     );
   }
 
@@ -99,22 +61,15 @@ class AscBookApp extends StatelessWidget {
     Brightness brightness, {
     required ColorScheme dynamicScheme,
   }) {
-    final isDark = brightness == Brightness.dark;
-    final scheme = _iosScheme(
-      brightness,
-      settings.usesDynamicColors ? dynamicScheme : null,
-    );
+    final scheme = _appScheme(brightness, dynamicScheme);
     final base = ThemeData(
       colorScheme: scheme,
       useMaterial3: true,
       fontFamily: 'Google Sans',
     );
-    final fill = isDark ? const Color(0xFF343438) : const Color(0xFFE5E5EA);
+    final fill = scheme.surfaceContainerHighest;
     final panel = scheme.surfaceContainerHigh;
-    final hairline = BorderSide(
-      color: isDark ? scheme.outlineVariant : const Color(0xFFE0E0E5),
-      width: 0.6,
-    );
+    final hairline = BorderSide(color: scheme.outlineVariant, width: 0.6);
     final panelShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(14),
       side: hairline,
@@ -361,12 +316,12 @@ class AscBookApp extends StatelessWidget {
           ),
           backgroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected)
-                ? (isDark ? const Color(0xFF636366) : Colors.white)
+                ? scheme.secondaryContainer
                 : fill,
           ),
           foregroundColor: WidgetStateProperty.resolveWith(
             (states) => states.contains(WidgetState.selected)
-                ? scheme.onSurface
+                ? scheme.onSecondaryContainer
                 : scheme.onSurfaceVariant,
           ),
           textStyle: WidgetStateProperty.resolveWith(
@@ -419,19 +374,22 @@ class AscBookApp extends StatelessWidget {
               ? scheme.primary
               : Colors.transparent,
         ),
-        checkColor: const WidgetStatePropertyAll(Colors.white),
+        checkColor: WidgetStatePropertyAll(scheme.onPrimary),
       ),
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.disabled)
-              ? Colors.white.withValues(alpha: 0.6)
-              : Colors.white,
-        ),
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return scheme.onSurface.withValues(alpha: 0.38);
+          }
+          return states.contains(WidgetState.selected)
+              ? scheme.onPrimary
+              : scheme.outline;
+        }),
         trackColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.disabled)) {
             return fill.withValues(alpha: 0.6);
           }
-          return states.contains(WidgetState.selected) ? _iosGreen : fill;
+          return states.contains(WidgetState.selected) ? scheme.primary : fill;
         }),
         trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
         overlayColor: WidgetStatePropertyAll(
@@ -442,7 +400,7 @@ class AscBookApp extends StatelessWidget {
         trackHeight: 4,
         activeTrackColor: scheme.primary,
         inactiveTrackColor: fill,
-        thumbColor: Colors.white,
+        thumbColor: scheme.primary,
         overlayColor: scheme.primary.withValues(alpha: 0.14),
         thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
         showValueIndicator: ShowValueIndicator.never,
@@ -499,24 +457,22 @@ class AscBookApp extends StatelessWidget {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: isDark
-            ? const Color(0xFF3A3A3C)
-            : const Color(0xFF2C2C2E),
+        backgroundColor: scheme.inverseSurface,
         contentTextStyle: textTheme.bodyMedium?.copyWith(
-          color: Colors.white,
+          color: scheme.onInverseSurface,
           fontSize: 14,
         ),
-        actionTextColor: const Color(0xFF64D2FF),
+        actionTextColor: scheme.inversePrimary,
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF3A3A3C) : const Color(0xFF2C2C2E),
+          color: scheme.inverseSurface,
           borderRadius: BorderRadius.circular(8),
         ),
-        textStyle: const TextStyle(
-          color: Colors.white,
+        textStyle: TextStyle(
+          color: scheme.onInverseSurface,
           fontSize: 12,
           fontWeight: FontWeight.w500,
         ),

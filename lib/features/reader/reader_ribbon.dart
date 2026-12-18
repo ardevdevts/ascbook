@@ -384,13 +384,6 @@ Future<void> showReaderLayoutDrawer(
     builder: (sheetContext) => StatefulBuilder(
       builder: (context, setSheetState) {
         final theme = Theme.of(context);
-        String marginKey(double value) {
-          if (value <= 16) return 'compact';
-          if (value >= 32) return 'wide';
-          return 'normal';
-        }
-
-        final currentMargin = marginKey(selectedMargin);
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
@@ -426,22 +419,21 @@ Future<void> showReaderLayoutDrawer(
                   ),
                   const SizedBox(height: 16),
                   const _SettingLabel(AppStrings.marginsLabel),
-                  _SegmentedRow<String>(
-                    options: const [
-                      ('compact', AppStrings.marginCompact),
-                      ('normal', AppStrings.marginNormal),
-                      ('wide', AppStrings.marginWide),
+                  _Panel(
+                    padded: true,
+                    children: [
+                      _NumberField(
+                        value: selectedMargin,
+                        suffix: AppStrings.unitPixels,
+                        min: 0,
+                        max: 1000,
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setSheetState(() => selectedMargin = value);
+                          onMarginChanged(value);
+                        },
+                      ),
                     ],
-                    selected: currentMargin,
-                    onSelected: (value) {
-                      final next = switch (value) {
-                        'compact' => 12.0,
-                        'wide' => 40.0,
-                        _ => 24.0,
-                      };
-                      setSheetState(() => selectedMargin = next);
-                      onMarginChanged(next);
-                    },
                   ),
                 ],
               ],
@@ -582,77 +574,33 @@ Future<void> showReaderFontDrawer(
                               _Panel(
                                 padded: true,
                                 children: [
-                                  _ChoiceRow<int?>(
-                                    options: const [
-                                      (null, AppStrings.weightDefault),
-                                      (300, AppStrings.weightLight),
-                                      (400, AppStrings.weightRegular),
-                                      (500, AppStrings.weightMedium),
-                                      (600, AppStrings.weightSemiBold),
-                                      (700, AppStrings.weightBold),
-                                      (800, AppStrings.weightExtraBold),
-                                      (900, AppStrings.weightBlack),
-                                    ],
-                                    selected: t.fontWeight,
-                                    onSelected: (value) =>
-                                        update(t.copyWith(fontWeight: value)),
+                                  _NumberField(
+                                    value: t.fontWeight?.toDouble(),
+                                    hint: AppStrings.defaultOption,
+                                    min: 100,
+                                    max: 900,
+                                    allowEmpty: true,
+                                    onChanged: (value) => update(
+                                      t.copyWith(fontWeight: value?.round()),
+                                    ),
                                   ),
                                 ],
                               ),
                               const _SettingLabel(AppStrings.fontSizeLabel),
                               _Panel(
+                                padded: true,
                                 children: [
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 4,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        IconButton(
-                                          tooltip: AppStrings.decreaseFont,
-                                          onPressed: t.fontScale <= 0.7
-                                              ? null
-                                              : () => update(
-                                                  t.copyWith(
-                                                    fontScale:
-                                                        (t.fontScale - 0.1)
-                                                            .clamp(0.7, 2),
-                                                  ),
-                                                ),
-                                          icon: const Icon(
-                                            AppIcons.fontDecrease,
-                                            size: 20,
-                                          ),
-                                        ),
-                                        Expanded(
-                                          child: Text(
-                                            '${(t.fontScale * 100).round()}%',
-                                            textAlign: TextAlign.center,
-                                            style: theme.textTheme.bodyLarge
-                                                ?.copyWith(
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                          ),
-                                        ),
-                                        IconButton(
-                                          tooltip: AppStrings.increaseFont,
-                                          onPressed: t.fontScale >= 2
-                                              ? null
-                                              : () => update(
-                                                  t.copyWith(
-                                                    fontScale:
-                                                        (t.fontScale + 0.1)
-                                                            .clamp(0.7, 2),
-                                                  ),
-                                                ),
-                                          icon: const Icon(
-                                            AppIcons.fontIncrease,
-                                            size: 20,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
+                                  _NumberField(
+                                    value: t.fontScale * 100,
+                                    suffix: AppStrings.unitPercent,
+                                    min: 70,
+                                    max: 200,
+                                    onChanged: (value) {
+                                      if (value == null) return;
+                                      update(
+                                        t.copyWith(fontScale: value / 100),
+                                      );
+                                    },
                                   ),
                                 ],
                               ),
@@ -660,15 +608,13 @@ Future<void> showReaderFontDrawer(
                               _Panel(
                                 padded: true,
                                 children: [
-                                  _ChoiceRow<double?>(
-                                    options: const [
-                                      (null, AppStrings.defaultOption),
-                                      (1.2, AppStrings.spacingTight),
-                                      (1.5, AppStrings.spacingNormal),
-                                      (1.8, AppStrings.spacingRelaxed),
-                                    ],
-                                    selected: t.lineHeight,
-                                    onSelected: (value) =>
+                                  _NumberField(
+                                    value: t.lineHeight,
+                                    hint: AppStrings.defaultOption,
+                                    min: 0.1,
+                                    max: 10,
+                                    allowEmpty: true,
+                                    onChanged: (value) =>
                                         update(t.copyWith(lineHeight: value)),
                                   ),
                                 ],
@@ -679,15 +625,14 @@ Future<void> showReaderFontDrawer(
                               _Panel(
                                 padded: true,
                                 children: [
-                                  _ChoiceRow<double?>(
-                                    options: const [
-                                      (null, AppStrings.defaultOption),
-                                      (0.0, AppStrings.optionNone),
-                                      (0.5, AppStrings.optionSmall),
-                                      (1.0, AppStrings.optionLarge),
-                                    ],
-                                    selected: t.paragraphSpacing,
-                                    onSelected: (value) => update(
+                                  _NumberField(
+                                    value: t.paragraphSpacing,
+                                    hint: AppStrings.defaultOption,
+                                    suffix: AppStrings.unitEm,
+                                    min: 0,
+                                    max: 100,
+                                    allowEmpty: true,
+                                    onChanged: (value) => update(
                                       t.copyWith(paragraphSpacing: value),
                                     ),
                                   ),
@@ -697,15 +642,14 @@ Future<void> showReaderFontDrawer(
                               _Panel(
                                 padded: true,
                                 children: [
-                                  _ChoiceRow<double?>(
-                                    options: const [
-                                      (null, AppStrings.defaultOption),
-                                      (0.0, AppStrings.optionNone),
-                                      (1.0, AppStrings.optionSmall),
-                                      (1.5, AppStrings.optionLarge),
-                                    ],
-                                    selected: t.textIndent,
-                                    onSelected: (value) =>
+                                  _NumberField(
+                                    value: t.textIndent,
+                                    hint: AppStrings.defaultOption,
+                                    suffix: AppStrings.unitEm,
+                                    min: 0,
+                                    max: 100,
+                                    allowEmpty: true,
+                                    onChanged: (value) =>
                                         update(t.copyWith(textIndent: value)),
                                   ),
                                 ],
@@ -751,15 +695,14 @@ Future<void> showReaderFontDrawer(
                               _Panel(
                                 padded: true,
                                 children: [
-                                  _ChoiceRow<double?>(
-                                    options: const [
-                                      (null, AppStrings.defaultOption),
-                                      (-0.02, AppStrings.optionTight),
-                                      (0.04, AppStrings.optionWide),
-                                      (0.08, AppStrings.optionWider),
-                                    ],
-                                    selected: t.letterSpacing,
-                                    onSelected: (value) => update(
+                                  _NumberField(
+                                    value: t.letterSpacing,
+                                    hint: AppStrings.defaultOption,
+                                    suffix: AppStrings.unitEm,
+                                    min: -10,
+                                    max: 10,
+                                    allowEmpty: true,
+                                    onChanged: (value) => update(
                                       t.copyWith(letterSpacing: value),
                                     ),
                                   ),
@@ -769,15 +712,14 @@ Future<void> showReaderFontDrawer(
                               _Panel(
                                 padded: true,
                                 children: [
-                                  _ChoiceRow<double?>(
-                                    options: const [
-                                      (null, AppStrings.defaultOption),
-                                      (-0.05, AppStrings.optionNarrow),
-                                      (0.1, AppStrings.optionWide),
-                                      (0.2, AppStrings.optionWider),
-                                    ],
-                                    selected: t.wordSpacing,
-                                    onSelected: (value) =>
+                                  _NumberField(
+                                    value: t.wordSpacing,
+                                    hint: AppStrings.defaultOption,
+                                    suffix: AppStrings.unitEm,
+                                    min: -10,
+                                    max: 10,
+                                    allowEmpty: true,
+                                    onChanged: (value) =>
                                         update(t.copyWith(wordSpacing: value)),
                                   ),
                                 ],
@@ -931,6 +873,118 @@ class _ChoiceRow<T> extends StatelessWidget {
         selected: {selected},
         showSelectedIcon: false,
         onSelectionChanged: (values) => onSelected(values.first),
+      ),
+    );
+  }
+}
+
+String _formatNumber(double? value) {
+  if (value == null) return '';
+  if (value == value.roundToDouble()) return value.round().toString();
+  var text = value.toStringAsFixed(3);
+  while (text.endsWith('0')) {
+    text = text.substring(0, text.length - 1);
+  }
+  if (text.endsWith('.')) text = text.substring(0, text.length - 1);
+  return text;
+}
+
+/// Free numeric input for a reader setting. Empty text means the book default
+/// when [allowEmpty] is true.
+class _NumberField extends StatefulWidget {
+  const _NumberField({
+    required this.value,
+    required this.onChanged,
+    required this.min,
+    required this.max,
+    this.suffix,
+    this.hint,
+    this.allowEmpty = false,
+  });
+
+  final double? value;
+  final ValueChanged<double?> onChanged;
+  final double min;
+  final double max;
+  final String? suffix;
+  final String? hint;
+  final bool allowEmpty;
+
+  @override
+  State<_NumberField> createState() => _NumberFieldState();
+}
+
+class _NumberFieldState extends State<_NumberField> {
+  late final TextEditingController _controller;
+  bool _invalid = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: _formatNumber(widget.value));
+  }
+
+  @override
+  void didUpdateWidget(covariant _NumberField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.value == oldWidget.value) return;
+    final parsed = double.tryParse(_controller.text.trim());
+    if (parsed != widget.value) {
+      _controller.text = _formatNumber(widget.value);
+      _invalid = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onChanged(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) {
+      setState(() => _invalid = !widget.allowEmpty);
+      if (widget.allowEmpty) widget.onChanged(null);
+      return;
+    }
+    final parsed = double.tryParse(trimmed);
+    final valid =
+        parsed != null &&
+        parsed.isFinite &&
+        parsed >= widget.min &&
+        parsed <= widget.max;
+    setState(() => _invalid = !valid);
+    if (valid) widget.onChanged(parsed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: _controller,
+      keyboardType: const TextInputType.numberWithOptions(
+        decimal: true,
+        signed: true,
+      ),
+      textInputAction: TextInputAction.done,
+      onChanged: _onChanged,
+      decoration: InputDecoration(
+        hintText: widget.hint,
+        suffixText: widget.suffix,
+        errorText: _invalid ? AppStrings.invalidNumber : null,
+        suffixIcon: widget.allowEmpty && widget.value != null
+            ? IconButton(
+                tooltip: AppStrings.resetDefaults,
+                icon: const Icon(AppIcons.close, size: 18),
+                onPressed: () {
+                  setState(() {
+                    _invalid = false;
+                    _controller.text = '';
+                  });
+                  widget.onChanged(null);
+                },
+              )
+            : null,
       ),
     );
   }

@@ -589,6 +589,33 @@ void main() {
       expect(page.clip.width, 448 - 56 - 24);
     });
 
+    test('margem vertical no pé é descartada como no topo da página', () async {
+      final c = chapter(
+        List.generate(8, (_) => '<p>${wordsForLines(28)}</p>').join(),
+        css: 'body{margin:0} p{margin:20px 0}',
+      );
+      final p = _paginator(_Book([c]));
+      await _finish(p);
+      final page = await p.page(1);
+      double? firstTop;
+      double? lastBottom;
+      for (final item in page.items) {
+        if (item is! TextLinesItem) continue;
+        final para = page.paragraphs[item.paragraph];
+        for (var l = item.firstLine; l < item.firstLine + item.lineCount; l++) {
+          final line = para.lineAt(l);
+          final top = item.dy + line.top;
+          final bottom = item.dy + line.top + line.height;
+          firstTop ??= top;
+          lastBottom = bottom;
+        }
+      }
+      expect(firstTop, isNotNull);
+      expect(lastBottom, isNotNull);
+      expect(firstTop! - page.clip.top, closeTo(0, 0.01));
+      expect(page.clip.bottom - lastBottom!, closeTo(0, 0.01));
+    });
+
     test('spread: (largura − gap) / 2; layoutHash muda com o modo', () {
       const a = LayoutConfig(
         viewportWidth: 900,

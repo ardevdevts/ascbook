@@ -3903,6 +3903,23 @@ final class FlowLayouter {
     final cl = f.block.contentLeft;
     final floats = f.block.floats;
     final ctx = f.ctx;
+    // Margem vertical que cairia no pé da página: descartada, como já é
+    // descartada no topo de uma página de continuação. Assim o espaço acima
+    // e abaixo do texto é o da página, simétrico, sem um extra que só
+    // aparece no lado de baixo por causa do CSS do livro.
+    if (identical(ctx, _rootCtx) &&
+        fragmentainerHeight.isFinite &&
+        ctx.strutPos > 0) {
+      final style = p.spec.baseStyle;
+      final hint = _nonNegative((style.lineHeight ?? 1.2) * style.fontSize);
+      final foot = _pageTop + fragmentainerHeight;
+      if (ctx.y > _pageTop + _epsilon &&
+          ctx.y + hint <= foot + _epsilon &&
+          ctx.strutPos <= foot - ctx.y + _epsilon &&
+          ctx.y + ctx.strutPos + hint > foot + _epsilon) {
+        ctx.strutPos = 0;
+      }
+    }
     _resolve(ctx);
     var y0 = ctx.y;
     LineSlots slots = (_, _) => LineSlot(0, width);
