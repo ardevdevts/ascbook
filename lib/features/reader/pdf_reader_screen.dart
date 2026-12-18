@@ -191,6 +191,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     final outline = await _loadOutline();
     if (!mounted) return;
     if (mounted) setState(() => _chromeVisible = false);
+    final pages = _pageCount ?? widget.book.pageCount;
+    final progress = pages == null
+        ? null
+        : pages <= 1
+        ? 0.0
+        : ((_pageNumber - 1) / (pages - 1)).clamp(0.0, 1.0);
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => ReaderNavigationScreen(
@@ -198,6 +204,13 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
           contents: _outlineEntries(outline),
           notes: widget.repository?.bookNotes(widget.book.id) ?? const [],
           emptyContentsMessage: AppStrings.contentsEmptyPdf,
+          currentTitle:
+              _outlineTitleForPage(outline, _pageNumber) ??
+              AppStrings.pageNumberLabel(_pageNumber),
+          currentPageLabel: pages == null
+              ? null
+              : AppStrings.pdfPageOf(_pageNumber, pages),
+          progress: progress,
           onOpenNote: _openNote,
         ),
       ),
@@ -222,7 +235,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                     ? AppStrings.untitledChapter
                     : AppStrings.pageNumberLabel(node.dest!.pageNumber))
               : node.title.trim(),
-          trailing: node.dest == null ? null : '${node.dest!.pageNumber}',
+          trailing: node.dest == null
+              ? null
+              : AppStrings.pageShort(node.dest!.pageNumber),
           selected: node.dest != null && node.dest!.pageNumber == _pageNumber,
           onTap: () {
             if (_pageCount == null) return;
@@ -232,6 +247,20 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
           children: _outlineEntries(node.children),
         ),
     ];
+  }
+
+  String? _outlineTitleForPage(List<PdfOutlineNode> nodes, int page) {
+    String? found;
+    for (final node in nodes) {
+      final dest = _firstOpenableOutline(node)?.dest;
+      if (dest != null && dest.pageNumber <= page) {
+        final title = node.title.trim();
+        if (title.isNotEmpty) found = title;
+        final child = _outlineTitleForPage(node.children, page);
+        if (child != null) found = child;
+      }
+    }
+    return found;
   }
 
   PdfOutlineNode? _firstOpenableOutline(PdfOutlineNode node) {

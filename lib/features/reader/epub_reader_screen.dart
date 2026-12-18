@@ -485,9 +485,23 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     final controller = _controller;
     if (book == null || controller == null) return;
     final toc = book.navigation.toc;
+    final spineByPath = {
+      for (var i = 0; i < book.spine.items.length; i++)
+        book.spine.items[i].item.path: i,
+    };
+    final state = controller.value;
+    final currentToc = state.chapter?.tocEntry;
+    final currentTitle =
+        currentToc != null && currentToc.label.trim().isNotEmpty
+        ? currentToc.label.trim()
+        : state.chapter == null
+        ? null
+        : AppStrings.chapterNumber(state.chapter!.spineIndex + 1);
+    final total = _displayTotal ?? 0;
+    final page = state.page;
     final entries = toc.isEmpty
         ? _spineEntries(book, controller)
-        : _tocEntries(toc, controller, controller.value.chapter?.tocEntry);
+        : _tocEntries(toc, controller, currentToc, spineByPath);
     _hideChrome();
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
@@ -496,6 +510,11 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
           contents: entries,
           notes: widget.repository?.bookNotes(widget.book.id) ?? const [],
           emptyContentsMessage: AppStrings.contentsEmptyEpub,
+          currentTitle: currentTitle,
+          currentPageLabel: page == null || total <= 0
+              ? null
+              : AppStrings.pageOf(page, total),
+          progress: state.progress.clamp(0.0, 1.0),
           onOpenNote: _openNote,
         ),
       ),
@@ -526,6 +545,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     List<NavPoint> points,
     GalleyController controller,
     NavPoint? current,
+    Map<String, int> spineByPath,
   ) {
     return [
       for (final point in points)
@@ -533,14 +553,32 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
           title: point.label.trim().isEmpty
               ? AppStrings.untitledChapter
               : point.label.trim(),
+          trailing: _pageTrailingForPath(point.path, controller, spineByPath),
           selected: identical(point, current),
           onTap: () {
             final target = _firstOpenableNavPoint(point);
             if (target != null) unawaited(controller.goToTocEntry(target));
           },
-          children: _tocEntries(point.children, controller, current),
+          children: _tocEntries(
+            point.children,
+            controller,
+            current,
+            spineByPath,
+          ),
         ),
     ];
+  }
+
+  String? _pageTrailingForPath(
+    String? path,
+    GalleyController controller,
+    Map<String, int> spineByPath,
+  ) {
+    if (path == null) return null;
+    final spine = spineByPath[path];
+    if (spine == null) return null;
+    final page = controller.estimatedPageOfSpine(spine);
+    return page == null ? null : AppStrings.pageShort(page);
   }
 
   NavPoint? _firstOpenableNavPoint(NavPoint point) {
@@ -561,6 +599,10 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
       for (var i = 0; i < book.spine.items.length; i++)
         ContentsEntry(
           title: AppStrings.chapterNumber(i + 1),
+          trailing: switch (controller.estimatedPageOfSpine(i)) {
+            final page? => AppStrings.pageShort(page),
+            null => null,
+          },
           selected: currentSpine == i,
           onTap: () => unawaited(controller.goToSpine(i)),
         ),

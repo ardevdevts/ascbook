@@ -735,6 +735,17 @@ final class BookPaginator {
     return (before / total).clamp(0.0, 1.0);
   }
 
+  /// Estimated 1-based page where the chapter at [spine] starts, using the
+  /// same per-chapter counts as [estimatedTotalPages].
+  int estimatedFirstPageOf(int spine) {
+    final c = spine.clamp(0, chapterCount);
+    var before = 0;
+    for (var i = 0; i < c; i++) {
+      before += _pagesFor(i);
+    }
+    return before + 1;
+  }
+
   /// Páginas do capítulo [spine] para exibir: as exatas, se já paginado;
   /// senão o maior entre a estimativa (reescalada, ver [setEstimates]) e as
   /// já feitas. É a parcela dele em [estimatedTotalPages].

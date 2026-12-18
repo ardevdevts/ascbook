@@ -439,6 +439,11 @@ abstract final class AppStrings {
 
   static String pageNumberLabel(int page) => 'Page $page';
 
+  static String pageShort(int page) => 'p. $page';
+
+  static const currentlyReadingLabel = 'Currently reading';
+  static const currentBadge = 'Current';
+
   static String chapterNumber(int number) => 'Chapter $number';
 
   static String bookCount(int count) => '$count book${count == 1 ? '' : 's'}';

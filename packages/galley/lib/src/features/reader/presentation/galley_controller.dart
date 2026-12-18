@@ -1384,6 +1384,16 @@ class GalleyController extends ChangeNotifier
     });
   }
 
+  /// Estimated 1-based page where the chapter at spine [spine] starts, or
+  /// `null` without a book, out of range, or before whole-book estimates.
+  int? estimatedPageOfSpine(int spine) {
+    final b = _book;
+    if (b == null) return null;
+    final count = b.paginator.chapterCount;
+    if (spine < 0 || spine >= count || !b.paginator.hasEstimates) return null;
+    return b.paginator.estimatedFirstPageOf(spine);
+  }
+
   /// Goes to the start of spine item [index]; the index is clamped to the
   /// spine.
   Future<void> goToSpine(int index) {

@@ -36,6 +36,9 @@ class ReaderNavigationScreen extends StatelessWidget {
     required this.notes,
     required this.emptyContentsMessage,
     required this.onOpenNote,
+    this.currentTitle,
+    this.currentPageLabel,
+    this.progress,
   });
 
   final String title;
@@ -43,6 +46,15 @@ class ReaderNavigationScreen extends StatelessWidget {
   final List<BookNote> notes;
   final String emptyContentsMessage;
   final void Function(BookNote note) onOpenNote;
+
+  /// Name of the chapter or section the reader is on, for the summary card.
+  final String? currentTitle;
+
+  /// Page position label, for example "Page 12 of 320".
+  final String? currentPageLabel;
+
+  /// Reading progress from 0 to 1, for the summary card bar.
+  final double? progress;
 
   @override
   Widget build(BuildContext context) {
@@ -85,6 +97,9 @@ class ReaderNavigationScreen extends StatelessWidget {
             _ContentsList(
               entries: contents,
               emptyMessage: emptyContentsMessage,
+              currentTitle: currentTitle,
+              currentPageLabel: currentPageLabel,
+              progress: progress,
             ),
             _NoteList(
               notes: generalNotes,
@@ -172,14 +187,25 @@ class _EmptyState extends StatelessWidget {
 }
 
 class _ContentsList extends StatelessWidget {
-  const _ContentsList({required this.entries, required this.emptyMessage});
+  const _ContentsList({
+    required this.entries,
+    required this.emptyMessage,
+    this.currentTitle,
+    this.currentPageLabel,
+    this.progress,
+  });
 
   final List<ContentsEntry> entries;
   final String emptyMessage;
+  final String? currentTitle;
+  final String? currentPageLabel;
+  final double? progress;
 
   @override
   Widget build(BuildContext context) {
-    if (entries.isEmpty) {
+    final hasSummary =
+        currentTitle != null || currentPageLabel != null || progress != null;
+    if (entries.isEmpty && !hasSummary) {
       return _EmptyState(icon: AppIcons.contents, message: emptyMessage);
     }
     final scheme = Theme.of(context).colorScheme;
@@ -204,7 +230,108 @@ class _ContentsList extends StatelessWidget {
     addEntries(entries, 0);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      children: [_Panel(children: rows)],
+      children: [
+        if (hasSummary) ...[
+          _CurrentLocationCard(
+            title: currentTitle,
+            pageLabel: currentPageLabel,
+            progress: progress,
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (rows.isEmpty)
+          _EmptyState(icon: AppIcons.contents, message: emptyMessage)
+        else
+          _Panel(children: rows),
+      ],
+    );
+  }
+}
+
+/// Card at the top of Contents that shows where the user is reading now.
+class _CurrentLocationCard extends StatelessWidget {
+  const _CurrentLocationCard({
+    required this.title,
+    required this.pageLabel,
+    required this.progress,
+  });
+
+  final String? title;
+  final String? pageLabel;
+  final double? progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final value = progress?.clamp(0.0, 1.0);
+    return _Panel(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(AppIcons.book, size: 16, color: scheme.primary),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      AppStrings.currentlyReadingLabel,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  if (value != null)
+                    Text(
+                      '${(value * 100).round()}%',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                ],
+              ),
+              if (title != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  title!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+              if (pageLabel != null) ...[
+                const SizedBox(height: 3),
+                Text(
+                  pageLabel!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              if (value != null) ...[
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(2),
+                  child: LinearProgressIndicator(
+                    value: value,
+                    minHeight: 4,
+                    backgroundColor: scheme.surfaceContainerHighest,
+                    color: scheme.primary,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -234,14 +361,41 @@ class _ContentsTile extends StatelessWidget {
           fontWeight: entry.selected ? FontWeight.w600 : FontWeight.w400,
         ),
       ),
-      trailing: entry.trailing == null
-          ? null
-          : Text(
-              entry.trailing!,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
+      trailing: entry.selected || entry.trailing != null
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (entry.selected)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: ShapeDecoration(
+                      color: theme.colorScheme.primaryContainer,
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text(
+                      AppStrings.currentBadge,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onPrimaryContainer,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                if (entry.selected && entry.trailing != null)
+                  const SizedBox(width: 8),
+                if (entry.trailing != null)
+                  Text(
+                    entry.trailing!,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            )
+          : null,
       onTap: entry.onTap == null
           ? null
           : () {
