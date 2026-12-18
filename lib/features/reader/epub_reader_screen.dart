@@ -685,11 +685,13 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                       ],
                     ),
                   )
-                : GalleyReader(
-                    controller: controller,
-                    transition: PageTransitions.slide,
-                    edgeTaps: const EdgeTapZones(fraction: 0.28),
-                    onTap: (_) => _toggleChrome(),
+                : SafeArea(
+                    child: GalleyReader(
+                      controller: controller,
+                      transition: PageTransitions.slide,
+                      edgeTaps: const EdgeTapZones(fraction: 0.28),
+                      onTap: (_) => _toggleChrome(),
+                    ),
                   ),
           ),
           Positioned(
