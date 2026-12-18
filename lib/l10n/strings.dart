@@ -6,6 +6,7 @@
 abstract final class AppStrings {
   static const appTitle = 'AscBook';
   static const libraryTitle = 'Library';
+  static const searchTab = 'Search';
   static const about = 'About me';
   static const aboutTitle = 'Raúl Alejandro Pérez Acosta';
   static const aboutInitials = 'RA';
@@ -182,6 +183,7 @@ abstract final class AppStrings {
   static const gridView = 'Grid view';
   static const listView = 'List view';
   static const viewSize = 'Size';
+  static const displayControls = 'Display';
   static const columnsLabel = 'Columns';
   static const coverOnlyLabel = 'Cover only';
   static const coverOnlyDescription = 'Show covers and reading progress only.';
@@ -571,6 +573,10 @@ abstract final class AppStrings {
   static const systemFontsLabel = 'System fonts';
   static const searchFontsHint = 'Search fonts';
   static const noFontsFound = 'No fonts found.';
+  static const unitPixels = 'px';
+  static const unitEm = 'em';
+  static const unitPercent = '%';
+  static const invalidNumber = 'Enter a valid number.';
 
   // Manage authors and tags
   static const manageAuthors = 'Manage authors';
