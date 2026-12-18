@@ -26,9 +26,7 @@ abstract final class BackupIsolate {
 
 Map<String, Object?> _inspect(String archivePath) {
   try {
-    final preview = BackupService.inspectBytes(
-      File(archivePath).readAsBytesSync(),
-    );
+    final preview = BackupService.inspectFile(File(archivePath));
     return {
       'books': preview.books,
       'events': preview.events,

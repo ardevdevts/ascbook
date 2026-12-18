@@ -134,6 +134,7 @@ class BackupService {
     final libraryEntries = <Map<String, Object?>>[];
     final statBooks = <Map<String, Object?>>[];
     final archive = Archive();
+    final sourceStreams = <InputFileStream>[];
     var filesAdded = 0;
 
     for (final snapshot in snapshots) {
@@ -167,9 +168,10 @@ class BackupService {
           p.join(rootDirectory.path, enriched['filePath'] as String? ?? ''),
         );
         if (await bookFile.exists()) {
-          final bytes = await bookFile.readAsBytes();
+          final bookStream = InputFileStream(bookFile.path);
+          sourceStreams.add(bookStream);
           archive.add(
-            ArchiveFile.bytes('$md5/${_archiveBookName(enriched)}', bytes)
+            ArchiveFile.stream('$md5/${_archiveBookName(enriched)}', bookStream)
               ..compression = CompressionType.none,
           );
           filesAdded++;
@@ -181,10 +183,12 @@ class BackupService {
                   .extension(cover)
                   .replaceFirst('.', '')
                   .toLowerCase();
+              final coverStream = InputFileStream(coverFile.path);
+              sourceStreams.add(coverStream);
               archive.add(
-                ArchiveFile.bytes(
+                ArchiveFile.stream(
                   '$md5/cover.${ext.isEmpty ? 'jpg' : ext}',
-                  await coverFile.readAsBytes(),
+                  coverStream,
                 ),
               );
               filesAdded++;
@@ -244,15 +248,27 @@ class BackupService {
           ),
     );
     await target.parent.create(recursive: true);
-    final bytes = ZipEncoder().encodeBytes(archive);
-    await target.writeAsBytes(bytes, flush: true);
+    final temporary = File('${target.path}.tmp');
+    final output = OutputFileStream(temporary.path);
+    try {
+      ZipEncoder(streamed: true).encodeStream(archive, output, autoClose: true);
+      output.closeSync();
+      if (await target.exists()) await target.delete();
+      await temporary.rename(target.path);
+    } finally {
+      output.closeSync();
+      for (final stream in sourceStreams) {
+        stream.closeSync();
+      }
+      if (await temporary.exists()) await temporary.delete();
+    }
     return BackupSummary(
       path: target.path,
       books: libraryEntries.length,
       events: statEvents.length,
       files: filesAdded,
       includesBooks: options.includeBooks,
-      bytes: bytes.length,
+      bytes: await target.length(),
     );
   }
 
@@ -482,8 +498,20 @@ class BackupService {
   }
 
   /// Synchronous inspection, called inside `BackupIsolate`.
-  static BackupPreview inspectBytes(Uint8List bytes) {
-    final archive = _decodeArchive(bytes);
+  static BackupPreview inspectBytes(Uint8List bytes) =>
+      _inspectArchive(_decodeArchive(bytes));
+
+  /// Inspects an archive file without loading the complete ZIP into memory.
+  static BackupPreview inspectFile(File archiveFile) {
+    final input = InputFileStream(archiveFile.path);
+    try {
+      return _inspectArchive(_decodeArchiveStream(input));
+    } finally {
+      input.closeSync();
+    }
+  }
+
+  static BackupPreview _inspectArchive(Archive archive) {
     final files = _fileMap(archive);
     final hasLibrary = files.containsKey(BackupFiles.library);
     final hasSettings = files.containsKey(BackupFiles.settings);
@@ -589,7 +617,31 @@ class BackupService {
     RestoreMode mode = RestoreMode.merge,
     Map<String, dynamic>? settingsOut,
   }) async {
-    final archive = _decodeArchive(await archiveFile.readAsBytes());
+    final input = InputFileStream(archiveFile.path);
+    final stagedFiles = <String>{};
+    try {
+      return await _restoreArchive(
+        mode: mode,
+        settingsOut: settingsOut,
+        input: input,
+        stagedFiles: stagedFiles,
+      );
+    } finally {
+      input.closeSync();
+      for (final path in stagedFiles) {
+        final file = File(path);
+        if (await file.exists()) await file.delete();
+      }
+    }
+  }
+
+  Future<RestoreResult> _restoreArchive({
+    required RestoreMode mode,
+    required Map<String, dynamic>? settingsOut,
+    required InputFileStream input,
+    required Set<String> stagedFiles,
+  }) async {
+    final archive = _decodeArchiveStream(input);
     final files = _fileMap(archive);
     final hasLibrary = files.containsKey(BackupFiles.library);
     final hasSettings = files.containsKey(BackupFiles.settings);
@@ -681,11 +733,13 @@ class BackupService {
         snapshot['format']?.toString(),
       );
       final coverName = _findCoverEntry(dirEntries);
-      final bookBytes = bookName == null ? null : readEntry(bookName);
-      final coverBytes = coverName == null ? null : readEntry(coverName);
+      final bookEntry = bookName == null ? null : files[bookName];
+      final stagedBookPath = bookEntry == null
+          ? null
+          : _stageArchiveEntry(bookEntry, stagedFiles);
       var fingerprint = '${snapshot['fingerprint'] ?? ''}';
-      if (fingerprint.isEmpty && bookBytes != null) {
-        fingerprint = sha256.convert(bookBytes).toString();
+      if (fingerprint.isEmpty && stagedBookPath != null) {
+        fingerprint = await _hashFile(File(stagedBookPath));
       }
       final snapshotId = snapshot['id']?.toString();
       final existingId = mode == RestoreMode.merge
@@ -712,25 +766,23 @@ class BackupService {
 
       final format = _normalizeFormat(snapshot['format']?.toString());
       final ext = format == 'pdf' ? '.pdf' : '.epub';
-      Uint8List? bookToWrite;
-      Uint8List? coverToWrite;
+      String? stagedCoverPath;
       String? targetFile;
       String? targetCover;
       var originalName = '';
-      if (bookBytes != null && bookName != null) {
+      if (stagedBookPath != null && bookName != null) {
         targetFile = p.join('library', '$targetId$ext').replaceAll('\\', '/');
         originalName = _stringOr(snapshot['fileName'], p.basename(bookName));
         if (p.extension(originalName).isEmpty) {
           originalName = '$originalName$ext';
         }
-        bookToWrite = bookBytes;
-        if (coverBytes != null && coverName != null) {
+        if (coverName != null) {
           var coverExt = p.extension(coverName).toLowerCase();
           if (coverExt.isEmpty) coverExt = '.jpg';
           targetCover = p
               .join('library', '$targetId$ext-cover$coverExt')
               .replaceAll('\\', '/');
-          coverToWrite = coverBytes;
+          stagedCoverPath = _stageArchiveEntry(files[coverName]!, stagedFiles);
         }
       } else if (existing != null) {
         targetFile = existing.fileRelativePath;
@@ -741,6 +793,9 @@ class BackupService {
         );
       } else {
         skipped++;
+        if (stagedBookPath != null) {
+          await _deleteStagedFile(stagedBookPath, stagedFiles);
+        }
         continue;
       }
 
@@ -752,7 +807,7 @@ class BackupService {
       snapshot['coverPath'] = targetCover;
       snapshot['fileName'] = originalName;
       snapshot['fileSize'] =
-          bookBytes?.length ??
+          bookEntry?.size ??
           existing?.fileSizeBytes ??
           snapshot['fileSize'] ??
           0;
@@ -763,11 +818,10 @@ class BackupService {
         _RestorePlan(
           bookId: targetId,
           snapshot: snapshot,
-          isExisting: existing != null,
           fileRelativePath: targetFile,
           coverRelativePath: targetCover,
-          bookBytes: bookToWrite,
-          coverBytes: coverToWrite,
+          stagedBookPath: stagedBookPath,
+          stagedCoverPath: stagedCoverPath,
         ),
       );
       md5ToBookId[hash] = targetId;
@@ -815,18 +869,20 @@ class BackupService {
       }
     });
 
-    // Write decoded files only after the database commit succeeded.
+    // Move staged files only after the database commit succeeded.
     final newFiles = <String>{};
     for (final plan in plans) {
-      final bookBytes = plan.bookBytes;
-      if (bookBytes != null && plan.fileRelativePath != null) {
-        await _writeRelative(plan.fileRelativePath!, bookBytes);
-        newFiles.add(plan.fileRelativePath!);
+      final bookPath = plan.stagedBookPath;
+      final relativePath = plan.fileRelativePath;
+      if (bookPath != null && relativePath != null) {
+        await _moveStagedFile(bookPath, relativePath, stagedFiles);
+        newFiles.add(relativePath);
       }
-      final coverBytes = plan.coverBytes;
-      if (coverBytes != null && plan.coverRelativePath != null) {
-        await _writeRelative(plan.coverRelativePath!, coverBytes);
-        newFiles.add(plan.coverRelativePath!);
+      final coverPath = plan.stagedCoverPath;
+      final coverRelativePath = plan.coverRelativePath;
+      if (coverPath != null && coverRelativePath != null) {
+        await _moveStagedFile(coverPath, coverRelativePath, stagedFiles);
+        newFiles.add(coverRelativePath);
       }
     }
     if (mode == RestoreMode.replace) {
@@ -860,13 +916,44 @@ class BackupService {
     );
   }
 
-  Future<void> _writeRelative(String relativePath, Uint8List bytes) async {
-    final file = File(p.join(rootDirectory.path, relativePath));
-    await file.parent.create(recursive: true);
-    final temp = File('${file.path}.restore-tmp');
-    await temp.writeAsBytes(bytes, flush: true);
+  String _stageArchiveEntry(ArchiveFile entry, Set<String> stagedFiles) {
+    final directory = Directory(p.join(rootDirectory.path, 'library'));
+    directory.createSync(recursive: true);
+    final file = File(p.join(directory.path, '.restore-${_uuid.v4()}.tmp'));
+    stagedFiles.add(file.path);
+    final output = OutputFileStream(file.path);
+    try {
+      entry.writeContent(output);
+    } finally {
+      output.closeSync();
+    }
+    return file.path;
+  }
+
+  Future<void> _deleteStagedFile(
+    String stagedPath,
+    Set<String> stagedFiles,
+  ) async {
+    final file = File(stagedPath);
     if (await file.exists()) await file.delete();
-    await temp.rename(file.path);
+    stagedFiles.remove(stagedPath);
+  }
+
+  Future<void> _moveStagedFile(
+    String stagedPath,
+    String relativePath,
+    Set<String> stagedFiles,
+  ) async {
+    final destination = File(p.join(rootDirectory.path, relativePath));
+    await destination.parent.create(recursive: true);
+    if (await destination.exists()) await destination.delete();
+    await File(stagedPath).rename(destination.path);
+    stagedFiles.remove(stagedPath);
+  }
+
+  Future<String> _hashFile(File file) async {
+    final digest = await sha256.bind(file.openRead()).first;
+    return digest.toString();
   }
 
   Map<String, Object?> _snapshotFromReadest(
@@ -1045,9 +1132,12 @@ class BackupService {
 
   int _nowMs() => DateTime.now().toUtc().millisecondsSinceEpoch;
 
-  static Archive _decodeArchive(Uint8List bytes) {
+  static Archive _decodeArchive(Uint8List bytes) =>
+      _decodeArchiveStream(InputMemoryStream(bytes));
+
+  static Archive _decodeArchiveStream(InputStream input) {
     try {
-      return ZipDecoder().decodeBytes(bytes, verify: true);
+      return ZipDecoder().decodeStream(input, verify: true);
     } on Object {
       throw const BackupFormatException(
         'The backup file is not a valid zip archive.',
@@ -1072,11 +1162,12 @@ class BackupService {
 
   static Uint8List _readArchiveBytes(ArchiveFile entry) {
     try {
-      final bytes = entry.readBytes();
-      if (bytes == null) {
+      if (entry.rawContent == null) {
         throw const BackupFormatException('The backup archive is incomplete.');
       }
-      return bytes;
+      final output = OutputMemoryStream();
+      entry.writeContent(output);
+      return output.getBytes();
     } on BackupFormatException {
       rethrow;
     } on Object {
@@ -1123,18 +1214,16 @@ class _RestorePlan {
   const _RestorePlan({
     required this.bookId,
     required this.snapshot,
-    required this.isExisting,
     required this.fileRelativePath,
     required this.coverRelativePath,
-    required this.bookBytes,
-    required this.coverBytes,
+    required this.stagedBookPath,
+    required this.stagedCoverPath,
   });
 
   final String bookId;
   final Map<String, Object?> snapshot;
-  final bool isExisting;
   final String? fileRelativePath;
   final String? coverRelativePath;
-  final Uint8List? bookBytes;
-  final Uint8List? coverBytes;
+  final String? stagedBookPath;
+  final String? stagedCoverPath;
 }

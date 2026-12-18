@@ -24,7 +24,11 @@ typedef _Library = ({
   AppSettingsController settings,
 });
 
-BookRecord _sampleBook(String id, {String title = 'The Backup Book'}) {
+BookRecord _sampleBook(
+  String id, {
+  String title = 'The Backup Book',
+  int fileSize = 10,
+}) {
   return BookRecord(
     id: id,
     title: title,
@@ -40,7 +44,7 @@ BookRecord _sampleBook(String id, {String title = 'The Backup Book'}) {
     fileRelativePath: 'library/$id.epub',
     coverRelativePath: 'library/$id.epub-cover.jpg',
     originalFileName: 'backup-book.epub',
-    fileSizeBytes: 10,
+    fileSizeBytes: fileSize,
     sha256: 'src-hash-$id',
     addedAt: DateTime(2026, 12, 1),
     pageCount: 100,
@@ -126,6 +130,20 @@ Uint8List _zipBytes(Archive archive) => ZipEncoder().encodeBytes(archive);
 
 Future<File> _writeZip(String path, Archive archive) {
   return File(path).writeAsBytes(_zipBytes(archive));
+}
+
+Future<void> _writePayload(File file, int size, int seed) async {
+  final sink = file.openWrite();
+  final chunk = Uint8List(64 * 1024);
+  var state = seed;
+  for (var index = 0; index < chunk.length; index++) {
+    state = (state * 1664525 + 1013904223) & 0xffffffff;
+    chunk[index] = state >>> 24;
+  }
+  for (var written = 0; written < size; written += chunk.length) {
+    sink.add(chunk);
+  }
+  await sink.close();
 }
 
 Future<void> _expectLibraryKept(_Library library) async {
@@ -256,6 +274,53 @@ void main() {
     );
     expect(target.settings.appThemeMode, 'dark');
     expect(target.settings.libraryPrefs.viewMode, 'list');
+  });
+
+  test('streams large book files through backup and restore', () async {
+    const bookCount = 4;
+    const bookSize = 12 * 1024 * 1024;
+    final source = await _createEmptyLibrary();
+    addTearDown(() => _cleanup(source));
+    final libraryDirectory = Directory(p.join(source.root.path, 'library'));
+    await libraryDirectory.create(recursive: true);
+    final checksums = <String, String>{};
+
+    for (var index = 0; index < bookCount; index++) {
+      final id = 'large-$index';
+      final file = File(p.join(libraryDirectory.path, '$id.epub'));
+      await _writePayload(file, bookSize, index + 1);
+      source.repository.insertBook(_sampleBook(id, fileSize: bookSize));
+      checksums[id] = (await sha256.bind(file.openRead()).first).toString();
+    }
+
+    final summary = await BackupService(
+      rootDirectory: source.root,
+      repository: source.repository,
+      settings: source.settings,
+    ).createBackup();
+    expect(summary.books, bookCount);
+    expect(summary.files, bookCount);
+    final preview = await BackupService.inspect(File(summary.path));
+    expect(preview.books, bookCount);
+
+    final target = await _createEmptyLibrary();
+    addTearDown(() => _cleanup(target));
+    final result = await BackupService(
+      rootDirectory: target.root,
+      repository: target.repository,
+      settings: target.settings,
+    ).restoreBackup(File(summary.path));
+    expect(result.booksAdded, bookCount);
+
+    for (var index = 0; index < bookCount; index++) {
+      final id = 'large-$index';
+      final restored = File(p.join(target.root.path, 'library/$id.epub'));
+      expect(await restored.length(), bookSize);
+      expect(
+        (await sha256.bind(restored.openRead()).first).toString(),
+        checksums[id],
+      );
+    }
   });
 
   test('restore runs on a background isolate', () async {
