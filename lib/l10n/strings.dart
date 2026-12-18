@@ -27,8 +27,8 @@ abstract final class AppStrings {
   static const aboutStackStorage = 'SQLite for local library data';
   static const aboutLicenseSection = 'Licenses';
   static const aboutProjectLicense =
-      'Original AscBook code is licensed under CC BY-NC-SA 4.0. Third-party dependencies and vendored components remain under their own licenses.';
-  static const aboutLicenseLink = 'CC BY-NC-SA 4.0 license';
+      'Original AscBook code is licensed under GPL-3.0-or-later. Third-party dependencies and vendored components remain under their own licenses.';
+  static const aboutLicenseLink = 'GNU GPL v3 or later license';
   static const aboutThirdPartyLicenses = 'Third-party package licenses';
   static const aboutThirdPartyLicensesDescription =
       'Review license notices for Flutter and the packages used by this app.';

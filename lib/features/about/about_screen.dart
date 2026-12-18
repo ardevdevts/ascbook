@@ -15,7 +15,7 @@ class AboutScreen extends StatelessWidget {
     'https://github.com/ardevdevts/ascbook/graphs/contributors',
   );
   static final _licenseUrl = Uri.parse(
-    'https://creativecommons.org/licenses/by-nc-sa/4.0/',
+    'https://www.gnu.org/licenses/gpl-3.0.html',
   );
 
   Future<void> _openLink(BuildContext context, Uri url) async {

@@ -47,8 +47,6 @@ These are future candidates, not promises or committed release dates. The detail
 
 ## License
 
-Original AscBook source code is licensed under [CC BY-NC-SA 4.0](LICENSE.md). You may copy and adapt it for noncommercial purposes with attribution. If you share adaptations, they must use CC BY-NC-SA 4.0 or a Creative Commons-approved compatible license.
+Original AscBook source code is licensed under the [GNU General Public License v3.0 or later](LICENSE.md). You may use, modify, and redistribute it, including commercially. If you distribute a modified version or a compiled binary, you must provide the corresponding source under the same terms; see the license text for the exact obligations and the warranty disclaimer.
 
-This is source-available, not an OSI-approved Open Source license, because it restricts commercial use. Creative Commons does not recommend its licenses for software. CC BY-NC-SA also does not require publishing private changes or providing source code for a distributed binary. If those are requirements, this license does not guarantee them.
-
-This license applies to original AscBook code only. Third-party dependencies and vendored components, including [`packages/galley`](packages/galley), remain under their own licenses. Review their notices and the in-app third-party license list before redistributing them.
+This license applies to original AscBook code only. Third-party dependencies and vendored components, including [`packages/galley`](packages/galley), the bundled PDF stack, and [`assets/fonts/GoogleSans.ttf`](assets/fonts/GoogleSans.ttf) (SIL OFL 1.1), remain under their own licenses. Review their notices and the in-app third-party license list before redistributing them.
