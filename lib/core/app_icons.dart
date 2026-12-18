@@ -41,7 +41,12 @@ abstract final class AppIcons {
   static const IconData authors = LucideIcons.users;
   static const IconData book = LucideIcons.bookOpen;
   static const IconData collections = LucideIcons.library;
+  static const IconData bookmark = LucideIcons.bookmark;
   static const IconData bookmarkAdd = LucideIcons.bookmarkPlus;
+  static const IconData highlight = LucideIcons.highlighter;
+  static const IconData note = LucideIcons.notebookPen;
+  static const IconData dictionary = LucideIcons.bookOpenText;
+  static const IconData copy = LucideIcons.copy;
   static const IconData sort = LucideIcons.arrowUpDown;
   static const IconData viewList = LucideIcons.list;
   static const IconData viewGrid = LucideIcons.layoutGrid;

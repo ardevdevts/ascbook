@@ -1,14 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 import '../settings/app_settings.dart';
-import '../../core/app_icons.dart';
 
 /// Full-width bottom bar with page navigation and quick drawers for contents,
 /// theme, layout, and font.
 ///
 /// Shows the reading progress and page position above the buttons when given.
-/// Previous and next are disabled when their callback is `null`.
+/// Previous and next are disabled when their callback is `null`. Uses the
+/// reader theme colors, not the app theme colors.
 class ReaderBottomBar extends StatelessWidget {
   const ReaderBottomBar({
     super.key,
@@ -38,22 +39,42 @@ class ReaderBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = colors.foregroundColor;
+    final muted = fg.withValues(alpha: 0.65);
+    final hairline = fg.withValues(alpha: 0.12);
     Widget button(IconData icon, String label, VoidCallback? onTap) {
+      final enabled = onTap != null;
       return Expanded(
         child: TextButton(
           onPressed: onTap,
           style: TextButton.styleFrom(
             foregroundColor: fg,
-            shape: const RoundedRectangleBorder(),
+            disabledForegroundColor: fg.withValues(alpha: 0.3),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
             minimumSize: const Size.fromHeight(56),
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            overlayColor: fg.withValues(alpha: 0.08),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 22, color: fg),
-              const SizedBox(height: 2),
-              Text(label, style: TextStyle(fontSize: 12, color: fg)),
+              Icon(
+                icon,
+                size: 20,
+                color: enabled ? fg : fg.withValues(alpha: 0.3),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w500,
+                  color: enabled ? fg : fg.withValues(alpha: 0.3),
+                ),
+              ),
             ],
           ),
         ),
@@ -64,9 +85,14 @@ class ReaderBottomBar extends StatelessWidget {
       return IconButton(
         tooltip: tooltip,
         onPressed: onTap,
+        style: IconButton.styleFrom(
+          shape: const CircleBorder(),
+          foregroundColor: fg,
+          disabledForegroundColor: fg.withValues(alpha: 0.3),
+        ),
         icon: Icon(
           icon,
-          size: 28,
+          size: 24,
           color: onTap == null ? fg.withValues(alpha: 0.3) : fg,
         ),
       );
@@ -80,10 +106,10 @@ class ReaderBottomBar extends StatelessWidget {
         onNext != null;
     return Material(
       color: colors.backgroundColor,
-      elevation: 8,
-      child: Container(
+      elevation: 0,
+      child: DecoratedBox(
         decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: fg.withValues(alpha: 0.2))),
+          border: Border(top: BorderSide(color: hairline, width: 0.6)),
         ),
         child: SafeArea(
           top: false,
@@ -92,7 +118,7 @@ class ReaderBottomBar extends StatelessWidget {
             children: [
               if (showPosition)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 2),
                   child: Row(
                     children: [
                       navButton(
@@ -110,13 +136,13 @@ class ReaderBottomBar extends StatelessWidget {
                                 child: LinearProgressIndicator(
                                   value: value,
                                   minHeight: 4,
-                                  backgroundColor: fg.withValues(alpha: 0.15),
+                                  backgroundColor: fg.withValues(alpha: 0.12),
                                   color: fg,
                                 ),
                               ),
                             if (pageLabel != null || value != null)
                               Padding(
-                                padding: const EdgeInsets.only(top: 4),
+                                padding: const EdgeInsets.only(top: 5),
                                 child: Row(
                                   children: [
                                     Expanded(
@@ -127,7 +153,7 @@ class ReaderBottomBar extends StatelessWidget {
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
-                                                color: fg,
+                                                color: muted,
                                                 fontSize: 12,
                                               ),
                                             ),
@@ -136,8 +162,9 @@ class ReaderBottomBar extends StatelessWidget {
                                       Text(
                                         '${(value * 100).round()}%',
                                         style: TextStyle(
-                                          color: fg,
+                                          color: muted,
                                           fontSize: 12,
+                                          fontWeight: FontWeight.w600,
                                         ),
                                       ),
                                   ],
@@ -154,34 +181,35 @@ class ReaderBottomBar extends StatelessWidget {
                     ],
                   ),
                 ),
-              Row(
-                children: [
-                  button(
-                    AppIcons.bookmarkAdd,
-                    AppStrings.bookmarkAction,
-                    onBookmark,
-                  ),
-                  button(
-                    AppIcons.contents,
-                    AppStrings.readerDrawerContents,
-                    onContents,
-                  ),
-                  button(
-                    AppIcons.theme,
-                    AppStrings.readerDrawerTheme,
-                    onTheme,
-                  ),
-                  button(
-                    AppIcons.layout,
-                    AppStrings.readerDrawerLayout,
-                    onLayout,
-                  ),
-                  button(
-                    AppIcons.font,
-                    AppStrings.readerDrawerFont,
-                    onFont,
-                  ),
-                ],
+              if (showPosition)
+                Divider(height: 0.6, thickness: 0.6, color: hairline),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Row(
+                  children: [
+                    button(
+                      AppIcons.bookmarkAdd,
+                      AppStrings.bookmarkAction,
+                      onBookmark,
+                    ),
+                    button(
+                      AppIcons.contents,
+                      AppStrings.readerDrawerContents,
+                      onContents,
+                    ),
+                    button(
+                      AppIcons.theme,
+                      AppStrings.readerDrawerTheme,
+                      onTheme,
+                    ),
+                    button(
+                      AppIcons.layout,
+                      AppStrings.readerDrawerLayout,
+                      onLayout,
+                    ),
+                    button(AppIcons.font, AppStrings.readerDrawerFont, onFont),
+                  ],
+                ),
               ),
             ],
           ),
@@ -191,7 +219,8 @@ class ReaderBottomBar extends StatelessWidget {
   }
 }
 
-/// Full-width top bar with a back button and the book title.
+/// Full-width top bar with a back button and the centered book title.
+/// Uses the reader theme colors, not the app theme colors.
 class ReaderTopBar extends StatelessWidget {
   const ReaderTopBar({
     super.key,
@@ -207,42 +236,64 @@ class ReaderTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = colors.foregroundColor;
+    final hairline = fg.withValues(alpha: 0.12);
     return Material(
       color: colors.backgroundColor,
-      elevation: 4,
-      child: Container(
+      elevation: 0,
+      child: DecoratedBox(
         decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: fg.withValues(alpha: 0.2))),
+          border: Border(bottom: BorderSide(color: hairline, width: 0.6)),
         ),
         child: SafeArea(
           bottom: false,
           child: SizedBox(
-            height: 56,
-            child: Row(
+            height: 52,
+            child: Stack(
+              alignment: Alignment.center,
               children: [
-                IconButton(
-                  tooltip: AppStrings.back,
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  icon: Icon(AppIcons.back, color: fg),
-                ),
-                Expanded(
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 56),
                   child: Text(
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       color: fg,
                       fontSize: 18,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 4),
+                    child: IconButton(
+                      tooltip: AppStrings.back,
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      style: IconButton.styleFrom(
+                        shape: const CircleBorder(),
+                        foregroundColor: fg,
+                      ),
+                      icon: Icon(AppIcons.back, color: fg),
                     ),
                   ),
                 ),
                 if (trailing != null)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: DefaultTextStyle(
-                      style: TextStyle(color: fg, fontSize: 13),
-                      child: trailing!,
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 16),
+                      child: DefaultTextStyle(
+                        style: TextStyle(
+                          color: fg.withValues(alpha: 0.65),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        child: trailing!,
+                      ),
                     ),
                   ),
               ],
@@ -265,37 +316,47 @@ Future<void> showReaderThemeDrawer(
       listenable: settings,
       builder: (context, _) {
         final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  AppStrings.readerThemesSection,
-                  style: theme.textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
+                const _SheetHeader(title: AppStrings.readerThemesSection),
                 Flexible(
-                  child: ListView(
-                    shrinkWrap: true,
-                    children: [
-                      for (final preset in settings.readerThemes)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: _ThemeSwatch(preset: preset),
-                          title: Text(preset.name),
-                          selected: settings.selectedReaderThemeId == preset.id,
-                          trailing: settings.selectedReaderThemeId == preset.id
-                              ? const Icon(AppIcons.checkCircle, size: 20)
-                              : null,
-                          onTap: () {
-                            settings.selectReaderTheme(preset.id);
-                            Navigator.of(sheetContext).pop();
-                          },
-                        ),
-                    ],
+                  child: SingleChildScrollView(
+                    child: _Panel(
+                      children: [
+                        for (final preset in settings.readerThemes) ...[
+                          if (preset != settings.readerThemes.first)
+                            Divider(
+                              height: 0.6,
+                              thickness: 0.6,
+                              color: scheme.outlineVariant,
+                            ),
+                          ListTile(
+                            leading: _ThemeSwatch(preset: preset),
+                            title: Text(preset.name),
+                            selected:
+                                settings.selectedReaderThemeId == preset.id,
+                            trailing:
+                                settings.selectedReaderThemeId == preset.id
+                                ? Icon(
+                                    AppIcons.check,
+                                    size: 20,
+                                    color: scheme.primary,
+                                  )
+                                : null,
+                            onTap: () {
+                              settings.selectReaderTheme(preset.id);
+                              Navigator.of(sheetContext).pop();
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -332,67 +393,55 @@ Future<void> showReaderLayoutDrawer(
         final currentMargin = marginKey(selectedMargin);
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  AppStrings.readerDrawerLayout,
-                  style: theme.textTheme.titleMedium,
-                ),
-                const SizedBox(height: 12),
+                const _SheetHeader(title: AppStrings.readerDrawerLayout),
                 if (!isEpub)
-                  const Text(AppStrings.layoutPdfNote)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      AppStrings.layoutPdfNote,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        height: 1.35,
+                      ),
+                    ),
+                  )
                 else ...[
-                  Text(
-                    AppStrings.readingModeLabel,
-                    style: theme.textTheme.labelLarge,
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final entry in const [
-                        ('single', AppStrings.modeSinglePage),
-                        ('spread', AppStrings.modeSpread),
-                        ('scroll', AppStrings.modeScroll),
-                      ])
-                        ChoiceChip(
-                          label: Text(entry.$2),
-                          selected: selectedMode == entry.$1,
-                          onSelected: (_) {
-                            setSheetState(() => selectedMode = entry.$1);
-                            onModeChanged(entry.$1);
-                          },
-                        ),
+                  const _SettingLabel(AppStrings.readingModeLabel),
+                  _SegmentedRow<String>(
+                    options: const [
+                      ('single', AppStrings.modeSinglePage),
+                      ('spread', AppStrings.modeSpread),
+                      ('scroll', AppStrings.modeScroll),
                     ],
+                    selected: selectedMode,
+                    onSelected: (value) {
+                      setSheetState(() => selectedMode = value);
+                      onModeChanged(value);
+                    },
                   ),
                   const SizedBox(height: 16),
-                  Text(
-                    AppStrings.marginsLabel,
-                    style: theme.textTheme.labelLarge,
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final entry in const [
-                        ('compact', 12.0, AppStrings.marginCompact),
-                        ('normal', 24.0, AppStrings.marginNormal),
-                        ('wide', 40.0, AppStrings.marginWide),
-                      ])
-                        ChoiceChip(
-                          label: Text(entry.$3),
-                          selected: currentMargin == entry.$1,
-                          onSelected: (_) {
-                            setSheetState(() => selectedMargin = entry.$2);
-                            onMarginChanged(entry.$2);
-                          },
-                        ),
+                  const _SettingLabel(AppStrings.marginsLabel),
+                  _SegmentedRow<String>(
+                    options: const [
+                      ('compact', AppStrings.marginCompact),
+                      ('normal', AppStrings.marginNormal),
+                      ('wide', AppStrings.marginWide),
                     ],
+                    selected: currentMargin,
+                    onSelected: (value) {
+                      final next = switch (value) {
+                        'compact' => 12.0,
+                        'wide' => 40.0,
+                        _ => 24.0,
+                      };
+                      setSheetState(() => selectedMargin = next);
+                      onMarginChanged(next);
+                    },
                   ),
                 ],
               ],
@@ -424,7 +473,7 @@ Future<void> showReaderFontDrawer(
           onChanged();
         }
 
-        final maxHeight = MediaQuery.of(context).size.height * 0.8;
+        final maxHeight = MediaQuery.of(context).size.height * 0.85;
         return SafeArea(
           child: ConstrainedBox(
             constraints: BoxConstraints(maxHeight: maxHeight),
@@ -432,13 +481,17 @@ Future<void> showReaderFontDrawer(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
                   child: Row(
                     children: [
                       Expanded(
                         child: Text(
                           AppStrings.readerDrawerFont,
-                          style: theme.textTheme.titleMedium,
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.2,
+                          ),
                         ),
                       ),
                       if (isEpub)
@@ -452,202 +505,282 @@ Future<void> showReaderFontDrawer(
                       IconButton(
                         tooltip: AppStrings.close,
                         onPressed: () => Navigator.of(sheetContext).pop(),
-                        icon: const Icon(AppIcons.close),
+                        icon: const Icon(AppIcons.close, size: 20),
                       ),
                     ],
                   ),
                 ),
                 Flexible(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                     child: !isEpub
-                        ? const Padding(
-                            padding: EdgeInsets.only(top: 8),
-                            child: Text(AppStrings.fontPdfNote),
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              AppStrings.fontPdfNote,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                                height: 1.35,
+                              ),
+                            ),
                           )
                         : Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               const _SettingLabel(AppStrings.fontFamilyLabel),
-                              ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                dense: true,
-                                title: Text(
-                                  t.fontFamily ?? AppStrings.publisherDefault,
-                                ),
-                                trailing: const Icon(AppIcons.chevronDown),
-                                onTap: () async {
-                                  final family = await showDialog<String>(
-                                    context: context,
-                                    builder: (_) => _FontFamilyDialog(
-                                      settings: settings,
-                                      current: t.fontFamily,
+                              _Panel(
+                                children: [
+                                  ListTile(
+                                    title: Text(
+                                      t.fontFamily ??
+                                          AppStrings.publisherDefault,
                                     ),
-                                  );
-                                  if (family == null || !context.mounted)
-                                    return;
-                                  update(
-                                    settings.typography.copyWith(
-                                      fontFamily: family.isEmpty
-                                          ? null
-                                          : family,
+                                    trailing: const Icon(
+                                      AppIcons.chevronDown,
+                                      size: 18,
                                     ),
-                                  );
-                                },
-                              ),
-                              if (t.fontFamily != null)
-                                SwitchListTile(
-                                  contentPadding: EdgeInsets.zero,
-                                  dense: true,
-                                  title: const Text(
-                                    AppStrings.preserveHeadingFontsLabel,
+                                    onTap: () async {
+                                      final family = await showDialog<String>(
+                                        context: context,
+                                        builder: (_) => _FontFamilyDialog(
+                                          settings: settings,
+                                          current: t.fontFamily,
+                                        ),
+                                      );
+                                      if (family == null || !context.mounted) {
+                                        return;
+                                      }
+                                      update(
+                                        settings.typography.copyWith(
+                                          fontFamily: family.isEmpty
+                                              ? null
+                                              : family,
+                                        ),
+                                      );
+                                    },
                                   ),
-                                  value: t.preserveHeadingFonts,
-                                  onChanged: (value) => update(
-                                    t.copyWith(preserveHeadingFonts: value),
-                                  ),
-                                ),
-                              const _SettingLabel(AppStrings.fontWeightLabel),
-                              _ChoiceRow<int?>(
-                                options: const [
-                                  (null, AppStrings.weightDefault),
-                                  (300, AppStrings.weightLight),
-                                  (400, AppStrings.weightRegular),
-                                  (500, AppStrings.weightMedium),
-                                  (600, AppStrings.weightSemiBold),
-                                  (700, AppStrings.weightBold),
-                                  (800, AppStrings.weightExtraBold),
-                                  (900, AppStrings.weightBlack),
+                                  if (t.fontFamily != null) ...[
+                                    Divider(
+                                      height: 0.6,
+                                      thickness: 0.6,
+                                      color: theme.colorScheme.outlineVariant,
+                                    ),
+                                    SwitchListTile(
+                                      title: const Text(
+                                        AppStrings.preserveHeadingFontsLabel,
+                                      ),
+                                      value: t.preserveHeadingFonts,
+                                      onChanged: (value) => update(
+                                        t.copyWith(preserveHeadingFonts: value),
+                                      ),
+                                    ),
+                                  ],
                                 ],
-                                selected: t.fontWeight,
-                                onSelected: (value) =>
-                                    update(t.copyWith(fontWeight: value)),
+                              ),
+                              const _SettingLabel(AppStrings.fontWeightLabel),
+                              _Panel(
+                                padded: true,
+                                children: [
+                                  _ChoiceRow<int?>(
+                                    options: const [
+                                      (null, AppStrings.weightDefault),
+                                      (300, AppStrings.weightLight),
+                                      (400, AppStrings.weightRegular),
+                                      (500, AppStrings.weightMedium),
+                                      (600, AppStrings.weightSemiBold),
+                                      (700, AppStrings.weightBold),
+                                      (800, AppStrings.weightExtraBold),
+                                      (900, AppStrings.weightBlack),
+                                    ],
+                                    selected: t.fontWeight,
+                                    onSelected: (value) =>
+                                        update(t.copyWith(fontWeight: value)),
+                                  ),
+                                ],
                               ),
                               const _SettingLabel(AppStrings.fontSizeLabel),
-                              Row(
+                              _Panel(
                                 children: [
-                                  IconButton(
-                                    tooltip: AppStrings.decreaseFont,
-                                    onPressed: t.fontScale <= 0.7
-                                        ? null
-                                        : () => update(
-                                            t.copyWith(
-                                              fontScale: (t.fontScale - 0.1)
-                                                  .clamp(0.7, 2),
-                                            ),
-                                          ),
-                                    icon: const Icon(AppIcons.fontDecrease),
-                                  ),
-                                  SizedBox(
-                                    width: 64,
-                                    child: Text(
-                                      '${(t.fontScale * 100).round()}%',
-                                      textAlign: TextAlign.center,
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
                                     ),
-                                  ),
-                                  IconButton(
-                                    tooltip: AppStrings.increaseFont,
-                                    onPressed: t.fontScale >= 2
-                                        ? null
-                                        : () => update(
-                                            t.copyWith(
-                                              fontScale: (t.fontScale + 0.1)
-                                                  .clamp(0.7, 2),
-                                            ),
+                                    child: Row(
+                                      children: [
+                                        IconButton(
+                                          tooltip: AppStrings.decreaseFont,
+                                          onPressed: t.fontScale <= 0.7
+                                              ? null
+                                              : () => update(
+                                                  t.copyWith(
+                                                    fontScale:
+                                                        (t.fontScale - 0.1)
+                                                            .clamp(0.7, 2),
+                                                  ),
+                                                ),
+                                          icon: const Icon(
+                                            AppIcons.fontDecrease,
+                                            size: 20,
                                           ),
-                                    icon: const Icon(AppIcons.fontIncrease),
+                                        ),
+                                        Expanded(
+                                          child: Text(
+                                            '${(t.fontScale * 100).round()}%',
+                                            textAlign: TextAlign.center,
+                                            style: theme.textTheme.bodyLarge
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                        ),
+                                        IconButton(
+                                          tooltip: AppStrings.increaseFont,
+                                          onPressed: t.fontScale >= 2
+                                              ? null
+                                              : () => update(
+                                                  t.copyWith(
+                                                    fontScale:
+                                                        (t.fontScale + 0.1)
+                                                            .clamp(0.7, 2),
+                                                  ),
+                                                ),
+                                          icon: const Icon(
+                                            AppIcons.fontIncrease,
+                                            size: 20,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ],
                               ),
                               const _SettingLabel(AppStrings.lineSpacingLabel),
-                              _ChoiceRow<double?>(
-                                options: const [
-                                  (null, AppStrings.defaultOption),
-                                  (1.2, AppStrings.spacingTight),
-                                  (1.5, AppStrings.spacingNormal),
-                                  (1.8, AppStrings.spacingRelaxed),
+                              _Panel(
+                                padded: true,
+                                children: [
+                                  _ChoiceRow<double?>(
+                                    options: const [
+                                      (null, AppStrings.defaultOption),
+                                      (1.2, AppStrings.spacingTight),
+                                      (1.5, AppStrings.spacingNormal),
+                                      (1.8, AppStrings.spacingRelaxed),
+                                    ],
+                                    selected: t.lineHeight,
+                                    onSelected: (value) =>
+                                        update(t.copyWith(lineHeight: value)),
+                                  ),
                                 ],
-                                selected: t.lineHeight,
-                                onSelected: (value) =>
-                                    update(t.copyWith(lineHeight: value)),
-                              ),
-                              const _SettingLabel(AppStrings.alignmentLabel),
-                              _ChoiceRow<String?>(
-                                options: const [
-                                  (null, AppStrings.defaultOption),
-                                  ('start', AppStrings.alignStart),
-                                  ('left', AppStrings.alignLeft),
-                                  ('center', AppStrings.alignCenter),
-                                  ('right', AppStrings.alignRight),
-                                  ('justify', AppStrings.alignJustify),
-                                ],
-                                selected: t.textAlign,
-                                onSelected: (value) =>
-                                    update(t.copyWith(textAlign: value)),
-                              ),
-                              const _SettingLabel(AppStrings.hyphenationLabel),
-                              _ChoiceRow<bool?>(
-                                options: const [
-                                  (null, AppStrings.defaultOption),
-                                  (true, AppStrings.onOption),
-                                  (false, AppStrings.offOption),
-                                ],
-                                selected: t.hyphenation,
-                                onSelected: (value) =>
-                                    update(t.copyWith(hyphenation: value)),
                               ),
                               const _SettingLabel(
                                 AppStrings.paragraphSpacingLabel,
                               ),
-                              _ChoiceRow<double?>(
-                                options: const [
-                                  (null, AppStrings.defaultOption),
-                                  (0.0, AppStrings.optionNone),
-                                  (0.5, AppStrings.optionSmall),
-                                  (1.0, AppStrings.optionLarge),
+                              _Panel(
+                                padded: true,
+                                children: [
+                                  _ChoiceRow<double?>(
+                                    options: const [
+                                      (null, AppStrings.defaultOption),
+                                      (0.0, AppStrings.optionNone),
+                                      (0.5, AppStrings.optionSmall),
+                                      (1.0, AppStrings.optionLarge),
+                                    ],
+                                    selected: t.paragraphSpacing,
+                                    onSelected: (value) => update(
+                                      t.copyWith(paragraphSpacing: value),
+                                    ),
+                                  ),
                                 ],
-                                selected: t.paragraphSpacing,
-                                onSelected: (value) =>
-                                    update(t.copyWith(paragraphSpacing: value)),
                               ),
                               const _SettingLabel(AppStrings.textIndentLabel),
-                              _ChoiceRow<double?>(
-                                options: const [
-                                  (null, AppStrings.defaultOption),
-                                  (0.0, AppStrings.optionNone),
-                                  (1.0, AppStrings.optionSmall),
-                                  (1.5, AppStrings.optionLarge),
+                              _Panel(
+                                padded: true,
+                                children: [
+                                  _ChoiceRow<double?>(
+                                    options: const [
+                                      (null, AppStrings.defaultOption),
+                                      (0.0, AppStrings.optionNone),
+                                      (1.0, AppStrings.optionSmall),
+                                      (1.5, AppStrings.optionLarge),
+                                    ],
+                                    selected: t.textIndent,
+                                    onSelected: (value) =>
+                                        update(t.copyWith(textIndent: value)),
+                                  ),
                                 ],
-                                selected: t.textIndent,
-                                onSelected: (value) =>
-                                    update(t.copyWith(textIndent: value)),
+                              ),
+                              const _SettingLabel(AppStrings.alignmentLabel),
+                              _Panel(
+                                padded: true,
+                                children: [
+                                  _ChoiceRow<String?>(
+                                    options: const [
+                                      (null, AppStrings.defaultOption),
+                                      ('start', AppStrings.alignStart),
+                                      ('left', AppStrings.alignLeft),
+                                      ('center', AppStrings.alignCenter),
+                                      ('right', AppStrings.alignRight),
+                                      ('justify', AppStrings.alignJustify),
+                                    ],
+                                    selected: t.textAlign,
+                                    onSelected: (value) =>
+                                        update(t.copyWith(textAlign: value)),
+                                  ),
+                                ],
+                              ),
+                              const _SettingLabel(AppStrings.hyphenationLabel),
+                              _Panel(
+                                padded: true,
+                                children: [
+                                  _ChoiceRow<bool?>(
+                                    options: const [
+                                      (null, AppStrings.defaultOption),
+                                      (true, AppStrings.onOption),
+                                      (false, AppStrings.offOption),
+                                    ],
+                                    selected: t.hyphenation,
+                                    onSelected: (value) =>
+                                        update(t.copyWith(hyphenation: value)),
+                                  ),
+                                ],
                               ),
                               const _SettingLabel(
                                 AppStrings.letterSpacingLabel,
                               ),
-                              _ChoiceRow<double?>(
-                                options: const [
-                                  (null, AppStrings.defaultOption),
-                                  (-0.02, AppStrings.optionTight),
-                                  (0.04, AppStrings.optionWide),
-                                  (0.08, AppStrings.optionWider),
+                              _Panel(
+                                padded: true,
+                                children: [
+                                  _ChoiceRow<double?>(
+                                    options: const [
+                                      (null, AppStrings.defaultOption),
+                                      (-0.02, AppStrings.optionTight),
+                                      (0.04, AppStrings.optionWide),
+                                      (0.08, AppStrings.optionWider),
+                                    ],
+                                    selected: t.letterSpacing,
+                                    onSelected: (value) => update(
+                                      t.copyWith(letterSpacing: value),
+                                    ),
+                                  ),
                                 ],
-                                selected: t.letterSpacing,
-                                onSelected: (value) =>
-                                    update(t.copyWith(letterSpacing: value)),
                               ),
                               const _SettingLabel(AppStrings.wordSpacingLabel),
-                              _ChoiceRow<double?>(
-                                options: const [
-                                  (null, AppStrings.defaultOption),
-                                  (-0.05, AppStrings.optionNarrow),
-                                  (0.1, AppStrings.optionWide),
-                                  (0.2, AppStrings.optionWider),
+                              _Panel(
+                                padded: true,
+                                children: [
+                                  _ChoiceRow<double?>(
+                                    options: const [
+                                      (null, AppStrings.defaultOption),
+                                      (-0.05, AppStrings.optionNarrow),
+                                      (0.1, AppStrings.optionWide),
+                                      (0.2, AppStrings.optionWider),
+                                    ],
+                                    selected: t.wordSpacing,
+                                    onSelected: (value) =>
+                                        update(t.copyWith(wordSpacing: value)),
+                                  ),
                                 ],
-                                selected: t.wordSpacing,
-                                onSelected: (value) =>
-                                    update(t.copyWith(wordSpacing: value)),
                               ),
                             ],
                           ),
@@ -662,6 +795,63 @@ Future<void> showReaderFontDrawer(
   );
 }
 
+class _SheetHeader extends StatelessWidget {
+  const _SheetHeader({required this.title});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 0, 12),
+      child: Text(
+        title,
+        style: theme.textTheme.titleLarge?.copyWith(
+          color: theme.colorScheme.onSurface,
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          letterSpacing: -0.2,
+        ),
+      ),
+    );
+  }
+}
+
+/// Grouped panel inside a sheet: 14px radius, hairline border, no tint.
+class _Panel extends StatelessWidget {
+  const _Panel({required this.children, this.padded = false});
+
+  final List<Widget> children;
+  final bool padded;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surfaceContainerLow,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: scheme.outlineVariant.withValues(alpha: 0.6),
+          width: 0.6,
+        ),
+      ),
+      child: Padding(
+        padding: padded
+            ? const EdgeInsets.all(12)
+            : const EdgeInsets.symmetric(vertical: 2),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: children,
+        ),
+      ),
+    );
+  }
+}
+
 class _SettingLabel extends StatelessWidget {
   const _SettingLabel(this.text);
 
@@ -669,9 +859,44 @@ class _SettingLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(top: 12, bottom: 6),
-      child: Text(text, style: Theme.of(context).textTheme.labelLarge),
+      padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
+      child: Text(
+        text,
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+class _SegmentedRow<T> extends StatelessWidget {
+  const _SegmentedRow({
+    required this.options,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final List<(T, String)> options;
+  final T selected;
+  final ValueChanged<T> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: SegmentedButton<T>(
+        segments: [
+          for (final option in options)
+            ButtonSegment<T>(value: option.$1, label: Text(option.$2)),
+        ],
+        selected: {selected},
+        showSelectedIcon: false,
+        onSelectionChanged: (values) => onSelected(values.first),
+      ),
     );
   }
 }
@@ -689,17 +914,24 @@ class _ChoiceRow<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
-        for (final option in options)
-          ChoiceChip(
-            label: Text(option.$2),
-            selected: selected == option.$1,
-            onSelected: (_) => onSelected(option.$1),
-          ),
-      ],
+    if (options.length <= 4) {
+      return _SegmentedRow<T>(
+        options: options,
+        selected: selected,
+        onSelected: onSelected,
+      );
+    }
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: SegmentedButton<T>(
+        segments: [
+          for (final option in options)
+            ButtonSegment<T>(value: option.$1, label: Text(option.$2)),
+        ],
+        selected: {selected},
+        showSelectedIcon: false,
+        onSelectionChanged: (values) => onSelected(values.first),
+      ),
     );
   }
 }
@@ -764,9 +996,10 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
         width: 440,
         height: 560,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 8, 8),
+              padding: const EdgeInsets.fromLTRB(20, 16, 8, 8),
               child: Row(
                 children: [
                   Expanded(
@@ -784,68 +1017,71 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
                   ),
                   IconButton(
                     tooltip: AppStrings.close,
-                    icon: const Icon(AppIcons.close),
+                    icon: const Icon(AppIcons.close, size: 20),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: TextField(
                 controller: _search,
                 decoration: const InputDecoration(
-                  prefixIcon: Icon(AppIcons.search),
+                  prefixIcon: Icon(AppIcons.search, size: 18),
                   hintText: AppStrings.searchFontsHint,
                 ),
                 onChanged: (_) => setState(() {}),
               ),
             ),
-            const SizedBox(height: 8),
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : ListView(
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                       children: [
                         ListTile(
-                          leading: const Icon(AppIcons.book),
+                          leading: const Icon(AppIcons.book, size: 20),
                           title: const Text(AppStrings.publisherDefault),
                           trailing: widget.current == null
-                              ? const Icon(AppIcons.check)
+                              ? Icon(
+                                  AppIcons.check,
+                                  size: 20,
+                                  color: theme.colorScheme.primary,
+                                )
                               : null,
                           onTap: () => Navigator.of(context).pop(''),
                         ),
                         if (imported.isNotEmpty) ...[
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                            child: Text(
-                              AppStrings.importedFontsLabel,
-                              style: theme.textTheme.labelMedium,
-                            ),
-                          ),
+                          _SettingLabel(AppStrings.importedFontsLabel),
                           for (final family in imported)
                             ListTile(
-                              leading: const Icon(AppIcons.fontDownload),
+                              leading: const Icon(
+                                AppIcons.fontDownload,
+                                size: 20,
+                              ),
                               title: Text(family),
                               trailing: widget.current == family
-                                  ? const Icon(AppIcons.check)
+                                  ? Icon(
+                                      AppIcons.check,
+                                      size: 20,
+                                      color: theme.colorScheme.primary,
+                                    )
                                   : null,
                               onTap: () => Navigator.of(context).pop(family),
                             ),
                         ],
                         if (system.isNotEmpty) ...[
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                            child: Text(
-                              AppStrings.systemFontsLabel,
-                              style: theme.textTheme.labelMedium,
-                            ),
-                          ),
+                          _SettingLabel(AppStrings.systemFontsLabel),
                           for (final family in system)
                             ListTile(
                               title: Text(family),
                               trailing: widget.current == family
-                                  ? const Icon(AppIcons.check)
+                                  ? Icon(
+                                      AppIcons.check,
+                                      size: 20,
+                                      color: theme.colorScheme.primary,
+                                    )
                                   : null,
                               onTap: () => Navigator.of(context).pop(family),
                             ),
@@ -853,9 +1089,16 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
                         if (system.isEmpty &&
                             imported.isEmpty &&
                             query.isNotEmpty)
-                          const Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Center(child: Text(AppStrings.noFontsFound)),
+                          Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Center(
+                              child: Text(
+                                AppStrings.noFontsFound,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
                           ),
                       ],
                     ),
@@ -889,8 +1132,8 @@ class _ThemeSwatch extends StatelessWidget {
           )
         : preset.dark;
     return Container(
-      width: 44,
-      height: 44,
+      width: 40,
+      height: 40,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: theme.colorScheme.outlineVariant),

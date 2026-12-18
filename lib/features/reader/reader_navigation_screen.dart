@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
-import '../../core/app_icons.dart';
 
 /// One row of the book contents: a chapter, a section, or a PDF outline item.
 ///
@@ -66,7 +66,7 @@ class ReaderNavigationScreen extends StatelessWidget {
           actions: [
             IconButton(
               tooltip: AppStrings.close,
-              icon: const Icon(AppIcons.close),
+              icon: const Icon(AppIcons.close, size: 20),
               onPressed: () => Navigator.of(context).pop(),
             ),
           ],
@@ -88,18 +88,81 @@ class ReaderNavigationScreen extends StatelessWidget {
             ),
             _NoteList(
               notes: generalNotes,
+              icon: AppIcons.note,
               emptyMessage: AppStrings.readerNotesEmpty,
               onOpen: onOpenNote,
             ),
             _NoteList(
               notes: highlights,
+              icon: AppIcons.highlight,
               emptyMessage: AppStrings.readerHighlightsEmpty,
               onOpen: onOpenNote,
             ),
             _NoteList(
               notes: bookmarks,
+              icon: AppIcons.bookmark,
               emptyMessage: AppStrings.readerBookmarksEmpty,
               onOpen: onOpenNote,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Grouped panel: 14px radius, hairline border, no tint.
+class _Panel extends StatelessWidget {
+  const _Panel({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surfaceContainerLow,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: scheme.outlineVariant.withValues(alpha: 0.6),
+          width: 0.6,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({required this.icon, required this.message});
+
+  final IconData icon;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 32, color: muted.withValues(alpha: 0.7)),
+            const SizedBox(height: 10),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: muted,
+                height: 1.35,
+              ),
             ),
           ],
         ),
@@ -117,18 +180,31 @@ class _ContentsList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (entries.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(emptyMessage, textAlign: TextAlign.center),
-        ),
-      );
+      return _EmptyState(icon: AppIcons.contents, message: emptyMessage);
     }
+    final scheme = Theme.of(context).colorScheme;
+    final rows = <Widget>[];
+    void addEntries(List<ContentsEntry> list, int depth) {
+      for (final entry in list) {
+        if (rows.isNotEmpty) {
+          rows.add(
+            Divider(
+              height: 0.6,
+              thickness: 0.6,
+              indent: 14 + depth * 20,
+              color: scheme.outlineVariant,
+            ),
+          );
+        }
+        rows.add(_ContentsTile(entry: entry, depth: depth));
+        addEntries(entry.children, depth + 1);
+      }
+    }
+
+    addEntries(entries, 0);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
-      children: [
-        for (final entry in entries) _ContentsTile(entry: entry, depth: 0),
-      ],
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      children: [_Panel(children: rows)],
     );
   }
 }
@@ -142,34 +218,36 @@ class _ContentsTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ListTile(
-          dense: true,
-          selected: entry.selected,
-          contentPadding: EdgeInsetsDirectional.only(
-            start: 16.0 + depth * 20,
-            end: 16,
-          ),
-          title: Text(
-            entry.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          trailing: entry.trailing == null
-              ? null
-              : Text(entry.trailing!, style: theme.textTheme.labelMedium),
-          onTap: entry.onTap == null
-              ? null
-              : () {
-                  Navigator.of(context).pop();
-                  entry.onTap!();
-                },
+    return ListTile(
+      dense: true,
+      selected: entry.selected,
+      contentPadding: EdgeInsetsDirectional.only(
+        start: 14.0 + depth * 20,
+        end: 14,
+      ),
+      title: Text(
+        entry.title,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          fontSize: 15,
+          fontWeight: entry.selected ? FontWeight.w600 : FontWeight.w400,
         ),
-        for (final child in entry.children)
-          _ContentsTile(entry: child, depth: depth + 1),
-      ],
+      ),
+      trailing: entry.trailing == null
+          ? null
+          : Text(
+              entry.trailing!,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+      onTap: entry.onTap == null
+          ? null
+          : () {
+              Navigator.of(context).pop();
+              entry.onTap!();
+            },
     );
   }
 }
@@ -177,54 +255,65 @@ class _ContentsTile extends StatelessWidget {
 class _NoteList extends StatelessWidget {
   const _NoteList({
     required this.notes,
+    required this.icon,
     required this.emptyMessage,
     required this.onOpen,
   });
 
   final List<BookNote> notes;
+  final IconData icon;
   final String emptyMessage;
   final void Function(BookNote note) onOpen;
 
   @override
   Widget build(BuildContext context) {
     if (notes.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(emptyMessage, textAlign: TextAlign.center),
-        ),
-      );
+      return _EmptyState(icon: icon, message: emptyMessage);
     }
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       itemCount: notes.length,
-      separatorBuilder: (_, _) => const Divider(height: 1),
       itemBuilder: (context, index) {
         final note = notes[index];
         final text = note.text?.trim() ?? '';
         final body = note.note.trim();
-        return ListTile(
-          dense: true,
-          title: Text(
-            text.isEmpty
-                ? (body.isEmpty ? AppStrings.readerNoteUntitled : body)
-                : text,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          subtitle: text.isNotEmpty && body.isNotEmpty && text != body
-              ? Text(body, maxLines: 1, overflow: TextOverflow.ellipsis)
-              : null,
-          trailing: note.page == null
-              ? const Icon(AppIcons.chevronRight, size: 16)
-              : Text(
-                  AppStrings.pageNumberLabel(note.page!),
-                  style: Theme.of(context).textTheme.labelMedium,
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: _Panel(
+            children: [
+              ListTile(
+                leading: Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+                title: Text(
+                  text.isEmpty
+                      ? (body.isEmpty ? AppStrings.readerNoteUntitled : body)
+                      : text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-          onTap: () {
-            Navigator.of(context).pop();
-            onOpen(note);
-          },
+                subtitle: text.isNotEmpty && body.isNotEmpty && text != body
+                    ? Text(body, maxLines: 1, overflow: TextOverflow.ellipsis)
+                    : null,
+                trailing: note.page == null
+                    ? Icon(
+                        AppIcons.chevronRight,
+                        size: 18,
+                        color: scheme.outline,
+                      )
+                    : Text(
+                        AppStrings.pageNumberLabel(note.page!),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  onOpen(note);
+                },
+              ),
+            ],
+          ),
         );
       },
     );

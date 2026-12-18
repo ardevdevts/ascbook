@@ -1,7 +1,7 @@
 import 'package:galley/galley.dart' show ReaderSelection;
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 
 /// Floating highlight/note/copy toolbar anchored to an EPUB text selection.
@@ -56,22 +56,22 @@ class ReaderSelectionToolbar extends StatelessWidget {
         IconButton(
           tooltip: AppStrings.highlightAction,
           onPressed: () => onHighlight(selection),
-          icon: const Icon(LucideIcons.highlighter),
+          icon: const Icon(AppIcons.highlight, size: 20),
         ),
         IconButton(
           tooltip: AppStrings.noteAction,
           onPressed: () => onNote(selection),
-          icon: const Icon(LucideIcons.notebookPen),
+          icon: const Icon(AppIcons.note, size: 20),
         ),
         IconButton(
           tooltip: AppStrings.dictionaryAction,
           onPressed: () => onDictionary(selection),
-          icon: const Icon(LucideIcons.bookOpenText),
+          icon: const Icon(AppIcons.dictionary, size: 20),
         ),
         IconButton(
           tooltip: AppStrings.copyAction,
           onPressed: () => onCopy(selection.text),
-          icon: const Icon(LucideIcons.copy),
+          icon: const Icon(AppIcons.copy, size: 20),
         ),
       ],
     );
