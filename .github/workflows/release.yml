@@ -93,4 +93,5 @@ jobs:
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --verify-tag --generate-notes
           fi
-          gh release upload "$TAG" dist/ascbook-android/* dist/ascbook-windows/* --clobber
+          mapfile -t assets < <(find dist -type f)
+          gh release upload "$TAG" "${assets[@]}" --clobber
