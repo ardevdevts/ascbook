@@ -59,6 +59,14 @@ import 'package:meta/meta.dart';
 /// ambiente novo invalida (`isValidFor` falso) é refeito.
 const int kRetainedMatchedChapters = 8;
 
+/// Teto, em bytes, do cache transitório dos capítulos já carregados por
+/// [ChapterPipeline.stats] e ainda não pedidos ao layout (`documento`,
+/// casamento e estilo): evita reler, parsear e casar de novo cada capítulo
+/// na primeira paginação. Como as estatísticas percorrem o spine em ordem, um
+/// prefixo do livro fica quente; passado o teto, o capítulo novo não entra.
+/// Qualquer `restyle` o descarta.
+const int kStatsCacheBytes = 16 << 20;
+
 /// Teto, em bytes, do cache de texto do livro no worker (o texto de
 /// leitura de cada capítulo, montado na passagem `stats()` da abertura, e
 /// o texto normalizado da última busca). Um texto que não cabe é refeito
@@ -307,6 +315,11 @@ final class ChapterPipeline {
 
   /// Os casamentos guardados, do menos ao mais recentemente pedido.
   final LinkedHashMap<int, _Chapter> _retained = LinkedHashMap();
+
+  /// Capítulos carregados por [stats] à espera do layout (cache transitório,
+  /// pelo teto [kStatsCacheBytes]) e os bytes deles.
+  final LinkedHashMap<int, _Chapter> _statsChapters = LinkedHashMap();
+  int _statsCacheBytes = 0;
 
   /// Capítulos com o casamento guardado (do menos ao mais recente).
   Iterable<int> get retainedSpines => _retained.keys;
@@ -973,7 +986,28 @@ final class ChapterPipeline {
     final stats = chapterStats(c.document, c.styled!);
     final pushed = await _collectCalls(spine, c);
     _keepText(spine, c);
+    _rememberStatsChapter(spine, c);
     return PipelineStats(stats, pushed);
+  }
+
+  /// Guarda [c] (o capítulo [spine]) no cache transitório de [stats] para o
+  /// layout, se não está em [_retained] e cabe no teto.
+  void _rememberStatsChapter(int spine, _Chapter c) {
+    if (_retained.containsKey(spine) || _statsChapters.containsKey(spine)) {
+      return;
+    }
+    final bytes = _statsChapterBytes(c);
+    if (_statsCacheBytes + bytes > kStatsCacheBytes) return;
+    _statsChapters[spine] = c;
+    _statsCacheBytes += bytes;
+  }
+
+  static int _statsChapterBytes(_Chapter c) =>
+      c.matched.retainedBytes + (c.styled?.retainedBytes ?? 0);
+
+  void _clearStatsChapters() {
+    _statsChapters.clear();
+    _statsCacheBytes = 0;
   }
 
   /// Emite os totais dos diagnósticos de folha omitidos no livro
@@ -1041,6 +1075,7 @@ final class ChapterPipeline {
     }
     _preferences = preferences;
     _environment = environment;
+    _clearStatsChapters();
     final invalid = <int>[];
     for (final MapEntry(key: spine, value: c) in _retained.entries) {
       if (!c.matched.isValidFor(environment)) {
@@ -1107,6 +1142,7 @@ final class ChapterPipeline {
   /// Fecha o livro, se é deste worker.
   Future<void> close() async {
     _retained.clear();
+    _clearStatsChapters();
     _noteTarget = null;
     _texts.clear();
     _normalizedOrder.clear();
@@ -1135,6 +1171,13 @@ final class ChapterPipeline {
       if (!c.matched.isValidFor(_environment)) {
         _noteTarget = null;
         c = null;
+      }
+    }
+    if (c == null) {
+      final kept = _statsChapters.remove(spine);
+      if (kept != null) {
+        _statsCacheBytes -= _statsChapterBytes(kept);
+        if (kept.matched.isValidFor(_environment)) c = kept;
       }
     }
     c ??= await _match(spine);

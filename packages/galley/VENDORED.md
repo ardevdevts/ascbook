@@ -50,9 +50,14 @@ files were removed and two patched (both listed below).
    scan in `_roles` when the document has no note-related `epub:type` token or
    `role` attribute, and no language attribute lookup when it has no
    `lang`/`xml:lang`; same output, less work per chapter.
+7. `lib/src/features/reader/data/chapter_pipeline.dart`: transient 16 MiB cache
+   of chapters loaded by `stats()` and not yet requested by layout (cleared on
+   `restyle` and `close`), so the first pagination does not read, parse, match
+   and style the same chapters again.
 
 The packaging and test patches (1–4) fix Windows portability and provenance;
-patch 6 is a small engine performance fix, a candidate to offer upstream.
+patches 6 and 7 are small engine performance fixes, candidates to offer
+upstream.
 
 ## Patch policy
 
