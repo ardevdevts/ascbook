@@ -85,11 +85,16 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     super.dispose();
   }
 
-  void _startTracker() {
+  void _startTracker(int page, int? pageCount) {
     final repository = widget.repository;
     if (repository == null || _tracker != null) return;
-    _tracker = ReadingTracker(repository: repository, bookId: widget.book.id)
-      ..start();
+    _tracker = ReadingTracker(repository: repository, bookId: widget.book.id);
+    _tracker!.start(
+      isForeground:
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
+      initialPage: page,
+      totalPages: pageCount,
+    );
   }
 
   void _report(int page, int? pageCount, double zoom) {
@@ -113,8 +118,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     _pageNumber = page;
     _zoom = controller.currentZoom;
     _report(page, pageCount, _zoom);
-    _startTracker();
-    _tracker?.pageChanged(page, pageCount);
+    _startTracker(page, pageCount);
   }
 
   void _onPageChanged(int? pageNumber) {

@@ -4,16 +4,20 @@ import 'package:uuid/uuid.dart';
 
 import '../library/library_repository.dart';
 
-/// Records active reading time as Readest-compatible page events.
-///
-/// Time counts while the tracker is running and the app is in the foreground.
-/// A gap of more than 180 seconds ends the session; events shorter than three
-/// seconds are dropped, matching Readest's tracker settings.
 class ReadingTracker {
   ReadingTracker({
     required this.repository,
     required this.bookId,
-  });
+    this.checkpointIntervalSeconds = 30,
+  }) {
+    if (checkpointIntervalSeconds < minEventSeconds) {
+      throw ArgumentError.value(
+        checkpointIntervalSeconds,
+        'checkpointIntervalSeconds',
+        'Must be at least $minEventSeconds seconds',
+      );
+    }
+  }
 
   static const _uuid = Uuid();
   static const int idleTimeoutSeconds = 180;
@@ -21,26 +25,35 @@ class ReadingTracker {
 
   final LibraryRepository repository;
   final String bookId;
+  final int checkpointIntervalSeconds;
+  final Stopwatch _clock = Stopwatch();
 
   Timer? _timer;
   bool _running = false;
   bool _paused = false;
+  bool _pausedForBackground = false;
   int _page = 1;
   int _totalPages = 0;
   String? _sessionId;
   int _eventStart = 0;
-  int _activeSeconds = 0;
-  DateTime? _lastTick;
-  DateTime? _lastActivity;
+  Duration _activeDuration = Duration.zero;
+  Duration _lastTick = Duration.zero;
+  Duration _lastActivity = Duration.zero;
 
-  void start() {
+  void start({bool isForeground = true, int initialPage = 1, int? totalPages}) {
     if (_running) return;
     _running = true;
-    _paused = false;
-    _lastTick = DateTime.now();
-    _lastActivity = _lastTick;
-    _beginEvent();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+    _paused = !isForeground;
+    _pausedForBackground = !isForeground;
+    _page = initialPage < 1 ? 1 : initialPage;
+    _totalPages = totalPages != null && totalPages > 0 ? totalPages : 0;
+    _clock.reset();
+    if (isForeground) {
+      _clock.start();
+      _lastActivity = _clock.elapsed;
+      _beginEvent();
+      _startTimer();
+    }
   }
 
   void pageChanged(int page, int? totalPages) {
@@ -50,74 +63,110 @@ class ReadingTracker {
         ? totalPages
         : _totalPages;
     if (nextPage != _page || nextTotal != _totalPages) {
-      _flush();
+      if (!_paused) {
+        _accumulate(_clock.elapsed);
+        _flush();
+      }
       _page = nextPage;
       _totalPages = nextTotal;
-      _beginEvent();
+      if (!_paused) _beginEvent();
     }
     activity();
   }
 
-  /// Marks reader interaction, which resets the idle timer.
   void activity() {
     if (!_running) return;
-    _lastActivity = DateTime.now();
     if (_paused) {
+      if (_pausedForBackground) return;
       _paused = false;
+      _clock.start();
+      _lastActivity = _clock.elapsed;
       _beginEvent();
+      _startTimer();
+      return;
     }
+    _lastActivity = _clock.elapsed;
   }
 
-  /// Stops counting while the app is in the background.
   void pause() {
-    if (!_running || _paused) return;
+    if (!_running) return;
+    if (_paused) {
+      _pausedForBackground = true;
+      return;
+    }
+    _accumulate(_clock.elapsed);
     _flush();
     _paused = true;
+    _pausedForBackground = true;
+    _sessionId = null;
+    _clock.stop();
+    _stopTimer();
   }
 
   void resume() {
     if (!_running || !_paused) return;
     _paused = false;
-    _lastTick = DateTime.now();
-    _lastActivity = _lastTick;
+    _pausedForBackground = false;
+    _clock.start();
+    _lastActivity = _clock.elapsed;
     _beginEvent();
+    _startTimer();
   }
 
   void dispose() {
+    if (_running && !_paused) _accumulate(_clock.elapsed);
     _flush();
+    _stopTimer();
+    _clock.stop();
+    _running = false;
+    _paused = true;
+    _sessionId = null;
+  }
+
+  void _startTimer() {
+    _timer ??= Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+  }
+
+  void _stopTimer() {
     _timer?.cancel();
     _timer = null;
-    _running = false;
   }
 
   void _beginEvent() {
     _sessionId ??= _uuid.v4();
     _eventStart = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
-    _activeSeconds = 0;
-    _lastTick = DateTime.now();
+    _activeDuration = Duration.zero;
+    _lastTick = _clock.elapsed;
+  }
+
+  void _accumulate(Duration through) {
+    final elapsed = through - _lastTick;
+    if (elapsed > Duration.zero) _activeDuration += elapsed;
+    _lastTick = through;
   }
 
   void _tick() {
     if (!_running || _paused) return;
-    final now = DateTime.now();
-    final lastActivity = _lastActivity;
-    if (lastActivity != null &&
-        now.difference(lastActivity).inSeconds > idleTimeoutSeconds) {
+    final now = _clock.elapsed;
+    final idleLimit =
+        _lastActivity + const Duration(seconds: idleTimeoutSeconds);
+    if (now - _lastActivity > const Duration(seconds: idleTimeoutSeconds)) {
+      _accumulate(idleLimit);
       _flush();
       _paused = true;
+      _pausedForBackground = false;
       _sessionId = null;
+      _clock.stop();
+      _stopTimer();
       return;
     }
-    final lastTick = _lastTick;
-    _lastTick = now;
-    if (lastTick == null) return;
-    final elapsed = now.difference(lastTick).inSeconds;
-    if (elapsed > 0) _activeSeconds += elapsed;
+    _accumulate(now);
+    if (_activeDuration.inSeconds >= checkpointIntervalSeconds) _flush();
   }
 
   void _flush() {
-    final duration = _activeSeconds;
-    _activeSeconds = 0;
+    final duration = _activeDuration.inSeconds;
+    _activeDuration = Duration.zero;
     if (duration < minEventSeconds) {
       _eventStart = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
       return;

@@ -178,8 +178,14 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
         _tracker = ReadingTracker(
           repository: repository,
           bookId: widget.book.id,
-        )..pageChanged(_trackPage(widget.book.progress), _trackTotalPages);
-        _tracker!.start();
+        );
+        _tracker!.start(
+          isForeground:
+              WidgetsBinding.instance.lifecycleState ==
+              AppLifecycleState.resumed,
+          initialPage: _trackPage(widget.book.progress),
+          totalPages: _trackTotalPages,
+        );
       }
     } on Object catch (error) {
       if (mounted) setState(() => _error = error);
