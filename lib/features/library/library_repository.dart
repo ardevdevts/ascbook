@@ -8,6 +8,7 @@ import '../annotations/book_note.dart';
 import '../metadata/book_metadata.dart';
 import '../metadata/metadata_rules.dart';
 import '../metadata/metadata_service.dart';
+import '../stats/reading_stats_event.dart';
 import 'book_details.dart';
 import 'book_record.dart';
 
@@ -870,6 +871,36 @@ class LibraryRepository {
   }
 
   // ---- Reading statistics ----
+
+  List<ReadingStatsEvent> readingEvents({int? startTime, int? endTime}) {
+    final clauses = <String>[];
+    final parameters = <Object?>[];
+    if (endTime != null) {
+      clauses.add('e.start_time < ?');
+      parameters.add(endTime);
+    }
+    if (startTime != null) {
+      clauses.add('(e.start_time + e.duration) > ?');
+      parameters.add(startTime);
+    }
+    final where = clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}';
+    final rows = _db.raw.select(
+      'SELECT e.book_id, b.title, e.start_time, e.duration, e.session_id '
+      'FROM reading_events e JOIN books b ON b.id = e.book_id '
+      '$where ORDER BY e.start_time ASC',
+      parameters,
+    );
+    return [
+      for (final row in rows)
+        ReadingStatsEvent(
+          bookId: row['book_id'] as String,
+          bookTitle: row['title'] as String,
+          startTime: (row['start_time'] as num).toInt(),
+          duration: (row['duration'] as num).toInt(),
+          sessionId: row['session_id'] as String?,
+        ),
+    ];
+  }
 
   void setReadestMd5(String bookId, String md5) {
     _db.raw.execute('UPDATE books SET readest_md5 = ? WHERE id = ?', [

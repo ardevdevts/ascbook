@@ -11,6 +11,7 @@ import '../reader/epub_reader_screen.dart';
 import '../reader/pdf_reader_screen.dart';
 import '../settings/app_settings.dart';
 import '../settings/settings_screen.dart';
+import '../stats/reading_stats_screen.dart';
 import 'book_actions.dart';
 import 'book_detail_screen.dart';
 import 'book_importer.dart';
@@ -194,6 +195,16 @@ class _LibraryScreenState extends State<LibraryScreen> {
       ),
     );
     if (mounted) setState(() {});
+  }
+
+  Future<void> _openStatistics() async {
+    final repository = _store?.repository;
+    if (repository == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ReadingStatsScreen(repository: repository),
+      ),
+    );
   }
 
   Future<void> _manageAuthors() async {
@@ -654,6 +665,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 if (value == 'clearFilters') _clearFilters();
                 if (value == 'authors') _manageAuthors();
                 if (value == 'tags') _manageTags();
+                if (value == 'statistics') _openStatistics();
                 if (value == 'settings') _openSettings();
               },
               itemBuilder: (context) => [
@@ -680,6 +692,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 const PopupMenuItem(
                   value: 'tags',
                   child: Text(AppStrings.manageTags),
+                ),
+                const PopupMenuItem(
+                  value: 'statistics',
+                  child: Text(AppStrings.statistics),
                 ),
                 const PopupMenuItem(
                   value: 'settings',
@@ -754,16 +770,9 @@ class _NoResults extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.search_off,
-              size: 56,
-              color: theme.colorScheme.outline,
-            ),
+            Icon(Icons.search_off, size: 56, color: theme.colorScheme.outline),
             const SizedBox(height: 12),
-            Text(
-              AppStrings.noResultsTitle,
-              style: theme.textTheme.titleLarge,
-            ),
+            Text(AppStrings.noResultsTitle, style: theme.textTheme.titleLarge),
             const SizedBox(height: 6),
             Text(
               AppStrings.noResultsBody,

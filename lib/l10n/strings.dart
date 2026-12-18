@@ -133,6 +133,27 @@ abstract final class AppStrings {
   static const listSizeLabel = 'Row size';
   static const sortBy = 'Sort by';
   static const moreOptions = 'More options';
+  static const statistics = 'Statistics';
+  static const statsToday = 'Today';
+  static const statsThisWeek = 'This week';
+  static const statsThisMonth = 'This month';
+  static const statsThisYear = 'This year';
+  static const statsAllTime = 'All time';
+  static const statsReadingTime = 'Reading time';
+  static const statsSessions = 'Sessions';
+  static const statsReadingDays = 'Reading days';
+  static const statsBestDay = 'Best day';
+  static const statsLastSevenDays = 'Last 7 days';
+  static const statsMostReadBooks = 'Most-read books';
+  static const statsEmptyTitle = 'No reading activity in this period';
+  static const statsEmptyBody =
+      'Choose another period or keep reading to build your history.';
+  static const statsHoursShort = 'h';
+  static const statsMinutesShort = 'm';
+  static const statsLessThanMinute = '<1 min';
+
+  static String statsDayActivity(String day, String duration) =>
+      '$day: $duration';
   static const sortRecent = 'Recently read';
   static const sortAdded = 'Recently added';
   static const sortTitle = 'Title';
