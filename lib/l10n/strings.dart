@@ -268,6 +268,7 @@ abstract final class AppStrings {
   static const readerBookmarksEmpty = 'No bookmarks in this book.';
   static const readerNoteUntitled = 'Untitled note';
   static const highlightAction = 'Highlight';
+  static const clearSelection = 'Clear selection';
   static const chooseHighlightColor = 'Highlight color';
   static const bookmarkAction = 'Bookmark';
   static const bookmarked = 'Bookmark saved.';
