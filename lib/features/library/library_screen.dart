@@ -1621,27 +1621,29 @@ class _StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
+    // Status colors are semantic and stay fixed regardless of dynamic color.
     final (label, background, foreground) = switch (status) {
       'reading' => (
         AppStrings.statusReading,
-        theme.colorScheme.primaryContainer,
-        theme.colorScheme.onPrimaryContainer,
+        isDark ? const Color(0xFF1E3A5F) : const Color(0xFFDCE6F5),
+        isDark ? const Color(0xFFAFC6E8) : const Color(0xFF1E3A5F),
       ),
       'finished' => (
         AppStrings.statusFinished,
-        theme.colorScheme.secondaryContainer,
-        theme.colorScheme.onSecondaryContainer,
+        isDark ? const Color(0xFF1E3F2A) : const Color(0xFFDCEFD9),
+        isDark ? const Color(0xFFA8D5A2) : const Color(0xFF1E3F2A),
       ),
       'abandoned' => (
         AppStrings.statusAbandoned,
-        theme.colorScheme.errorContainer,
-        theme.colorScheme.onErrorContainer,
+        isDark ? const Color(0xFF4A1F1F) : const Color(0xFFF5DADA),
+        isDark ? const Color(0xFFE8A6A6) : const Color(0xFF4A1F1F),
       ),
       _ => (
         AppStrings.statusUnread,
-        theme.colorScheme.surfaceContainerHighest,
-        theme.colorScheme.onSurfaceVariant,
+        isDark ? const Color(0xFF3A3A3C) : const Color(0xFFE5E5EA),
+        isDark ? const Color(0xFF98989F) : const Color(0xFF6D6D72),
       ),
     };
 
