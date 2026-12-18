@@ -51,6 +51,7 @@ dependencies:
   uuid: 4.7.0
   dynamic_color: ^2.1.0
   archive: ^4.7.1
+  lucide_icons_flutter: ^4.0.5
 
 dev_dependencies:
   flutter_test:
@@ -73,6 +74,10 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+  fonts:
+    - family: Google Sans
+      fonts:
+        - asset: assets/fonts/GoogleSans.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:

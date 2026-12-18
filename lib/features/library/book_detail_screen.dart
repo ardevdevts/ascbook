@@ -10,6 +10,7 @@ import 'book_details.dart';
 import 'book_record.dart';
 import 'library_store.dart';
 import 'metadata_editor_screen.dart';
+import '../../core/app_icons.dart';
 
 /// One page per book (FR-LIB-05): full metadata with sources, reading state,
 /// file facts, and the actions read, edit, collections, and delete.
@@ -147,7 +148,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                     ),
                     IconButton(
                       tooltip: AppStrings.create,
-                      icon: const Icon(Icons.add),
+                      icon: const Icon(AppIcons.add),
                       onPressed: () => createLocal(setDialogState),
                     ),
                   ],
@@ -195,7 +196,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           if (details != null)
             IconButton(
               tooltip: AppStrings.editMetadata,
-              icon: const Icon(Icons.edit_outlined),
+              icon: const Icon(AppIcons.edit),
               onPressed: _editMetadata,
             ),
         ],
@@ -242,7 +243,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(10),
           child: SizedBox(
             width: 140,
             height: 200,
@@ -279,22 +280,22 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                 children: [
                   FilledButton.icon(
                     onPressed: book == null ? null : () => widget.onOpen(book),
-                    icon: const Icon(Icons.menu_book_outlined),
+                    icon: const Icon(AppIcons.book),
                     label: const Text(AppStrings.read),
                   ),
                   OutlinedButton.icon(
                     onPressed: _editMetadata,
-                    icon: const Icon(Icons.edit_outlined),
+                    icon: const Icon(AppIcons.edit),
                     label: const Text(AppStrings.editMetadata),
                   ),
                   OutlinedButton.icon(
                     onPressed: _editCollections,
-                    icon: const Icon(Icons.collections_bookmark_outlined),
+                    icon: const Icon(AppIcons.collections),
                     label: const Text(AppStrings.addToCollection),
                   ),
                   OutlinedButton.icon(
                     onPressed: book == null ? null : _delete,
-                    icon: const Icon(Icons.delete_outline),
+                    icon: const Icon(AppIcons.delete),
                     label: const Text(AppStrings.delete),
                   ),
                 ],
@@ -546,7 +547,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  locked ? Icons.lock_outline : Icons.info_outline,
+                  locked ? AppIcons.lock : AppIcons.info,
                   size: 12,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -638,7 +639,7 @@ class _CoverFallback extends StatelessWidget {
       color: theme.colorScheme.surfaceContainerHighest,
       child: Center(
         child: Icon(
-          Icons.menu_book_outlined,
+          AppIcons.book,
           size: 40,
           color: theme.colorScheme.outline,
         ),

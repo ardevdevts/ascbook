@@ -8,6 +8,7 @@ import '../backup/backup_service.dart';
 import '../library/library_store.dart';
 import 'app_settings.dart';
 import 'reader_theme_editor_screen.dart';
+import '../../core/app_icons.dart';
 
 /// Theme and backup settings: app theme, reader themes, and archive actions.
 class SettingsScreen extends StatefulWidget {
@@ -79,12 +80,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           segments: const [
             ButtonSegment(
               value: false,
-              icon: Icon(Icons.light_mode_outlined),
+              icon: Icon(AppIcons.lightMode),
               label: Text(AppStrings.themeLight),
             ),
             ButtonSegment(
               value: true,
-              icon: Icon(Icons.dark_mode_outlined),
+              icon: Icon(AppIcons.darkMode),
               label: Text(AppStrings.themeDark),
             ),
           ],
@@ -112,12 +113,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           segments: const [
             ButtonSegment(
               value: false,
-              icon: Icon(Icons.tune),
+              icon: Icon(AppIcons.tune),
               label: Text(AppStrings.paletteNeutral),
             ),
             ButtonSegment(
               value: true,
-              icon: Icon(Icons.color_lens_outlined),
+              icon: Icon(AppIcons.palette),
               label: Text(AppStrings.paletteDynamic),
             ),
           ],
@@ -168,12 +169,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 if (settings.selectedReaderThemeId == preset.id)
                   const Padding(
                     padding: EdgeInsets.only(right: 4),
-                    child: Icon(Icons.check_circle, size: 20),
+                    child: Icon(AppIcons.checkCircle, size: 20),
                   ),
                 if (preset.id != AppSettingsController.dynamicThemeId)
                   IconButton(
                     tooltip: AppStrings.editReaderTheme,
-                    icon: const Icon(Icons.edit_outlined),
+                    icon: const Icon(AppIcons.edit),
                     onPressed: () => _openEditor(context, preset),
                   ),
               ],
@@ -182,7 +183,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: () => _openEditor(context, null),
-          icon: const Icon(Icons.add),
+          icon: const Icon(AppIcons.add),
           label: const Text(AppStrings.newReaderTheme),
         ),
       ],
@@ -240,14 +241,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ],
         ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.archive_outlined),
+          leading: const Icon(AppIcons.archive),
           title: const Text(AppStrings.createBackup),
           enabled: !_busy,
           onTap: _createBackup,
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.restore_outlined),
+          leading: const Icon(AppIcons.restore),
           title: const Text(AppStrings.restoreBackup),
           enabled: !_busy,
           onTap: _restoreBackup,
@@ -496,7 +497,7 @@ class _ThemeSwatch extends StatelessWidget {
       width: 44,
       height: 44,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,

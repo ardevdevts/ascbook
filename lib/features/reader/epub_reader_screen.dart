@@ -4,8 +4,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:galley/galley.dart';
+import 'package:galley/galley.dart' hide HighlightStyle;
 import 'package:path/path.dart' as p;
+import 'package:uuid/uuid.dart';
 
 import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
@@ -17,6 +18,7 @@ import 'reader_navigation_screen.dart';
 import 'reader_ribbon.dart';
 import 'reader_selection_toolbar.dart';
 import 'reading_position.dart';
+import '../../core/app_icons.dart';
 
 /// Opens one EPUB with the vendored Galley engine.
 ///
@@ -62,6 +64,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     margins: PageInsets.all(24),
   );
   bool _chromeVisible = false;
+  List<BookNote> _annotations = const [];
 
   ReaderColors get _colors => widget.settings.activeReaderColors;
 
@@ -105,8 +108,153 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     _tracker?.activity();
     _controller?.clearSelection();
     if (!mounted) return;
+    _showSnackBar(AppStrings.textCopied);
+  }
+
+  void _showSnackBar(String message) {
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text(AppStrings.textCopied)));
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// Repaints every saved highlight through Galley (only layers repaint).
+  void _paintHighlights() {
+    _controller?.highlights = [
+      for (final note in _annotations)
+        if (note.isHighlight) ?galleyHighlight(note),
+    ];
+  }
+
+  Future<void> _highlightSelection(ReaderSelection selection) async {
+    final color = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  AppStrings.chooseHighlightColor,
+                  style: Theme.of(sheetContext).textTheme.titleMedium,
+                ),
+              ),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final color in defaultHighlightColors)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => Navigator.of(sheetContext).pop(color),
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            CircleAvatar(
+                              backgroundColor: Color(highlightColorArgb(color)),
+                              child: Icon(
+                                AppIcons.colorFill,
+                                color: Theme.of(context).colorScheme.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(AppStrings.highlightColorName(color)),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (color == null || !mounted) return;
+    if (isRangeAlreadyHighlighted(
+      selection.start,
+      selection.end,
+      _annotations,
+    )) {
+      _controller?.clearSelection();
+      _showSnackBar(AppStrings.alreadyHighlighted);
+      return;
+    }
+    _saveAnnotation(selection, note: '', color: color);
+  }
+
+  void _bookmarkCurrentPosition() {
+    final position = _controller?.value.position;
+    if (position == null) return;
+    for (final note in _annotations) {
+      if (!note.isBookmark || note.positionJson == null) continue;
+      try {
+        if (DocumentPosition.fromJson(note.positionJson) == position) {
+          _showSnackBar(AppStrings.alreadyBookmarked);
+          return;
+        }
+      } on Object {
+        continue;
+      }
+    }
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    final hrefs = [for (final item in _book!.spine.items) item.item.path];
+    final cfi = position.spineIndex < hrefs.length
+        ? 'epubcfi(/6/${(position.spineIndex + 1) * 2})'
+        : '';
+    final bookmark = BookNote(
+      id: const Uuid().v4(),
+      type: BookNoteType.bookmark.value,
+      cfi: cfi,
+      positionJson: position.toJson(),
+      createdAt: now,
+      updatedAt: now,
+    );
+    _annotations = [..._annotations, bookmark];
+    widget.repository?.saveBookNotes(widget.book.id, [bookmark]);
+    _tracker?.activity();
+    _showSnackBar(AppStrings.bookmarked);
+  }
+
+  Future<void> _noteForSelection(ReaderSelection selection) async {
+    final body = await showDialog<String>(
+      context: context,
+      builder: (_) => _NoteDialog(text: selection.text),
+    );
+    if (body == null || !mounted) return;
+    _saveAnnotation(selection, note: body);
+  }
+
+  /// A note is a highlight carrying [note] as its body (the Readest model),
+  /// so it shows in both the Highlights and Notes tabs and paints the passage.
+  void _saveAnnotation(
+    ReaderSelection selection, {
+    required String note,
+    String color = 'yellow',
+  }) {
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    final annotation = BookNote(
+      id: const Uuid().v4(),
+      type: BookNoteType.annotation.value,
+      text: selection.text,
+      style: HighlightStyle.highlight.value,
+      color: color,
+      note: note,
+      positionJson: annotationRangeJson(selection.start, selection.end),
+      createdAt: now,
+      updatedAt: now,
+    );
+    _annotations = [..._annotations, annotation];
+    widget.repository?.saveBookNotes(widget.book.id, [annotation]);
+    _paintHighlights();
+    _controller?.clearSelection();
+    _tracker?.activity();
+    if (!mounted) return;
+    _showSnackBar(note.isEmpty ? AppStrings.highlighted : AppStrings.noteSaved);
   }
 
   @override
@@ -175,6 +323,8 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
       });
       final repository = widget.repository;
       if (repository != null) {
+        _annotations = repository.bookNotes(widget.book.id);
+        _paintHighlights();
         _tracker = ReadingTracker(
           repository: repository,
           bookId: widget.book.id,
@@ -513,6 +663,9 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                               ? null
                               : () => unawaited(controller.next()),
                           onContents: _openContents,
+                          onBookmark: widget.repository == null
+                              ? null
+                              : _bookmarkCurrentPosition,
                           onTheme: _openThemeDrawer,
                           onLayout: _openLayoutDrawer,
                           onFont: _openFontDrawer,
@@ -529,13 +682,79 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                 valueListenable: controller.selection,
                 builder: (context, selection, _) => ReaderSelectionToolbar(
                   selection: selection,
+                  onHighlight: _highlightSelection,
+                  onNote: (selection) =>
+                      unawaited(_noteForSelection(selection)),
                   onCopy: (text) => unawaited(_copySelection(text)),
-                  onClear: controller.clearSelection,
                 ),
               ),
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Asks for the body of a note on the selected [text]; pops with the trimmed
+/// body, or `null` when cancelled. An empty body saves as a plain highlight.
+class _NoteDialog extends StatefulWidget {
+  const _NoteDialog({required this.text});
+
+  final String text;
+
+  @override
+  State<_NoteDialog> createState() => _NoteDialogState();
+}
+
+class _NoteDialogState extends State<_NoteDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return AlertDialog(
+      title: const Text(AppStrings.addNote),
+      content: SizedBox(
+        width: 320,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              widget.text,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              minLines: 3,
+              maxLines: 6,
+              decoration: const InputDecoration(
+                hintText: AppStrings.noteHint,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text(AppStrings.cancel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+          child: const Text(AppStrings.save),
+        ),
+      ],
     );
   }
 }

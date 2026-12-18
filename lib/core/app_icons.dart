@@ -1,0 +1,64 @@
+import 'package:flutter/widgets.dart' show IconData;
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+/// App-wide icon set (Lucide regular weight).
+///
+/// Use these constants instead of `Icons.*` so the whole app can change icon
+/// family from one place.
+abstract final class AppIcons {
+  // Navigation and chevrons.
+  static const IconData back = LucideIcons.arrowLeft;
+  static const IconData chevronLeft = LucideIcons.chevronLeft;
+  static const IconData chevronRight = LucideIcons.chevronRight;
+  static const IconData chevronDown = LucideIcons.chevronDown;
+
+  // Common actions.
+  static const IconData close = LucideIcons.x;
+  static const IconData clear = LucideIcons.x;
+  static const IconData add = LucideIcons.plus;
+  static const IconData check = LucideIcons.check;
+  static const IconData checkCircle = LucideIcons.circleCheck;
+  static const IconData more = LucideIcons.ellipsisVertical;
+  static const IconData edit = LucideIcons.pencil;
+  static const IconData delete = LucideIcons.trash2;
+  static const IconData search = LucideIcons.search;
+  static const IconData searchOff = LucideIcons.searchX;
+  static const IconData info = LucideIcons.info;
+  static const IconData warning = LucideIcons.triangleAlert;
+  static const IconData lock = LucideIcons.lock;
+  static const IconData lockOpen = LucideIcons.lockOpen;
+
+  // Library and books.
+  static const IconData library = LucideIcons.libraryBig;
+  static const IconData book = LucideIcons.bookOpen;
+  static const IconData collections = LucideIcons.library;
+  static const IconData bookmarkAdd = LucideIcons.bookmarkPlus;
+  static const IconData sort = LucideIcons.arrowUpDown;
+  static const IconData viewList = LucideIcons.list;
+  static const IconData viewGrid = LucideIcons.layoutGrid;
+  static const IconData viewSize = LucideIcons.layoutGrid;
+  static const IconData filters = LucideIcons.listFilter;
+  static const IconData upload = LucideIcons.fileUp;
+
+  // Reader ribbon and settings.
+  static const IconData layout = LucideIcons.rows3;
+  static const IconData theme = LucideIcons.palette;
+  static const IconData font = LucideIcons.type;
+  static const IconData fontIncrease = LucideIcons.aArrowUp;
+  static const IconData fontDecrease = LucideIcons.aArrowDown;
+  static const IconData fontDownload = LucideIcons.download;
+  static const IconData contents = LucideIcons.tableOfContents;
+  static const IconData colorFill = LucideIcons.paintBucket;
+  static const IconData tune = LucideIcons.slidersHorizontal;
+  static const IconData palette = LucideIcons.swatchBook;
+  static const IconData lightMode = LucideIcons.sun;
+  static const IconData darkMode = LucideIcons.moon;
+
+  // Stats, metadata, and backup.
+  static const IconData trending = LucideIcons.trendingUp;
+  static const IconData graph = LucideIcons.chartLine;
+  static const IconData calendar = LucideIcons.calendar;
+  static const IconData clock = LucideIcons.clock;
+  static const IconData archive = LucideIcons.archive;
+  static const IconData restore = LucideIcons.archiveRestore;
+}

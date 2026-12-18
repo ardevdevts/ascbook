@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
+import '../../core/app_icons.dart';
 
 /// One row of the book contents: a chapter, a section, or a PDF outline item.
 ///
@@ -65,7 +66,7 @@ class ReaderNavigationScreen extends StatelessWidget {
           actions: [
             IconButton(
               tooltip: AppStrings.close,
-              icon: const Icon(Icons.close),
+              icon: const Icon(AppIcons.close),
               onPressed: () => Navigator.of(context).pop(),
             ),
           ],
@@ -215,7 +216,7 @@ class _NoteList extends StatelessWidget {
               ? Text(body, maxLines: 1, overflow: TextOverflow.ellipsis)
               : null,
           trailing: note.page == null
-              ? const Icon(Icons.arrow_forward_ios_outlined, size: 16)
+              ? const Icon(AppIcons.chevronRight, size: 16)
               : Text(
                   AppStrings.pageNumberLabel(note.page!),
                   style: Theme.of(context).textTheme.labelMedium,

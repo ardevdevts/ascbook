@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/strings.dart';
 import 'library_store.dart';
+import '../../core/app_icons.dart';
 
 Future<String?> _promptName(
   BuildContext context,
@@ -163,12 +164,14 @@ class _AuthorsDialogState extends State<AuthorsDialog> {
                   Expanded(
                     child: Text(
                       AppStrings.authorsDialogTitle,
-                      style: theme.textTheme.titleLarge,
+                      style:
+                          theme.dialogTheme.titleTextStyle ??
+                          theme.textTheme.titleLarge,
                     ),
                   ),
                   IconButton(
                     tooltip: AppStrings.close,
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(AppIcons.close),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -323,12 +326,14 @@ class _TagsDialogState extends State<TagsDialog> {
                   Expanded(
                     child: Text(
                       AppStrings.tagsDialogTitle,
-                      style: theme.textTheme.titleLarge,
+                      style:
+                          theme.dialogTheme.titleTextStyle ??
+                          theme.textTheme.titleLarge,
                     ),
                   ),
                   IconButton(
                     tooltip: AppStrings.close,
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(AppIcons.close),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],

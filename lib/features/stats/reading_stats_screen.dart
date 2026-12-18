@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/strings.dart';
 import '../library/library_repository.dart';
 import 'reading_stats_event.dart';
+import '../../core/app_icons.dart';
 
 enum _StatsPeriod { today, week, month, year, allTime }
 
@@ -98,22 +99,22 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
         (
           AppStrings.statsReadingTime,
           _formatDuration(summary.totalSeconds),
-          Icons.schedule_outlined,
+          AppIcons.clock,
         ),
         (
           AppStrings.statsSessions,
           '${summary.sessionCount}',
-          Icons.menu_book_outlined,
+          AppIcons.book,
         ),
         (
           AppStrings.statsReadingDays,
           '${summary.activeDays}',
-          Icons.calendar_month_outlined,
+          AppIcons.calendar,
         ),
         (
           AppStrings.statsBestDay,
           _formatDuration(summary.bestDaySeconds),
-          Icons.trending_up_outlined,
+          AppIcons.trending,
         ),
       ];
       return Wrap(
@@ -284,7 +285,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
           child: Column(
             children: [
               Icon(
-                Icons.auto_graph_outlined,
+                AppIcons.graph,
                 size: 40,
                 color: theme.colorScheme.onSurfaceVariant,
               ),

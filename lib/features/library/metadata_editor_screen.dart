@@ -4,6 +4,7 @@ import '../../l10n/strings.dart';
 import '../metadata/metadata_rules.dart';
 import 'book_details.dart';
 import 'library_store.dart';
+import '../../core/app_icons.dart';
 
 /// Reader edits for the core bibliographic fields (FR-MET-06, FR-MET-07).
 ///
@@ -244,7 +245,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                           alignment: Alignment.centerRight,
                           child: TextButton.icon(
                             onPressed: _unlockAll,
-                            icon: const Icon(Icons.lock_open, size: 18),
+                            icon: const Icon(AppIcons.lockOpen, size: 18),
                             label: const Text(AppStrings.unlockAll),
                           ),
                         ),
@@ -277,7 +278,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                           ),
                           TextButton.icon(
                             onPressed: _addAuthor,
-                            icon: const Icon(Icons.add, size: 18),
+                            icon: const Icon(AppIcons.add, size: 18),
                             label: const Text(AppStrings.addAuthor),
                           ),
                         ],
@@ -497,6 +498,8 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
           width: 160,
           child: DropdownButtonFormField<String>(
             initialValue: draft.role,
+            dropdownColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(14),
             decoration: const InputDecoration(labelText: AppStrings.roleLabel),
             items: [
               for (final role in roles)
@@ -513,7 +516,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
         ),
         IconButton(
           tooltip: AppStrings.remove,
-          icon: const Icon(Icons.close),
+          icon: const Icon(AppIcons.close),
           onPressed: () {
             setState(() {
               _authors.removeAt(index).dispose();
@@ -539,7 +542,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
       child: Row(
         children: [
           Icon(
-            locked ? Icons.lock_outline : Icons.info_outline,
+            locked ? AppIcons.lock : AppIcons.info,
             size: 14,
             color: theme.colorScheme.onSurfaceVariant,
           ),

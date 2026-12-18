@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/strings.dart';
 import '../settings/app_settings.dart';
+import '../../core/app_icons.dart';
 
 /// Full-width bottom bar with page navigation and quick drawers for contents,
 /// theme, layout, and font.
@@ -16,6 +17,7 @@ class ReaderBottomBar extends StatelessWidget {
     required this.onTheme,
     required this.onLayout,
     required this.onFont,
+    this.onBookmark,
     this.onPrevious,
     this.onNext,
     this.progress,
@@ -27,6 +29,7 @@ class ReaderBottomBar extends StatelessWidget {
   final VoidCallback onTheme;
   final VoidCallback onLayout;
   final VoidCallback onFont;
+  final VoidCallback? onBookmark;
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
   final double? progress;
@@ -35,7 +38,7 @@ class ReaderBottomBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = colors.foregroundColor;
-    Widget button(IconData icon, String label, VoidCallback onTap) {
+    Widget button(IconData icon, String label, VoidCallback? onTap) {
       return Expanded(
         child: TextButton(
           onPressed: onTap,
@@ -93,7 +96,7 @@ class ReaderBottomBar extends StatelessWidget {
                   child: Row(
                     children: [
                       navButton(
-                        Icons.chevron_left,
+                        AppIcons.chevronLeft,
                         AppStrings.previousPage,
                         onPrevious,
                       ),
@@ -144,7 +147,7 @@ class ReaderBottomBar extends StatelessWidget {
                         ),
                       ),
                       navButton(
-                        Icons.chevron_right,
+                        AppIcons.chevronRight,
                         AppStrings.nextPage,
                         onNext,
                       ),
@@ -154,22 +157,27 @@ class ReaderBottomBar extends StatelessWidget {
               Row(
                 children: [
                   button(
-                    Icons.toc,
+                    AppIcons.bookmarkAdd,
+                    AppStrings.bookmarkAction,
+                    onBookmark,
+                  ),
+                  button(
+                    AppIcons.contents,
                     AppStrings.readerDrawerContents,
                     onContents,
                   ),
                   button(
-                    Icons.palette_outlined,
+                    AppIcons.theme,
                     AppStrings.readerDrawerTheme,
                     onTheme,
                   ),
                   button(
-                    Icons.view_agenda_outlined,
+                    AppIcons.layout,
                     AppStrings.readerDrawerLayout,
                     onLayout,
                   ),
                   button(
-                    Icons.text_fields,
+                    AppIcons.font,
                     AppStrings.readerDrawerFont,
                     onFont,
                   ),
@@ -215,7 +223,7 @@ class ReaderTopBar extends StatelessWidget {
                 IconButton(
                   tooltip: AppStrings.back,
                   onPressed: () => Navigator.of(context).maybePop(),
-                  icon: Icon(Icons.arrow_back, color: fg),
+                  icon: Icon(AppIcons.back, color: fg),
                 ),
                 Expanded(
                   child: Text(
@@ -280,7 +288,7 @@ Future<void> showReaderThemeDrawer(
                           title: Text(preset.name),
                           selected: settings.selectedReaderThemeId == preset.id,
                           trailing: settings.selectedReaderThemeId == preset.id
-                              ? const Icon(Icons.check_circle, size: 20)
+                              ? const Icon(AppIcons.checkCircle, size: 20)
                               : null,
                           onTap: () {
                             settings.selectReaderTheme(preset.id);
@@ -444,7 +452,7 @@ Future<void> showReaderFontDrawer(
                       IconButton(
                         tooltip: AppStrings.close,
                         onPressed: () => Navigator.of(sheetContext).pop(),
-                        icon: const Icon(Icons.close),
+                        icon: const Icon(AppIcons.close),
                       ),
                     ],
                   ),
@@ -468,7 +476,7 @@ Future<void> showReaderFontDrawer(
                                 title: Text(
                                   t.fontFamily ?? AppStrings.publisherDefault,
                                 ),
-                                trailing: const Icon(Icons.arrow_drop_down),
+                                trailing: const Icon(AppIcons.chevronDown),
                                 onTap: () async {
                                   final family = await showDialog<String>(
                                     context: context,
@@ -477,7 +485,8 @@ Future<void> showReaderFontDrawer(
                                       current: t.fontFamily,
                                     ),
                                   );
-                                  if (family == null || !context.mounted) return;
+                                  if (family == null || !context.mounted)
+                                    return;
                                   update(
                                     settings.typography.copyWith(
                                       fontFamily: family.isEmpty
@@ -524,14 +533,11 @@ Future<void> showReaderFontDrawer(
                                         ? null
                                         : () => update(
                                             t.copyWith(
-                                              fontScale:
-                                                  (t.fontScale - 0.1).clamp(
-                                                    0.7,
-                                                    2,
-                                                  ),
+                                              fontScale: (t.fontScale - 0.1)
+                                                  .clamp(0.7, 2),
                                             ),
                                           ),
-                                    icon: const Icon(Icons.text_decrease),
+                                    icon: const Icon(AppIcons.fontDecrease),
                                   ),
                                   SizedBox(
                                     width: 64,
@@ -546,14 +552,11 @@ Future<void> showReaderFontDrawer(
                                         ? null
                                         : () => update(
                                             t.copyWith(
-                                              fontScale:
-                                                  (t.fontScale + 0.1).clamp(
-                                                    0.7,
-                                                    2,
-                                                  ),
+                                              fontScale: (t.fontScale + 0.1)
+                                                  .clamp(0.7, 2),
                                             ),
                                           ),
-                                    icon: const Icon(Icons.text_increase),
+                                    icon: const Icon(AppIcons.fontIncrease),
                                   ),
                                 ],
                               ),
@@ -605,9 +608,8 @@ Future<void> showReaderFontDrawer(
                                   (1.0, AppStrings.optionLarge),
                                 ],
                                 selected: t.paragraphSpacing,
-                                onSelected: (value) => update(
-                                  t.copyWith(paragraphSpacing: value),
-                                ),
+                                onSelected: (value) =>
+                                    update(t.copyWith(paragraphSpacing: value)),
                               ),
                               const _SettingLabel(AppStrings.textIndentLabel),
                               _ChoiceRow<double?>(
@@ -621,7 +623,9 @@ Future<void> showReaderFontDrawer(
                                 onSelected: (value) =>
                                     update(t.copyWith(textIndent: value)),
                               ),
-                              const _SettingLabel(AppStrings.letterSpacingLabel),
+                              const _SettingLabel(
+                                AppStrings.letterSpacingLabel,
+                              ),
                               _ChoiceRow<double?>(
                                 options: const [
                                   (null, AppStrings.defaultOption),
@@ -768,17 +772,19 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
                   Expanded(
                     child: Text(
                       AppStrings.fontFamilyLabel,
-                      style: theme.textTheme.titleLarge,
+                      style:
+                          theme.dialogTheme.titleTextStyle ??
+                          theme.textTheme.titleLarge,
                     ),
                   ),
                   TextButton.icon(
                     onPressed: _import,
-                    icon: const Icon(Icons.upload_file, size: 18),
+                    icon: const Icon(AppIcons.upload, size: 18),
                     label: const Text(AppStrings.importFont),
                   ),
                   IconButton(
                     tooltip: AppStrings.close,
-                    icon: const Icon(Icons.close),
+                    icon: const Icon(AppIcons.close),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -789,7 +795,7 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
               child: TextField(
                 controller: _search,
                 decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
+                  prefixIcon: Icon(AppIcons.search),
                   hintText: AppStrings.searchFontsHint,
                 ),
                 onChanged: (_) => setState(() {}),
@@ -802,10 +808,10 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
                   : ListView(
                       children: [
                         ListTile(
-                          leading: const Icon(Icons.book_outlined),
+                          leading: const Icon(AppIcons.book),
                           title: const Text(AppStrings.publisherDefault),
                           trailing: widget.current == null
-                              ? const Icon(Icons.check)
+                              ? const Icon(AppIcons.check)
                               : null,
                           onTap: () => Navigator.of(context).pop(''),
                         ),
@@ -819,12 +825,10 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
                           ),
                           for (final family in imported)
                             ListTile(
-                              leading: const Icon(
-                                Icons.font_download_outlined,
-                              ),
+                              leading: const Icon(AppIcons.fontDownload),
                               title: Text(family),
                               trailing: widget.current == family
-                                  ? const Icon(Icons.check)
+                                  ? const Icon(AppIcons.check)
                                   : null,
                               onTap: () => Navigator.of(context).pop(family),
                             ),
@@ -841,7 +845,7 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
                             ListTile(
                               title: Text(family),
                               trailing: widget.current == family
-                                  ? const Icon(Icons.check)
+                                  ? const Icon(AppIcons.check)
                                   : null,
                               onTap: () => Navigator.of(context).pop(family),
                             ),
@@ -888,7 +892,7 @@ class _ThemeSwatch extends StatelessWidget {
       width: 44,
       height: 44,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,

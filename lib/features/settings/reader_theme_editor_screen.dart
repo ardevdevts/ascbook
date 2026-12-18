@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/strings.dart';
 import 'app_settings.dart';
+import '../../core/app_icons.dart';
 
 const List<String> _swatches = [
   '#FFFFFF',
@@ -151,7 +152,7 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
               onPressed: widget.settings.readerThemes.length <= 1
                   ? null
                   : _delete,
-              icon: const Icon(Icons.delete_outline),
+              icon: const Icon(AppIcons.delete),
             ),
           Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -353,7 +354,7 @@ class _Preview extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: bg,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(color: theme.colorScheme.outlineVariant),
           ),
           child: Text(
@@ -376,7 +377,7 @@ class _ContrastWarning extends StatelessWidget {
       padding: const EdgeInsets.only(top: 8),
       child: Row(
         children: [
-          Icon(Icons.warning_amber_outlined, size: 18, color: theme.colorScheme.error),
+          Icon(AppIcons.warning, size: 18, color: theme.colorScheme.error),
           const SizedBox(width: 6),
           Expanded(
             child: Text(

@@ -20,6 +20,7 @@ import 'library_filter.dart';
 import 'library_store.dart';
 import 'management_dialogs.dart';
 import 'metadata_editor_screen.dart';
+import '../../core/app_icons.dart';
 
 const List<(String, String)> _sortOptions = [
   ('recent', AppStrings.sortRecent),
@@ -451,16 +452,19 @@ class _LibraryScreenState extends State<LibraryScreen> {
     required ValueChanged<String> onChanged,
   }) {
     final valid = options.any((option) => option.$1 == value) ? value : '';
+    final scheme = Theme.of(context).colorScheme;
     return InputDecorator(
       decoration: const InputDecoration(
         isDense: true,
-        border: OutlineInputBorder(),
-        contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: valid,
           isExpanded: true,
+          dropdownColor: scheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(14),
+          icon: Icon(AppIcons.chevronDown, color: scheme.onSurfaceVariant),
           items: [
             for (final option in options)
               DropdownMenuItem(
@@ -582,17 +586,22 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     controller: _searchController,
                     decoration: InputDecoration(
                       hintText: AppStrings.searchLibraryHint,
-                      prefixIcon: const Icon(Icons.search),
+                      prefixIcon: const Icon(AppIcons.search),
                       suffixIcon: _searchController.text.isEmpty
                           ? null
                           : IconButton(
                               tooltip: AppStrings.clearSearch,
-                              icon: const Icon(Icons.clear),
+                              icon: const Icon(AppIcons.clear),
                               onPressed: _clearSearch,
                             ),
                       isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
+                        borderRadius: BorderRadius.circular(10),
+                        borderSide: BorderSide.none,
                       ),
                     ),
                     onChanged: (_) => setState(() {}),
@@ -615,7 +624,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           if (hasLibrary)
             PopupMenuButton<String>(
               tooltip: AppStrings.sortBy,
-              icon: const Icon(Icons.sort),
+              icon: const Icon(AppIcons.sort),
               initialValue: prefs.sort,
               onSelected: widget.settings.setLibrarySort,
               itemBuilder: (context) => [
@@ -627,7 +636,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         SizedBox(
                           width: 22,
                           child: prefs.sort == option.$1
-                              ? const Icon(Icons.check, size: 18)
+                              ? const Icon(AppIcons.check, size: 18)
                               : null,
                         ),
                         Text(option.$2),
@@ -643,7 +652,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               icon: Badge(
                 isLabelVisible: filterCount > 0,
                 label: Text('$filterCount'),
-                child: const Icon(Icons.filter_list),
+                child: const Icon(AppIcons.filters),
               ),
             ),
             IconButton(
@@ -651,14 +660,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
               onPressed: _toggleViewMode,
               icon: Icon(
                 prefs.viewMode == 'grid'
-                    ? Icons.view_list_outlined
-                    : Icons.grid_view_outlined,
+                    ? AppIcons.viewList
+                    : AppIcons.viewGrid,
               ),
             ),
             IconButton(
               tooltip: AppStrings.viewSize,
               onPressed: _openSizeDialog,
-              icon: const Icon(Icons.photo_size_select_large),
+              icon: const Icon(AppIcons.viewSize),
             ),
           ],
           if (store != null)
@@ -667,7 +676,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               icon: Badge(
                 isLabelVisible: isCompact && filterCount > 0,
                 label: Text('$filterCount'),
-                child: const Icon(Icons.more_vert),
+                child: const Icon(AppIcons.more),
               ),
               onSelected: (value) {
                 if (value == 'filters') _openFilters();
@@ -756,7 +765,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           ? null
           : FloatingActionButton.extended(
               onPressed: _addBooks,
-              icon: const Icon(Icons.add),
+              icon: const Icon(AppIcons.add),
               label: const Text(AppStrings.addBooks),
             ),
     );
@@ -782,7 +791,7 @@ class _NoResults extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.search_off, size: 56, color: theme.colorScheme.outline),
+            Icon(AppIcons.searchOff, size: 56, color: theme.colorScheme.outline),
             const SizedBox(height: 12),
             Text(AppStrings.noResultsTitle, style: theme.textTheme.titleLarge),
             const SizedBox(height: 6),
@@ -821,7 +830,7 @@ class _EmptyLibrary extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.menu_book_outlined,
+              AppIcons.book,
               size: 64,
               color: theme.colorScheme.outline,
             ),
@@ -850,7 +859,7 @@ class _EmptyLibrary extends StatelessWidget {
                       height: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.library_add_outlined),
+                  : const Icon(AppIcons.library),
               label: const Text(AppStrings.addBooks),
             ),
           ],
@@ -953,15 +962,15 @@ class _BookList extends StatelessWidget {
         return SizedBox(
           height: height + 12,
           child: InkWell(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(10),
             onTap: () => onOpen(book),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               child: Row(
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: SizedBox(
+                                            borderRadius: BorderRadius.circular(6),
+                        child: SizedBox(
                       width: height * 0.68,
                       height: height,
                       child: coverPath != null && File(coverPath).existsSync()
@@ -1038,7 +1047,7 @@ class _BookMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     return PopupMenuButton<String>(
       tooltip: AppStrings.bookMenuTooltip,
-      icon: const Icon(Icons.more_vert, size: 20),
+      icon: const Icon(AppIcons.more, size: 20),
       padding: EdgeInsets.zero,
       onSelected: (value) {
         if (value == 'details') onDetails();
@@ -1056,7 +1065,7 @@ List<PopupMenuEntry<String>> _bookMenuEntries() => const [
     child: ListTile(
       dense: true,
       contentPadding: EdgeInsets.zero,
-      leading: Icon(Icons.info_outline),
+      leading: Icon(AppIcons.info),
       title: Text(AppStrings.details),
     ),
   ),
@@ -1065,7 +1074,7 @@ List<PopupMenuEntry<String>> _bookMenuEntries() => const [
     child: ListTile(
       dense: true,
       contentPadding: EdgeInsets.zero,
-      leading: Icon(Icons.edit_outlined),
+      leading: Icon(AppIcons.edit),
       title: Text(AppStrings.editMetadata),
     ),
   ),
@@ -1074,7 +1083,7 @@ List<PopupMenuEntry<String>> _bookMenuEntries() => const [
     child: ListTile(
       dense: true,
       contentPadding: EdgeInsets.zero,
-      leading: Icon(Icons.delete_outline),
+      leading: Icon(AppIcons.delete),
       title: Text(AppStrings.removeBook),
     ),
   ),
@@ -1138,9 +1147,9 @@ class _BookCard extends StatelessWidget {
           Expanded(
             child: Material(
               color: theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(14),
               clipBehavior: Clip.antiAlias,
-              elevation: 1,
+              elevation: 0,
               child: InkWell(
                 onTap: onTap,
                 child: coverPath != null && File(coverPath).existsSync()
@@ -1246,13 +1255,13 @@ class _StatusPill extends StatelessWidget {
       ),
       'finished' => (
         AppStrings.statusFinished,
-        const Color(0xFFD1FAE5),
-        const Color(0xFF166534),
+        theme.colorScheme.secondaryContainer,
+        theme.colorScheme.onSecondaryContainer,
       ),
       'abandoned' => (
         AppStrings.statusAbandoned,
-        const Color(0xFFFFE4E6),
-        const Color(0xFF9F1239),
+        theme.colorScheme.errorContainer,
+        theme.colorScheme.onErrorContainer,
       ),
       _ => (
         AppStrings.statusUnread,
@@ -1297,7 +1306,7 @@ class _CoverPlaceholder extends StatelessWidget {
       ),
       child: Center(
         child: Icon(
-          Icons.menu_book_outlined,
+          AppIcons.book,
           size: 40,
           color: theme.colorScheme.outline,
         ),
