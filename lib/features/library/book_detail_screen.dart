@@ -3,16 +3,16 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 import 'book_actions.dart';
 import 'book_details.dart';
 import 'book_record.dart';
 import 'library_store.dart';
 import 'metadata_editor_screen.dart';
-import '../../core/app_icons.dart';
 
-/// One page per book (FR-LIB-05): full metadata with sources, reading state,
-/// file facts, and the actions read, edit, collections, and delete.
+/// One page per book (FR-LIB-05): cover and quick actions, then grouped
+/// sections for actions, reading state, metadata, collections, and file facts.
 class BookDetailScreen extends StatefulWidget {
   const BookDetailScreen({
     super.key,
@@ -52,6 +52,12 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     setState(_read);
   }
 
+  void _afterChange() {
+    widget.store.reload();
+    _reload();
+    widget.onChanged();
+  }
+
   Future<void> _editMetadata() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -59,6 +65,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             MetadataEditorScreen(store: widget.store, bookId: widget.bookId),
       ),
     );
+    widget.store.reload();
     _reload();
     widget.onChanged();
   }
@@ -79,6 +86,15 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     if (deleted && mounted) Navigator.of(context).pop();
   }
 
+  Future<void> _changeStatus() async {
+    final details = _details;
+    if (details == null) return;
+    final next = await showBookStatusDialog(context, details.status);
+    if (next == null || next == details.status || !mounted) return;
+    widget.store.repository?.setReadingStatus(widget.bookId, next);
+    _afterChange();
+  }
+
   Future<void> _editCollections() async {
     final changed = await showBookCollectionsDialog(
       context,
@@ -86,8 +102,23 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       widget.bookId,
     );
     if (!changed || !mounted) return;
-    _reload();
-    widget.onChanged();
+    _afterChange();
+  }
+
+  Future<void> _editTags() async {
+    final book = _book;
+    if (book == null) return;
+    final changed = await showBookTagsDialog(context, widget.store, book);
+    if (!changed || !mounted) return;
+    _afterChange();
+  }
+
+  Future<void> _editAuthors() async {
+    final book = _book;
+    if (book == null) return;
+    final changed = await showBookAuthorsDialog(context, widget.store, book);
+    if (!changed || !mounted) return;
+    _afterChange();
   }
 
   @override
@@ -119,14 +150,20 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             )
           : Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 900),
+                constraints: const BoxConstraints(maxWidth: 760),
                 child: ListView(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
                   children: [
                     _header(context, details, book),
+                    const SizedBox(height: 20),
+                    _actionsSection(context, details),
+                    const SizedBox(height: 20),
                     _readingSection(context, details),
+                    const SizedBox(height: 20),
                     _metadataSection(context, details),
+                    const SizedBox(height: 20),
                     _collectionsSection(context, details),
+                    const SizedBox(height: 20),
                     _fileSection(context, details),
                   ],
                 ),
@@ -150,8 +187,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         ClipRRect(
           borderRadius: BorderRadius.circular(10),
           child: SizedBox(
-            width: 140,
-            height: 200,
+            width: 120,
+            height: 172,
             child: hasCover
                 ? Image.file(
                     File(coverPath),
@@ -166,7 +203,12 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(details.title, style: theme.textTheme.headlineSmall),
+              Text(
+                details.title,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               if (details.subtitle != null) ...[
                 const SizedBox(height: 4),
                 Text(
@@ -177,8 +219,13 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                 ),
               ],
               const SizedBox(height: 6),
-              Text(authors, style: theme.textTheme.bodyLarge),
-              const SizedBox(height: 16),
+              Text(
+                authors,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 14),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -193,20 +240,60 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                     icon: const Icon(AppIcons.edit),
                     label: const Text(AppStrings.editMetadata),
                   ),
-                  OutlinedButton.icon(
-                    onPressed: _editCollections,
-                    icon: const Icon(AppIcons.collections),
-                    label: const Text(AppStrings.addToCollection),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: book == null ? null : _delete,
-                    icon: const Icon(AppIcons.delete),
-                    label: const Text(AppStrings.delete),
-                  ),
                 ],
               ),
             ],
           ),
+        ),
+      ],
+    );
+  }
+
+  Widget _actionsSection(BuildContext context, BookDetails details) {
+    final scheme = Theme.of(context).colorScheme;
+    return _Section(
+      title: AppStrings.details,
+      children: [
+        _ActionRow(
+          icon: AppIcons.checkCircle,
+          label: AppStrings.changeStatus,
+          value: AppStrings.statusLabelFor(details.status),
+          onTap: _changeStatus,
+        ),
+        _ActionRow(
+          icon: AppIcons.collections,
+          label: AppStrings.collectionsSection,
+          value: details.collections.isEmpty
+              ? AppStrings.noneOption
+              : '${details.collections.length}',
+          onTap: _editCollections,
+        ),
+        _ActionRow(
+          icon: AppIcons.tags,
+          label: AppStrings.tagsLabel,
+          value: details.tags.isEmpty
+              ? AppStrings.noneOption
+              : '${details.tags.length}',
+          onTap: _editTags,
+        ),
+        _ActionRow(
+          icon: AppIcons.authors,
+          label: AppStrings.authorsLabel,
+          value: details.authors.isEmpty
+              ? AppStrings.noneOption
+              : '${details.authors.length}',
+          onTap: _editAuthors,
+        ),
+        _ActionRow(
+          icon: AppIcons.edit,
+          label: AppStrings.editMetadata,
+          onTap: _editMetadata,
+        ),
+        _ActionRow(
+          icon: AppIcons.delete,
+          label: AppStrings.delete,
+          color: scheme.error,
+          onTap: _delete,
         ),
       ],
     );
@@ -244,7 +331,6 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   }
 
   Widget _metadataSection(BuildContext context, BookDetails details) {
-    final theme = Theme.of(context);
     final authorText = details.authors.isEmpty
         ? null
         : details.authors
@@ -313,27 +399,12 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           field: 'description',
         ),
         if (details.tags.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppStrings.tagsLabel,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    for (final tag in details.tags) Chip(label: Text(tag)),
-                  ],
-                ),
-              ],
-            ),
+          _infoRow(
+            context,
+            AppStrings.tagsLabel,
+            null,
+            field: 'tags',
+            chips: [for (final tag in details.tags) tag],
           ),
         if (details.subjects.isNotEmpty)
           _infoRow(
@@ -343,35 +414,16 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             field: 'subjects',
           ),
         if (details.identifiers.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  AppStrings.identifiersLabel,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                for (final id in details.identifiers)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text('${id.scheme.toUpperCase()}: ${id.value}'),
-                      ),
-                      if (id.isValid == false)
-                        Text(
-                          AppStrings.invalidIdentifier,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: theme.colorScheme.error,
-                          ),
-                        ),
-                    ],
-                  ),
-              ],
-            ),
+          _infoRow(
+            context,
+            AppStrings.identifiersLabel,
+            details.identifiers
+                .map(
+                  (id) =>
+                      '${id.scheme.toUpperCase()}: ${id.value}'
+                      '${id.isValid == false ? ' (${AppStrings.invalidIdentifier})' : ''}',
+                )
+                .join('\n'),
           ),
       ],
     );
@@ -382,14 +434,22 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       title: AppStrings.collectionsSection,
       children: [
         if (details.collections.isEmpty)
-          const Text(AppStrings.noCollections)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Text(
+              AppStrings.noCollections,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          )
         else
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final collection in details.collections)
-                Chip(label: Text(collection.name)),
+          _infoRow(
+            context,
+            AppStrings.collectionsSection,
+            null,
+            chips: [
+              for (final collection in details.collections) collection.name,
             ],
           ),
       ],
@@ -421,13 +481,16 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     String label,
     String? value, {
     String? field,
+    List<String>? chips,
   }) {
-    if (value == null || value.isEmpty) return const SizedBox.shrink();
+    if ((value == null || value.isEmpty) && (chips == null || chips.isEmpty)) {
+      return const SizedBox.shrink();
+    }
     final theme = Theme.of(context);
     final source = field == null ? null : _details?.provenance[field];
     final locked = field != null && (_details?.locks.contains(field) ?? false);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -437,10 +500,17 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-          const SizedBox(height: 2),
-          Text(value, style: theme.textTheme.bodyMedium),
+          const SizedBox(height: 4),
+          if (chips != null)
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [for (final chip in chips) Chip(label: Text(chip))],
+            )
+          else
+            Text(value!, style: theme.textTheme.bodyMedium),
           if (source != null) ...[
-            const SizedBox(height: 2),
+            const SizedBox(height: 4),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -498,6 +568,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   }
 }
 
+/// iOS-style grouped section: a small header above a rounded panel.
 class _Section extends StatelessWidget {
   const _Section({required this.title, required this.children});
 
@@ -507,21 +578,105 @@ class _Section extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
+    final scheme = theme.colorScheme;
+    final visible = [
+      for (final child in children)
+        if (child is! SizedBox || child.child != null) child,
+    ];
+    final rows = <Widget>[];
+    for (var i = 0; i < visible.length; i++) {
+      if (i > 0) {
+        rows.add(
+          Divider(height: 1, thickness: 0.6, color: scheme.outlineVariant),
+        );
+      }
+      rows.add(visible[i]);
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 6),
+          child: Text(
             title,
-            style: theme.textTheme.titleMedium?.copyWith(
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
               fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: 6),
-          ...children,
-          const Divider(height: 24),
-        ],
+        ),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: scheme.outlineVariant.withValues(alpha: 0.6),
+              width: 0.6,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: rows,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A tappable action row with icon, label, optional value, and chevron.
+class _ActionRow extends StatelessWidget {
+  const _ActionRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.value,
+    this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final String? value;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final foreground = color ?? scheme.primary;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: foreground),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  color: color,
+                  fontSize: 15,
+                ),
+              ),
+            ),
+            if (value != null) ...[
+              Text(
+                value!,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: 4),
+            ],
+            if (color == null)
+              Icon(AppIcons.chevronRight, size: 16, color: scheme.outline),
+          ],
+        ),
       ),
     );
   }

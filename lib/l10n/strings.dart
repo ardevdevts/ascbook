@@ -150,6 +150,7 @@ abstract final class AppStrings {
   static const tagFilter = 'Tag';
   static const authorFilter = 'Author';
   static const anyOption = 'Any';
+  static const noneOption = 'None';
   static const gridView = 'Grid view';
   static const listView = 'List view';
   static const viewSize = 'Size';
