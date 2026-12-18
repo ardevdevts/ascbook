@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 /// family from one place.
 abstract final class AppIcons {
   // Navigation and chevrons.
+  static const IconData sidebar = LucideIcons.panelLeft;
   static const IconData back = LucideIcons.arrowLeft;
   static const IconData chevronLeft = LucideIcons.chevronLeft;
   static const IconData chevronRight = LucideIcons.chevronRight;
@@ -28,8 +29,16 @@ abstract final class AppIcons {
   static const IconData lock = LucideIcons.lock;
   static const IconData lockOpen = LucideIcons.lockOpen;
 
-  // Library and books.
+  // Library, books, and sidebar sections.
   static const IconData library = LucideIcons.libraryBig;
+  static const IconData statusUnread = LucideIcons.circle;
+  static const IconData statusReading = LucideIcons.bookOpenText;
+  static const IconData statusFinished = LucideIcons.circleCheck;
+  static const IconData statusAbandoned = LucideIcons.circleX;
+  static const IconData formatEpub = LucideIcons.bookOpen;
+  static const IconData formatPdf = LucideIcons.fileText;
+  static const IconData tags = LucideIcons.tag;
+  static const IconData authors = LucideIcons.users;
   static const IconData book = LucideIcons.bookOpen;
   static const IconData collections = LucideIcons.library;
   static const IconData bookmarkAdd = LucideIcons.bookmarkPlus;

@@ -120,6 +120,13 @@ abstract final class AppStrings {
   static const clearSearch = 'Clear search';
   static const filters = 'Filters';
   static const clearFilters = 'Clear filters';
+  static const allBooks = 'All books';
+  static const tagsSection = 'Tags';
+  static const authorsSection = 'Authors';
+  static const clear = 'Clear';
+  static const openSidebar = 'Open sidebar';
+  static const displaySection = 'Display';
+  static const moreSection = 'More';
   static const statusFilter = 'Status';
   static const formatFilter = 'Format';
   static const collectionFilter = 'Collection';
