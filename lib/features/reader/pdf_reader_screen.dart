@@ -260,6 +260,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                   backgroundColor: colors.backgroundColor,
                   onViewerReady: _onViewerReady,
                   onPageChanged: _onPageChanged,
+                  // pdfrx selects by default; show its Copy toolbar right
+                  // after the selection on every platform, not only touch.
+                  textSelectionParams: const PdfTextSelectionParams(
+                    enabled: true,
+                    showContextMenuAutomatically: true,
+                  ),
                 ),
               ),
             ),

@@ -231,6 +231,8 @@ abstract final class AppStrings {
   static const readerHighlightsEmpty = 'No highlights in this book.';
   static const readerBookmarksEmpty = 'No bookmarks in this book.';
   static const readerNoteUntitled = 'Untitled note';
+  static const clearSelection = 'Clear selection';
+  static const textCopied = 'Text copied.';
   static const untitledChapter = 'Untitled';
   static const previousPage = 'Previous page';
   static const nextPage = 'Next page';

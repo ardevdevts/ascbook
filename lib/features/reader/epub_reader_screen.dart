@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:galley/galley.dart';
 import 'package:path/path.dart' as p;
@@ -14,6 +15,7 @@ import '../settings/app_settings.dart';
 import '../stats/reading_tracker.dart';
 import 'reader_navigation_screen.dart';
 import 'reader_ribbon.dart';
+import 'reader_selection_toolbar.dart';
 import 'reading_position.dart';
 
 /// Opens one EPUB with the vendored Galley engine.
@@ -67,7 +69,44 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_onHardwareKey);
     unawaited(_open());
+  }
+
+  /// Ctrl/Cmd+C copies the current selection; the toolbar covers touch and
+  /// mouse, this covers the keyboard. A text field keeps its own copy.
+  bool _onHardwareKey(KeyEvent event) {
+    if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.keyC) {
+      return false;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (!keyboard.isControlPressed && !keyboard.isMetaPressed) return false;
+    if (_isEditingText()) return false;
+    final selection = _controller?.selection.value;
+    if (selection == null || selection.text.isEmpty) return false;
+    unawaited(_copySelection(selection.text));
+    return true;
+  }
+
+  bool _isEditingText() {
+    final context = FocusManager.instance.primaryFocus?.context;
+    if (context == null) return false;
+    if (context.widget is EditableText) return true;
+    var editing = false;
+    context.visitAncestorElements((element) {
+      if (element.widget is EditableText) editing = true;
+      return !editing;
+    });
+    return editing;
+  }
+
+  Future<void> _copySelection(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    _tracker?.activity();
+    _controller?.clearSelection();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(const SnackBar(content: Text(AppStrings.textCopied)));
   }
 
   @override
@@ -366,6 +405,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    HardwareKeyboard.instance.removeHandler(_onHardwareKey);
     _tracker?.dispose();
     unawaited(_subscription?.cancel());
     final controller = _controller;
@@ -474,6 +514,17 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                       },
                     ),
                   ),
+                ),
+              ),
+            ),
+          if (controller != null)
+            Positioned.fill(
+              child: ValueListenableBuilder<ReaderSelection?>(
+                valueListenable: controller.selection,
+                builder: (context, selection, _) => ReaderSelectionToolbar(
+                  selection: selection,
+                  onCopy: (text) => unawaited(_copySelection(text)),
+                  onClear: controller.clearSelection,
                 ),
               ),
             ),
