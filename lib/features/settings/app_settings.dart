@@ -35,7 +35,8 @@ class ReaderColors {
   final String foreground;
 
   Color get backgroundColor => parseHexColor(background);
-  Color get foregroundColor => parseHexColor(foreground, fallback: const Color(0xFFFFFFFF));
+  Color get foregroundColor =>
+      parseHexColor(foreground, fallback: const Color(0xFFFFFFFF));
 
   /// WCAG contrast ratio between text and background.
   double get contrastRatio {
@@ -179,9 +180,7 @@ class ReaderTypography {
     paragraphSpacing: paragraphSpacing == _unset
         ? this.paragraphSpacing
         : paragraphSpacing as double?,
-    textIndent: textIndent == _unset
-        ? this.textIndent
-        : textIndent as double?,
+    textIndent: textIndent == _unset ? this.textIndent : textIndent as double?,
     textAlign: textAlign == _unset ? this.textAlign : textAlign as String?,
     hyphenation: hyphenation == _unset
         ? this.hyphenation
@@ -233,6 +232,7 @@ class LibraryPrefs {
   const LibraryPrefs({
     this.viewMode = 'grid',
     this.gridColumns = 4,
+    this.gridCoverOnly = false,
     this.listSize = 72,
     this.sort = 'added',
   });
@@ -243,6 +243,9 @@ class LibraryPrefs {
   /// Number of columns in grid view, 1 to 8.
   final int gridColumns;
 
+  /// Whether grid cards show only covers and reading progress.
+  final bool gridCoverOnly;
+
   /// Row thumbnail height in list view, 48 to 140.
   final double listSize;
 
@@ -252,11 +255,13 @@ class LibraryPrefs {
   LibraryPrefs copyWith({
     String? viewMode,
     int? gridColumns,
+    bool? gridCoverOnly,
     double? listSize,
     String? sort,
   }) => LibraryPrefs(
     viewMode: viewMode ?? this.viewMode,
     gridColumns: gridColumns ?? this.gridColumns,
+    gridCoverOnly: gridCoverOnly ?? this.gridCoverOnly,
     listSize: listSize ?? this.listSize,
     sort: sort ?? this.sort,
   );
@@ -264,6 +269,7 @@ class LibraryPrefs {
   Map<String, Object?> toJson() => {
     'viewMode': viewMode,
     'gridColumns': gridColumns,
+    'gridCoverOnly': gridCoverOnly,
     'listSize': listSize,
     'sort': sort,
   };
@@ -275,6 +281,7 @@ class LibraryPrefs {
     return LibraryPrefs(
       viewMode: mode == 'list' ? 'list' : 'grid',
       gridColumns: ((json['gridColumns'] as num?)?.toInt() ?? 4).clamp(1, 8),
+      gridCoverOnly: json['gridCoverOnly'] as bool? ?? false,
       listSize: clamp((json['listSize'] as num?)?.toDouble() ?? 72, 48, 140),
       sort: json['sort'] as String? ?? 'added',
     );
@@ -309,6 +316,7 @@ class AppSettingsController extends ChangeNotifier {
   static const dynamicThemeId = 'dynamic';
 
   static const _kAppTheme = 'app.theme_mode';
+  static const _kAppColorScheme = 'app.color_scheme';
   static const _kReaderThemes = 'reader.themes';
   static const _kSelectedTheme = 'reader.selected_theme';
   static const _kTypography = 'reader.typography';
@@ -318,6 +326,7 @@ class AppSettingsController extends ChangeNotifier {
 
   LibraryRepository? _repository;
   String _appThemeMode = 'light';
+  String _appColorScheme = 'neutral';
   List<ReaderThemePreset> _readerThemes = defaultReaderThemes();
   String _selectedReaderThemeId = 'default';
   ReaderTypography _typography = const ReaderTypography();
@@ -329,6 +338,7 @@ class AppSettingsController extends ChangeNotifier {
 
   String get appThemeMode => _appThemeMode;
   bool get isDark => _appThemeMode == 'dark';
+  bool get usesDynamicColors => _appColorScheme == 'dynamic';
   ReaderThemePreset get dynamicReaderTheme => const ReaderThemePreset(
     id: dynamicThemeId,
     name: 'Dynamic',
@@ -395,6 +405,11 @@ class AppSettingsController extends ChangeNotifier {
     _setLibraryPrefs(_libraryPrefs.copyWith(gridColumns: value));
   }
 
+  void setLibraryCoverOnly(bool coverOnly) {
+    if (_libraryPrefs.gridCoverOnly == coverOnly) return;
+    _setLibraryPrefs(_libraryPrefs.copyWith(gridCoverOnly: coverOnly));
+  }
+
   void setLibraryListSize(double size) {
     final value = size.clamp(48, 140).toDouble();
     if (_libraryPrefs.listSize == value) return;
@@ -446,6 +461,10 @@ class AppSettingsController extends ChangeNotifier {
     _repository = repository;
     final mode = _readSetting(_kAppTheme);
     if (mode == 'light' || mode == 'dark') _appThemeMode = mode as String;
+    final colorScheme = _readSetting(_kAppColorScheme);
+    if (colorScheme == 'neutral' || colorScheme == 'dynamic') {
+      _appColorScheme = colorScheme as String;
+    }
 
     final themesRaw = _readSetting(_kReaderThemes);
     if (themesRaw is List) {
@@ -531,6 +550,14 @@ class AppSettingsController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setAppColorScheme(String colorScheme) {
+    if (colorScheme != 'neutral' && colorScheme != 'dynamic') return;
+    if (colorScheme == _appColorScheme) return;
+    _appColorScheme = colorScheme;
+    _writeSetting(_kAppColorScheme, colorScheme);
+    notifyListeners();
+  }
+
   void saveReaderTheme(ReaderThemePreset preset, {bool select = false}) {
     if (preset.id == dynamicThemeId) return;
     final index = _readerThemes.indexWhere((theme) => theme.id == preset.id);
@@ -548,8 +575,7 @@ class AppSettingsController extends ChangeNotifier {
   }
 
   void selectReaderTheme(String id) {
-    if (id != dynamicThemeId &&
-        !_readerThemes.any((theme) => theme.id == id)) {
+    if (id != dynamicThemeId && !_readerThemes.any((theme) => theme.id == id)) {
       return;
     }
     if (_selectedReaderThemeId == id) return;
@@ -576,6 +602,11 @@ class AppSettingsController extends ChangeNotifier {
     if (mode == 'light' || mode == 'dark') {
       _appThemeMode = mode as String;
       _writeSetting(_kAppTheme, _appThemeMode);
+    }
+    final colorScheme = snapshot['appColorScheme'];
+    if (colorScheme == 'neutral' || colorScheme == 'dynamic') {
+      _appColorScheme = colorScheme as String;
+      _writeSetting(_kAppColorScheme, _appColorScheme);
     }
 
     final themesRaw = snapshot['readerThemes'];
@@ -636,6 +667,7 @@ class AppSettingsController extends ChangeNotifier {
   /// Portable settings snapshot written into a backup's `settings.json`.
   Map<String, Object?> backupSnapshot() => {
     'themeMode': _appThemeMode,
+    'appColorScheme': _appColorScheme,
     'readerThemes': [for (final theme in _readerThemes) theme.toJson()],
     'selectedReaderTheme': _selectedReaderThemeId,
     'typography': _typography.toJson(),

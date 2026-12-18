@@ -73,10 +73,25 @@ void main() {
     ];
 
     // Search matches title, author, series, and tag, ignoring case.
-    expect(applyLibraryFilter(books, const LibraryFilter(query: 'hobbit')).length, 1);
-    expect(applyLibraryFilter(books, const LibraryFilter(query: 'cervantes')).single.id, '3');
-    expect(applyLibraryFilter(books, const LibraryFilter(query: 'middle')).single.id, '1');
-    expect(applyLibraryFilter(books, const LibraryFilter(query: 'sci-fi')).single.id, '2');
+    expect(
+      applyLibraryFilter(books, const LibraryFilter(query: 'hobbit')).length,
+      1,
+    );
+    expect(
+      applyLibraryFilter(
+        books,
+        const LibraryFilter(query: 'cervantes'),
+      ).single.id,
+      '3',
+    );
+    expect(
+      applyLibraryFilter(books, const LibraryFilter(query: 'middle')).single.id,
+      '1',
+    );
+    expect(
+      applyLibraryFilter(books, const LibraryFilter(query: 'sci-fi')).single.id,
+      '2',
+    );
 
     // Filters combine.
     final combined = applyLibraryFilter(
@@ -91,8 +106,20 @@ void main() {
     );
     expect(combined.single.id, '1');
 
-    expect(applyLibraryFilter(books, const LibraryFilter(status: 'finished')).single.id, '2');
-    expect(applyLibraryFilter(books, const LibraryFilter(format: BookFormat.pdf)).single.id, '2');
+    expect(
+      applyLibraryFilter(
+        books,
+        const LibraryFilter(status: 'finished'),
+      ).single.id,
+      '2',
+    );
+    expect(
+      applyLibraryFilter(
+        books,
+        const LibraryFilter(format: BookFormat.pdf),
+      ).single.id,
+      '2',
+    );
     expect(
       applyLibraryFilter(books, const LibraryFilter(tag: 'Classic')).single.id,
       '3',
@@ -132,34 +159,37 @@ void main() {
 
     List<String> ids(List<BookRecord> list) => [for (final b in list) b.id];
 
-    expect(
-      ids(sortLibraryBooks([a, b, c], LibrarySort.title)),
-      ['a', 'b', 'c'],
-    );
-    expect(
-      ids(sortLibraryBooks([c, a, b], LibrarySort.added)),
-      ['c', 'b', 'a'],
-    );
-    expect(
-      ids(sortLibraryBooks([a, c, b], LibrarySort.series)),
-      ['b', 'a', 'c'],
-    );
-    expect(
-      ids(sortLibraryBooks([c, a, b], LibrarySort.recent)),
-      ['b', 'a', 'c'],
-    );
-    expect(
-      ids(sortLibraryBooks([a, b, c], LibrarySort.published)),
-      ['c', 'a', 'b'],
-    );
-    expect(
-      ids(sortLibraryBooks([a, b, c], LibrarySort.size)),
-      ['b', 'c', 'a'],
-    );
-    expect(
-      ids(sortLibraryBooks([a, b, c], LibrarySort.progress)),
-      ['c', 'a', 'b'],
-    );
+    expect(ids(sortLibraryBooks([a, b, c], LibrarySort.title)), [
+      'a',
+      'b',
+      'c',
+    ]);
+    expect(ids(sortLibraryBooks([c, a, b], LibrarySort.added)), [
+      'c',
+      'b',
+      'a',
+    ]);
+    expect(ids(sortLibraryBooks([a, c, b], LibrarySort.series)), [
+      'b',
+      'a',
+      'c',
+    ]);
+    expect(ids(sortLibraryBooks([c, a, b], LibrarySort.recent)), [
+      'b',
+      'a',
+      'c',
+    ]);
+    expect(ids(sortLibraryBooks([a, b, c], LibrarySort.published)), [
+      'c',
+      'a',
+      'b',
+    ]);
+    expect(ids(sortLibraryBooks([a, b, c], LibrarySort.size)), ['b', 'c', 'a']);
+    expect(ids(sortLibraryBooks([a, b, c], LibrarySort.progress)), [
+      'c',
+      'a',
+      'b',
+    ]);
   });
 
   test('library prefs persist, and loaded books carry filter data', () async {
@@ -189,6 +219,7 @@ void main() {
     settings.setLibraryViewMode('list');
     settings.setLibraryListSize(96);
     settings.setLibraryColumns(6);
+    settings.setLibraryCoverOnly(true);
     settings.setLibrarySort('title');
 
     final reloaded = AppSettingsController();
@@ -196,6 +227,7 @@ void main() {
     expect(reloaded.libraryPrefs.viewMode, 'list');
     expect(reloaded.libraryPrefs.listSize, 96);
     expect(reloaded.libraryPrefs.gridColumns, 6);
+    expect(reloaded.libraryPrefs.gridCoverOnly, isTrue);
     expect(reloaded.libraryPrefs.sort, 'title');
   });
 }

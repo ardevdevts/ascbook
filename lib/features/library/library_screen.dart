@@ -126,13 +126,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (!mounted) return;
     setState(() => _importing = false);
     if (messages.isNotEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(messages.join('\n'))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(messages.join('\n'))));
     } else if (added > 0) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(AppStrings.booksAdded(added))));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(AppStrings.booksAdded(added))));
     }
   }
 
@@ -188,10 +186,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (store == null) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => SettingsScreen(
-          settings: widget.settings,
-          store: store,
-        ),
+        builder: (_) => SettingsScreen(settings: widget.settings, store: store),
       ),
     );
     if (mounted) setState(() {});
@@ -249,11 +244,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
       ),
     };
     unawaited(
-      Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => page)).then((_) {
-        if (mounted) setState(() {});
-      }),
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => page))
+          .then((_) {
+            if (mounted) setState(() {});
+          }),
     );
   }
 
@@ -301,142 +296,145 @@ class _LibraryScreenState extends State<LibraryScreen> {
     var tag = _tagFilter;
     var author = _authorFilter;
 
-    final result = await showDialog<
-      ({
-        String? status,
-        BookFormat? format,
-        String? collectionId,
-        String? tag,
-        String? author,
-      })
-    >(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          final theme = Theme.of(context);
-          Widget label(String text) => Padding(
-            padding: const EdgeInsets.only(top: 12, bottom: 6),
-            child: Text(text, style: theme.textTheme.labelLarge),
-          );
-          return AlertDialog(
-            title: const Text(AppStrings.filters),
-            content: SizedBox(
-              width: 420,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    label(AppStrings.statusFilter),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+    final result =
+        await showDialog<
+          ({
+            String? status,
+            BookFormat? format,
+            String? collectionId,
+            String? tag,
+            String? author,
+          })
+        >(
+          context: context,
+          builder: (dialogContext) => StatefulBuilder(
+            builder: (context, setDialogState) {
+              final theme = Theme.of(context);
+              Widget label(String text) => Padding(
+                padding: const EdgeInsets.only(top: 12, bottom: 6),
+                child: Text(text, style: theme.textTheme.labelLarge),
+              );
+              return AlertDialog(
+                title: const Text(AppStrings.filters),
+                content: SizedBox(
+                  width: 420,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        ChoiceChip(
-                          label: const Text(AppStrings.anyOption),
-                          selected: status == null,
-                          onSelected: (_) => setDialogState(() => status = null),
+                        label(AppStrings.statusFilter),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            ChoiceChip(
+                              label: const Text(AppStrings.anyOption),
+                              selected: status == null,
+                              onSelected: (_) =>
+                                  setDialogState(() => status = null),
+                            ),
+                            for (final entry in const [
+                              ('unread', AppStrings.statusUnread),
+                              ('reading', AppStrings.statusReading),
+                              ('finished', AppStrings.statusFinished),
+                              ('abandoned', AppStrings.statusAbandoned),
+                            ])
+                              ChoiceChip(
+                                label: Text(entry.$2),
+                                selected: status == entry.$1,
+                                onSelected: (_) =>
+                                    setDialogState(() => status = entry.$1),
+                              ),
+                          ],
                         ),
-                        for (final entry in const [
-                          ('unread', AppStrings.statusUnread),
-                          ('reading', AppStrings.statusReading),
-                          ('finished', AppStrings.statusFinished),
-                          ('abandoned', AppStrings.statusAbandoned),
-                        ])
-                          ChoiceChip(
-                            label: Text(entry.$2),
-                            selected: status == entry.$1,
-                            onSelected: (_) =>
-                                setDialogState(() => status = entry.$1),
-                          ),
-                      ],
-                    ),
-                    label(AppStrings.formatFilter),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        ChoiceChip(
-                          label: const Text(AppStrings.anyOption),
-                          selected: format == null,
-                          onSelected: (_) =>
-                              setDialogState(() => format = null),
+                        label(AppStrings.formatFilter),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            ChoiceChip(
+                              label: const Text(AppStrings.anyOption),
+                              selected: format == null,
+                              onSelected: (_) =>
+                                  setDialogState(() => format = null),
+                            ),
+                            for (final value in BookFormat.values)
+                              ChoiceChip(
+                                label: Text(value.label),
+                                selected: format == value,
+                                onSelected: (_) =>
+                                    setDialogState(() => format = value),
+                              ),
+                          ],
                         ),
-                        for (final value in BookFormat.values)
-                          ChoiceChip(
-                            label: Text(value.label),
-                            selected: format == value,
-                            onSelected: (_) =>
-                                setDialogState(() => format = value),
+                        label(AppStrings.collectionFilter),
+                        _filterDropdown(
+                          value: collectionId ?? '',
+                          options: [
+                            ('', AppStrings.anyOption),
+                            for (final c in collections) (c.id, c.name),
+                          ],
+                          onChanged: (value) => setDialogState(
+                            () => collectionId = value.isEmpty ? null : value,
                           ),
+                        ),
+                        label(AppStrings.tagFilter),
+                        _filterDropdown(
+                          value: tag ?? '',
+                          options: [
+                            ('', AppStrings.anyOption),
+                            for (final t in tags) (t.name, t.name),
+                          ],
+                          onChanged: (value) => setDialogState(
+                            () => tag = value.isEmpty ? null : value,
+                          ),
+                        ),
+                        label(AppStrings.authorFilter),
+                        _filterDropdown(
+                          value: author ?? '',
+                          options: [
+                            ('', AppStrings.anyOption),
+                            for (final a in authors) (a.name, a.name),
+                          ],
+                          onChanged: (value) => setDialogState(
+                            () => author = value.isEmpty ? null : value,
+                          ),
+                        ),
                       ],
                     ),
-                    label(AppStrings.collectionFilter),
-                    _filterDropdown(
-                      value: collectionId ?? '',
-                      options: [
-                        ('', AppStrings.anyOption),
-                        for (final c in collections) (c.id, c.name),
-                      ],
-                      onChanged: (value) => setDialogState(
-                        () => collectionId = value.isEmpty ? null : value,
-                      ),
-                    ),
-                    label(AppStrings.tagFilter),
-                    _filterDropdown(
-                      value: tag ?? '',
-                      options: [
-                        ('', AppStrings.anyOption),
-                        for (final t in tags) (t.name, t.name),
-                      ],
-                      onChanged: (value) =>
-                          setDialogState(() => tag = value.isEmpty ? null : value),
-                    ),
-                    label(AppStrings.authorFilter),
-                    _filterDropdown(
-                      value: author ?? '',
-                      options: [
-                        ('', AppStrings.anyOption),
-                        for (final a in authors) (a.name, a.name),
-                      ],
-                      onChanged: (value) => setDialogState(
-                        () => author = value.isEmpty ? null : value,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => setDialogState(() {
-                  status = null;
-                  format = null;
-                  collectionId = null;
-                  tag = null;
-                  author = null;
-                }),
-                child: const Text(AppStrings.clearAll),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text(AppStrings.cancel),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(dialogContext).pop((
-                  status: status,
-                  format: format,
-                  collectionId: collectionId,
-                  tag: tag,
-                  author: author,
-                )),
-                child: const Text(AppStrings.apply),
-              ),
-            ],
-          );
-        },
-      ),
-    );
+                actions: [
+                  TextButton(
+                    onPressed: () => setDialogState(() {
+                      status = null;
+                      format = null;
+                      collectionId = null;
+                      tag = null;
+                      author = null;
+                    }),
+                    child: const Text(AppStrings.clearAll),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    child: const Text(AppStrings.cancel),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.of(dialogContext).pop((
+                      status: status,
+                      format: format,
+                      collectionId: collectionId,
+                      tag: tag,
+                      author: author,
+                    )),
+                    child: const Text(AppStrings.apply),
+                  ),
+                ],
+              );
+            },
+          ),
+        );
     if (result == null) return;
     setState(() {
       _statusFilter = result.status;
@@ -520,6 +518,19 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           : '${prefs.listSize.round()} px',
                     ),
                   ),
+                  if (isGrid) ...[
+                    const SizedBox(height: 12),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(AppStrings.coverOnlyLabel),
+                      subtitle: const Text(AppStrings.coverOnlyDescription),
+                      value: prefs.gridCoverOnly,
+                      onChanged: (value) {
+                        widget.settings.setLibraryCoverOnly(value);
+                        setDialogState(() {});
+                      },
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -732,6 +743,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     books: visible,
                     rootDirectory: store!.rootDirectory,
                     columns: prefs.gridColumns,
+                    coverOnly: prefs.gridCoverOnly,
                     onOpen: _openBook,
                     onDetails: _openDetails,
                     onEdit: _editMetadata,
@@ -853,6 +865,7 @@ class _BookGrid extends StatelessWidget {
     required this.books,
     required this.rootDirectory,
     required this.columns,
+    required this.coverOnly,
     required this.onOpen,
     required this.onDetails,
     required this.onEdit,
@@ -862,6 +875,7 @@ class _BookGrid extends StatelessWidget {
   final List<BookRecord> books;
   final Directory rootDirectory;
   final int columns;
+  final bool coverOnly;
   final ValueChanged<BookRecord> onOpen;
   final ValueChanged<BookRecord> onDetails;
   final ValueChanged<BookRecord> onEdit;
@@ -880,8 +894,8 @@ class _BookGrid extends StatelessWidget {
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: count,
             crossAxisSpacing: 16,
-            mainAxisSpacing: 20,
-            mainAxisExtent: coverHeight + 114,
+            mainAxisSpacing: coverOnly ? 12 : 20,
+            mainAxisExtent: coverHeight + (coverOnly ? 20 : 114),
           ),
           itemCount: books.length,
           itemBuilder: (context, index) {
@@ -889,6 +903,7 @@ class _BookGrid extends StatelessWidget {
             return _BookCard(
               book: book,
               rootDirectory: rootDirectory,
+              coverOnly: coverOnly,
               onTap: () => onOpen(book),
               onDetails: () => onDetails(book),
               onEdit: () => onEdit(book),
@@ -901,9 +916,8 @@ class _BookGrid extends StatelessWidget {
   }
 }
 
-String _authorLabel(BookRecord book) => book.authors.isEmpty
-    ? AppStrings.unknownAuthor
-    : book.displayAuthor;
+String _authorLabel(BookRecord book) =>
+    book.authors.isEmpty ? AppStrings.unknownAuthor : book.displayAuthor;
 
 class _BookList extends StatelessWidget {
   const _BookList({
@@ -992,7 +1006,8 @@ class _BookList extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  _FormatBadge(label: book.format.label),
+                  _StatusPill(status: book.status),
+                  const SizedBox(width: 8),
                   _BookMenu(
                     onDetails: () => onDetails(book),
                     onEdit: () => onEdit(book),
@@ -1069,6 +1084,7 @@ class _BookCard extends StatelessWidget {
   const _BookCard({
     required this.book,
     required this.rootDirectory,
+    required this.coverOnly,
     required this.onTap,
     required this.onDetails,
     required this.onEdit,
@@ -1077,6 +1093,7 @@ class _BookCard extends StatelessWidget {
 
   final BookRecord book;
   final Directory rootDirectory;
+  final bool coverOnly;
   final VoidCallback onTap;
   final VoidCallback onDetails;
   final VoidCallback onEdit;
@@ -1113,7 +1130,8 @@ class _BookCard extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onLongPressStart: (details) => _showMenu(context, details.globalPosition),
-      onSecondaryTapDown: (details) => _showMenu(context, details.globalPosition),
+      onSecondaryTapDown: (details) =>
+          _showMenu(context, details.globalPosition),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1135,69 +1153,124 @@ class _BookCard extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            book.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.titleSmall,
-          ),
-          const SizedBox(height: 2),
-          Text(
-            author,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          if (coverOnly) ...[
+            const SizedBox(height: 6),
+            SizedBox(
+              width: double.infinity,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Flexible(
+                    child: Text(
+                      progress > 0 ? '${(progress * 100).round()}%' : '0%',
+                      maxLines: 1,
+                      overflow: TextOverflow.clip,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  _StatusPill(status: book.status),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              _FormatBadge(label: book.format.label),
-              const Spacer(),
-              if (progress > 0)
-                Text(
-                  '${(progress * 100).round()}%',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+          ],
+          if (!coverOnly) ...[
+            const SizedBox(height: 8),
+            Text(
+              book.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall,
+            ),
+            const SizedBox(height: 2),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    author,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(2),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 3,
-              backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                const SizedBox(width: 6),
+                _StatusPill(status: book.status),
+              ],
             ),
-          ),
+            const SizedBox(height: 6),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: progress > 0
+                  ? Text(
+                      '${(progress * 100).round()}%',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    )
+                  : const SizedBox(height: 12),
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(2),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 3,
+                backgroundColor: theme.colorScheme.surfaceContainerHighest,
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-class _FormatBadge extends StatelessWidget {
-  const _FormatBadge({required this.label});
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.status});
 
-  final String label;
+  final String status;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
+    final (label, background, foreground) = switch (status) {
+      'reading' => (
+        AppStrings.statusReading,
+        theme.colorScheme.primaryContainer,
+        theme.colorScheme.onPrimaryContainer,
+      ),
+      'finished' => (
+        AppStrings.statusFinished,
+        const Color(0xFFD1FAE5),
+        const Color(0xFF166534),
+      ),
+      'abandoned' => (
+        AppStrings.statusAbandoned,
+        const Color(0xFFFFE4E6),
+        const Color(0xFF9F1239),
+      ),
+      _ => (
+        AppStrings.statusUnread,
+        theme.colorScheme.surfaceContainerHighest,
+        theme.colorScheme.onSurfaceVariant,
+      ),
+    };
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: theme.colorScheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(4),
+        color: background,
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         label,
         style: theme.textTheme.labelSmall?.copyWith(
-          color: theme.colorScheme.onSecondaryContainer,
+          color: foreground,
           fontWeight: FontWeight.w600,
         ),
       ),

@@ -130,6 +130,8 @@ abstract final class AppStrings {
   static const listView = 'List view';
   static const viewSize = 'Size';
   static const columnsLabel = 'Columns';
+  static const coverOnlyLabel = 'Cover only';
+  static const coverOnlyDescription = 'Show covers and reading progress only.';
   static const listSizeLabel = 'Row size';
   static const sortBy = 'Sort by';
   static const moreOptions = 'More options';
