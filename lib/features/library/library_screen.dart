@@ -908,9 +908,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           rootDirectory: store!.rootDirectory,
                           rowSize: prefs.listSize,
                           onOpen: _openBook,
-                          onDetails: _openDetails,
-                          onEdit: _editMetadata,
-                          onRemove: _removeBook,
+                          onMenu: _showBookMenu,
                         )
                       : _BookGrid(
                           books: visible,
@@ -918,9 +916,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                           columns: prefs.gridColumns,
                           coverOnly: prefs.gridCoverOnly,
                           onOpen: _openBook,
-                          onDetails: _openDetails,
-                          onEdit: _editMetadata,
-                          onRemove: _removeBook,
+                          onMenu: _showBookMenu,
                         ),
                 ),
               ],
@@ -929,6 +925,66 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _showBookMenu(
+    BuildContext context,
+    Offset globalPosition,
+    BookRecord book,
+  ) async {
+    final overlay = Overlay.of(context).context.findRenderObject();
+    if (overlay is! RenderBox) return;
+    final local = overlay.globalToLocal(globalPosition);
+    final selected = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        local.dx,
+        local.dy,
+        overlay.size.width - local.dx,
+        overlay.size.height - local.dy,
+      ),
+      items: _bookMenuEntries(),
+    );
+    if (!mounted || selected == null) return;
+    await _runBookAction(selected, book);
+  }
+
+  Future<void> _runBookAction(String action, BookRecord book) async {
+    final store = _store;
+    if (store == null) return;
+    switch (action) {
+      case 'details':
+        _openDetails(book);
+      case 'edit':
+        await _editMetadata(book);
+      case 'status':
+        final next = await showBookStatusDialog(context, book.status);
+        if (next == null || next == book.status || !mounted) return;
+        store.repository?.setReadingStatus(book.id, next);
+        store.reload();
+        if (mounted) setState(() {});
+      case 'collection':
+        final changed = await showBookCollectionsDialog(
+          context,
+          store,
+          book.id,
+        );
+        if (!changed || !mounted) return;
+        store.reload();
+        setState(() {});
+      case 'tag':
+        final changed = await showBookTagsDialog(context, store, book);
+        if (!changed || !mounted) return;
+        store.reload();
+        setState(() {});
+      case 'author':
+        final changed = await showBookAuthorsDialog(context, store, book);
+        if (!changed || !mounted) return;
+        store.reload();
+        setState(() {});
+      case 'remove':
+        await _removeBook(book);
+    }
   }
 
   void _toggleViewMode() {
@@ -1036,9 +1092,7 @@ class _BookGrid extends StatelessWidget {
     required this.columns,
     required this.coverOnly,
     required this.onOpen,
-    required this.onDetails,
-    required this.onEdit,
-    required this.onRemove,
+    required this.onMenu,
   });
 
   final List<BookRecord> books;
@@ -1046,9 +1100,7 @@ class _BookGrid extends StatelessWidget {
   final int columns;
   final bool coverOnly;
   final ValueChanged<BookRecord> onOpen;
-  final ValueChanged<BookRecord> onDetails;
-  final ValueChanged<BookRecord> onEdit;
-  final ValueChanged<BookRecord> onRemove;
+  final Future<void> Function(BuildContext, Offset, BookRecord) onMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -1074,9 +1126,7 @@ class _BookGrid extends StatelessWidget {
               rootDirectory: rootDirectory,
               coverOnly: coverOnly,
               onTap: () => onOpen(book),
-              onDetails: () => onDetails(book),
-              onEdit: () => onEdit(book),
-              onRemove: () => onRemove(book),
+              onMenu: onMenu,
             );
           },
         );
@@ -1094,18 +1144,14 @@ class _BookList extends StatelessWidget {
     required this.rootDirectory,
     required this.rowSize,
     required this.onOpen,
-    required this.onDetails,
-    required this.onEdit,
-    required this.onRemove,
+    required this.onMenu,
   });
 
   final List<BookRecord> books;
   final Directory rootDirectory;
   final double rowSize;
   final ValueChanged<BookRecord> onOpen;
-  final ValueChanged<BookRecord> onDetails;
-  final ValueChanged<BookRecord> onEdit;
-  final ValueChanged<BookRecord> onRemove;
+  final Future<void> Function(BuildContext, Offset, BookRecord) onMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -1123,20 +1169,10 @@ class _BookList extends StatelessWidget {
           height: height + 12,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onLongPressStart: (details) => _showBookMenu(
-              context,
-              details.globalPosition,
-              onDetails: () => onDetails(book),
-              onEdit: () => onEdit(book),
-              onRemove: () => onRemove(book),
-            ),
-            onSecondaryTapDown: (details) => _showBookMenu(
-              context,
-              details.globalPosition,
-              onDetails: () => onDetails(book),
-              onEdit: () => onEdit(book),
-              onRemove: () => onRemove(book),
-            ),
+            onLongPressStart: (details) =>
+                onMenu(context, details.globalPosition, book),
+            onSecondaryTapDown: (details) =>
+                onMenu(context, details.globalPosition, book),
             child: InkWell(
               borderRadius: BorderRadius.circular(10),
               onTap: () => onOpen(book),
@@ -1203,31 +1239,6 @@ class _BookList extends StatelessWidget {
   }
 }
 
-Future<void> _showBookMenu(
-  BuildContext context,
-  Offset globalPosition, {
-  required VoidCallback onDetails,
-  required VoidCallback onEdit,
-  required VoidCallback onRemove,
-}) async {
-  final overlay = Overlay.of(context).context.findRenderObject();
-  if (overlay is! RenderBox) return;
-  final local = overlay.globalToLocal(globalPosition);
-  final selected = await showMenu<String>(
-    context: context,
-    position: RelativeRect.fromLTRB(
-      local.dx,
-      local.dy,
-      overlay.size.width - local.dx,
-      overlay.size.height - local.dy,
-    ),
-    items: _bookMenuEntries(),
-  );
-  if (selected == 'details') onDetails();
-  if (selected == 'edit') onEdit();
-  if (selected == 'remove') onRemove();
-}
-
 List<PopupMenuEntry<String>> _bookMenuEntries() => const [
   PopupMenuItem(
     value: 'details',
@@ -1248,6 +1259,42 @@ List<PopupMenuEntry<String>> _bookMenuEntries() => const [
     ),
   ),
   PopupMenuItem(
+    value: 'status',
+    child: ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(AppIcons.checkCircle),
+      title: Text(AppStrings.changeStatus),
+    ),
+  ),
+  PopupMenuItem(
+    value: 'collection',
+    child: ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(AppIcons.collections),
+      title: Text(AppStrings.addToCollection),
+    ),
+  ),
+  PopupMenuItem(
+    value: 'tag',
+    child: ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(AppIcons.tags),
+      title: Text(AppStrings.addTagAction),
+    ),
+  ),
+  PopupMenuItem(
+    value: 'author',
+    child: ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(AppIcons.authors),
+      title: Text(AppStrings.addAuthorAction),
+    ),
+  ),
+  PopupMenuItem(
     value: 'remove',
     child: ListTile(
       dense: true,
@@ -1264,28 +1311,14 @@ class _BookCard extends StatelessWidget {
     required this.rootDirectory,
     required this.coverOnly,
     required this.onTap,
-    required this.onDetails,
-    required this.onEdit,
-    required this.onRemove,
+    required this.onMenu,
   });
 
   final BookRecord book;
   final Directory rootDirectory;
   final bool coverOnly;
   final VoidCallback onTap;
-  final VoidCallback onDetails;
-  final VoidCallback onEdit;
-  final VoidCallback onRemove;
-
-  void _showMenu(BuildContext context, Offset globalPosition) {
-    _showBookMenu(
-      context,
-      globalPosition,
-      onDetails: onDetails,
-      onEdit: onEdit,
-      onRemove: onRemove,
-    );
-  }
+  final Future<void> Function(BuildContext, Offset, BookRecord) onMenu;
 
   @override
   Widget build(BuildContext context) {
@@ -1298,9 +1331,10 @@ class _BookCard extends StatelessWidget {
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onLongPressStart: (details) => _showMenu(context, details.globalPosition),
+      onLongPressStart: (details) =>
+          onMenu(context, details.globalPosition, book),
       onSecondaryTapDown: (details) =>
-          _showMenu(context, details.globalPosition),
+          onMenu(context, details.globalPosition, book),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

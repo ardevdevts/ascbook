@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../../l10n/strings.dart';
-import '../metadata/metadata_rules.dart';
 import 'book_actions.dart';
 import 'book_details.dart';
 import 'book_record.dart';
@@ -81,102 +80,12 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   }
 
   Future<void> _editCollections() async {
-    final repository = widget.store.repository;
-    if (repository == null) return;
-    final collections = repository.listCollections();
-    final selected = repository.collectionIdsForBook(widget.bookId);
-    final newName = TextEditingController();
-
-    void createLocal(StateSetter setDialogState) {
-      final name = cleanText(newName.text);
-      if (name == null) return;
-      final id = repository.createCollection(name);
-      collections.add((id: id, name: name, position: collections.length));
-      selected.add(id);
-      newName.clear();
-      setDialogState(() {});
-    }
-
-    final changed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text(AppStrings.addToCollection),
-          content: SizedBox(
-            width: 380,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (collections.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 8),
-                    child: Text(AppStrings.noCollections),
-                  ),
-                Flexible(
-                  child: ListView(
-                    shrinkWrap: true,
-                    children: [
-                      for (final collection in collections)
-                        CheckboxListTile(
-                          value: selected.contains(collection.id),
-                          contentPadding: EdgeInsets.zero,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          title: Text(collection.name),
-                          onChanged: (value) => setDialogState(() {
-                            if (value == true) {
-                              selected.add(collection.id);
-                            } else {
-                              selected.remove(collection.id);
-                            }
-                          }),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: newName,
-                        decoration: const InputDecoration(
-                          labelText: AppStrings.newCollection,
-                        ),
-                        onSubmitted: (_) => createLocal(setDialogState),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: AppStrings.create,
-                      icon: const Icon(AppIcons.add),
-                      onPressed: () => createLocal(setDialogState),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text(AppStrings.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text(AppStrings.save),
-            ),
-          ],
-        ),
-      ),
+    final changed = await showBookCollectionsDialog(
+      context,
+      widget.store,
+      widget.bookId,
     );
-    if (changed != true) return;
-    for (final collection in collections) {
-      if (selected.contains(collection.id)) {
-        repository.addBookToCollection(collection.id, widget.bookId);
-      } else {
-        repository.removeBookFromCollection(collection.id, widget.bookId);
-      }
-    }
+    if (!changed || !mounted) return;
     _reload();
     widget.onChanged();
   }
@@ -226,11 +135,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     );
   }
 
-  Widget _header(
-    BuildContext context,
-    BookDetails details,
-    BookRecord? book,
-  ) {
+  Widget _header(BuildContext context, BookDetails details, BookRecord? book) {
     final theme = Theme.of(context);
     final coverPath = details.coverRelativePath == null
         ? null
@@ -333,11 +238,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           _formatDuration(details.totalActiveSeconds!),
         ),
       if (details.sessionCount != null)
-        _infoRow(
-          context,
-          AppStrings.sessionsLabel,
-          '${details.sessionCount}',
-        ),
+        _infoRow(context, AppStrings.sessionsLabel, '${details.sessionCount}'),
     ];
     return _Section(title: AppStrings.readingSection, children: children);
   }
@@ -363,8 +264,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               _formatIndex(details.seriesIndex!),
             if (details.seriesTotal != null) 'of ${details.seriesTotal}',
           ].join(' ');
-    final languageText =
-        details.language == 'und' || details.language.isEmpty
+    final languageText = details.language == 'und' || details.language.isEmpty
         ? AppStrings.unspecifiedLanguage
         : details.language;
     return _Section(
@@ -459,9 +359,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                   Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          '${id.scheme.toUpperCase()}: ${id.value}',
-                        ),
+                        child: Text('${id.scheme.toUpperCase()}: ${id.value}'),
                       ),
                       if (id.isValid == false)
                         Text(
@@ -638,11 +536,7 @@ class _CoverFallback extends StatelessWidget {
     return ColoredBox(
       color: theme.colorScheme.surfaceContainerHighest,
       child: Center(
-        child: Icon(
-          AppIcons.book,
-          size: 40,
-          color: theme.colorScheme.outline,
-        ),
+        child: Icon(AppIcons.book, size: 40, color: theme.colorScheme.outline),
       ),
     );
   }

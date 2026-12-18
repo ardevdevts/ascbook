@@ -373,6 +373,74 @@ class LibraryRepository {
     });
   }
 
+  /// Sets the reading status of one book (`unread`, `reading`, `finished`,
+  /// `abandoned`).
+  void setReadingStatus(String bookId, String status) {
+    if (!const {
+      'unread',
+      'reading',
+      'finished',
+      'abandoned',
+    }.contains(status)) {
+      return;
+    }
+    _db.raw.execute('UPDATE reading_state SET status = ? WHERE book_id = ?', [
+      status,
+      bookId,
+    ]);
+  }
+
+  /// Adds one author to a book, keeping the other authors and their roles.
+  /// Returns false when the book already has that author (ignoring case).
+  bool addAuthorToBook(String bookId, String name) {
+    final cleaned = cleanText(name);
+    if (cleaned == null) return false;
+    final existing = _db.raw.select(
+      'SELECT 1 FROM book_authors ba JOIN authors a ON a.id = ba.author_id '
+      'WHERE ba.book_id = ? AND lower(a.name) = lower(?) LIMIT 1',
+      [bookId, cleaned],
+    );
+    if (existing.isNotEmpty) return false;
+    final authorId = _findOrCreateAuthor(cleaned);
+    final rows = _db.raw.select(
+      'SELECT COALESCE(MAX(position), -1) + 1 AS p FROM book_authors '
+      'WHERE book_id = ?',
+      [bookId],
+    );
+    _db.transaction(() {
+      _db.raw.execute(
+        'INSERT INTO book_authors(book_id, author_id, role, position) '
+        'VALUES (?,?,?,?)',
+        [bookId, authorId, 'author', (rows.first['p'] as num).toInt()],
+      );
+      metadata.markReaderField(bookId, 'authors');
+      metadata.rebuildSearchRow(bookId);
+    });
+    return true;
+  }
+
+  /// Removes one author from a book by name (ignoring case).
+  bool removeAuthorFromBook(String bookId, String name) {
+    final rows = _db.raw.select(
+      'SELECT ba.author_id FROM book_authors ba '
+      'JOIN authors a ON a.id = ba.author_id '
+      'WHERE ba.book_id = ? AND lower(a.name) = lower(?)',
+      [bookId, name],
+    );
+    if (rows.isEmpty) return false;
+    _db.transaction(() {
+      for (final row in rows) {
+        _db.raw.execute(
+          'DELETE FROM book_authors WHERE book_id = ? AND author_id = ?',
+          [bookId, row['author_id']],
+        );
+      }
+      metadata.markReaderField(bookId, 'authors');
+      metadata.rebuildSearchRow(bookId);
+    });
+    return true;
+  }
+
   bool containsFingerprint(String fingerprint) {
     if (fingerprint.isEmpty) return false;
     final rows = _db.raw.select(

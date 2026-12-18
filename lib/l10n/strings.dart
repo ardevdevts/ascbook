@@ -52,6 +52,11 @@ abstract final class AppStrings {
   static const noCollections = 'No collections yet.';
   static const newCollection = 'New collection';
   static const manageCollections = 'Manage collections';
+  static const changeStatus = 'Change status';
+  static const addAuthorAction = 'Add author';
+  static const searchAuthorsHint = 'Search authors';
+  static const newAuthor = 'New author';
+  static const addTagAction = 'Add tag';
   static const renameCollectionTitle = 'Rename collection';
   static const mergeCollectionTitle = 'Merge collection';
   static const detectCollections = 'Detect from files';
@@ -226,7 +231,7 @@ abstract final class AppStrings {
   static const lastThemeError = 'Keep at least one reader theme.';
   static const dictionarySettingsSection = 'Dictionaries';
   static const dictionarySettingsDescription =
-      'Import offline StarDict packages for looking up selected text.';
+      'Import a ZIP containing one offline StarDict dictionary. Imported dictionaries are not included in library backups.';
   static const dictionaryManage = 'Manage dictionaries';
   static const dictionaryManageTitle = 'Dictionaries';
   static const dictionaryAdd = 'Import dictionary ZIP';
