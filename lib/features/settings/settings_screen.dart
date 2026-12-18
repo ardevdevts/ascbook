@@ -43,14 +43,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
               children: [
                 _appThemeSection(context),
-                const Divider(height: 32),
+                const SizedBox(height: 24),
                 _readerThemesSection(context),
-                const Divider(height: 32),
+                const SizedBox(height: 24),
                 _dictionarySection(context),
-                const Divider(height: 32),
+                const SizedBox(height: 24),
                 _backupSection(context),
               ],
             ),
@@ -63,72 +63,88 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _appThemeSection(BuildContext context) {
     final theme = Theme.of(context);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          AppStrings.appThemeSection,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
+        const _SectionHeader(
+          title: AppStrings.appThemeSection,
+          description: AppStrings.appThemeDescription,
         ),
-        const SizedBox(height: 4),
-        Text(
-          AppStrings.appThemeDescription,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 12),
-        SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(
-              value: false,
-              icon: Icon(AppIcons.lightMode),
-              label: Text(AppStrings.themeLight),
+        _Panel(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+              child: SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(
+                    value: false,
+                    icon: Icon(AppIcons.lightMode, size: 18),
+                    label: Text(AppStrings.themeLight),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    icon: Icon(AppIcons.darkMode, size: 18),
+                    label: Text(AppStrings.themeDark),
+                  ),
+                ],
+                selected: {settings.isDark},
+                showSelectedIcon: false,
+                onSelectionChanged: (selection) {
+                  settings.setAppThemeMode(selection.first ? 'dark' : 'light');
+                },
+              ),
             ),
-            ButtonSegment(
-              value: true,
-              icon: Icon(AppIcons.darkMode),
-              label: Text(AppStrings.themeDark),
+            Divider(
+              height: 0.6,
+              thickness: 0.6,
+              color: theme.colorScheme.outlineVariant,
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    AppStrings.appPaletteSection,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    AppStrings.appPaletteDescription,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              child: SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(
+                    value: false,
+                    icon: Icon(AppIcons.tune, size: 18),
+                    label: Text(AppStrings.paletteNeutral),
+                  ),
+                  ButtonSegment(
+                    value: true,
+                    icon: Icon(AppIcons.palette, size: 18),
+                    label: Text(AppStrings.paletteDynamic),
+                  ),
+                ],
+                selected: {settings.usesDynamicColors},
+                showSelectedIcon: false,
+                onSelectionChanged: (selection) {
+                  settings.setAppColorScheme(
+                    selection.first ? 'dynamic' : 'neutral',
+                  );
+                },
+              ),
             ),
           ],
-          selected: {settings.isDark},
-          onSelectionChanged: (selection) {
-            settings.setAppThemeMode(selection.first ? 'dark' : 'light');
-          },
-        ),
-        const SizedBox(height: 16),
-        Text(
-          AppStrings.appPaletteSection,
-          style: theme.textTheme.titleSmall?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          AppStrings.appPaletteDescription,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 12),
-        SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(
-              value: false,
-              icon: Icon(AppIcons.tune),
-              label: Text(AppStrings.paletteNeutral),
-            ),
-            ButtonSegment(
-              value: true,
-              icon: Icon(AppIcons.palette),
-              label: Text(AppStrings.paletteDynamic),
-            ),
-          ],
-          selected: {settings.usesDynamicColors},
-          onSelectionChanged: (selection) {
-            settings.setAppColorScheme(selection.first ? 'dynamic' : 'neutral');
-          },
         ),
       ],
     );
@@ -137,58 +153,82 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _readerThemesSection(BuildContext context) {
     final theme = Theme.of(context);
     final themes = settings.readerThemes;
+    final rows = <Widget>[];
+    for (final preset in themes) {
+      if (rows.isNotEmpty) {
+        rows.add(
+          Divider(
+            height: 0.6,
+            thickness: 0.6,
+            indent: 14,
+            color: theme.colorScheme.outlineVariant,
+          ),
+        );
+      }
+      final selected = settings.selectedReaderThemeId == preset.id;
+      rows.add(
+        ListTile(
+          selected: selected,
+          leading: _ThemeSwatch(preset: preset),
+          title: Text(preset.name),
+          subtitle: preset.id == AppSettingsController.dynamicThemeId
+              ? const Text(AppStrings.dynamicThemeNote)
+              : selected
+              ? const Text(AppStrings.themeSelected)
+              : null,
+          onTap: () => settings.selectReaderTheme(preset.id),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selected)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Icon(
+                    AppIcons.check,
+                    size: 20,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              if (preset.id != AppSettingsController.dynamicThemeId)
+                IconButton(
+                  tooltip: AppStrings.editReaderTheme,
+                  icon: const Icon(AppIcons.edit, size: 18),
+                  onPressed: () => _openEditor(context, preset),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+    rows.add(
+      Divider(
+        height: 0.6,
+        thickness: 0.6,
+        indent: 14,
+        color: theme.colorScheme.outlineVariant,
+      ),
+    );
+    rows.add(
+      ListTile(
+        leading: Icon(AppIcons.add, size: 20, color: theme.colorScheme.primary),
+        title: Text(
+          AppStrings.newReaderTheme,
+          style: TextStyle(
+            color: theme.colorScheme.primary,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        onTap: () => _openEditor(context, null),
+      ),
+    );
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          AppStrings.readerThemesSection,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
+        const _SectionHeader(
+          title: AppStrings.readerThemesSection,
+          description: AppStrings.readerThemesDescription,
         ),
-        const SizedBox(height: 4),
-        Text(
-          AppStrings.readerThemesDescription,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 12),
-        for (final preset in themes)
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            selected: settings.selectedReaderThemeId == preset.id,
-            leading: _ThemeSwatch(preset: preset),
-            title: Text(preset.name),
-            subtitle: preset.id == AppSettingsController.dynamicThemeId
-                ? const Text(AppStrings.dynamicThemeNote)
-                : settings.selectedReaderThemeId == preset.id
-                ? const Text(AppStrings.themeSelected)
-                : null,
-            onTap: () => settings.selectReaderTheme(preset.id),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (settings.selectedReaderThemeId == preset.id)
-                  const Padding(
-                    padding: EdgeInsets.only(right: 4),
-                    child: Icon(AppIcons.checkCircle, size: 20),
-                  ),
-                if (preset.id != AppSettingsController.dynamicThemeId)
-                  IconButton(
-                    tooltip: AppStrings.editReaderTheme,
-                    icon: const Icon(AppIcons.edit),
-                    onPressed: () => _openEditor(context, preset),
-                  ),
-              ],
-            ),
-          ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: () => _openEditor(context, null),
-          icon: const Icon(AppIcons.add),
-          label: const Text(AppStrings.newReaderTheme),
-        ),
+        _Panel(children: rows),
       ],
     );
   }
@@ -205,33 +245,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _dictionarySection(BuildContext context) {
     final theme = Theme.of(context);
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          AppStrings.dictionarySettingsSection,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
+        const _SectionHeader(
+          title: AppStrings.dictionarySettingsSection,
+          description: AppStrings.dictionarySettingsDescription,
         ),
-        const SizedBox(height: 4),
-        Text(
-          AppStrings.dictionarySettingsDescription,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(AppIcons.book),
-          title: const Text(AppStrings.dictionaryManage),
-          trailing: const Icon(AppIcons.chevronRight),
-          onTap: () => Navigator.of(context).push<void>(
-            MaterialPageRoute<void>(
-              builder: (_) => DictionarySettingsScreen(
-                rootDirectory: widget.store.rootDirectory,
+        _Panel(
+          children: [
+            ListTile(
+              leading: const Icon(AppIcons.book, size: 20),
+              title: const Text(AppStrings.dictionaryManage),
+              trailing: Icon(
+                AppIcons.chevronRight,
+                size: 18,
+                color: theme.colorScheme.outline,
+              ),
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => DictionarySettingsScreen(
+                    rootDirectory: widget.store.rootDirectory,
+                  ),
+                ),
               ),
             ),
-          ),
+          ],
         ),
       ],
     );
@@ -239,58 +277,85 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _backupSection(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final rows = <Widget>[
+      if (_busy) ...[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(2),
+                child: LinearProgressIndicator(value: _progress?.fraction),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _progress == null
+                    ? (_isRestoring
+                          ? AppStrings.restorePreparing
+                          : AppStrings.backupPreparing)
+                    : (_isRestoring
+                          ? AppStrings.restoreProgress(
+                              _progress!.completed,
+                              _progress!.total,
+                            )
+                          : AppStrings.backupProgress(
+                              _progress!.completed,
+                              _progress!.total,
+                            )),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              if (_progress?.currentItem case final item?) ...[
+                const SizedBox(height: 2),
+                Text(
+                  AppStrings.progressCurrentItem(item),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        Divider(
+          height: 0.6,
+          thickness: 0.6,
+          indent: 14,
+          color: scheme.outlineVariant,
+        ),
+      ],
+      ListTile(
+        leading: const Icon(AppIcons.archive, size: 20),
+        title: const Text(AppStrings.createBackup),
+        enabled: !_busy,
+        onTap: _createBackup,
+      ),
+      Divider(
+        height: 0.6,
+        thickness: 0.6,
+        indent: 14,
+        color: scheme.outlineVariant,
+      ),
+      ListTile(
+        leading: const Icon(AppIcons.restore, size: 20),
+        title: const Text(AppStrings.restoreBackup),
+        enabled: !_busy,
+        onTap: _restoreBackup,
+      ),
+    ];
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          AppStrings.backupSection,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
+        const _SectionHeader(
+          title: AppStrings.backupSection,
+          description: AppStrings.backupDescription,
         ),
-        const SizedBox(height: 4),
-        Text(
-          AppStrings.backupDescription,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 12),
-        if (_busy) ...[
-          LinearProgressIndicator(value: _progress?.fraction),
-          const SizedBox(height: 8),
-          Text(
-            _progress == null
-                ? (_isRestoring
-                      ? AppStrings.restorePreparing
-                      : AppStrings.backupPreparing)
-                : (_isRestoring
-                      ? AppStrings.restoreProgress(
-                          _progress!.completed,
-                          _progress!.total,
-                        )
-                      : AppStrings.backupProgress(
-                          _progress!.completed,
-                          _progress!.total,
-                        )),
-          ),
-          if (_progress?.currentItem case final item?)
-            Text(AppStrings.progressCurrentItem(item)),
-        ],
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(AppIcons.archive),
-          title: const Text(AppStrings.createBackup),
-          enabled: !_busy,
-          onTap: _createBackup,
-        ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(AppIcons.restore),
-          title: const Text(AppStrings.restoreBackup),
-          enabled: !_busy,
-          onTap: _restoreBackup,
-        ),
+        _Panel(children: rows),
       ],
     );
   }
@@ -510,6 +575,70 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({required this.title, required this.description});
+
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, right: 4, bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            description,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+              height: 1.35,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Grouped panel: 14px radius, hairline border, no tint.
+class _Panel extends StatelessWidget {
+  const _Panel({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surfaceContainerLow,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: scheme.outlineVariant.withValues(alpha: 0.6),
+          width: 0.6,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: children,
+      ),
+    );
+  }
+}
+
 class _ThemeSwatch extends StatelessWidget {
   const _ThemeSwatch({required this.preset});
 
@@ -532,8 +661,8 @@ class _ThemeSwatch extends StatelessWidget {
           )
         : preset.dark;
     return Container(
-      width: 44,
-      height: 44,
+      width: 40,
+      height: 40,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: theme.colorScheme.outlineVariant),

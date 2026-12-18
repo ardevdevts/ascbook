@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
+import 'package:uuid/uuid.dart';
 
 import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
@@ -167,6 +168,34 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     } on Object {
       if (mounted) _showSnackBar(AppStrings.dictionaryLookupFailed);
     }
+  }
+
+  void _bookmarkCurrentPage() {
+    final repository = widget.repository;
+    if (repository == null) return;
+    final existing = repository
+        .bookNotes(widget.book.id)
+        .any((note) => note.isBookmark && note.page == _pageNumber);
+    if (existing) {
+      _showSnackBar(AppStrings.alreadyBookmarked);
+      return;
+    }
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    final bookmark = BookNote(
+      id: const Uuid().v4(),
+      type: BookNoteType.bookmark.value,
+      page: _pageNumber,
+      positionJson: {
+        'page': _pageNumber,
+        'pageCount': _pageCount,
+        'zoom': _zoom,
+      },
+      createdAt: now,
+      updatedAt: now,
+    );
+    repository.saveBookNotes(widget.book.id, [bookmark]);
+    _tracker?.activity();
+    _showSnackBar(AppStrings.bookmarked);
   }
 
   void _showSnackBar(String message) {
@@ -406,6 +435,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                         ? null
                         : () => _goToPage(_pageNumber + 1),
                     onContents: _openContents,
+                    onBookmark: widget.repository == null
+                        ? null
+                        : _bookmarkCurrentPage,
                     onTheme: _openThemeDrawer,
                     onLayout: _openLayoutDrawer,
                     onFont: _openFontDrawer,

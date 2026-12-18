@@ -1,5 +1,6 @@
 import 'package:galley/galley.dart';
 
+import '../annotations/book_note.dart' hide HighlightStyle;
 import '../library/book_record.dart';
 
 /// Resume position for an EPUB that has progress but no usable saved position.
@@ -31,6 +32,95 @@ DocumentPosition? epubPositionFromCfi(String cfi, List<String> hrefs) {
   final index = ordinal ~/ 2 - 1;
   if (index >= hrefs.length) return null;
   return DocumentPosition(index, 0, 0, href: hrefs[index]);
+}
+
+/// Encodes an annotated range for a note's `positionJson`: the flat versioned
+/// start position (so note navigation can read it back with
+/// [DocumentPosition.fromJson], which ignores extra keys) plus the end
+/// position under `'end'`.
+Map<String, Object?> annotationRangeJson(
+  DocumentPosition start,
+  DocumentPosition end,
+) => {...start.toJson(), 'end': end.toJson()};
+
+/// The range stored by [annotationRangeJson], or `null` when the map carries
+/// no valid end position (single-position notes and bookmarks).
+({DocumentPosition start, DocumentPosition end})? annotationRange(
+  Map<String, Object?>? json,
+) {
+  if (json == null || json['end'] == null) return null;
+  try {
+    return (
+      start: DocumentPosition.fromJson(json),
+      end: DocumentPosition.fromJson(json['end']),
+    );
+  } on Object {
+    return null;
+  }
+}
+
+/// Whether an existing highlight fully covers the selected document range.
+/// Range containment avoids creating a duplicate when the user selects the
+/// same passage again or selects a smaller part of an existing highlight.
+bool isRangeAlreadyHighlighted(
+  DocumentPosition start,
+  DocumentPosition end,
+  Iterable<BookNote> notes,
+) {
+  if (start > end) (start, end) = (end, start);
+  for (final note in notes) {
+    if (!note.isHighlight) continue;
+    final range = annotationRange(note.positionJson);
+    if (range == null) continue;
+    var existingStart = range.start;
+    var existingEnd = range.end;
+    if (existingStart > existingEnd) {
+      (existingStart, existingEnd) = (existingEnd, existingStart);
+    }
+    if (existingStart <= start && existingEnd >= end) return true;
+  }
+  return false;
+}
+
+/// Translucent ARGB for a stored highlight color: a palette name from
+/// [defaultHighlightColors], a `#RRGGBB`/`#AARRGGBB` hex string, or the
+/// yellow default.
+int highlightColorArgb(String? color) {
+  const palette = <String, int>{
+    'red': 0x4DFF5252,
+    'yellow': 0x4DFFEB3B,
+    'green': 0x4D69F0AE,
+    'blue': 0x4D40C4FF,
+    'violet': 0x4DB388FF,
+  };
+  final named = palette[color];
+  if (named != null) return named;
+  if (color != null && color.startsWith('#')) {
+    final value = int.tryParse(color.substring(1), radix: 16);
+    if (value != null) {
+      return color.length == 7 ? value | 0x4D000000 : value;
+    }
+  }
+  return palette['yellow']!;
+}
+
+/// The Galley highlight painted for a stored highlight note, or `null` when
+/// the note paints nothing (not a highlight, or no saved range).
+Highlight? galleyHighlight(BookNote note) {
+  if (!note.isHighlight) return null;
+  final range = annotationRange(note.positionJson);
+  if (range == null) return null;
+  final argb = highlightColorArgb(note.color);
+  return Highlight(
+    id: note.id,
+    start: range.start,
+    end: range.end,
+    // Stored style names are the app HighlightStyle values; Galley paints
+    // background or underline (squiggly falls back to background).
+    style: note.style == 'underline'
+        ? HighlightStyle.underline(argb)
+        : HighlightStyle.background(argb),
+  );
 }
 
 /// Resume page for a PDF, using progress when no page was saved.

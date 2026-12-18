@@ -44,6 +44,7 @@ void main() {
     tester,
   ) async {
     var contents = 0;
+    var bookmarks = 0;
     var previous = 0;
     var next = 0;
 
@@ -57,6 +58,7 @@ void main() {
             onPrevious: () => previous++,
             onNext: () => next++,
             onContents: () => contents++,
+            onBookmark: () => bookmarks++,
             onTheme: () {},
             onLayout: () {},
             onFont: () {},
@@ -66,13 +68,16 @@ void main() {
     );
 
     expect(find.text(AppStrings.readerDrawerContents), findsOneWidget);
+    expect(find.text(AppStrings.bookmarkAction), findsOneWidget);
     expect(find.text('Page 3 of 12'), findsOneWidget);
     expect(find.text('25%'), findsOneWidget);
 
     await tester.tap(find.text(AppStrings.readerDrawerContents));
+    await tester.tap(find.text(AppStrings.bookmarkAction));
     await tester.tap(find.widgetWithIcon(IconButton, Icons.chevron_left));
     await tester.tap(find.widgetWithIcon(IconButton, Icons.chevron_right));
     expect(contents, 1);
+    expect(bookmarks, 1);
     expect(previous, 1);
     expect(next, 1);
   });
