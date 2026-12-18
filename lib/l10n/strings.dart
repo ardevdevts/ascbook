@@ -127,6 +127,8 @@ abstract final class AppStrings {
   static const openSidebar = 'Open sidebar';
   static const displaySection = 'Display';
   static const moreSection = 'More';
+  static const searchSidebar = 'Search sidebar';
+  static const sidebarNoResults = 'No matches';
   static const statusFilter = 'Status';
   static const formatFilter = 'Format';
   static const collectionFilter = 'Collection';
@@ -212,6 +214,36 @@ abstract final class AppStrings {
   static const themeSelected = 'Selected';
   static const dynamicThemeNote = 'Follows the system accent color.';
   static const lastThemeError = 'Keep at least one reader theme.';
+  static const dictionarySettingsSection = 'Dictionaries';
+  static const dictionarySettingsDescription =
+      'Import offline StarDict packages for looking up selected text.';
+  static const dictionaryManage = 'Manage dictionaries';
+  static const dictionaryManageTitle = 'Dictionaries';
+  static const dictionaryAdd = 'Import dictionary ZIP';
+  static const dictionaryNoInstalled = 'No dictionaries installed.';
+  static const dictionaryImportInProgress = 'Importing dictionary…';
+  static const dictionarySelected = 'Default dictionary';
+  static const dictionaryRemove = 'Remove dictionary';
+  static String dictionaryRemoveConfirm(String name) =>
+      'Remove $name from this device?';
+  static String dictionaryWordCount(int count) => '$count entries';
+  static String dictionaryLanguage(String language) => 'Language: $language';
+  static String dictionaryImportFailed(String reason) =>
+      'Could not import dictionary: $reason';
+  static const dictionaryPackageInvalid =
+      'This file is not a valid, supported dictionary package.';
+  static const dictionaryPackageIncomplete =
+      'The ZIP must contain exactly one complete StarDict dictionary.';
+  static const dictionaryPackageTooLarge =
+      'The expanded dictionary package exceeds the 1 GiB limit.';
+  static const dictionaryCatalogInvalid =
+      'The installed dictionary list could not be read.';
+  static const dictionaryLookupTitle = 'Dictionary';
+  static const dictionaryQueryHint = 'Search a word or phrase';
+  static const dictionarySearchAction = 'Look up';
+  static const dictionaryNoMatches = 'No matching entries.';
+  static const dictionaryChoose = 'Choose a dictionary';
+  static const dictionaryLookupFailed = 'Could not read this dictionary.';
 
   // Backup and restore (FR-DAT-02)
   static const backupSection = 'Backup and restore';
@@ -275,6 +307,7 @@ abstract final class AppStrings {
   static const readerBookmarksEmpty = 'No bookmarks in this book.';
   static const readerNoteUntitled = 'Untitled note';
   static const highlightAction = 'Highlight';
+  static const dictionaryAction = 'Dictionary';
   static const clearSelection = 'Clear selection';
   static const chooseHighlightColor = 'Highlight color';
   static const bookmarkAction = 'Bookmark';

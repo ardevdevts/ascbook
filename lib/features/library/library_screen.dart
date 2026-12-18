@@ -58,6 +58,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _sidebarSearchController =
+      TextEditingController();
   final Set<String> _expandedSections = {};
   String? _statusFilter;
   BookFormat? _formatFilter;
@@ -83,6 +85,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _sidebarSearchController.dispose();
     super.dispose();
   }
 
@@ -431,77 +434,177 @@ class _LibraryScreenState extends State<LibraryScreen> {
       action();
     }
 
+    final query = _sidebarSearchController.text.trim().toLowerCase();
+    final searching = query.isNotEmpty;
+    bool matches(String label) =>
+        !searching || label.toLowerCase().contains(query);
+    final visibleStatus = _statusOptions
+        .where((option) => matches(option.$2))
+        .toList();
+    final visibleFormats = BookFormat.values
+        .where((format) => matches(format.label))
+        .toList();
+    final visibleCollections = collections
+        .where((collection) => matches(collection.name))
+        .toList();
+    final visibleTags = tags.where((tag) => matches(tag.name)).toList();
+    final visibleAuthors = authors
+        .where((author) => matches(author.name))
+        .toList();
+    final showStatistics = matches(AppStrings.statistics);
+    final showAuthors = matches(AppStrings.manageAuthors);
+    final showTags = matches(AppStrings.manageTags);
+    final showSettings = matches(AppStrings.settings);
+    final showMore = showStatistics || showAuthors || showTags || showSettings;
+    final showViewMode = matches(viewModeLabel);
+    final showViewSize = matches(AppStrings.viewSize);
+    final showDisplay = showViewMode || showViewSize;
+    final showAllBooks = matches(AppStrings.allBooks);
+    final noMatches =
+        searching &&
+        visibleStatus.isEmpty &&
+        visibleFormats.isEmpty &&
+        visibleCollections.isEmpty &&
+        visibleTags.isEmpty &&
+        visibleAuthors.isEmpty &&
+        !showMore &&
+        !showDisplay &&
+        !showAllBooks;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 24),
       children: [
-        sectionHeader(AppStrings.moreSection),
-        row(
-          icon: AppIcons.graph,
-          label: AppStrings.statistics,
-          onTap: () => run(_openStatistics),
-        ),
-        row(
-          icon: AppIcons.authors,
-          label: AppStrings.manageAuthors,
-          onTap: () => run(_manageAuthors),
-        ),
-        row(
-          icon: AppIcons.tags,
-          label: AppStrings.manageTags,
-          onTap: () => run(_manageTags),
-        ),
-        row(
-          icon: AppIcons.tune,
-          label: AppStrings.settings,
-          onTap: () => run(_openSettings),
-        ),
-        sectionHeader(AppStrings.displaySection),
-        row(
-          icon: prefs.viewMode == 'grid'
-              ? AppIcons.viewList
-              : AppIcons.viewGrid,
-          label: viewModeLabel,
-          onTap: () => run(_toggleViewMode),
-        ),
-        row(
-          icon: AppIcons.viewSize,
-          label: AppStrings.viewSize,
-          onTap: () => run(_openSizeDialog),
-        ),
-        sectionHeader(AppStrings.libraryTitle),
-        row(
-          icon: AppIcons.library,
-          label: AppStrings.allBooks,
-          count: allBooks.length,
-          selected: !_hasScope,
-          onTap: () => select(_clearScope),
-        ),
-        collapsibleHeader('status', AppStrings.statusFilter),
-        if (_expandedSections.contains('status'))
-          for (final option in _statusOptions)
-            row(
-              icon: option.$3,
-              label: option.$2,
-              count: countFor(LibraryFilter(status: option.$1)),
-              selected: _statusFilter == option.$1,
-              onTap: () => select(() => _selectScope(status: option.$1)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+          child: TextField(
+            controller: _sidebarSearchController,
+            decoration: InputDecoration(
+              hintText: AppStrings.searchSidebar,
+              prefixIcon: const Icon(AppIcons.search, size: 18),
+              suffixIcon: _sidebarSearchController.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: AppStrings.clearSearch,
+                      icon: const Icon(AppIcons.clear, size: 16),
+                      onPressed: () {
+                        _sidebarSearchController.clear();
+                        setState(() {});
+                      },
+                    ),
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 10,
+              ),
             ),
-        collapsibleHeader('format', AppStrings.formatFilter),
-        if (_expandedSections.contains('format'))
-          for (final format in BookFormat.values)
-            row(
-              icon: format == BookFormat.epub
-                  ? AppIcons.formatEpub
-                  : AppIcons.formatPdf,
-              label: format.label,
-              count: countFor(LibraryFilter(format: format)),
-              selected: _formatFilter == format,
-              onTap: () => select(() => _selectScope(format: format)),
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        if (noMatches)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 32),
+            child: Center(
+              child: Text(
+                AppStrings.sidebarNoResults,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
             ),
-        if (collections.isNotEmpty) ...[
-          collapsibleHeader('collections', AppStrings.collectionsSection),
-          if (_expandedSections.contains('collections'))
-            for (final collection in collections)
+          ),
+        if (showMore) ...[
+          sectionHeader(AppStrings.moreSection),
+          if (showStatistics)
+            row(
+              icon: AppIcons.graph,
+              label: AppStrings.statistics,
+              onTap: () => run(_openStatistics),
+            ),
+          if (showAuthors)
+            row(
+              icon: AppIcons.authors,
+              label: AppStrings.manageAuthors,
+              onTap: () => run(_manageAuthors),
+            ),
+          if (showTags)
+            row(
+              icon: AppIcons.tags,
+              label: AppStrings.manageTags,
+              onTap: () => run(_manageTags),
+            ),
+          if (showSettings)
+            row(
+              icon: AppIcons.tune,
+              label: AppStrings.settings,
+              onTap: () => run(_openSettings),
+            ),
+        ],
+        if (showDisplay) ...[
+          sectionHeader(AppStrings.displaySection),
+          if (showViewMode)
+            row(
+              icon: prefs.viewMode == 'grid'
+                  ? AppIcons.viewList
+                  : AppIcons.viewGrid,
+              label: viewModeLabel,
+              onTap: () => run(_toggleViewMode),
+            ),
+          if (showViewSize)
+            row(
+              icon: AppIcons.viewSize,
+              label: AppStrings.viewSize,
+              onTap: () => run(_openSizeDialog),
+            ),
+        ],
+        if (showAllBooks) ...[
+          sectionHeader(AppStrings.libraryTitle),
+          row(
+            icon: AppIcons.library,
+            label: AppStrings.allBooks,
+            count: allBooks.length,
+            selected: !_hasScope,
+            onTap: () => select(_clearScope),
+          ),
+        ],
+        if (visibleStatus.isNotEmpty) ...[
+          if (searching)
+            sectionHeader(AppStrings.statusFilter)
+          else
+            collapsibleHeader('status', AppStrings.statusFilter),
+          if (searching || _expandedSections.contains('status'))
+            for (final option in visibleStatus)
+              row(
+                icon: option.$3,
+                label: option.$2,
+                count: countFor(LibraryFilter(status: option.$1)),
+                selected: _statusFilter == option.$1,
+                onTap: () => select(() => _selectScope(status: option.$1)),
+              ),
+        ],
+        if (visibleFormats.isNotEmpty) ...[
+          if (searching)
+            sectionHeader(AppStrings.formatFilter)
+          else
+            collapsibleHeader('format', AppStrings.formatFilter),
+          if (searching || _expandedSections.contains('format'))
+            for (final format in visibleFormats)
+              row(
+                icon: format == BookFormat.epub
+                    ? AppIcons.formatEpub
+                    : AppIcons.formatPdf,
+                label: format.label,
+                count: countFor(LibraryFilter(format: format)),
+                selected: _formatFilter == format,
+                onTap: () => select(() => _selectScope(format: format)),
+              ),
+        ],
+        if (visibleCollections.isNotEmpty) ...[
+          if (searching)
+            sectionHeader(AppStrings.collectionsSection)
+          else
+            collapsibleHeader('collections', AppStrings.collectionsSection),
+          if (searching || _expandedSections.contains('collections'))
+            for (final collection in visibleCollections)
               row(
                 icon: AppIcons.collections,
                 label: collection.name,
@@ -511,10 +614,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     select(() => _selectScope(collectionId: collection.id)),
               ),
         ],
-        if (tags.isNotEmpty) ...[
-          collapsibleHeader('tags', AppStrings.tagsSection),
-          if (_expandedSections.contains('tags'))
-            for (final tag in tags)
+        if (visibleTags.isNotEmpty) ...[
+          if (searching)
+            sectionHeader(AppStrings.tagsSection)
+          else
+            collapsibleHeader('tags', AppStrings.tagsSection),
+          if (searching || _expandedSections.contains('tags'))
+            for (final tag in visibleTags)
               row(
                 icon: AppIcons.tags,
                 label: tag.name,
@@ -523,10 +629,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 onTap: () => select(() => _selectScope(tag: tag.name)),
               ),
         ],
-        if (authors.isNotEmpty) ...[
-          collapsibleHeader('authors', AppStrings.authorsSection),
-          if (_expandedSections.contains('authors'))
-            for (final author in authors)
+        if (visibleAuthors.isNotEmpty) ...[
+          if (searching)
+            sectionHeader(AppStrings.authorsSection)
+          else
+            collapsibleHeader('authors', AppStrings.authorsSection),
+          if (searching || _expandedSections.contains('authors'))
+            for (final author in visibleAuthors)
               row(
                 icon: AppIcons.authors,
                 label: author.name,
