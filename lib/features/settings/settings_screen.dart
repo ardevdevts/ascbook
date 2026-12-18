@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/strings.dart';
 import '../backup/backup_service.dart';
+import '../dictionary/dictionary_settings_screen.dart';
 import '../library/library_store.dart';
 import 'app_settings.dart';
 import 'reader_theme_editor_screen.dart';
@@ -47,6 +48,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _appThemeSection(context),
                 const Divider(height: 32),
                 _readerThemesSection(context),
+                const Divider(height: 32),
+                _dictionarySection(context),
                 const Divider(height: 32),
                 _backupSection(context),
               ],
@@ -196,6 +199,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
         builder: (_) =>
             ReaderThemeEditorScreen(settings: settings, theme: preset),
       ),
+    );
+  }
+
+  Widget _dictionarySection(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          AppStrings.dictionarySettingsSection,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          AppStrings.dictionarySettingsDescription,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(AppIcons.book),
+          title: const Text(AppStrings.dictionaryManage),
+          trailing: const Icon(AppIcons.chevronRight),
+          onTap: () => Navigator.of(context).push<void>(
+            MaterialPageRoute<void>(
+              builder: (_) => DictionarySettingsScreen(
+                rootDirectory: widget.store.rootDirectory,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

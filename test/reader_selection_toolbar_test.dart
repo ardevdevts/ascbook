@@ -23,6 +23,7 @@ Future<void> _pump(
   ReaderSelection? selection, {
   required ValueChanged<String> onCopy,
   required VoidCallback onClear,
+  required ValueChanged<ReaderSelection> onDictionary,
 }) {
   return tester.pumpWidget(
     MaterialApp(
@@ -34,6 +35,7 @@ Future<void> _pump(
                 selection: selection,
                 onCopy: onCopy,
                 onClear: onClear,
+                onDictionary: onDictionary,
               ),
             ),
           ],
@@ -48,6 +50,7 @@ void main() {
     tester,
   ) async {
     String? copied;
+    ReaderSelection? lookedUp;
     var cleared = 0;
 
     await _pump(
@@ -55,15 +58,21 @@ void main() {
       _selection(),
       onCopy: (text) => copied = text,
       onClear: () => cleared++,
+      onDictionary: (selection) => lookedUp = selection,
     );
     await tester.pump();
 
     expect(find.text('Copy'), findsOneWidget);
     expect(find.text(AppStrings.clearSelection), findsOneWidget);
+    expect(find.text(AppStrings.dictionaryAction), findsOneWidget);
 
     await tester.tap(find.text('Copy'));
     await tester.pump();
     expect(copied, 'hello world');
+
+    await tester.tap(find.text(AppStrings.dictionaryAction));
+    await tester.pump();
+    expect(lookedUp?.text, 'hello world');
 
     await tester.tap(find.text(AppStrings.clearSelection));
     await tester.pump();
@@ -71,7 +80,13 @@ void main() {
   });
 
   testWidgets('hides with no selection', (tester) async {
-    await _pump(tester, null, onCopy: (_) {}, onClear: () {});
+    await _pump(
+      tester,
+      null,
+      onCopy: (_) {},
+      onClear: () {},
+      onDictionary: (_) {},
+    );
     await tester.pump();
 
     expect(find.text('Copy'), findsNothing);
@@ -86,7 +101,13 @@ void main() {
       _selection(text: ''),
       _selection(anchorRect: Rect.zero),
     ]) {
-      await _pump(tester, selection, onCopy: (_) {}, onClear: () {});
+      await _pump(
+        tester,
+        selection,
+        onCopy: (_) {},
+        onClear: () {},
+        onDictionary: (_) {},
+      );
       await tester.pump();
 
       expect(find.text('Copy'), findsNothing);

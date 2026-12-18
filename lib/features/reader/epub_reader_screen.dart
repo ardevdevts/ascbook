@@ -10,6 +10,8 @@ import 'package:uuid/uuid.dart';
 
 import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
+import '../dictionary/dictionary_library.dart';
+import '../dictionary/dictionary_lookup_sheet.dart';
 import '../library/book_record.dart';
 import '../library/library_repository.dart';
 import '../settings/app_settings.dart';
@@ -58,6 +60,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   GalleyController? _controller;
   StreamSubscription<ReaderEvent>? _subscription;
   ReadingTracker? _tracker;
+  late final DictionaryLibrary _dictionaryLibrary;
   Object? _error;
   GalleyLayout _layout = const GalleyLayout(
     mode: ReadingMode.singlePage,
@@ -73,6 +76,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_onHardwareKey);
+    _dictionaryLibrary = DictionaryLibrary(rootDirectory: widget.rootDirectory);
     unawaited(_open());
   }
 
@@ -114,6 +118,15 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   void _showSnackBar(String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _openDictionary(ReaderSelection selection) async {
+    _tracker?.activity();
+    await showDictionaryLookupSheet(
+      context: context,
+      library: _dictionaryLibrary,
+      query: selection.text,
+    );
   }
 
   /// Repaints every saved highlight through Galley (only layers repaint).
@@ -563,6 +576,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onHardwareKey);
     _tracker?.dispose();
+    unawaited(_dictionaryLibrary.close());
     unawaited(_subscription?.cancel());
     final controller = _controller;
     final book = _book;
@@ -685,6 +699,8 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                   onHighlight: _highlightSelection,
                   onNote: (selection) =>
                       unawaited(_noteForSelection(selection)),
+                  onDictionary: (selection) =>
+                      unawaited(_openDictionary(selection)),
                   onCopy: (text) => unawaited(_copySelection(text)),
                 ),
               ),
@@ -738,9 +754,7 @@ class _NoteDialogState extends State<_NoteDialog> {
               autofocus: true,
               minLines: 3,
               maxLines: 6,
-              decoration: const InputDecoration(
-                hintText: AppStrings.noteHint,
-              ),
+              decoration: const InputDecoration(hintText: AppStrings.noteHint),
             ),
           ],
         ),

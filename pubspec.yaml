@@ -51,6 +51,8 @@ dependencies:
   uuid: 4.7.0
   dynamic_color: ^2.1.0
   archive: ^4.7.1
+  dict_reader: 1.7.1
+  html_unescape: 2.0.0
   lucide_icons_flutter: ^4.0.5
 
 dev_dependencies:

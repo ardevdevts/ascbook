@@ -1,0 +1,455 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:isolate';
+
+import 'package:archive/archive.dart';
+import 'package:dict_reader/dict_reader.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:path/path.dart' as p;
+import 'package:uuid/uuid.dart';
+
+import '../../l10n/strings.dart';
+
+class InstalledDictionary {
+  const InstalledDictionary({
+    required this.id,
+    required this.name,
+    required this.relativeBasePath,
+    required this.wordCount,
+    this.language,
+  });
+
+  final String id;
+  final String name;
+  final String relativeBasePath;
+  final int wordCount;
+  final String? language;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'relativeBasePath': relativeBasePath,
+    'wordCount': wordCount,
+    'language': language,
+  };
+
+  static InstalledDictionary? fromJson(Object? value) {
+    if (value is! Map<String, dynamic>) return null;
+    final id = value['id'];
+    final name = value['name'];
+    final relativeBasePath = value['relativeBasePath'];
+    final wordCount = value['wordCount'];
+    final language = value['language'];
+    if (id is! String ||
+        !_isDictionaryId(id) ||
+        name is! String ||
+        name.trim().isEmpty ||
+        relativeBasePath is! String ||
+        !_isSafeRelativePath(relativeBasePath) ||
+        wordCount is! int ||
+        wordCount < 0 ||
+        (language != null && language is! String)) {
+      return null;
+    }
+    return InstalledDictionary(
+      id: id,
+      name: name,
+      relativeBasePath: relativeBasePath,
+      wordCount: wordCount,
+      language: language as String?,
+    );
+  }
+}
+
+class DictionaryDefinition {
+  const DictionaryDefinition({required this.type, required this.text});
+
+  final String type;
+  final String text;
+}
+
+class DictionaryEntry {
+  const DictionaryEntry({required this.headword, required this.definitions});
+
+  final String headword;
+  final List<DictionaryDefinition> definitions;
+}
+
+class DictionaryImportException implements Exception {
+  const DictionaryImportException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+class DictionaryLibrary {
+  DictionaryLibrary({required this.rootDirectory});
+
+  static const _catalogVersion = 1;
+  static const _maxExpandedBytes = 1 << 30;
+  static const _maxPackageEntries = 10000;
+  static const _uuid = Uuid();
+
+  final Directory rootDirectory;
+  final List<InstalledDictionary> _dictionaries = [];
+  final Map<String, Future<StarDictReader>> _readers = {};
+  String? _activeDictionaryId;
+  bool _loaded = false;
+
+  Directory get _storageDirectory =>
+      Directory(p.join(rootDirectory.path, '.ascbook', 'dictionaries'));
+
+  File get _catalogFile => File(p.join(_storageDirectory.path, 'catalog.json'));
+
+  List<InstalledDictionary> get dictionaries =>
+      List.unmodifiable(_dictionaries);
+
+  InstalledDictionary? get activeDictionary {
+    for (final dictionary in _dictionaries) {
+      if (dictionary.id == _activeDictionaryId) return dictionary;
+    }
+    return null;
+  }
+
+  Future<void> load() async {
+    if (_loaded) return;
+    final catalog = _catalogFile;
+    if (!await catalog.exists()) {
+      _loaded = true;
+      return;
+    }
+    try {
+      final decoded = jsonDecode(await catalog.readAsString());
+      if (decoded is! Map<String, dynamic> ||
+          decoded['version'] != _catalogVersion ||
+          decoded['dictionaries'] is! List) {
+        throw const FormatException();
+      }
+      final dictionaries = <InstalledDictionary>[];
+      for (final entry in decoded['dictionaries'] as List) {
+        final dictionary = InstalledDictionary.fromJson(entry);
+        if (dictionary == null) throw const FormatException();
+        dictionaries.add(dictionary);
+      }
+      final ids = dictionaries.map((dictionary) => dictionary.id).toSet();
+      if (ids.length != dictionaries.length) throw const FormatException();
+      final active = decoded['activeDictionaryId'];
+      if (active != null && (active is! String || !ids.contains(active))) {
+        throw const FormatException();
+      }
+      _dictionaries.addAll(dictionaries);
+      _activeDictionaryId = active as String? ?? dictionaries.firstOrNull?.id;
+      _loaded = true;
+    } on Object {
+      throw DictionaryImportException(AppStrings.dictionaryCatalogInvalid);
+    }
+  }
+
+  Future<InstalledDictionary> importPackage(File package) async {
+    await load();
+    if (p.extension(package.path).toLowerCase() != '.zip' ||
+        !await package.exists()) {
+      throw const DictionaryImportException(
+        AppStrings.dictionaryPackageInvalid,
+      );
+    }
+
+    final id = _uuid.v4();
+    final stage = Directory(p.join(_storageDirectory.path, '.import-$id'));
+    final destination = Directory(p.join(_storageDirectory.path, id));
+    await stage.create(recursive: true);
+    try {
+      final relativeBasePath = await Isolate.run(
+        () => _extractStarDictPackage(package.path, stage.path),
+      );
+      final reader = StarDictReader(_resolveBasePath(stage, relativeBasePath));
+      late final InstalledDictionary dictionary;
+      try {
+        await reader.init();
+        final language = reader.ifo['lang']?.trim();
+        dictionary = InstalledDictionary(
+          id: id,
+          name: reader.bookName.trim(),
+          relativeBasePath: relativeBasePath,
+          wordCount: reader.wordCount,
+          language: language == null || language.isEmpty ? null : language,
+        );
+      } finally {
+        await reader.close();
+      }
+      await stage.rename(destination.path);
+      _dictionaries.add(dictionary);
+      _activeDictionaryId ??= dictionary.id;
+      await _saveCatalog();
+      return dictionary;
+    } on DictionaryImportException {
+      _dictionaries.removeWhere((dictionary) => dictionary.id == id);
+      if (_activeDictionaryId == id) {
+        _activeDictionaryId = _dictionaries.firstOrNull?.id;
+      }
+      await _deleteDirectory(stage);
+      await _deleteDirectory(destination);
+      rethrow;
+    } on Object {
+      _dictionaries.removeWhere((dictionary) => dictionary.id == id);
+      if (_activeDictionaryId == id) {
+        _activeDictionaryId = _dictionaries.firstOrNull?.id;
+      }
+      await _deleteDirectory(stage);
+      await _deleteDirectory(destination);
+      throw const DictionaryImportException(
+        AppStrings.dictionaryPackageInvalid,
+      );
+    }
+  }
+
+  Future<void> selectDictionary(String id) async {
+    await load();
+    if (!_dictionaries.any((dictionary) => dictionary.id == id)) return;
+    if (_activeDictionaryId == id) return;
+    _activeDictionaryId = id;
+    await _saveCatalog();
+  }
+
+  Future<void> removeDictionary(String id) async {
+    await load();
+    final index = _dictionaries.indexWhere((dictionary) => dictionary.id == id);
+    if (index < 0) return;
+    final reader = _readers.remove(id);
+    if (reader != null) await (await reader).close();
+    _dictionaries.removeAt(index);
+    if (_activeDictionaryId == id) {
+      _activeDictionaryId = _dictionaries.firstOrNull?.id;
+    }
+    await _saveCatalog();
+    await _deleteDirectory(Directory(p.join(_storageDirectory.path, id)));
+  }
+
+  Future<List<DictionaryEntry>> lookup(
+    String query, {
+    String? dictionaryId,
+  }) async {
+    await load();
+    final term = query.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (term.isEmpty) return const [];
+    final id = dictionaryId ?? _activeDictionaryId;
+    InstalledDictionary? dictionary;
+    for (final candidate in _dictionaries) {
+      if (candidate.id == id) dictionary = candidate;
+    }
+    if (dictionary == null) return const [];
+    final reader = await _readerFor(dictionary);
+    final entries = await reader.lookup(term);
+    return [
+      for (final entry in entries)
+        DictionaryEntry(
+          headword: entry.headword,
+          definitions: [
+            for (final field in entry.fields)
+              if (field.text != null && field.text!.trim().isNotEmpty)
+                DictionaryDefinition(
+                  type: field.type,
+                  text: field.text!.trim(),
+                ),
+          ],
+        ),
+    ];
+  }
+
+  Future<StarDictReader> _readerFor(InstalledDictionary dictionary) {
+    return _readers.putIfAbsent(dictionary.id, () async {
+      final reader = StarDictReader(
+        _resolveBasePath(
+          Directory(p.join(_storageDirectory.path, dictionary.id)),
+          dictionary.relativeBasePath,
+        ),
+      );
+      try {
+        await reader.init();
+        return reader;
+      } on Object {
+        await reader.close();
+        rethrow;
+      }
+    });
+  }
+
+  Future<InstalledDictionary?> pickAndImport() async {
+    final picked = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const ['zip'],
+    );
+    final path = picked.isEmpty ? null : picked.first.path;
+    if (path == null) return null;
+    return importPackage(File(path));
+  }
+
+  Future<void> _saveCatalog() async {
+    await _storageDirectory.create(recursive: true);
+    final temporary = File('${_catalogFile.path}.tmp');
+    await temporary.writeAsString(
+      jsonEncode({
+        'version': _catalogVersion,
+        'activeDictionaryId': _activeDictionaryId,
+        'dictionaries': [
+          for (final dictionary in _dictionaries) dictionary.toJson(),
+        ],
+      }),
+      flush: true,
+    );
+    if (await _catalogFile.exists()) await _catalogFile.delete();
+    await temporary.rename(_catalogFile.path);
+  }
+
+  Future<void> close() async {
+    final readers = _readers.values.toList();
+    _readers.clear();
+    await Future.wait([
+      for (final reader in readers) reader.then((value) => value.close()),
+    ]);
+  }
+
+  Future<void> _deleteDirectory(Directory directory) async {
+    if (await directory.exists()) {
+      await directory.delete(recursive: true);
+    }
+  }
+}
+
+String _resolveBasePath(Directory directory, String relativeBasePath) =>
+    p.joinAll([directory.path, ...relativeBasePath.split('/')]);
+
+bool _isDictionaryId(String value) =>
+    RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(value);
+
+bool _isSafeRelativePath(String value) {
+  if (value.isEmpty ||
+      value.contains('\\') ||
+      value.contains(':') ||
+      value.contains('\u0000') ||
+      p.posix.isAbsolute(value)) {
+    return false;
+  }
+  final parts = value.split('/');
+  return parts.every((part) => part.isNotEmpty && part != '.' && part != '..');
+}
+
+String _extractStarDictPackage(String archivePath, String destinationPath) {
+  final input = InputFileStream(archivePath);
+  late final Archive archive;
+  try {
+    archive = ZipDecoder().decodeStream(input, verify: true);
+  } finally {
+    input.closeSync();
+  }
+
+  if (archive.length > DictionaryLibrary._maxPackageEntries) {
+    throw const DictionaryImportException(AppStrings.dictionaryPackageInvalid);
+  }
+  final files = <String, ArchiveFile>{};
+  final foldedNames = <String>{};
+  var expandedBytes = 0;
+  for (final entry in archive) {
+    if (!entry.isFile) continue;
+    expandedBytes += entry.size;
+    if (entry.size < 0 || expandedBytes > DictionaryLibrary._maxExpandedBytes) {
+      throw const DictionaryImportException(
+        AppStrings.dictionaryPackageTooLarge,
+      );
+    }
+    final name = entry.name.replaceAll('\\', '/');
+    if (name.isEmpty ||
+        name.length > 1024 ||
+        name.contains(':') ||
+        name.contains('\u0000') ||
+        name.startsWith('/')) {
+      throw const DictionaryImportException(
+        AppStrings.dictionaryPackageInvalid,
+      );
+    }
+    final parts = name.split('/');
+    if (parts.any((part) => part.isEmpty || part == '.' || part == '..')) {
+      throw const DictionaryImportException(
+        AppStrings.dictionaryPackageInvalid,
+      );
+    }
+    final normalized = p.posix.joinAll(parts);
+    if (!foldedNames.add(normalized.toLowerCase())) {
+      throw const DictionaryImportException(
+        AppStrings.dictionaryPackageInvalid,
+      );
+    }
+    files[normalized] = entry;
+  }
+
+  String? companion(String base, List<String> suffixes) {
+    for (final suffix in suffixes) {
+      for (final name in files.keys) {
+        if (name.toLowerCase() == '$base$suffix'.toLowerCase()) return name;
+      }
+    }
+    return null;
+  }
+
+  final candidates = <({String base, Map<String, String> files})>[];
+  for (final infoName in files.keys.where(
+    (name) => name.toLowerCase().endsWith('.ifo'),
+  )) {
+    final base = infoName.substring(0, infoName.length - 4);
+    final indexName = companion(base, ['.idx', '.idx.gz', '.idx.dz']);
+    final dataName = companion(base, ['.dict', '.dict.dz']);
+    if (indexName == null || dataName == null) continue;
+    final selected = <String, String>{
+      infoName: '.ifo',
+      indexName: p.extension(indexName).toLowerCase() == '.idx'
+          ? '.idx'
+          : indexName.toLowerCase().endsWith('.idx.gz')
+          ? '.idx.gz'
+          : '.idx.dz',
+      dataName: dataName.toLowerCase().endsWith('.dict.dz')
+          ? '.dict.dz'
+          : '.dict',
+    };
+    final synonymName = companion(base, ['.syn', '.syn.gz', '.syn.dz']);
+    if (synonymName != null) {
+      selected[synonymName] = synonymName.toLowerCase().endsWith('.syn.gz')
+          ? '.syn.gz'
+          : synonymName.toLowerCase().endsWith('.syn.dz')
+          ? '.syn.dz'
+          : '.syn';
+    }
+    candidates.add((base: base, files: selected));
+  }
+
+  if (candidates.length != 1) {
+    throw const DictionaryImportException(
+      AppStrings.dictionaryPackageIncomplete,
+    );
+  }
+  final candidate = candidates.single;
+  final baseParts = candidate.base.split('/');
+  for (final entry in candidate.files.entries) {
+    final destination = File(
+      p.joinAll([
+        destinationPath,
+        ...baseParts.sublist(0, baseParts.length - 1),
+        '${baseParts.last}${entry.value}',
+      ]),
+    );
+    destination.parent.createSync(recursive: true);
+    final output = OutputFileStream(destination.path);
+    try {
+      files[entry.key]!.writeContent(output);
+    } finally {
+      output.closeSync();
+    }
+    if (destination.lengthSync() != files[entry.key]!.size) {
+      throw const DictionaryImportException(
+        AppStrings.dictionaryPackageInvalid,
+      );
+    }
+  }
+  return candidate.base;
+}

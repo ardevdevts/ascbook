@@ -7,6 +7,8 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
+import '../dictionary/dictionary_library.dart';
+import '../dictionary/dictionary_lookup_sheet.dart';
 import '../library/book_record.dart';
 import '../library/library_repository.dart';
 import '../settings/app_settings.dart';
@@ -52,6 +54,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     with WidgetsBindingObserver {
   final PdfViewerController _controller = PdfViewerController();
   ReadingTracker? _tracker;
+  late final DictionaryLibrary _dictionaryLibrary;
   PdfDocument? _document;
   Future<List<PdfOutlineNode>>? _outline;
   int? _pageCount;
@@ -67,6 +70,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _dictionaryLibrary = DictionaryLibrary(rootDirectory: widget.rootDirectory);
   }
 
   @override
@@ -82,6 +86,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _tracker?.dispose();
+    unawaited(_dictionaryLibrary.close());
     super.dispose();
   }
 
@@ -141,6 +146,32 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     final target = page.clamp(1, count);
     if (target == _pageNumber) return;
     unawaited(_controller.goToPage(pageNumber: target));
+  }
+
+  Future<void> _openDictionary(String text) async {
+    _tracker?.activity();
+    await showDictionaryLookupSheet(
+      context: context,
+      library: _dictionaryLibrary,
+      query: text,
+    );
+  }
+
+  Future<void> _openDictionaryFromSelection(
+    PdfTextSelectionDelegate selection,
+  ) async {
+    try {
+      final text = await selection.getSelectedText();
+      if (!mounted || text.trim().isEmpty) return;
+      await _openDictionary(text);
+    } on Object {
+      if (mounted) _showSnackBar(AppStrings.dictionaryLookupFailed);
+    }
+  }
+
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<List<PdfOutlineNode>> _loadOutline() {
@@ -270,6 +301,24 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                     enabled: true,
                     showContextMenuAutomatically: true,
                   ),
+                  customizeContextMenuItems: (params, items) {
+                    final selection = params.textSelectionDelegate;
+                    if (params.contextMenuFor != PdfViewerPart.selectedText ||
+                        !selection.isCopyAllowed ||
+                        !selection.hasSelectedText) {
+                      return;
+                    }
+                    items.add(
+                      ContextMenuButtonItem(
+                        onPressed: () {
+                          params.dismissContextMenu();
+                          unawaited(_openDictionaryFromSelection(selection));
+                        },
+                        type: ContextMenuButtonType.custom,
+                        label: AppStrings.dictionaryAction,
+                      ),
+                    );
+                  },
                 ),
               ),
             ),

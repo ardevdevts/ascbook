@@ -1339,20 +1339,26 @@ class _BookCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: Material(
-              color: theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(14),
-              clipBehavior: Clip.antiAlias,
-              elevation: 0,
-              child: InkWell(
-                onTap: onTap,
-                child: coverPath != null && File(coverPath).existsSync()
-                    ? Image.file(
-                        File(coverPath),
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => const _CoverPlaceholder(),
-                      )
-                    : const _CoverPlaceholder(),
+            child: SizedBox(
+              width: double.infinity,
+              child: Material(
+                color: theme.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(14),
+                clipBehavior: Clip.antiAlias,
+                elevation: 0,
+                child: InkWell(
+                  onTap: onTap,
+                  child: coverPath != null && File(coverPath).existsSync()
+                      ? Image.file(
+                          File(coverPath),
+                          fit: BoxFit.cover,
+                          width: double.infinity,
+                          height: double.infinity,
+                          alignment: Alignment.center,
+                          errorBuilder: (_, _, _) => const _CoverPlaceholder(),
+                        )
+                      : const _CoverPlaceholder(),
+                ),
               ),
             ),
           ),

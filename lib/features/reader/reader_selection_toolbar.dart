@@ -16,12 +16,16 @@ class ReaderSelectionToolbar extends StatelessWidget {
   const ReaderSelectionToolbar({
     super.key,
     required this.selection,
+    required this.onDictionary,
     required this.onCopy,
     required this.onClear,
   });
 
   /// The current selection, or `null` when there is none.
   final ReaderSelection? selection;
+
+  /// Called with the selection when the user taps Dictionary.
+  final ValueChanged<ReaderSelection> onDictionary;
 
   /// Called with the selected text when the user taps Copy.
   final ValueChanged<String> onCopy;
@@ -52,6 +56,11 @@ class ReaderSelectionToolbar extends StatelessWidget {
           onPressed: onClear,
           type: ContextMenuButtonType.custom,
           label: AppStrings.clearSelection,
+        ),
+        ContextMenuButtonItem(
+          onPressed: () => onDictionary(selection),
+          type: ContextMenuButtonType.custom,
+          label: AppStrings.dictionaryAction,
         ),
       ],
     );
