@@ -177,6 +177,11 @@ abstract final class AppStrings {
       'Choose light or dark for the app. The reader colors are separate.';
   static const themeLight = 'Light';
   static const themeDark = 'Dark';
+  static const appPaletteSection = 'App colors';
+  static const appPaletteDescription =
+      'Use the neutral palette or Android system colors when available.';
+  static const paletteNeutral = 'Neutral';
+  static const paletteDynamic = 'Dynamic';
   static const readerThemesSection = 'Reader themes';
   static const readerThemesDescription =
       'Each theme has a light variant and a dark variant. The reader uses the variant that matches the app theme.';
@@ -217,6 +222,13 @@ abstract final class AppStrings {
       'Erase this library first, then restore the archive.';
   static const restoreIncludesSettings = 'Settings';
   static const restoreIncludesFiles = 'Book files';
+  static const backupPreparing = 'Preparing backup…';
+  static const restorePreparing = 'Preparing restore…';
+  static String backupProgress(int completed, int total) =>
+      'Writing archive files: $completed of $total';
+  static String restoreProgress(int completed, int total) =>
+      'Restoring books: $completed of $total';
+  static String progressCurrentItem(String item) => 'Current: $item';
   static const readestBackupNote = 'Readest backup';
   static const ascbookBackupNote = 'AscBook backup';
 
@@ -253,7 +265,30 @@ abstract final class AppStrings {
   static const readerHighlightsEmpty = 'No highlights in this book.';
   static const readerBookmarksEmpty = 'No bookmarks in this book.';
   static const readerNoteUntitled = 'Untitled note';
-  static const clearSelection = 'Clear selection';
+  static const highlightAction = 'Highlight';
+  static const chooseHighlightColor = 'Highlight color';
+  static const bookmarkAction = 'Bookmark';
+  static const bookmarked = 'Bookmark saved.';
+  static const alreadyBookmarked = 'Already bookmarked here.';
+  static const noteAction = 'Note';
+  static const addNote = 'Add note';
+  static const noteHint = 'Write a note';
+  static const highlighted = 'Highlighted.';
+  static const alreadyHighlighted = 'This passage is already highlighted.';
+  static const highlightRed = 'Red';
+  static const highlightYellow = 'Yellow';
+  static const highlightGreen = 'Green';
+  static const highlightBlue = 'Blue';
+  static const highlightViolet = 'Violet';
+  static const noteSaved = 'Note saved.';
+
+  static String highlightColorName(String color) => switch (color) {
+    'red' => highlightRed,
+    'green' => highlightGreen,
+    'blue' => highlightBlue,
+    'violet' => highlightViolet,
+    _ => highlightYellow,
+  };
   static const textCopied = 'Text copied.';
   static const untitledChapter = 'Untitled';
   static const previousPage = 'Previous page';

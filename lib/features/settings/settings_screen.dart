@@ -26,6 +26,8 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _busy = false;
+  bool _isRestoring = false;
+  BackupProgress? _progress;
 
   AppSettingsController get settings => widget.settings;
 
@@ -89,6 +91,39 @@ class _SettingsScreenState extends State<SettingsScreen> {
           selected: {settings.isDark},
           onSelectionChanged: (selection) {
             settings.setAppThemeMode(selection.first ? 'dark' : 'light');
+          },
+        ),
+        const SizedBox(height: 16),
+        Text(
+          AppStrings.appPaletteSection,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          AppStrings.appPaletteDescription,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 12),
+        SegmentedButton<bool>(
+          segments: const [
+            ButtonSegment(
+              value: false,
+              icon: Icon(Icons.tune),
+              label: Text(AppStrings.paletteNeutral),
+            ),
+            ButtonSegment(
+              value: true,
+              icon: Icon(Icons.color_lens_outlined),
+              label: Text(AppStrings.paletteDynamic),
+            ),
+          ],
+          selected: {settings.usesDynamicColors},
+          onSelectionChanged: (selection) {
+            settings.setAppColorScheme(selection.first ? 'dynamic' : 'neutral');
           },
         ),
       ],
@@ -182,7 +217,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        if (_busy) const LinearProgressIndicator(),
+        if (_busy) ...[
+          LinearProgressIndicator(value: _progress?.fraction),
+          const SizedBox(height: 8),
+          Text(
+            _progress == null
+                ? (_isRestoring
+                      ? AppStrings.restorePreparing
+                      : AppStrings.backupPreparing)
+                : (_isRestoring
+                      ? AppStrings.restoreProgress(
+                          _progress!.completed,
+                          _progress!.total,
+                        )
+                      : AppStrings.backupProgress(
+                          _progress!.completed,
+                          _progress!.total,
+                        )),
+          ),
+          if (_progress?.currentItem case final item?)
+            Text(AppStrings.progressCurrentItem(item)),
+        ],
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.archive_outlined),
@@ -243,7 +298,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _isRestoring = false;
+      _progress = null;
+    });
     try {
       final service = BackupService(
         rootDirectory: widget.store.rootDirectory,
@@ -252,6 +311,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
       final summary = await service.createBackup(
         options: BackupOptions(includeBooks: includeBooks),
+        onProgress: (progress) {
+          if (mounted) setState(() => _progress = progress);
+        },
       );
       if (mounted) {
         _showMessage(AppStrings.backupCreated(summary.books, summary.path));
@@ -259,7 +321,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } on Object catch (error) {
       if (mounted) _showMessage(AppStrings.backupFailed('$error'));
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _progress = null;
+        });
+      }
     }
   }
 
@@ -354,14 +421,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       );
       if (confirmed != true || !mounted) return;
-      setState(() => _busy = true);
+      setState(() {
+        _busy = true;
+        _isRestoring = true;
+        _progress = null;
+      });
       try {
         final service = BackupService(
           rootDirectory: widget.store.rootDirectory,
           repository: repository,
           settings: settings,
         );
-        final result = await service.restoreBackup(file, mode: mode);
+        final result = await service.restoreBackup(
+          file,
+          mode: mode,
+          onProgress: (progress) {
+            if (mounted) setState(() => _progress = progress);
+          },
+        );
         widget.store.reload();
         if (mounted) {
           setState(() {});
@@ -374,7 +451,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           );
         }
       } finally {
-        if (mounted) setState(() => _busy = false);
+        if (mounted) {
+          setState(() {
+            _busy = false;
+            _progress = null;
+          });
+        }
       }
     } on BackupFormatException catch (error) {
       if (mounted) _showMessage(AppStrings.restoreError(error.message));
@@ -384,9 +466,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 }
 

@@ -293,11 +293,18 @@ void main() {
       checksums[id] = (await sha256.bind(file.openRead()).first).toString();
     }
 
+    final backupProgress = <BackupProgress>[];
     final summary = await BackupService(
       rootDirectory: source.root,
       repository: source.repository,
       settings: source.settings,
-    ).createBackup();
+    ).createBackup(onProgress: backupProgress.add);
+    expect(backupProgress, isNotEmpty);
+    expect(
+      backupProgress.any((progress) => progress.currentItem != null),
+      isTrue,
+    );
+    expect(backupProgress.last.completed, backupProgress.last.total);
     expect(summary.books, bookCount);
     expect(summary.files, bookCount);
     final preview = await BackupService.inspect(File(summary.path));
@@ -305,11 +312,18 @@ void main() {
 
     final target = await _createEmptyLibrary();
     addTearDown(() => _cleanup(target));
+    final restoreProgress = <BackupProgress>[];
     final result = await BackupService(
       rootDirectory: target.root,
       repository: target.repository,
       settings: target.settings,
-    ).restoreBackup(File(summary.path));
+    ).restoreBackup(File(summary.path), onProgress: restoreProgress.add);
+    expect(restoreProgress, isNotEmpty);
+    expect(
+      restoreProgress.any((progress) => progress.currentItem != null),
+      isTrue,
+    );
+    expect(restoreProgress.last.completed, restoreProgress.last.total);
     expect(result.booksAdded, bookCount);
 
     for (var index = 0; index < bookCount; index++) {

@@ -53,6 +53,40 @@ class BackupSummary {
   final int bytes;
 }
 
+class BackupProgress {
+  const BackupProgress({
+    required this.completed,
+    required this.total,
+    this.currentItem,
+  });
+
+  final int completed;
+  final int total;
+  final String? currentItem;
+
+  double get fraction =>
+      total == 0 ? 1 : (completed / total).clamp(0.0, 1.0).toDouble();
+
+  Map<String, Object?> toMessage() => {
+    'type': 'progress',
+    'completed': completed,
+    'total': total,
+    'currentItem': currentItem,
+  };
+
+  static BackupProgress? fromMessage(Object? message) {
+    if (message is! Map || message['type'] != 'progress') return null;
+    final completed = message['completed'];
+    final total = message['total'];
+    if (completed is! int || total is! int) return null;
+    return BackupProgress(
+      completed: completed,
+      total: total,
+      currentItem: message['currentItem'] as String?,
+    );
+  }
+}
+
 /// What an archive contains, shown before a restore starts.
 class BackupPreview {
   const BackupPreview({
@@ -128,6 +162,36 @@ class BackupService {
   Future<BackupSummary> createBackup({
     BackupOptions options = const BackupOptions(),
     String? destinationPath,
+    void Function(BackupProgress progress)? onProgress,
+  }) async {
+    if (onProgress == null) {
+      return createBackupArchive(
+        options: options,
+        destinationPath: destinationPath,
+      );
+    }
+    final data = await BackupIsolate.createBackup(
+      rootPath: rootDirectory.path,
+      includeBooks: options.includeBooks,
+      destinationPath: destinationPath,
+      onProgress: onProgress,
+    );
+    _throwRemoteError(data);
+    return BackupSummary(
+      path: data['path'] as String,
+      books: data['books'] as int,
+      events: data['events'] as int,
+      files: data['files'] as int,
+      includesBooks: data['includesBooks'] as bool,
+      bytes: data['bytes'] as int,
+    );
+  }
+
+  /// Builds the archive in the isolate that owns the repository connection.
+  Future<BackupSummary> createBackupArchive({
+    BackupOptions options = const BackupOptions(),
+    String? destinationPath,
+    void Function(BackupProgress progress)? onProgress,
   }) async {
     final md5ByBook = await _ensureReadestMd5s();
     final snapshots = repository.backupBookSnapshots();
@@ -250,8 +314,27 @@ class BackupService {
     await target.parent.create(recursive: true);
     final temporary = File('${target.path}.tmp');
     final output = OutputFileStream(temporary.path);
+    final totalEntries = archive.files.length;
+    var completedEntries = 0;
     try {
-      ZipEncoder(streamed: true).encodeStream(archive, output, autoClose: true);
+      ZipEncoder(streamed: true).encodeStream(
+        archive,
+        output,
+        autoClose: true,
+        callback: (entry) {
+          onProgress?.call(
+            BackupProgress(
+              completed: completedEntries,
+              total: totalEntries,
+              currentItem: p.basename(entry.name),
+            ),
+          );
+          completedEntries++;
+        },
+      );
+      onProgress?.call(
+        BackupProgress(completed: totalEntries, total: totalEntries),
+      );
       output.closeSync();
       if (await target.exists()) await target.delete();
       await temporary.rename(target.path);
@@ -586,11 +669,13 @@ class BackupService {
   Future<RestoreResult> restoreBackup(
     File archiveFile, {
     RestoreMode mode = RestoreMode.merge,
+    void Function(BackupProgress progress)? onProgress,
   }) async {
     final data = await BackupIsolate.restore(
       rootPath: rootDirectory.path,
       archivePath: archiveFile.path,
       replace: mode == RestoreMode.replace,
+      onProgress: onProgress,
     );
     _throwRemoteError(data);
     final restoredSettings = data['settings'];
@@ -616,6 +701,7 @@ class BackupService {
     File archiveFile, {
     RestoreMode mode = RestoreMode.merge,
     Map<String, dynamic>? settingsOut,
+    void Function(BackupProgress progress)? onProgress,
   }) async {
     final input = InputFileStream(archiveFile.path);
     final stagedFiles = <String>{};
@@ -625,6 +711,7 @@ class BackupService {
         settingsOut: settingsOut,
         input: input,
         stagedFiles: stagedFiles,
+        onProgress: onProgress,
       );
     } finally {
       input.closeSync();
@@ -640,6 +727,7 @@ class BackupService {
     required Map<String, dynamic>? settingsOut,
     required InputFileStream input,
     required Set<String> stagedFiles,
+    required void Function(BackupProgress progress)? onProgress,
   }) async {
     final archive = _decodeArchiveStream(input);
     final files = _fileMap(archive);
@@ -699,8 +787,28 @@ class BackupService {
     final plans = <_RestorePlan>[];
     final usedIds = <String>{};
     final md5ToBookId = <String, String>{};
+    final totalBooks = libraryEntries.length;
+    var completedBooks = 0;
     var skipped = 0;
+    void reportProgress({String? currentItem}) {
+      onProgress?.call(
+        BackupProgress(
+          completed: completedBooks,
+          total: totalBooks,
+          currentItem: currentItem,
+        ),
+      );
+    }
+
+    void completeBook() {
+      completedBooks++;
+      reportProgress();
+    }
+
     for (final entry in libraryEntries) {
+      reportProgress(
+        currentItem: (entry['title'] ?? entry['sourceTitle'])?.toString(),
+      );
       final asc = entry['ascbook'];
       Map<String, Object?> snapshot;
       var hash = (entry['hash'] as String? ?? '').trim();
@@ -715,6 +823,7 @@ class BackupService {
       } else {
         if (hash.isEmpty) {
           skipped++;
+          completeBook();
           continue;
         }
         snapshot = const {};
@@ -796,6 +905,7 @@ class BackupService {
         if (stagedBookPath != null) {
           await _deleteStagedFile(stagedBookPath, stagedFiles);
         }
+        completeBook();
         continue;
       }
 
@@ -825,7 +935,9 @@ class BackupService {
         ),
       );
       md5ToBookId[hash] = targetId;
+      completeBook();
     }
+    if (totalBooks == 0) reportProgress();
 
     final oldFiles = <String>[];
     if (mode == RestoreMode.replace) {

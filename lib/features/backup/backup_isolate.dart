@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -16,12 +17,54 @@ abstract final class BackupIsolate {
   static Future<Map<String, Object?>> inspect(String archivePath) =>
       Isolate.run(() => _inspect(archivePath));
 
+  /// Creates an archive using a separate database connection.
+  static Future<Map<String, Object?>> createBackup({
+    required String rootPath,
+    required bool includeBooks,
+    String? destinationPath,
+    void Function(BackupProgress progress)? onProgress,
+  }) => _withProgress(
+    (sendPort) => Isolate.run(
+      () => _createBackup(rootPath, includeBooks, destinationPath, sendPort),
+    ),
+    onProgress,
+  );
+
   /// Applies an archive using a separate database connection.
   static Future<Map<String, Object?>> restore({
     required String rootPath,
     required String archivePath,
     required bool replace,
-  }) => Isolate.run(() => _restore(rootPath, archivePath, replace));
+    void Function(BackupProgress progress)? onProgress,
+  }) => _withProgress(
+    (sendPort) =>
+        Isolate.run(() => _restore(rootPath, archivePath, replace, sendPort)),
+    onProgress,
+  );
+
+  static Future<Map<String, Object?>> _withProgress(
+    Future<Map<String, Object?>> Function(SendPort sendPort) run,
+    void Function(BackupProgress progress)? onProgress,
+  ) async {
+    final port = ReceivePort();
+    final finished = Completer<void>();
+    final subscription = port.listen((message) {
+      if (message is Map && message['type'] == 'done') {
+        if (!finished.isCompleted) finished.complete();
+        return;
+      }
+      final progress = BackupProgress.fromMessage(message);
+      if (progress != null) onProgress?.call(progress);
+    });
+    try {
+      final result = await run(port.sendPort);
+      await finished.future;
+      return result;
+    } finally {
+      await subscription.cancel();
+      port.close();
+    }
+  }
 }
 
 Map<String, Object?> _inspect(String archivePath) {
@@ -42,16 +85,60 @@ Map<String, Object?> _inspect(String archivePath) {
   }
 }
 
+Future<Map<String, Object?>> _createBackup(
+  String rootPath,
+  bool includeBooks,
+  String? destinationPath,
+  SendPort progressPort,
+) async {
+  AppDatabase? db;
+  try {
+    final root = Directory(rootPath);
+    db = AppDatabase.open(root);
+    final repository = LibraryRepository(db);
+    final settings = AppSettingsController();
+    await settings.load(repository);
+    final summary =
+        await BackupService(
+          rootDirectory: root,
+          repository: repository,
+          settings: settings,
+        ).createBackupArchive(
+          options: BackupOptions(includeBooks: includeBooks),
+          destinationPath: destinationPath,
+          onProgress: (progress) => progressPort.send(progress.toMessage()),
+        );
+    return {
+      'path': summary.path,
+      'books': summary.books,
+      'events': summary.events,
+      'files': summary.files,
+      'includesBooks': summary.includesBooks,
+      'bytes': summary.bytes,
+    };
+  } on BackupFormatException catch (error) {
+    return {'error': error.message, 'format': true};
+  } on Object catch (error) {
+    return {'error': '$error', 'format': false};
+  } finally {
+    try {
+      db?.close();
+    } finally {
+      progressPort.send({'type': 'done'});
+    }
+  }
+}
+
 Future<Map<String, Object?>> _restore(
   String rootPath,
   String archivePath,
   bool replace,
+  SendPort progressPort,
 ) async {
-  final root = Directory(rootPath);
-  final db = AppDatabase.open(root);
+  AppDatabase? db;
   try {
-    // The isolate owns its connection; the UI isolate's connection stays free
-    // and sees the committed rows on its next query.
+    final root = Directory(rootPath);
+    db = AppDatabase.open(root);
     final service = BackupService(
       rootDirectory: root,
       repository: LibraryRepository(db),
@@ -62,6 +149,7 @@ Future<Map<String, Object?>> _restore(
       File(archivePath),
       mode: replace ? RestoreMode.replace : RestoreMode.merge,
       settingsOut: settings,
+      onProgress: (progress) => progressPort.send(progress.toMessage()),
     );
     return {
       'added': result.booksAdded,
@@ -78,6 +166,10 @@ Future<Map<String, Object?>> _restore(
   } on Object catch (error) {
     return {'error': '$error', 'format': false};
   } finally {
-    db.close();
+    try {
+      db?.close();
+    } finally {
+      progressPort.send({'type': 'done'});
+    }
   }
 }
