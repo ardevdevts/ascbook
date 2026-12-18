@@ -2,6 +2,7 @@ import 'package:ascbook/features/reader/reader_selection_toolbar.dart';
 import 'package:ascbook/l10n/strings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:galley/galley.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 ReaderSelection _selection({
@@ -18,13 +19,7 @@ ReaderSelection _selection({
   );
 }
 
-Future<void> _pump(
-  WidgetTester tester,
-  ReaderSelection? selection, {
-  required ValueChanged<String> onCopy,
-  required VoidCallback onClear,
-  required ValueChanged<ReaderSelection> onDictionary,
-}) {
+Future<void> _pump(WidgetTester tester, ReaderSelection? selection) {
   return tester.pumpWidget(
     MaterialApp(
       home: Scaffold(
@@ -33,9 +28,10 @@ Future<void> _pump(
             Positioned.fill(
               child: ReaderSelectionToolbar(
                 selection: selection,
-                onCopy: onCopy,
-                onClear: onClear,
-                onDictionary: onDictionary,
+                onHighlight: (_) {},
+                onNote: (_) {},
+                onDictionary: (_) {},
+                onCopy: (_) {},
               ),
             ),
           ],
@@ -46,51 +42,76 @@ Future<void> _pump(
 }
 
 void main() {
-  testWidgets('shows Copy and clear; tapping them reports both', (
+  testWidgets('shows Highlight, Note, Copy and reports each tap', (
     tester,
   ) async {
+    ReaderSelection? highlighted;
+    ReaderSelection? noted;
+    ReaderSelection? dictionary;
     String? copied;
-    ReaderSelection? lookedUp;
-    var cleared = 0;
 
-    await _pump(
-      tester,
-      _selection(),
-      onCopy: (text) => copied = text,
-      onClear: () => cleared++,
-      onDictionary: (selection) => lookedUp = selection,
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: ReaderSelectionToolbar(
+                  selection: _selection(),
+                  onHighlight: (selection) => highlighted = selection,
+                  onNote: (selection) => noted = selection,
+                  onDictionary: (selection) => dictionary = selection,
+                  onCopy: (text) => copied = text,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
     await tester.pump();
 
-    expect(find.text('Copy'), findsOneWidget);
-    expect(find.text(AppStrings.clearSelection), findsOneWidget);
-    expect(find.text(AppStrings.dictionaryAction), findsOneWidget);
+    expect(find.byTooltip(AppStrings.highlightAction), findsOneWidget);
+    expect(find.byTooltip(AppStrings.noteAction), findsOneWidget);
+    expect(find.byTooltip(AppStrings.dictionaryAction), findsOneWidget);
+    expect(find.byTooltip(AppStrings.copyAction), findsOneWidget);
+    expect(find.byIcon(LucideIcons.highlighter), findsOneWidget);
+    expect(find.byIcon(LucideIcons.notebookPen), findsOneWidget);
+    expect(find.byIcon(LucideIcons.bookOpenText), findsOneWidget);
+    expect(find.byIcon(LucideIcons.copy), findsOneWidget);
+    for (final action in [
+      AppStrings.highlightAction,
+      AppStrings.noteAction,
+      AppStrings.dictionaryAction,
+      AppStrings.copyAction,
+    ]) {
+      expect(find.text(action), findsNothing);
+    }
 
-    await tester.tap(find.text('Copy'));
+    await tester.tap(find.byTooltip(AppStrings.highlightAction));
+    await tester.pump();
+    expect(highlighted?.text, 'hello world');
+
+    await tester.tap(find.byTooltip(AppStrings.noteAction));
+    await tester.pump();
+    expect(noted?.text, 'hello world');
+
+    await tester.tap(find.byTooltip(AppStrings.dictionaryAction));
+    await tester.pump();
+    expect(dictionary?.text, 'hello world');
+
+    await tester.tap(find.byTooltip(AppStrings.copyAction));
     await tester.pump();
     expect(copied, 'hello world');
-
-    await tester.tap(find.text(AppStrings.dictionaryAction));
-    await tester.pump();
-    expect(lookedUp?.text, 'hello world');
-
-    await tester.tap(find.text(AppStrings.clearSelection));
-    await tester.pump();
-    expect(cleared, 1);
   });
 
   testWidgets('hides with no selection', (tester) async {
-    await _pump(
-      tester,
-      null,
-      onCopy: (_) {},
-      onClear: () {},
-      onDictionary: (_) {},
-    );
+    await _pump(tester, null);
     await tester.pump();
 
-    expect(find.text('Copy'), findsNothing);
-    expect(find.text(AppStrings.clearSelection), findsNothing);
+    expect(find.byTooltip(AppStrings.highlightAction), findsNothing);
+    expect(find.byTooltip(AppStrings.dictionaryAction), findsNothing);
+    expect(find.byTooltip(AppStrings.copyAction), findsNothing);
   });
 
   testWidgets('hides while adjusting, with empty text, off screen', (
@@ -101,17 +122,12 @@ void main() {
       _selection(text: ''),
       _selection(anchorRect: Rect.zero),
     ]) {
-      await _pump(
-        tester,
-        selection,
-        onCopy: (_) {},
-        onClear: () {},
-        onDictionary: (_) {},
-      );
+      await _pump(tester, selection);
       await tester.pump();
 
-      expect(find.text('Copy'), findsNothing);
-      expect(find.text(AppStrings.clearSelection), findsNothing);
+      expect(find.byTooltip(AppStrings.highlightAction), findsNothing);
+      expect(find.byTooltip(AppStrings.dictionaryAction), findsNothing);
+      expect(find.byTooltip(AppStrings.copyAction), findsNothing);
     }
   });
 }

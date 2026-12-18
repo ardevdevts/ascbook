@@ -324,6 +324,7 @@ abstract final class AppStrings {
   static const readerNoteUntitled = 'Untitled note';
   static const highlightAction = 'Highlight';
   static const dictionaryAction = 'Dictionary';
+  static const copyAction = 'Copy';
   static const clearSelection = 'Clear selection';
   static const chooseHighlightColor = 'Highlight color';
   static const bookmarkAction = 'Bookmark';
