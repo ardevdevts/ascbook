@@ -45,7 +45,7 @@ class AscBookApp extends StatelessWidget {
       onPrimaryContainer:
           accent?.onPrimaryContainer ??
           (isDark ? const Color(0xFFDCE7F5) : const Color(0xFF10223A)),
-      secondary: isDark ? const Color(0xFF98989F) : const Color(0xFF6D6D72),
+      secondary: isDark ? const Color(0xFFB3B3B8) : const Color(0xFF6D6D72),
       onSecondary: isDark ? const Color(0xFF1C1C1E) : const Color(0xFFFFFFFF),
       secondaryContainer: isDark
           ? const Color(0xFF1F3324)
@@ -61,29 +61,29 @@ class AscBookApp extends StatelessWidget {
       onErrorContainer: isDark
           ? const Color(0xFFFFDAD6)
           : const Color(0xFF6B120E),
-      surface: isDark ? const Color(0xFF1C1C1E) : const Color(0xFFF2F2F7),
+      surface: isDark ? const Color(0xFF0B0B0D) : const Color(0xFFF2F2F7),
       onSurface: isDark ? const Color(0xFFFFFFFF) : const Color(0xFF000000),
       surfaceContainerLowest: isDark
-          ? const Color(0xFF141416)
+          ? const Color(0xFF050506)
           : const Color(0xFFFFFFFF),
       surfaceContainerLow: isDark
-          ? const Color(0xFF1C1C1E)
+          ? const Color(0xFF111113)
           : const Color(0xFFFFFFFF),
       surfaceContainer: isDark
-          ? const Color(0xFF242426)
+          ? const Color(0xFF19191B)
           : const Color(0xFFFFFFFF),
       surfaceContainerHigh: isDark
-          ? const Color(0xFF2C2C2E)
+          ? const Color(0xFF242426)
           : const Color(0xFFFFFFFF),
       surfaceContainerHighest: isDark
-          ? const Color(0xFF3A3A3C)
+          ? const Color(0xFF343438)
           : const Color(0xFFE5E5EA),
       onSurfaceVariant: isDark
-          ? const Color(0xFF98989F)
+          ? const Color(0xFFB3B3B8)
           : const Color(0xFF6D6D72),
-      outline: isDark ? const Color(0xFF545458) : const Color(0xFFC7C7CC),
+      outline: isDark ? const Color(0xFF6E6E73) : const Color(0xFFC7C7CC),
       outlineVariant: isDark
-          ? const Color(0xFF38383A)
+          ? const Color(0xFF48484D)
           : const Color(0xFFD1D1D6),
       surfaceTint: Colors.transparent,
       inverseSurface: isDark
@@ -109,7 +109,7 @@ class AscBookApp extends StatelessWidget {
       useMaterial3: true,
       fontFamily: 'Google Sans',
     );
-    final fill = isDark ? const Color(0xFF3A3A3C) : const Color(0xFFE5E5EA);
+    final fill = isDark ? const Color(0xFF343438) : const Color(0xFFE5E5EA);
     final panel = scheme.surfaceContainerHigh;
     final hairline = BorderSide(
       color: isDark ? scheme.outlineVariant : const Color(0xFFE0E0E5),
