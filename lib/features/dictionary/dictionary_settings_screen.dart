@@ -186,6 +186,7 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
                                 ),
                               if (dictionary.sourceCatalogId != null)
                                 AppStrings.dictionaryCatalogAttribution(
+                                  dictionary.sourceProvider ?? '',
                                   dictionary.sourceCatalogId!,
                                   dictionary.sourceVersion ?? '',
                                 ),

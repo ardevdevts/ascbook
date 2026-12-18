@@ -27,6 +27,7 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
   String? _error;
   String? _downloadingId;
   double? _downloadProgress;
+  String? _catalogWarning;
 
   @override
   void initState() {
@@ -52,6 +53,7 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
       if (mounted) {
         setState(() {
           _entries = entries;
+          _catalogWarning = _catalog.warning;
           _loading = false;
         });
       }
@@ -59,6 +61,7 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
       if (mounted) {
         setState(() {
           _loading = false;
+          _catalogWarning = null;
           _error = AppStrings.dictionaryCatalogLoadFailed('$error');
         });
       }
@@ -70,9 +73,11 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
     if (query.isEmpty) return const [];
     return _entries
         .where(
-          (entry) => '${entry.title} ${entry.id} ${entry.sourceUrl ?? ''}'
-              .toLowerCase()
-              .contains(query),
+          (entry) =>
+              '${entry.title} ${entry.id} ${entry.providerName} '
+                      '${entry.sourceUrl ?? ''}'
+                  .toLowerCase()
+                  .contains(query),
         )
         .toList(growable: false);
   }
@@ -105,12 +110,17 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
       if (!mounted) return;
       setState(() => _installing = true);
       final existing = widget.library.dictionaries
-          .where((dictionary) => dictionary.sourceCatalogId == entry.id)
+          .where(
+            (dictionary) =>
+                dictionary.sourceCatalogId == entry.catalogId ||
+                dictionary.sourceCatalogId == entry.id,
+          )
           .firstOrNull;
       final oldWasActive = existing?.id == widget.library.activeDictionary?.id;
       final installed = await widget.library.importPackage(
         package,
-        sourceCatalogId: entry.id,
+        sourceCatalogId: entry.catalogId,
+        sourceProvider: entry.providerName,
         sourceVersion: entry.version,
         sourceUrl: entry.sourceUrl?.toString(),
       );
@@ -157,7 +167,18 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(AppStrings.dictionaryLicenseNotice(entry.title)),
+              Text(
+                AppStrings.dictionaryLicenseNotice(
+                  entry.providerName,
+                  entry.title,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(AppStrings.dictionaryLicenseName(entry.licenseName)),
+              if (entry.attributionNote case final note?) ...[
+                const SizedBox(height: 8),
+                Text(note),
+              ],
               const SizedBox(height: 12),
               const Text(AppStrings.dictionaryLicenseSource),
               if (entry.sourceUrl != null) ...[
@@ -165,9 +186,13 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                 SelectableText(entry.sourceUrl.toString()),
               ],
               const SizedBox(height: 12),
-              const Text(AppStrings.dictionaryLicenseGuidance),
+              Text(
+                entry.providerId == 'freedict'
+                    ? AppStrings.dictionaryFreeDictLicenseGuidance
+                    : AppStrings.dictionaryReaderDictLicenseGuidance,
+              ),
               const SizedBox(height: 4),
-              const SelectableText(DictionaryCatalogClient.licenseUrl),
+              SelectableText(entry.licenseUrl.toString()),
             ],
           ),
         ),
@@ -262,6 +287,15 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                           ],
                         ),
                       ],
+                      if (_catalogWarning case final warning?) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          warning,
+                          style: TextStyle(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                       if (_error case final error?) ...[
                         const SizedBox(height: 12),
                         Text(
@@ -295,7 +329,9 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                         for (final entry in results)
                           _catalogTile(
                             entry,
-                            installed: installedIds.contains(entry.id),
+                            installed:
+                                installedIds.contains(entry.catalogId) ||
+                                installedIds.contains(entry.id),
                           ),
                     ],
                   ),
@@ -315,8 +351,12 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
         padding: const EdgeInsets.only(top: 4),
         child: Text(
           [
-            AppStrings.dictionaryWordCount(entry.headwords),
+            entry.providerName,
+            ?entry.description,
+            if (entry.headwords case final headwords?)
+              AppStrings.dictionaryWordCount(headwords),
             AppStrings.dictionaryCatalogVersion(entry.version),
+            AppStrings.dictionaryLicenseName(entry.licenseName),
             AppStrings.dictionaryDownloadSize(_formatSize(entry.downloadSize)),
             if (entry.releaseDate != null)
               AppStrings.dictionaryCatalogReleaseDate(

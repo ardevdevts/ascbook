@@ -260,7 +260,7 @@ abstract final class AppStrings {
   static const lastThemeError = 'Keep at least one reader theme.';
   static const dictionarySettingsSection = 'Dictionaries';
   static const dictionarySettingsDescription =
-      'Import a StarDict ZIP or browse FreeDict for open dictionaries. Installed dictionaries are not included in library backups.';
+      'Import a StarDict ZIP or download an open dictionary from the catalog. Installed dictionaries are not included in library backups.';
   static const dictionaryManage = 'Manage dictionaries';
   static const dictionaryManageTitle = 'Dictionaries';
   static const dictionaryAdd = 'Import dictionary ZIP';
@@ -272,8 +272,11 @@ abstract final class AppStrings {
       'Remove $name from this device?';
   static String dictionaryWordCount(int count) => '$count entries';
   static String dictionaryLanguage(String language) => 'Language: $language';
-  static String dictionaryCatalogAttribution(String id, String version) =>
-      'FreeDict · $id · $version';
+  static String dictionaryCatalogAttribution(
+    String provider,
+    String id,
+    String version,
+  ) => '$provider · $id · $version';
   static String dictionaryImportFailed(String reason) =>
       'Could not import dictionary: $reason';
   static const dictionaryPackageInvalid =
@@ -290,25 +293,36 @@ abstract final class AppStrings {
   static const dictionaryNoMatches = 'No matching entries.';
   static const dictionaryChoose = 'Choose a dictionary';
   static const dictionaryLookupFailed = 'Could not read this dictionary.';
-  static const dictionaryBrowseCatalog = 'Browse FreeDict';
-  static const dictionaryCatalogTitle = 'FreeDict dictionaries';
+  static const dictionaryBrowseCatalog = 'Browse dictionary catalog';
+  static const dictionaryCatalogTitle = 'Dictionary catalog';
   static const dictionaryCatalogDescription =
-      'Search and download free StarDict dictionaries for offline use.';
+      'Search and download open StarDict dictionaries for offline use.';
+  static const dictionaryCatalogFreeDict = 'FreeDict';
+  static const dictionaryCatalogReaderDict = 'reader.dict';
   static const dictionaryCatalogSearchHint =
       'Search languages or language codes';
   static const dictionaryCatalogSearchPrompt =
-      'Search by language, such as English or eng-deu.';
+      'Search a language or code, such as English, en-en, or eng-deu.';
   static const dictionaryCatalogNoResults = 'No matching dictionaries.';
-  static const dictionaryCatalogLoading = 'Loading FreeDict catalog…';
+  static const dictionaryCatalogLoading = 'Loading dictionary catalogs…';
   static const dictionaryDownload = 'Download';
   static const dictionaryInstallInProgress = 'Installing dictionary…';
   static const dictionaryDownloadCancelled = 'Download cancelled.';
   static const dictionaryReviewLicense = 'Review dictionary license';
-  static String dictionaryLicenseNotice(String name) =>
-      '$name is provided by FreeDict. Each dictionary has its own license terms.';
+  static String dictionaryLicenseNotice(String provider, String name) =>
+      '$name is provided by $provider.';
+  static String dictionaryLicenseName(String license) => 'License: $license';
   static const dictionaryLicenseSource = 'Dictionary source:';
-  static const dictionaryLicenseGuidance =
-      'Review the dictionary’s terms before use. FreeDict explains its licensing and reuse guidance here:';
+  static const dictionaryFreeDictLicenseGuidance =
+      'FreeDict dictionaries have separate license terms. Review its guidance and the source information before use:';
+  static const dictionaryReaderDictLicenseGuidance =
+      'Review the license and attribution details included with this dictionary before reuse:';
+  static const dictionaryLicenseVaries = 'Varies by dictionary';
+  static const dictionaryLicenseCcBySa4 = 'CC BY-SA 4.0';
+  static const dictionaryEnglishDescription =
+      'English definitions; includes inflected word forms.';
+  static const dictionaryEnglishAttribution =
+      'Credits Princeton WordNet and English Wiktionary. The download includes LICENSE and ATTRIBUTION files.';
   static const dictionaryCatalogVersionLabel = 'Version';
   static String dictionaryCatalogVersion(String version) =>
       '$dictionaryCatalogVersionLabel $version';
@@ -319,21 +333,25 @@ abstract final class AppStrings {
   static String dictionarySizeMegabytes(String size) => '$size MB';
   static String dictionaryDownloaded(String name) => '$name installed.';
   static String dictionaryCatalogLoadFailed(String reason) =>
-      'Could not load FreeDict: $reason';
+      'Could not load dictionary catalogs: $reason';
+  static String dictionaryCatalogPartialWarning(String reason) =>
+      'Some catalogs are unavailable: $reason';
   static String dictionaryDownloadFailed(String reason) =>
       'Could not install dictionary: $reason';
   static String dictionaryDownloadProgress(int percent) =>
       'Downloading dictionary: $percent%';
-  static String dictionaryCatalogHttpError(int status) =>
-      'FreeDict catalog returned HTTP $status.';
+  static String dictionaryCatalogHttpError(String source, int status) =>
+      '$source catalog returned HTTP $status.';
   static const dictionaryCatalogTooLarge =
       'FreeDict catalog is larger than expected.';
   static const dictionaryCatalogBadFormat =
       'FreeDict catalog has an unsupported format.';
   static const dictionaryCatalogNoDownloads =
       'FreeDict catalog has no supported StarDict downloads.';
-  static String dictionaryDownloadHttpError(int status) =>
-      'Dictionary download returned HTTP $status.';
+  static String dictionaryDownloadHttpError(String provider, int status) =>
+      '$provider download returned HTTP $status.';
+  static const dictionaryDownloadRedirectLimit =
+      'Dictionary download redirected too many times.';
   static const dictionaryDownloadSizeMismatch =
       'Dictionary download size does not match the catalog.';
   static const dictionaryDownloadExceededSize =
@@ -341,7 +359,7 @@ abstract final class AppStrings {
   static const dictionaryDownloadIncomplete =
       'Dictionary download was incomplete.';
   static const dictionaryDownloadChecksumFailed =
-      'Dictionary download failed its SHA-512 check.';
+      'Dictionary download failed its checksum check.';
   static const dictionaryCatalogEntryInvalid =
       'Dictionary catalog entry failed validation.';
   static const retry = 'Retry';
@@ -357,6 +375,7 @@ abstract final class AppStrings {
     'dan': 'Danish',
     'ell': 'Greek',
     'eng': 'English',
+    'en': 'English',
     'epo': 'Esperanto',
     'est': 'Estonian',
     'eus': 'Basque',

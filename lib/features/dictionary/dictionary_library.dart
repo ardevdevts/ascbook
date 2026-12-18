@@ -18,6 +18,7 @@ class InstalledDictionary {
     required this.wordCount,
     this.language,
     this.sourceCatalogId,
+    this.sourceProvider,
     this.sourceVersion,
     this.sourceUrl,
   });
@@ -28,6 +29,7 @@ class InstalledDictionary {
   final int wordCount;
   final String? language;
   final String? sourceCatalogId;
+  final String? sourceProvider;
   final String? sourceVersion;
   final String? sourceUrl;
 
@@ -38,6 +40,7 @@ class InstalledDictionary {
     'wordCount': wordCount,
     'language': language,
     'sourceCatalogId': sourceCatalogId,
+    'sourceProvider': sourceProvider,
     'sourceVersion': sourceVersion,
     'sourceUrl': sourceUrl,
   };
@@ -50,6 +53,7 @@ class InstalledDictionary {
     final wordCount = value['wordCount'];
     final language = value['language'];
     final sourceCatalogId = value['sourceCatalogId'];
+    final sourceProvider = value['sourceProvider'];
     final sourceVersion = value['sourceVersion'];
     final sourceUrl = value['sourceUrl'];
     if (id is! String ||
@@ -63,7 +67,9 @@ class InstalledDictionary {
         (language != null && language is! String) ||
         (sourceCatalogId != null &&
             (sourceCatalogId is! String ||
-                !RegExp(r'^[a-z]{3}-[a-z]{3}$').hasMatch(sourceCatalogId))) ||
+                !_isSafeCatalogId(sourceCatalogId))) ||
+        (sourceProvider != null &&
+            (sourceProvider is! String || sourceProvider.length > 64)) ||
         (sourceVersion != null && sourceVersion is! String) ||
         (sourceUrl != null && sourceUrl is! String)) {
       return null;
@@ -75,6 +81,7 @@ class InstalledDictionary {
       wordCount: wordCount,
       language: language as String?,
       sourceCatalogId: sourceCatalogId as String?,
+      sourceProvider: sourceProvider as String?,
       sourceVersion: sourceVersion as String?,
       sourceUrl: sourceUrl as String?,
     );
@@ -170,6 +177,7 @@ class DictionaryLibrary {
   Future<InstalledDictionary> importPackage(
     File package, {
     String? sourceCatalogId,
+    String? sourceProvider,
     String? sourceVersion,
     String? sourceUrl,
   }) async {
@@ -188,8 +196,9 @@ class DictionaryLibrary {
       );
     }
 
-    if ((sourceCatalogId != null &&
-            !RegExp(r'^[a-z]{3}-[a-z]{3}$').hasMatch(sourceCatalogId)) ||
+    if ((sourceCatalogId != null && !_isSafeCatalogId(sourceCatalogId)) ||
+        (sourceProvider != null &&
+            (sourceProvider.isEmpty || sourceProvider.length > 64)) ||
         (sourceVersion != null &&
             (sourceVersion.isEmpty || sourceVersion.length > 32)) ||
         (sourceUrl != null &&
@@ -223,6 +232,7 @@ class DictionaryLibrary {
           wordCount: reader.wordCount,
           language: language == null || language.isEmpty ? null : language,
           sourceCatalogId: sourceCatalogId,
+          sourceProvider: sourceProvider,
           sourceVersion: sourceVersion,
           sourceUrl: sourceUrl,
         );
@@ -507,6 +517,9 @@ String _findStarDictBase(List<String> names) {
 bool _isDictionaryId(String value) =>
     RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(value);
 
+bool _isSafeCatalogId(String value) =>
+    RegExp(r'^(?:[a-z][a-z0-9-]*:)?[a-z]{2,3}-[a-z]{2,3}$').hasMatch(value);
+
 bool _isSafeRelativePath(String value) {
   if (value.isEmpty ||
       value.contains('\\') ||
@@ -634,5 +647,27 @@ String _extractStarDictPackage(String archivePath, String destinationPath) {
       );
     }
   }
+  for (final entry in files.entries.where(
+    (entry) => _isLicenseOrAttributionFile(entry.key),
+  )) {
+    final destination = File(
+      p.joinAll([destinationPath, ...entry.key.split('/')]),
+    );
+    destination.parent.createSync(recursive: true);
+    final output = OutputFileStream(destination.path);
+    try {
+      entry.value.writeContent(output);
+    } finally {
+      output.closeSync();
+    }
+  }
   return candidate.base;
+}
+
+bool _isLicenseOrAttributionFile(String path) {
+  final name = p.posix.basename(path).toLowerCase();
+  return name == 'license' ||
+      name.startsWith('license.') ||
+      name == 'attribution' ||
+      name.startsWith('attribution.');
 }
