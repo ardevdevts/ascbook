@@ -59,8 +59,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
+  bool _searchExpanded = false;
   final TextEditingController _sidebarSearchController =
       TextEditingController();
+  final FocusNode _sidebarSearchFocusNode = FocusNode();
   final Set<String> _expandedSections = {};
   String? _statusFilter;
   BookFormat? _formatFilter;
@@ -80,14 +83,34 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   void initState() {
     super.initState();
+    _searchFocusNode.addListener(_handleSearchFocusChange);
     unawaited(_load());
   }
 
   @override
   void dispose() {
     _searchController.dispose();
+    _searchFocusNode.removeListener(_handleSearchFocusChange);
+    _searchFocusNode.dispose();
     _sidebarSearchController.dispose();
+    _sidebarSearchFocusNode.dispose();
     super.dispose();
+  }
+
+  void _handleSearchFocusChange() {
+    if (_searchFocusNode.hasFocus ||
+        _searchController.text.isNotEmpty ||
+        !_searchExpanded) {
+      return;
+    }
+    setState(() => _searchExpanded = false);
+  }
+
+  void _expandSearch() {
+    setState(() => _searchExpanded = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _searchFocusNode.requestFocus();
+    });
   }
 
   Future<void> _load() async {
@@ -299,12 +322,16 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   void _clearSearch() {
     _searchController.clear();
-    setState(() {});
+    setState(() {
+      if (!_searchFocusNode.hasFocus) _searchExpanded = false;
+    });
   }
 
   void _clearFilters() {
     _searchController.clear();
+    _searchFocusNode.unfocus();
     setState(() {
+      _searchExpanded = false;
       _statusFilter = null;
       _formatFilter = null;
       _collectionFilter = null;
@@ -416,11 +443,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
       );
     }
 
-    final prefs = widget.settings.libraryPrefs;
-    final viewModeLabel = prefs.viewMode == 'grid'
-        ? AppStrings.listView
-        : AppStrings.gridView;
-
     Widget row({
       required IconData icon,
       required String label,
@@ -480,9 +502,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
         showCollections ||
         showSettings ||
         showAbout;
-    final showViewMode = matches(viewModeLabel);
-    final showViewSize = matches(AppStrings.viewSize);
-    final showDisplay = showViewMode || showViewSize;
     final showAllBooks = matches(AppStrings.allBooks);
     final noMatches =
         searching &&
@@ -492,7 +511,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
         visibleTags.isEmpty &&
         visibleAuthors.isEmpty &&
         !showMore &&
-        !showDisplay &&
         !showAllBooks;
 
     return ListView(
@@ -502,6 +520,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
           child: TextField(
             controller: _sidebarSearchController,
+            focusNode: _sidebarSearchFocusNode,
+            onTapOutside: (_) => _sidebarSearchFocusNode.unfocus(),
             decoration: InputDecoration(
               hintText: AppStrings.searchSidebar,
               prefixIcon: const Icon(AppIcons.search, size: 18),
@@ -573,23 +593,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
               icon: AppIcons.info,
               label: AppStrings.about,
               onTap: () => run(_openAbout),
-            ),
-        ],
-        if (showDisplay) ...[
-          sectionHeader(AppStrings.displaySection),
-          if (showViewMode)
-            row(
-              icon: prefs.viewMode == 'grid'
-                  ? AppIcons.viewList
-                  : AppIcons.viewGrid,
-              label: viewModeLabel,
-              onTap: () => run(_toggleViewMode),
-            ),
-          if (showViewSize)
-            row(
-              icon: AppIcons.viewSize,
-              label: AppStrings.viewSize,
-              onTap: () => run(_openSizeDialog),
             ),
         ],
         if (showAllBooks) ...[
@@ -774,6 +777,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final isWide = width >= 900;
     final showSidebar = hasLibrary;
     final scopeLabel = _scopeLabel();
+    final searchActive = _searchExpanded || _searchController.text.isNotEmpty;
+    final showSearchField = hasLibrary && searchActive;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -793,14 +798,17 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 onPressed: () => _scaffoldKey.currentState?.openDrawer(),
               )
             : null,
+        leadingWidth: 40,
         titleSpacing: 0,
-        title: hasLibrary
+        title: showSearchField
             ? Padding(
-                padding: const EdgeInsets.only(left: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: SizedBox(
                   height: 40,
                   child: TextField(
                     controller: _searchController,
+                    focusNode: _searchFocusNode,
+                    onTapOutside: (_) => _searchFocusNode.unfocus(),
                     decoration: InputDecoration(
                       hintText: AppStrings.searchLibraryHint,
                       prefixIcon: const Icon(AppIcons.search),
@@ -825,7 +833,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ),
                 ),
               )
-            : null,
+            : const Text(AppStrings.appTitle),
         actions: [
           if (_importing)
             const Padding(
@@ -838,35 +846,17 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ),
               ),
             ),
+          if (hasLibrary && !showSearchField)
+            IconButton(
+              tooltip: AppStrings.searchLibraryHint,
+              icon: const Icon(AppIcons.search),
+              onPressed: _expandSearch,
+            ),
           if (hasLibrary && canImport)
             IconButton(
               tooltip: AppStrings.addBooksTooltip,
               onPressed: _addBooks,
               icon: const Icon(AppIcons.add),
-            ),
-          if (hasLibrary)
-            PopupMenuButton<String>(
-              tooltip: AppStrings.sortBy,
-              icon: const Icon(AppIcons.sort),
-              initialValue: prefs.sort,
-              onSelected: widget.settings.setLibrarySort,
-              itemBuilder: (context) => [
-                for (final option in _sortOptions)
-                  PopupMenuItem(
-                    value: option.$1,
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 22,
-                          child: prefs.sort == option.$1
-                              ? const Icon(AppIcons.check, size: 18)
-                              : null,
-                        ),
-                        Text(option.$2),
-                      ],
-                    ),
-                  ),
-              ],
             ),
         ],
       ),
@@ -884,28 +874,71 @@ class _LibraryScreenState extends State<LibraryScreen> {
             child: Column(
               children: [
                 if (_importing) const LinearProgressIndicator(),
-                if (showSidebar && scopeLabel != null)
+                if (hasLibrary) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
                     child: Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            scopeLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                          child: scopeLabel == null
+                              ? const SizedBox.shrink()
+                              : Text(
+                                  scopeLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                         ),
-                        TextButton(
-                          onPressed: _clearScope,
-                          child: const Text(AppStrings.clear),
+                        if (scopeLabel != null)
+                          TextButton(
+                            onPressed: _clearScope,
+                            child: const Text(AppStrings.clear),
+                          ),
+                        PopupMenuButton<String>(
+                          tooltip: AppStrings.sortBy,
+                          icon: const Icon(AppIcons.sort),
+                          initialValue: prefs.sort,
+                          onSelected: widget.settings.setLibrarySort,
+                          itemBuilder: (context) => [
+                            for (final option in _sortOptions)
+                              PopupMenuItem(
+                                value: option.$1,
+                                child: Row(
+                                  children: [
+                                    SizedBox(
+                                      width: 22,
+                                      child: prefs.sort == option.$1
+                                          ? const Icon(AppIcons.check, size: 18)
+                                          : null,
+                                    ),
+                                    Text(option.$2),
+                                  ],
+                                ),
+                              ),
+                          ],
+                        ),
+                        IconButton(
+                          tooltip: prefs.viewMode == 'grid'
+                              ? AppStrings.listView
+                              : AppStrings.gridView,
+                          icon: Icon(
+                            prefs.viewMode == 'grid'
+                                ? AppIcons.viewList
+                                : AppIcons.viewGrid,
+                          ),
+                          onPressed: _toggleViewMode,
+                        ),
+                        IconButton(
+                          tooltip: AppStrings.viewSize,
+                          icon: const Icon(AppIcons.viewSize),
+                          onPressed: _openSizeDialog,
                         ),
                       ],
                     ),
                   ),
+                ],
                 Expanded(
                   child: _loading
                       ? const _LibraryLoading()
