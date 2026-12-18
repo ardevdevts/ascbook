@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../l10n/strings.dart';
+import 'collection_detector.dart';
 import 'library_store.dart';
 import '../../core/app_icons.dart';
 
@@ -117,7 +118,9 @@ class _AuthorsDialogState extends State<AuthorsDialog> {
     setState(() => _authors = authors);
   }
 
-  Future<void> _rename(({String id, String name, String sortName, int count}) author) async {
+  Future<void> _rename(
+    ({String id, String name, String sortName, int count}) author,
+  ) async {
     final name = await _promptName(
       context,
       AppStrings.renameAuthorTitle,
@@ -129,7 +132,9 @@ class _AuthorsDialogState extends State<AuthorsDialog> {
     _reload();
   }
 
-  Future<void> _merge(({String id, String name, String sortName, int count}) author) async {
+  Future<void> _merge(
+    ({String id, String name, String sortName, int count}) author,
+  ) async {
     final repository = widget.store.repository;
     if (repository == null) return;
     final candidates = [
@@ -187,9 +192,7 @@ class _AuthorsDialogState extends State<AuthorsDialog> {
                         final author = _authors[index];
                         return ListTile(
                           title: Text(author.name),
-                          subtitle: Text(
-                            AppStrings.bookCount(author.count),
-                          ),
+                          subtitle: Text(AppStrings.bookCount(author.count)),
                           trailing: PopupMenuButton<String>(
                             tooltip: AppStrings.bookMenuTooltip,
                             onSelected: (value) {
@@ -263,11 +266,16 @@ class _TagsDialogState extends State<TagsDialog> {
   }
 
   Future<void> _rename(({String id, String name, int count}) tag) async {
-    final name = await _promptName(context, AppStrings.renameTagTitle, tag.name);
+    final name = await _promptName(
+      context,
+      AppStrings.renameTagTitle,
+      tag.name,
+    );
     final repository = widget.store.repository;
     if (name == null || repository == null || name.trim().isEmpty) return;
     final existing = _tags.where(
-      (t) => t.id != tag.id && t.name.toLowerCase() == name.trim().toLowerCase(),
+      (t) =>
+          t.id != tag.id && t.name.toLowerCase() == name.trim().toLowerCase(),
     );
     if (existing.isNotEmpty) {
       repository.mergeTags(tag.id, existing.first.id);
@@ -391,6 +399,265 @@ class _TagsDialogState extends State<TagsDialog> {
                               const PopupMenuItem(
                                 value: 'delete',
                                 child: Text(AppStrings.deleteTag),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Creates, renames, merges, and deletes collections (FR-LIB-06).
+///
+/// Also detects collections declared inside stored EPUB files.
+class CollectionsDialog extends StatefulWidget {
+  const CollectionsDialog({super.key, required this.store});
+
+  final LibraryStore store;
+
+  @override
+  State<CollectionsDialog> createState() => _CollectionsDialogState();
+}
+
+class _CollectionsDialogState extends State<CollectionsDialog> {
+  final _newCollection = TextEditingController();
+  List<({String id, String name, int position})> _collections = [];
+  bool _detecting = false;
+  (int, int)? _progress;
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
+  }
+
+  @override
+  void dispose() {
+    _newCollection.dispose();
+    super.dispose();
+  }
+
+  void _reload() {
+    final repository = widget.store.repository;
+    if (repository == null) return;
+    final collections = repository.listCollections();
+    widget.store.reload();
+    if (!mounted) return;
+    setState(() => _collections = collections);
+  }
+
+  int _countFor(String id) => widget.store.books
+      .where((book) => book.collectionIds.contains(id))
+      .length;
+
+  void _create() {
+    final repository = widget.store.repository;
+    if (repository == null || _newCollection.text.trim().isEmpty) return;
+    repository.createCollection(_newCollection.text);
+    _newCollection.clear();
+    _reload();
+  }
+
+  Future<void> _rename(
+    ({String id, String name, int position}) collection,
+  ) async {
+    final name = await _promptName(
+      context,
+      AppStrings.renameCollectionTitle,
+      collection.name,
+    );
+    final repository = widget.store.repository;
+    if (name == null || repository == null || name.trim().isEmpty) return;
+    final existing = _collections.where(
+      (c) =>
+          c.id != collection.id &&
+          c.name.toLowerCase() == name.trim().toLowerCase(),
+    );
+    if (existing.isNotEmpty) {
+      repository.mergeCollections(collection.id, existing.first.id);
+    } else {
+      repository.renameCollection(collection.id, name);
+    }
+    _reload();
+  }
+
+  Future<void> _merge(
+    ({String id, String name, int position}) collection,
+  ) async {
+    final repository = widget.store.repository;
+    if (repository == null) return;
+    final candidates = [
+      for (final other in _collections)
+        if (other.id != collection.id)
+          (id: other.id, name: other.name, count: _countFor(other.id)),
+    ];
+    if (candidates.isEmpty) return;
+    final targetId = await _pickTarget(
+      context,
+      AppStrings.mergeCollectionTitle,
+      candidates,
+    );
+    if (targetId == null) return;
+    repository.mergeCollections(collection.id, targetId);
+    _reload();
+  }
+
+  Future<void> _delete(
+    ({String id, String name, int position}) collection,
+  ) async {
+    final repository = widget.store.repository;
+    if (repository == null) return;
+    final ok = await _confirm(
+      context,
+      AppStrings.deleteCollection,
+      '${collection.name}\n\n${AppStrings.deleteCollectionBody}',
+      AppStrings.delete,
+    );
+    if (!ok) return;
+    repository.deleteCollection(collection.id);
+    _reload();
+  }
+
+  Future<void> _detect() async {
+    if (_detecting) return;
+    setState(() {
+      _detecting = true;
+      _progress = null;
+    });
+    try {
+      final result = await detectBookCollections(
+        widget.store,
+        onProgress: (done, total) {
+          if (mounted) setState(() => _progress = (done, total));
+        },
+      );
+      if (!mounted) return;
+      _reload();
+      final message = result.newLinks == 0
+          ? AppStrings.detectCollectionsNone
+          : AppStrings.detectCollectionsDone(
+              result.updatedBooks,
+              result.newLinks,
+            );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) setState(() => _detecting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Dialog(
+      child: SizedBox(
+        width: 480,
+        height: 560,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 8, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      AppStrings.collectionsSection,
+                      style:
+                          theme.dialogTheme.titleTextStyle ??
+                          theme.textTheme.titleLarge,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: AppStrings.close,
+                    icon: const Icon(AppIcons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _newCollection,
+                      decoration: const InputDecoration(
+                        labelText: AppStrings.newCollection,
+                      ),
+                      onSubmitted: (_) => _create(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: _create,
+                    child: const Text(AppStrings.create),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Row(
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: _detecting ? null : _detect,
+                    icon: _detecting
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(AppIcons.search, size: 18),
+                    label: Text(
+                      _detecting && _progress != null
+                          ? '${AppStrings.detectingCollections} '
+                                '${_progress!.$1}/${_progress!.$2}'
+                          : AppStrings.detectCollections,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: _collections.isEmpty
+                  ? const Center(child: Text(AppStrings.noCollections))
+                  : ListView.builder(
+                      itemCount: _collections.length,
+                      itemBuilder: (context, index) {
+                        final collection = _collections[index];
+                        return ListTile(
+                          title: Text(collection.name),
+                          subtitle: Text(
+                            AppStrings.bookCount(_countFor(collection.id)),
+                          ),
+                          trailing: PopupMenuButton<String>(
+                            tooltip: AppStrings.bookMenuTooltip,
+                            onSelected: (value) {
+                              if (value == 'rename') _rename(collection);
+                              if (value == 'merge') _merge(collection);
+                              if (value == 'delete') _delete(collection);
+                            },
+                            itemBuilder: (context) => [
+                              const PopupMenuItem(
+                                value: 'rename',
+                                child: Text(AppStrings.rename),
+                              ),
+                              if (_collections.length > 1)
+                                const PopupMenuItem(
+                                  value: 'merge',
+                                  child: Text(AppStrings.merge),
+                                ),
+                              const PopupMenuItem(
+                                value: 'delete',
+                                child: Text(AppStrings.deleteCollection),
                               ),
                             ],
                           ),

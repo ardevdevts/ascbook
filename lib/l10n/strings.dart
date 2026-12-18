@@ -51,6 +51,16 @@ abstract final class AppStrings {
   static const collectionsSection = 'Collections';
   static const noCollections = 'No collections yet.';
   static const newCollection = 'New collection';
+  static const manageCollections = 'Manage collections';
+  static const renameCollectionTitle = 'Rename collection';
+  static const mergeCollectionTitle = 'Merge collection';
+  static const detectCollections = 'Detect from files';
+  static const detectingCollections = 'Detecting collections…';
+  static const deleteCollection = 'Delete collection';
+  static const deleteCollectionBody = 'Books stay in the library.';
+  static String detectCollectionsDone(int books, int links) =>
+      'Updated $books book${books == 1 ? '' : 's'} with $links collection link${links == 1 ? '' : 's'}.';
+  static const detectCollectionsNone = 'No new collections found.';
   static const create = 'Create';
   static const progressLabel = 'Progress';
   static const statusLabel = 'Status';

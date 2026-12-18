@@ -5,6 +5,17 @@ import 'book_metadata.dart';
 import 'metadata_probe.dart';
 import 'metadata_rules.dart';
 
+/// Reads only the EPUB collection names (series and sets) from the OPF.
+///
+/// Lighter than [EpubProbe.probe]: it skips the cover and word count.
+Future<List<String>> readEpubCollections(String filePath) async {
+  final info = await EpubBook.readInfo(filePath, withCover: false);
+  return [
+    for (final collection in info.metadata.collections)
+      if (cleanText(collection.name) != null) cleanText(collection.name)!,
+  ];
+}
+
 /// Reads EPUB metadata and the embedded cover with Galley.
 class EpubProbe implements MetadataProbe {
   const EpubProbe();
@@ -41,6 +52,10 @@ class EpubProbe implements MetadataProbe {
           for (final subject in metadata.subjects)
             if (cleanText(subject.label) != null) cleanText(subject.label)!,
         ],
+        collections: [
+          for (final collection in metadata.collections)
+            if (cleanText(collection.name) != null) cleanText(collection.name)!,
+        ],
         identifiers: [
           for (final id in metadata.identifiers)
             if (normalizeIdentifier(id.value).isNotEmpty)
@@ -48,7 +63,10 @@ class EpubProbe implements MetadataProbe {
                 scheme: identifierScheme(id.rawScheme, id.value),
                 value: id.value.trim(),
                 normalized: normalizeIdentifier(id.value),
-                isValid: _isbnValid(identifierScheme(id.rawScheme, id.value), normalizeIdentifier(id.value)),
+                isValid: _isbnValid(
+                  identifierScheme(id.rawScheme, id.value),
+                  normalizeIdentifier(id.value),
+                ),
               ),
         ],
       ),
@@ -73,7 +91,13 @@ class EpubProbe implements MetadataProbe {
         if (!item.mediaType.contains('html')) continue;
         final raw = await book.resourceText(item.path);
         var text = raw
-            .replaceAll(RegExp(r'<(script|style|nav)\b[^>]*>[\s\S]*?</\1>', caseSensitive: false), ' ')
+            .replaceAll(
+              RegExp(
+                r'<(script|style|nav)\b[^>]*>[\s\S]*?</\1>',
+                caseSensitive: false,
+              ),
+              ' ',
+            )
             .replaceAll(RegExp(r'<[^>]*>'), ' ');
         text = text
             .replaceAll('&nbsp;', ' ')
@@ -82,9 +106,10 @@ class EpubProbe implements MetadataProbe {
             .replaceAll('&gt;', '>')
             .replaceAll('&quot;', '"')
             .replaceAll('&#39;', "'");
-        words += RegExp(r'[\p{L}\p{N}]+', unicode: true)
-            .allMatches(text)
-            .length;
+        words += RegExp(
+          r'[\p{L}\p{N}]+',
+          unicode: true,
+        ).allMatches(text).length;
       }
       return words;
     } on Object {

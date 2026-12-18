@@ -235,6 +235,16 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _manageCollections() async {
+    final store = _store;
+    if (store == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => CollectionsDialog(store: store),
+    );
+    if (mounted) setState(() {});
+  }
+
   void _openBook(BookRecord book) {
     final store = _store;
     if (store == null) return;
@@ -454,8 +464,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final showStatistics = matches(AppStrings.statistics);
     final showAuthors = matches(AppStrings.manageAuthors);
     final showTags = matches(AppStrings.manageTags);
+    final showCollections = matches(AppStrings.manageCollections);
     final showSettings = matches(AppStrings.settings);
-    final showMore = showStatistics || showAuthors || showTags || showSettings;
+    final showMore =
+        showStatistics ||
+        showAuthors ||
+        showTags ||
+        showCollections ||
+        showSettings;
     final showViewMode = matches(viewModeLabel);
     final showViewSize = matches(AppStrings.viewSize);
     final showDisplay = showViewMode || showViewSize;
@@ -531,6 +547,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
               icon: AppIcons.tags,
               label: AppStrings.manageTags,
               onTap: () => run(_manageTags),
+            ),
+          if (showCollections)
+            row(
+              icon: AppIcons.collections,
+              label: AppStrings.manageCollections,
+              onTap: () => run(_manageCollections),
             ),
           if (showSettings)
             row(
@@ -802,6 +824,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ),
               ),
             ),
+          if (hasLibrary && canImport)
+            IconButton(
+              tooltip: AppStrings.addBooksTooltip,
+              onPressed: _addBooks,
+              icon: const Icon(AppIcons.add),
+            ),
           if (hasLibrary)
             PopupMenuButton<String>(
               tooltip: AppStrings.sortBy,
@@ -900,13 +928,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
           ),
         ],
       ),
-      floatingActionButton: allBooks.isEmpty || !canImport
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: _addBooks,
-              icon: const Icon(AppIcons.add),
-              label: const Text(AppStrings.addBooks),
-            ),
     );
   }
 

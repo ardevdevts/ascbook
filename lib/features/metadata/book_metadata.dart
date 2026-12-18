@@ -18,6 +18,7 @@ class BookMetadata {
     this.subjects = const [],
     this.identifiers = const [],
     this.originalTitle,
+    this.collections = const [],
   });
 
   final String? title;
@@ -34,6 +35,9 @@ class BookMetadata {
   final List<String> subjects;
   final List<BookIdentifier> identifiers;
   final String? originalTitle;
+
+  /// Names of collections the file declares (EPUB series and sets).
+  final List<String> collections;
 }
 
 /// A bibliographic identifier such as ISBN-10, ISBN-13, or DOI.

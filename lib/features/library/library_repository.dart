@@ -145,6 +145,11 @@ class LibraryRepository {
         );
       }
 
+      for (final name in meta?.collections ?? const <String>[]) {
+        final collectionId = createCollection(name);
+        _linkBookToCollection(collectionId, record.id);
+      }
+
       final provenance = <String, String>{
         'title': 'file',
         if (cleanText(record.subtitle) != null) 'subtitle': 'file',
@@ -779,6 +784,11 @@ class LibraryRepository {
   String createCollection(String name) {
     final cleaned = cleanText(name);
     if (cleaned == null) throw ArgumentError.value(name, 'name');
+    final existing = _db.raw.select(
+      'SELECT id FROM collections WHERE lower(name) = lower(?) LIMIT 1',
+      [cleaned],
+    );
+    if (existing.isNotEmpty) return existing.first['id'] as String;
     final rows = _db.raw.select(
       'SELECT COALESCE(MAX(position), -1) + 1 AS p FROM collections',
     );
@@ -789,6 +799,44 @@ class LibraryRepository {
       [id, cleaned, position],
     );
     return id;
+  }
+
+  /// Merges [sourceId] into [targetId], then deletes the source collection.
+  void mergeCollections(String sourceId, String targetId) {
+    if (sourceId == targetId) return;
+    _db.transaction(() {
+      _db.raw.execute(
+        'INSERT OR IGNORE INTO collection_books(collection_id, book_id, position) '
+        'SELECT ?, book_id, position FROM collection_books '
+        'WHERE collection_id = ?',
+        [targetId, sourceId],
+      );
+      _db.raw.execute('DELETE FROM collection_books WHERE collection_id = ?', [
+        sourceId,
+      ]);
+      _db.raw.execute('DELETE FROM collections WHERE id = ?', [sourceId]);
+    });
+  }
+
+  /// Links every detected collection name to [bookId], skipping existing ones.
+  ///
+  /// Returns the number of new links. Names match collections ignoring case.
+  int attachDetectedCollections(String bookId, Iterable<String> names) {
+    var added = 0;
+    _db.transaction(() {
+      for (final name in names) {
+        if (cleanText(name) == null) continue;
+        final collectionId = createCollection(name);
+        final existing = _db.raw.select(
+          'SELECT 1 FROM collection_books WHERE collection_id = ? AND book_id = ?',
+          [collectionId, bookId],
+        );
+        if (existing.isNotEmpty) continue;
+        _linkBookToCollection(collectionId, bookId);
+        added++;
+      }
+    });
+    return added;
   }
 
   void renameCollection(String id, String newName) {
@@ -815,7 +863,7 @@ class LibraryRepository {
     _db.raw.execute('DELETE FROM collections WHERE id = ?', [id]);
   }
 
-  void addBookToCollection(String collectionId, String bookId) {
+  void _linkBookToCollection(String collectionId, String bookId) {
     final rows = _db.raw.select(
       'SELECT COALESCE(MAX(position), -1) + 1 AS p FROM collection_books '
       'WHERE collection_id = ?',
@@ -826,6 +874,10 @@ class LibraryRepository {
       'VALUES (?,?,?)',
       [collectionId, bookId, (rows.first['p'] as num).toInt()],
     );
+  }
+
+  void addBookToCollection(String collectionId, String bookId) {
+    _linkBookToCollection(collectionId, bookId);
   }
 
   void removeBookFromCollection(String collectionId, String bookId) {
