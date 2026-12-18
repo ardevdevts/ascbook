@@ -1,0 +1,370 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/app_icons.dart';
+import '../../l10n/strings.dart';
+import 'dictionary_catalog.dart';
+import 'dictionary_library.dart';
+
+class DictionaryCatalogScreen extends StatefulWidget {
+  const DictionaryCatalogScreen({super.key, required this.library});
+
+  final DictionaryLibrary library;
+
+  @override
+  State<DictionaryCatalogScreen> createState() =>
+      _DictionaryCatalogScreenState();
+}
+
+class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
+  final DictionaryCatalogClient _catalog = DictionaryCatalogClient();
+  final TextEditingController _searchController = TextEditingController();
+  List<DictionaryCatalogEntry> _entries = const [];
+  bool _loading = true;
+  bool _installing = false;
+  String? _error;
+  String? _downloadingId;
+  double? _downloadProgress;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCatalog();
+  }
+
+  @override
+  void dispose() {
+    _catalog.cancelDownload();
+    unawaited(_catalog.close());
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadCatalog() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final entries = await _catalog.load();
+      if (mounted) {
+        setState(() {
+          _entries = entries;
+          _loading = false;
+        });
+      }
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = AppStrings.dictionaryCatalogLoadFailed('$error');
+        });
+      }
+    }
+  }
+
+  List<DictionaryCatalogEntry> get _results {
+    final query = _searchController.text.trim().toLowerCase();
+    if (query.isEmpty) return const [];
+    return _entries
+        .where(
+          (entry) => '${entry.title} ${entry.id} ${entry.sourceUrl ?? ''}'
+              .toLowerCase()
+              .contains(query),
+        )
+        .toList(growable: false);
+  }
+
+  Future<void> _download(DictionaryCatalogEntry entry) async {
+    if (_downloadingId != null) return;
+    final approved = await _confirmLicense(entry);
+    if (approved != true || !mounted) return;
+
+    setState(() {
+      _downloadingId = entry.id;
+      _downloadProgress = 0;
+      _installing = false;
+      _error = null;
+    });
+    Directory? temporaryDirectory;
+    try {
+      temporaryDirectory = await Directory.systemTemp.createTemp(
+        'ascbook-dictionary-',
+      );
+      final package = await _catalog.download(
+        entry,
+        destination: temporaryDirectory,
+        onProgress: (received, total) {
+          if (mounted && _downloadingId == entry.id) {
+            setState(() => _downloadProgress = received / total);
+          }
+        },
+      );
+      if (!mounted) return;
+      setState(() => _installing = true);
+      final existing = widget.library.dictionaries
+          .where((dictionary) => dictionary.sourceCatalogId == entry.id)
+          .firstOrNull;
+      final oldWasActive = existing?.id == widget.library.activeDictionary?.id;
+      final installed = await widget.library.importPackage(
+        package,
+        sourceCatalogId: entry.id,
+        sourceVersion: entry.version,
+        sourceUrl: entry.sourceUrl?.toString(),
+      );
+      if (existing != null) {
+        if (oldWasActive) await widget.library.selectDictionary(installed.id);
+        await widget.library.removeDictionary(existing.id);
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppStrings.dictionaryDownloaded(entry.title))),
+        );
+      }
+    } on DictionaryDownloadCancelled {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(AppStrings.dictionaryDownloadCancelled)),
+        );
+      }
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() => _error = AppStrings.dictionaryDownloadFailed('$error'));
+      }
+    } finally {
+      if (temporaryDirectory != null && await temporaryDirectory.exists()) {
+        await temporaryDirectory.delete(recursive: true);
+      }
+      if (mounted) {
+        setState(() {
+          _downloadingId = null;
+          _downloadProgress = null;
+          _installing = false;
+        });
+      }
+    }
+  }
+
+  Future<bool?> _confirmLicense(DictionaryCatalogEntry entry) {
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text(AppStrings.dictionaryReviewLicense),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(AppStrings.dictionaryLicenseNotice(entry.title)),
+              const SizedBox(height: 12),
+              const Text(AppStrings.dictionaryLicenseSource),
+              if (entry.sourceUrl != null) ...[
+                const SizedBox(height: 4),
+                SelectableText(entry.sourceUrl.toString()),
+              ],
+              const SizedBox(height: 12),
+              const Text(AppStrings.dictionaryLicenseGuidance),
+              const SizedBox(height: 4),
+              const SelectableText(DictionaryCatalogClient.licenseUrl),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text(AppStrings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text(AppStrings.dictionaryDownload),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _cancelDownload() => _catalog.cancelDownload();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final results = _results;
+    final installedIds = widget.library.dictionaries
+        .map((dictionary) => dictionary.sourceCatalogId)
+        .whereType<String>()
+        .toSet();
+    return PopScope(
+      canPop: !_installing,
+      child: Scaffold(
+        appBar: AppBar(title: const Text(AppStrings.dictionaryCatalogTitle)),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: _loading
+                ? const Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircularProgressIndicator(),
+                        SizedBox(height: 12),
+                        Text(AppStrings.dictionaryCatalogLoading),
+                      ],
+                    ),
+                  )
+                : ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      Text(
+                        AppStrings.dictionaryCatalogDescription,
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _searchController,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          hintText: AppStrings.dictionaryCatalogSearchHint,
+                          prefixIcon: const Icon(AppIcons.search),
+                          suffixIcon: _searchController.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: AppStrings.clearSearch,
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() {});
+                                  },
+                                  icon: const Icon(AppIcons.clear),
+                                ),
+                        ),
+                      ),
+                      if (_downloadingId != null) ...[
+                        const SizedBox(height: 16),
+                        LinearProgressIndicator(value: _downloadProgress),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                _installing
+                                    ? AppStrings.dictionaryInstallInProgress
+                                    : AppStrings.dictionaryDownloadProgress(
+                                        ((_downloadProgress ?? 0) * 100)
+                                            .round(),
+                                      ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: _installing ? null : _cancelDownload,
+                              child: const Text(AppStrings.cancel),
+                            ),
+                          ],
+                        ),
+                      ],
+                      if (_error case final error?) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          error,
+                          style: TextStyle(color: theme.colorScheme.error),
+                        ),
+                        if (_entries.isEmpty)
+                          TextButton(
+                            onPressed: _loadCatalog,
+                            child: const Text(AppStrings.retry),
+                          ),
+                      ],
+                      const SizedBox(height: 8),
+                      if (_searchController.text.trim().isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 24),
+                          child: Center(
+                            child: Text(
+                              AppStrings.dictionaryCatalogSearchPrompt,
+                            ),
+                          ),
+                        )
+                      else if (results.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 24),
+                          child: Center(
+                            child: Text(AppStrings.dictionaryCatalogNoResults),
+                          ),
+                        )
+                      else
+                        for (final entry in results)
+                          _catalogTile(
+                            entry,
+                            installed: installedIds.contains(entry.id),
+                          ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _catalogTile(DictionaryCatalogEntry entry, {required bool installed}) {
+    final theme = Theme.of(context);
+    final isDownloading = _downloadingId == entry.id;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(entry.title),
+      subtitle: Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Text(
+          [
+            AppStrings.dictionaryWordCount(entry.headwords),
+            AppStrings.dictionaryCatalogVersion(entry.version),
+            AppStrings.dictionaryDownloadSize(_formatSize(entry.downloadSize)),
+            if (entry.releaseDate != null)
+              AppStrings.dictionaryCatalogReleaseDate(
+                entry.releaseDate!.toIso8601String().substring(0, 10),
+              ),
+            if (entry.sourceUrl != null)
+              AppStrings.dictionaryCatalogSource(entry.sourceUrl!.host),
+          ].join(' · '),
+        ),
+      ),
+      trailing: installed
+          ? const Icon(AppIcons.checkCircle)
+          : isDownloading
+          ? const SizedBox.square(
+              dimension: 24,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : IconButton(
+              tooltip: AppStrings.dictionaryDownload,
+              onPressed: _downloadingId != null ? null : () => _download(entry),
+              icon: const Icon(AppIcons.fontDownload),
+            ),
+      enabled: installed || _downloadingId == null,
+      shape: Border(
+        bottom: BorderSide(color: theme.colorScheme.outlineVariant),
+      ),
+    );
+  }
+
+  String _formatSize(int bytes) {
+    if (bytes < 1024 * 1024) {
+      return AppStrings.dictionarySizeKilobytes((bytes / 1024).round());
+    }
+    return AppStrings.dictionarySizeMegabytes(
+      (bytes / (1024 * 1024)).toStringAsFixed(1),
+    );
+  }
+}
+
+extension on DictionaryCatalogEntry {
+  String get title {
+    final languages = id
+        .split('-')
+        .map(AppStrings.dictionaryLanguageName)
+        .toList();
+    if (languages.every((language) => language != null)) {
+      return '${languages[0]} → ${languages[1]}';
+    }
+    return id;
+  }
+}

@@ -17,6 +17,9 @@ class InstalledDictionary {
     required this.relativeBasePath,
     required this.wordCount,
     this.language,
+    this.sourceCatalogId,
+    this.sourceVersion,
+    this.sourceUrl,
   });
 
   final String id;
@@ -24,6 +27,9 @@ class InstalledDictionary {
   final String relativeBasePath;
   final int wordCount;
   final String? language;
+  final String? sourceCatalogId;
+  final String? sourceVersion;
+  final String? sourceUrl;
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -31,6 +37,9 @@ class InstalledDictionary {
     'relativeBasePath': relativeBasePath,
     'wordCount': wordCount,
     'language': language,
+    'sourceCatalogId': sourceCatalogId,
+    'sourceVersion': sourceVersion,
+    'sourceUrl': sourceUrl,
   };
 
   static InstalledDictionary? fromJson(Object? value) {
@@ -40,6 +49,9 @@ class InstalledDictionary {
     final relativeBasePath = value['relativeBasePath'];
     final wordCount = value['wordCount'];
     final language = value['language'];
+    final sourceCatalogId = value['sourceCatalogId'];
+    final sourceVersion = value['sourceVersion'];
+    final sourceUrl = value['sourceUrl'];
     if (id is! String ||
         !_isDictionaryId(id) ||
         name is! String ||
@@ -48,7 +60,12 @@ class InstalledDictionary {
         !_isSafeRelativePath(relativeBasePath) ||
         wordCount is! int ||
         wordCount < 0 ||
-        (language != null && language is! String)) {
+        (language != null && language is! String) ||
+        (sourceCatalogId != null &&
+            (sourceCatalogId is! String ||
+                !RegExp(r'^[a-z]{3}-[a-z]{3}$').hasMatch(sourceCatalogId))) ||
+        (sourceVersion != null && sourceVersion is! String) ||
+        (sourceUrl != null && sourceUrl is! String)) {
       return null;
     }
     return InstalledDictionary(
@@ -57,6 +74,9 @@ class InstalledDictionary {
       relativeBasePath: relativeBasePath,
       wordCount: wordCount,
       language: language as String?,
+      sourceCatalogId: sourceCatalogId as String?,
+      sourceVersion: sourceVersion as String?,
+      sourceUrl: sourceUrl as String?,
     );
   }
 }
@@ -147,10 +167,36 @@ class DictionaryLibrary {
     }
   }
 
-  Future<InstalledDictionary> importPackage(File package) async {
+  Future<InstalledDictionary> importPackage(
+    File package, {
+    String? sourceCatalogId,
+    String? sourceVersion,
+    String? sourceUrl,
+  }) async {
     await load();
-    if (p.extension(package.path).toLowerCase() != '.zip' ||
-        !await package.exists()) {
+    final packagePath = package.path.toLowerCase();
+    final isZip = p.extension(packagePath) == '.zip';
+    final isTarXz = packagePath.endsWith('.tar.xz');
+    if ((!isZip && !isTarXz) || !await package.exists()) {
+      throw const DictionaryImportException(
+        AppStrings.dictionaryPackageInvalid,
+      );
+    }
+    if (await package.length() > _maxExpandedBytes) {
+      throw const DictionaryImportException(
+        AppStrings.dictionaryPackageTooLarge,
+      );
+    }
+
+    if ((sourceCatalogId != null &&
+            !RegExp(r'^[a-z]{3}-[a-z]{3}$').hasMatch(sourceCatalogId)) ||
+        (sourceVersion != null &&
+            (sourceVersion.isEmpty || sourceVersion.length > 32)) ||
+        (sourceUrl != null &&
+            !const {
+              'http',
+              'https',
+            }.contains(Uri.tryParse(sourceUrl)?.scheme))) {
       throw const DictionaryImportException(
         AppStrings.dictionaryPackageInvalid,
       );
@@ -161,9 +207,10 @@ class DictionaryLibrary {
     final destination = Directory(p.join(_storageDirectory.path, id));
     await stage.create(recursive: true);
     try {
-      final relativeBasePath = await Isolate.run(
-        () => _extractStarDictPackage(package.path, stage.path),
-      );
+      final relativeBasePath = await Isolate.run<String>(() async {
+        if (isZip) return _extractStarDictPackage(package.path, stage.path);
+        return _extractStarDictTarXzPackage(package.path, stage.path);
+      });
       final reader = StarDictReader(_resolveBasePath(stage, relativeBasePath));
       late final InstalledDictionary dictionary;
       try {
@@ -175,6 +222,9 @@ class DictionaryLibrary {
           relativeBasePath: relativeBasePath,
           wordCount: reader.wordCount,
           language: language == null || language.isEmpty ? null : language,
+          sourceCatalogId: sourceCatalogId,
+          sourceVersion: sourceVersion,
+          sourceUrl: sourceUrl,
         );
       } finally {
         await reader.close();
@@ -320,6 +370,139 @@ class DictionaryLibrary {
 
 String _resolveBasePath(Directory directory, String relativeBasePath) =>
     p.joinAll([directory.path, ...relativeBasePath.split('/')]);
+
+Future<String> _extractStarDictTarXzPackage(
+  String archivePath,
+  String destinationPath,
+) async {
+  final tarPath = p.join(destinationPath, '.dictionary.tar');
+  final input = InputFileStream(archivePath);
+  final output = OutputFileStream(tarPath);
+  try {
+    final decoded = XZDecoder().decodeStream(
+      input,
+      output,
+      verify: true,
+      maxOutputSize: DictionaryLibrary._maxExpandedBytes,
+    );
+    if (!decoded) {
+      throw const DictionaryImportException(
+        AppStrings.dictionaryPackageInvalid,
+      );
+    }
+  } finally {
+    input.closeSync();
+    output.closeSync();
+  }
+
+  try {
+    final names = <String>[];
+    final foldedNames = <String>{};
+    var entryCount = 0;
+    var expandedBytes = 0;
+    final archive = File(tarPath);
+    await for (final entry in archive.openRead().transform(
+      const TarDecoderTransformer(),
+    )) {
+      entryCount++;
+      if (entryCount > DictionaryLibrary._maxPackageEntries) {
+        throw const DictionaryImportException(
+          AppStrings.dictionaryPackageInvalid,
+        );
+      }
+      if (!entry.isFile && !entry.isDirectory) {
+        throw const DictionaryImportException(
+          AppStrings.dictionaryPackageInvalid,
+        );
+      }
+      final name = _safeTarEntryName(
+        entry.name,
+        isDirectory: entry.isDirectory,
+      );
+      if (name == null) continue;
+      if (entry.isDirectory) continue;
+      expandedBytes += entry.size;
+      if (entry.size < 0 ||
+          expandedBytes > DictionaryLibrary._maxExpandedBytes) {
+        throw const DictionaryImportException(
+          AppStrings.dictionaryPackageTooLarge,
+        );
+      }
+      if (name == '.dictionary.tar' || !foldedNames.add(name.toLowerCase())) {
+        throw const DictionaryImportException(
+          AppStrings.dictionaryPackageInvalid,
+        );
+      }
+      final destination = File(
+        p.joinAll([destinationPath, ...name.split('/')]),
+      );
+      await destination.parent.create(recursive: true);
+      await entry.writeToFile(destination.path);
+      if (await destination.length() != entry.size) {
+        throw const DictionaryImportException(
+          AppStrings.dictionaryPackageInvalid,
+        );
+      }
+      names.add(name);
+    }
+    return _findStarDictBase(names);
+  } finally {
+    final tarFile = File(tarPath);
+    if (await tarFile.exists()) await tarFile.delete();
+  }
+}
+
+String? _safeTarEntryName(String name, {required bool isDirectory}) {
+  var normalized = name.replaceAll('\\', '/');
+  while (normalized.startsWith('./')) {
+    normalized = normalized.substring(2);
+  }
+  if (isDirectory && normalized.endsWith('/')) {
+    normalized = normalized.substring(0, normalized.length - 1);
+  }
+  if (normalized.isEmpty && isDirectory) return null;
+  if (normalized.isEmpty ||
+      normalized.length > 1024 ||
+      normalized.contains(':') ||
+      normalized.contains('\u0000') ||
+      normalized.startsWith('/')) {
+    throw const DictionaryImportException(AppStrings.dictionaryPackageInvalid);
+  }
+  final parts = normalized.split('/');
+  if (parts.any((part) => part.isEmpty || part == '.' || part == '..')) {
+    throw const DictionaryImportException(AppStrings.dictionaryPackageInvalid);
+  }
+  return p.posix.joinAll(parts);
+}
+
+String _findStarDictBase(List<String> names) {
+  final files = <String, String>{
+    for (final name in names) name.toLowerCase(): name,
+  };
+  String? companion(String base, List<String> suffixes) {
+    for (final suffix in suffixes) {
+      final name = files['$base$suffix'.toLowerCase()];
+      if (name != null) return name;
+    }
+    return null;
+  }
+
+  final candidates = <String>[];
+  for (final infoName in names.where(
+    (name) => name.toLowerCase().endsWith('.ifo'),
+  )) {
+    final base = infoName.substring(0, infoName.length - 4);
+    final indexName = companion(base, ['.idx', '.idx.gz', '.idx.dz']);
+    final dataName = companion(base, ['.dict', '.dict.dz']);
+    if (indexName != null && dataName != null) candidates.add(base);
+  }
+  if (candidates.length != 1) {
+    throw const DictionaryImportException(
+      AppStrings.dictionaryPackageIncomplete,
+    );
+  }
+  return candidates.single;
+}
 
 bool _isDictionaryId(String value) =>
     RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(value);

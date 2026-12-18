@@ -232,7 +232,7 @@ abstract final class AppStrings {
   static const lastThemeError = 'Keep at least one reader theme.';
   static const dictionarySettingsSection = 'Dictionaries';
   static const dictionarySettingsDescription =
-      'Import a ZIP containing one offline StarDict dictionary. Imported dictionaries are not included in library backups.';
+      'Import a StarDict ZIP or browse FreeDict for open dictionaries. Installed dictionaries are not included in library backups.';
   static const dictionaryManage = 'Manage dictionaries';
   static const dictionaryManageTitle = 'Dictionaries';
   static const dictionaryAdd = 'Import dictionary ZIP';
@@ -244,6 +244,8 @@ abstract final class AppStrings {
       'Remove $name from this device?';
   static String dictionaryWordCount(int count) => '$count entries';
   static String dictionaryLanguage(String language) => 'Language: $language';
+  static String dictionaryCatalogAttribution(String id, String version) =>
+      'FreeDict · $id · $version';
   static String dictionaryImportFailed(String reason) =>
       'Could not import dictionary: $reason';
   static const dictionaryPackageInvalid =
@@ -260,6 +262,120 @@ abstract final class AppStrings {
   static const dictionaryNoMatches = 'No matching entries.';
   static const dictionaryChoose = 'Choose a dictionary';
   static const dictionaryLookupFailed = 'Could not read this dictionary.';
+  static const dictionaryBrowseCatalog = 'Browse FreeDict';
+  static const dictionaryCatalogTitle = 'FreeDict dictionaries';
+  static const dictionaryCatalogDescription =
+      'Search and download free StarDict dictionaries for offline use.';
+  static const dictionaryCatalogSearchHint =
+      'Search languages or language codes';
+  static const dictionaryCatalogSearchPrompt =
+      'Search by language, such as English or eng-deu.';
+  static const dictionaryCatalogNoResults = 'No matching dictionaries.';
+  static const dictionaryCatalogLoading = 'Loading FreeDict catalog…';
+  static const dictionaryDownload = 'Download';
+  static const dictionaryInstallInProgress = 'Installing dictionary…';
+  static const dictionaryDownloadCancelled = 'Download cancelled.';
+  static const dictionaryReviewLicense = 'Review dictionary license';
+  static String dictionaryLicenseNotice(String name) =>
+      '$name is provided by FreeDict. Each dictionary has its own license terms.';
+  static const dictionaryLicenseSource = 'Dictionary source:';
+  static const dictionaryLicenseGuidance =
+      'Review the dictionary’s terms before use. FreeDict explains its licensing and reuse guidance here:';
+  static const dictionaryCatalogVersionLabel = 'Version';
+  static String dictionaryCatalogVersion(String version) =>
+      '$dictionaryCatalogVersionLabel $version';
+  static String dictionaryDownloadSize(String size) => '$size download';
+  static String dictionaryCatalogSource(String source) => 'Source: $source';
+  static String dictionaryCatalogReleaseDate(String date) => 'Updated $date';
+  static String dictionarySizeKilobytes(int size) => '$size KB';
+  static String dictionarySizeMegabytes(String size) => '$size MB';
+  static String dictionaryDownloaded(String name) => '$name installed.';
+  static String dictionaryCatalogLoadFailed(String reason) =>
+      'Could not load FreeDict: $reason';
+  static String dictionaryDownloadFailed(String reason) =>
+      'Could not install dictionary: $reason';
+  static String dictionaryDownloadProgress(int percent) =>
+      'Downloading dictionary: $percent%';
+  static String dictionaryCatalogHttpError(int status) =>
+      'FreeDict catalog returned HTTP $status.';
+  static const dictionaryCatalogTooLarge =
+      'FreeDict catalog is larger than expected.';
+  static const dictionaryCatalogBadFormat =
+      'FreeDict catalog has an unsupported format.';
+  static const dictionaryCatalogNoDownloads =
+      'FreeDict catalog has no supported StarDict downloads.';
+  static String dictionaryDownloadHttpError(int status) =>
+      'Dictionary download returned HTTP $status.';
+  static const dictionaryDownloadSizeMismatch =
+      'Dictionary download size does not match the catalog.';
+  static const dictionaryDownloadExceededSize =
+      'Dictionary download exceeded its advertised size.';
+  static const dictionaryDownloadIncomplete =
+      'Dictionary download was incomplete.';
+  static const dictionaryDownloadChecksumFailed =
+      'Dictionary download failed its SHA-512 check.';
+  static const dictionaryCatalogEntryInvalid =
+      'Dictionary catalog entry failed validation.';
+  static const retry = 'Retry';
+  static String? dictionaryLanguageName(String code) => const {
+    'afr': 'Afrikaans',
+    'ara': 'Arabic',
+    'bul': 'Bulgarian',
+    'cat': 'Catalan',
+    'ces': 'Czech',
+    'chi': 'Chinese',
+    'cmn': 'Mandarin Chinese',
+    'deu': 'German',
+    'dan': 'Danish',
+    'ell': 'Greek',
+    'eng': 'English',
+    'epo': 'Esperanto',
+    'est': 'Estonian',
+    'eus': 'Basque',
+    'fin': 'Finnish',
+    'fra': 'French',
+    'gle': 'Irish',
+    'glg': 'Galician',
+    'gla': 'Scottish Gaelic',
+    'heb': 'Hebrew',
+    'hin': 'Hindi',
+    'hrv': 'Croatian',
+    'hun': 'Hungarian',
+    'ind': 'Indonesian',
+    'isl': 'Icelandic',
+    'ita': 'Italian',
+    'jpn': 'Japanese',
+    'kaz': 'Kazakh',
+    'kor': 'Korean',
+    'kur': 'Kurdish',
+    'lat': 'Latin',
+    'lit': 'Lithuanian',
+    'mkd': 'Macedonian',
+    'mlg': 'Malagasy',
+    'nld': 'Dutch',
+    'nor': 'Norwegian',
+    'nno': 'Norwegian Nynorsk',
+    'nob': 'Norwegian Bokmål',
+    'oci': 'Occitan',
+    'pol': 'Polish',
+    'por': 'Portuguese',
+    'ron': 'Romanian',
+    'rom': 'Romany',
+    'rus': 'Russian',
+    'san': 'Sanskrit',
+    'slk': 'Slovak',
+    'slv': 'Slovenian',
+    'spa': 'Spanish',
+    'sqi': 'Albanian',
+    'srp': 'Serbian',
+    'swe': 'Swedish',
+    'swh': 'Swahili',
+    'tur': 'Turkish',
+    'ukr': 'Ukrainian',
+    'wel': 'Welsh',
+    'cym': 'Welsh',
+    'zho': 'Chinese',
+  }[code];
 
   // Backup and restore (FR-DAT-02)
   static const backupSection = 'Backup and restore';

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
+import 'dictionary_catalog_screen.dart';
 import 'dictionary_library.dart';
 
 class DictionarySettingsScreen extends StatefulWidget {
@@ -69,6 +70,15 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
     }
   }
 
+  Future<void> _browseCatalog() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => DictionaryCatalogScreen(library: _library),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
   Future<void> _select(String id) async {
     try {
       await _library.selectDictionary(id);
@@ -129,6 +139,12 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
                       icon: const Icon(AppIcons.add),
                       label: const Text(AppStrings.dictionaryAdd),
                     ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: _importing ? null : _browseCatalog,
+                      icon: const Icon(AppIcons.fontDownload),
+                      label: const Text(AppStrings.dictionaryBrowseCatalog),
+                    ),
                     if (_error case final error?) ...[
                       const SizedBox(height: 12),
                       Text(
@@ -167,6 +183,11 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
                               if (dictionary.language != null)
                                 AppStrings.dictionaryLanguage(
                                   dictionary.language!,
+                                ),
+                              if (dictionary.sourceCatalogId != null)
+                                AppStrings.dictionaryCatalogAttribution(
+                                  dictionary.sourceCatalogId!,
+                                  dictionary.sourceVersion ?? '',
                                 ),
                             ].join(' · '),
                           ),
