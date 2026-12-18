@@ -198,7 +198,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                localizations.formatShortWeekday(day),
+                                localizations.narrowWeekdays[day.weekday % 7],
                                 style: theme.textTheme.labelSmall,
                               ),
                               Text(
