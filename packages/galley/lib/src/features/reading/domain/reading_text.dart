@@ -683,16 +683,24 @@ List<({int start, int end, TextRole role})> _roles(
   for (final rt in rubyTexts) {
     add(rt, subtreeEnd(tree, rt), TextRole.rubyAnnotation);
   }
-  // Notas no fluxo (as ocultas não têm texto: faixa vazia).
-  var n = 0;
-  while (n < tree.nodeCount) {
-    if (tree.kindOf(n) == NodeKind.element && hasNoteMark(tree, n)) {
-      final end = subtreeEnd(tree, n);
-      add(n, end, TextRole.noteBody);
-      n = end;
-      continue;
+  // Notas no fluxo (as ocultas não têm texto: faixa vazia). Sem token de
+  // tipo de nota nem atributo `role` no documento, nenhum elemento tem
+  // marca de nota (evita a consulta por nó).
+  if (tree.tokens.lookup('footnote') != null ||
+      tree.tokens.lookup('endnote') != null ||
+      tree.tokens.lookup('rearnote') != null ||
+      tree.tokens.lookup('note') != null ||
+      tree.names.lookup(Namespaces.none, 'role') != null) {
+    var n = 0;
+    while (n < tree.nodeCount) {
+      if (tree.kindOf(n) == NodeKind.element && hasNoteMark(tree, n)) {
+        final end = subtreeEnd(tree, n);
+        add(n, end, TextRole.noteBody);
+        n = end;
+        continue;
+      }
+      n++;
     }
-    n++;
   }
   out.sort((x, y) => x.start != y.start ? x.start - y.start : y.end - x.end);
   return out;
@@ -887,6 +895,7 @@ final class _TextBuilder {
   /// O idioma declarado por [el]: `xml:lang` vence `lang`, aparado;
   /// `null` sem declaração.
   String? _declaredLang(int el) {
+    if (_xmlLangId < 0 && _langId < 0) return null;
     final v = tree.attributeByIdOr(el, _xmlLangId, _langId);
     return v?.trim();
   }

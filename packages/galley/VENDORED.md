@@ -46,10 +46,13 @@ files were removed and two patched (both listed below).
    directory cleanup best-effort with retries. A Windows isolate keeps the file
    handle until process exit, so unconditional deletion failed in `finally`.
 5. This `VENDORED.md` added.
+6. `lib/src/features/reading/domain/reading_text.dart`: no per-node note-mark
+   scan in `_roles` when the document has no note-related `epub:type` token or
+   `role` attribute, and no language attribute lookup when it has no
+   `lang`/`xml:lang`; same output, less work per chapter.
 
-All patches are in `pubspec.yaml` or `test/`; **no file under `lib/` has been
-modified**. Both test patches fix upstream Windows portability, not engine
-behavior, and should be offered upstream.
+The packaging and test patches (1–4) fix Windows portability and provenance;
+patch 6 is a small engine performance fix, a candidate to offer upstream.
 
 ## Patch policy
 
