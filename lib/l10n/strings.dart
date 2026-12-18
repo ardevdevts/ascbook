@@ -6,6 +6,33 @@
 abstract final class AppStrings {
   static const appTitle = 'AscBook';
   static const libraryTitle = 'Library';
+  static const about = 'About me';
+  static const aboutTitle = 'Raúl Alejandro Pérez Acosta';
+  static const aboutInitials = 'RA';
+  static const aboutHandle = '@ardevdevts';
+  static const aboutBio = '“Trying stuff.”';
+  static const aboutProjectsSection = 'What I build';
+  static const aboutProjectsDescription =
+      'Building AscBook, a personal library for reading EPUB and PDF books, keeping reading history, notes, and dictionaries together.';
+  static const aboutContributionsSection = 'Contributions';
+  static const aboutContributionsSummary =
+      '32 commits attributed to you in AscBook.';
+  static const aboutGitHubProfile = 'GitHub profile';
+  static const aboutAscBookSource = 'AscBook source';
+  static const aboutContributionGraph = 'View contribution graph';
+  static const aboutStackSection = 'Built with';
+  static const aboutStackFlutter = 'Flutter and Dart';
+  static const aboutStackEpub = 'Galley for EPUB reading';
+  static const aboutStackPdf = 'pdfrx and PDFium for PDF reading';
+  static const aboutStackStorage = 'SQLite for local library data';
+  static const aboutLicenseSection = 'Licenses';
+  static const aboutProjectLicense =
+      'Original AscBook code is licensed under CC BY-NC-SA 4.0. Third-party dependencies and vendored components remain under their own licenses.';
+  static const aboutLicenseLink = 'CC BY-NC-SA 4.0 license';
+  static const aboutThirdPartyLicenses = 'Third-party package licenses';
+  static const aboutThirdPartyLicensesDescription =
+      'Review license notices for Flutter and the packages used by this app.';
+  static const aboutOpenLinkFailed = 'Could not open this link.';
   static const addBooks = 'Add books';
   static const addBooksTooltip = 'Add books';
   static const emptyLibraryTitle = 'No books yet';

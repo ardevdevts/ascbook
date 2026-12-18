@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../../l10n/strings.dart';
+import '../about/about_screen.dart';
 import '../reader/epub_reader_screen.dart';
 import '../reader/pdf_reader_screen.dart';
 import '../settings/app_settings.dart';
@@ -203,6 +204,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
       ),
     );
     if (mounted) setState(() {});
+  }
+
+  Future<void> _openAbout() async {
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const AboutScreen()));
   }
 
   Future<void> _openStatistics() async {
@@ -466,12 +472,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final showTags = matches(AppStrings.manageTags);
     final showCollections = matches(AppStrings.manageCollections);
     final showSettings = matches(AppStrings.settings);
+    final showAbout = matches(AppStrings.about);
     final showMore =
         showStatistics ||
         showAuthors ||
         showTags ||
         showCollections ||
-        showSettings;
+        showSettings ||
+        showAbout;
     final showViewMode = matches(viewModeLabel);
     final showViewSize = matches(AppStrings.viewSize);
     final showDisplay = showViewMode || showViewSize;
@@ -559,6 +567,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
               icon: AppIcons.tune,
               label: AppStrings.settings,
               onTap: () => run(_openSettings),
+            ),
+          if (showAbout)
+            row(
+              icon: AppIcons.info,
+              label: AppStrings.about,
+              onTap: () => run(_openAbout),
             ),
         ],
         if (showDisplay) ...[

@@ -24,6 +24,7 @@ abstract final class AppIcons {
   static const IconData delete = LucideIcons.trash2;
   static const IconData search = LucideIcons.search;
   static const IconData searchOff = LucideIcons.searchX;
+  static const IconData externalLink = LucideIcons.externalLink;
   static const IconData info = LucideIcons.info;
   static const IconData warning = LucideIcons.triangleAlert;
   static const IconData lock = LucideIcons.lock;

@@ -54,6 +54,7 @@ dependencies:
   dict_reader: 1.7.1
   html_unescape: 2.0.0
   lucide_icons_flutter: ^4.0.5
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:
