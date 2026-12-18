@@ -23,6 +23,7 @@ abstract final class AppStrings {
   static const passwordProtectedPdf =
       'This PDF is password-protected and cannot be imported.';
   static const readerLoading = 'Opening book…';
+  static const loadingLibrary = 'Preparing your library…';
   static const readerFailed = 'Could not open this book.';
   static const close = 'Close';
   static const decreaseFont = 'Decrease text size';

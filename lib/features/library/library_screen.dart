@@ -894,7 +894,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ),
                 Expanded(
                   child: _loading
-                      ? const Center(child: CircularProgressIndicator())
+                      ? const _LibraryLoading()
                       : !hasLibrary
                       ? _EmptyLibrary(
                           onAdd: canImport ? _addBooks : null,
@@ -1481,6 +1481,62 @@ class _StatusPill extends StatelessWidget {
         style: theme.textTheme.labelSmall?.copyWith(
           color: foreground,
           fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+class _LibraryLoading extends StatelessWidget {
+  const _LibraryLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Center(
+      child: Semantics(
+        liveRegion: true,
+        label: AppStrings.loadingLibrary,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: SizedBox.square(
+                dimension: 88,
+                child: Icon(
+                  AppIcons.book,
+                  size: 40,
+                  color: scheme.onPrimaryContainer,
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              AppStrings.appTitle,
+              style: theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.3,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              AppStrings.loadingLibrary,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 20),
+            const SizedBox(
+              width: 136,
+              child: LinearProgressIndicator(minHeight: 4),
+            ),
+          ],
         ),
       ),
     );
