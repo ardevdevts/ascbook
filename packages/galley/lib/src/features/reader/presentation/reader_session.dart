@@ -2233,6 +2233,9 @@ final class ReaderSession {
       estimatedTotalPages: _paused
           ? _state.estimatedTotalPages
           : _paginator.estimatedTotalPages,
+      hasPageEstimate: _paused
+          ? _state.hasPageEstimate
+          : _paginator.hasEstimates,
       layoutComplete: complete,
       pageIsEstimate: !complete,
       progress: _paused

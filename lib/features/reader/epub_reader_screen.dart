@@ -69,6 +69,11 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   bool _chromeVisible = false;
   List<BookNote> _annotations = const [];
 
+  /// Total pages shown in the ribbon. Kept steady while the layout is
+  /// incomplete: it changes only when the whole-book estimate first arrives,
+  /// when it drifts by more than 15%, or when the layout finishes.
+  int? _displayTotal;
+
   ReaderColors get _colors => widget.settings.activeReaderColors;
 
   @override
@@ -300,6 +305,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
         layout: _layout,
         preferences: _preferences(),
       );
+      controller.addListener(_onControllerChanged);
       _subscription = controller.events.listen((event) {
         switch (event) {
           case PositionSettled(:final position, :final progress):
@@ -408,9 +414,26 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     );
   }
 
+  void _onControllerChanged() {
+    final state = _controller?.value;
+    if (state == null) return;
+    final next = state.estimatedTotalPages;
+    if (next <= 0) return;
+    if (state.layoutComplete) {
+      _displayTotal = next;
+      return;
+    }
+    if (!state.hasPageEstimate) return;
+    final current = _displayTotal;
+    if (current == null || next > current * 1.15 || next < current * 0.85) {
+      _displayTotal = next;
+    }
+  }
+
   void _applyPreferences() {
     final controller = _controller;
     if (controller == null) return;
+    _displayTotal = null;
     controller.preferences = _preferences();
   }
 
@@ -428,6 +451,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
       _ => ReadingMode.singlePage,
     };
     if (next == _layout.mode) return;
+    _displayTotal = null;
     setState(() => _layout = _layout.copyWith(mode: next));
     controller.layout = _layout;
   }
@@ -436,6 +460,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     final controller = _controller;
     if (controller == null) return;
     if (_layout.margins.left == margin) return;
+    _displayTotal = null;
     setState(() => _layout = _layout.copyWith(margins: PageInsets.all(margin)));
     controller.layout = _layout;
   }
@@ -663,7 +688,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                         final state = controller.value;
                         final progress = state.progress.clamp(0.0, 1.0);
                         final page = state.page;
-                        final total = state.estimatedTotalPages;
+                        final total = _displayTotal ?? 0;
                         return ReaderBottomBar(
                           colors: colors,
                           progress: progress,

@@ -697,6 +697,10 @@ final class BookPaginator {
     _estimateArea = _contentArea(_config);
   }
 
+  /// Whether whole-book page estimates have been set (or the book is fully
+  /// laid out), so [estimatedTotalPages] covers every chapter.
+  bool get hasEstimates => _estimates != null || complete;
+
   /// Total de páginas para exibir: o exato nos capítulos paginados e, nos
   /// outros, o maior entre a estimativa e as páginas já feitas (sem
   /// estimativa, só as feitas). Com o livro completo, é `index.length`.

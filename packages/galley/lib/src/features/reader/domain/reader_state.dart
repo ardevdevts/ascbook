@@ -200,6 +200,7 @@ final class ReaderState {
     this.chapter,
     this.page,
     this.estimatedTotalPages = 0,
+    this.hasPageEstimate = false,
     this.pageIsEstimate = true,
     this.progress = 0,
     this.pagesLeftInChapter,
@@ -235,6 +236,10 @@ final class ReaderState {
   /// The total number of pages to display (an estimate until
   /// [layoutComplete]).
   final int estimatedTotalPages;
+
+  /// Whether [estimatedTotalPages] covers the whole book: whole-book page
+  /// estimates have arrived, or the layout is complete.
+  final bool hasPageEstimate;
 
   /// Whether [page] and [estimatedTotalPages] are still estimates.
   final bool pageIsEstimate;
@@ -272,6 +277,7 @@ final class ReaderState {
     int? page,
     bool clearPage = false,
     int? estimatedTotalPages,
+    bool? hasPageEstimate,
     bool? pageIsEstimate,
     double? progress,
     int? pagesLeftInChapter,
@@ -289,6 +295,7 @@ final class ReaderState {
     chapter: clearChapter ? null : (chapter ?? this.chapter),
     page: clearPage ? null : (page ?? this.page),
     estimatedTotalPages: estimatedTotalPages ?? this.estimatedTotalPages,
+    hasPageEstimate: hasPageEstimate ?? this.hasPageEstimate,
     pageIsEstimate: pageIsEstimate ?? this.pageIsEstimate,
     progress: progress ?? this.progress,
     pagesLeftInChapter: clearPagesLeftInChapter
@@ -311,6 +318,7 @@ final class ReaderState {
       other.chapter == chapter &&
       other.page == page &&
       other.estimatedTotalPages == estimatedTotalPages &&
+      other.hasPageEstimate == hasPageEstimate &&
       other.pageIsEstimate == pageIsEstimate &&
       other.progress == progress &&
       other.pagesLeftInChapter == pagesLeftInChapter &&
@@ -327,6 +335,7 @@ final class ReaderState {
     chapter,
     page,
     estimatedTotalPages,
+    hasPageEstimate,
     pageIsEstimate,
     progress,
     pagesLeftInChapter,
