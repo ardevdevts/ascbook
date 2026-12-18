@@ -88,10 +88,9 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
     _title.text = details.title;
     _subtitle.text = details.subtitle ?? '';
     _seriesName.text = details.seriesName ?? '';
-    final indexDisplay = details.seriesIndexDisplay ??
-        (details.seriesIndex == null
-            ? ''
-            : _formatIndex(details.seriesIndex!));
+    final indexDisplay =
+        details.seriesIndexDisplay ??
+        (details.seriesIndex == null ? '' : _formatIndex(details.seriesIndex!));
     _seriesIndex.text = indexDisplay;
     _seriesTotal.text = details.seriesTotal?.toString() ?? '';
     _publisher.text = details.publisher ?? '';
@@ -104,7 +103,8 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
     _authors
       ..clear()
       ..addAll([
-        for (final a in details.authors) _AuthorDraft(name: a.name, role: a.role),
+        for (final a in details.authors)
+          _AuthorDraft(name: a.name, role: a.role),
       ]);
     _tags
       ..clear()
@@ -194,16 +194,14 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
       repository.saveReaderMetadata(widget.bookId, edits);
       widget.store.reload();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text(AppStrings.savedMessage)),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text(AppStrings.savedMessage)));
       Navigator.of(context).pop(true);
     } on Object {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text(AppStrings.saveFailed)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text(AppStrings.saveFailed)));
     }
   }
 
@@ -254,12 +252,13 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                         decoration: const InputDecoration(
                           labelText: AppStrings.titleLabel,
                         ),
-                        validator: (value) => (value == null ||
-                                value.trim().isEmpty)
+                        validator: (value) =>
+                            (value == null || value.trim().isEmpty)
                             ? AppStrings.titleRequired
                             : null,
                       ),
                       _sourceRow('title', const ['title']),
+                      const SizedBox(height: 12),
                       TextFormField(
                         controller: _subtitle,
                         decoration: const InputDecoration(
@@ -345,6 +344,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                         'seriesTotal',
                         'seriesSource',
                       ]),
+                      const SizedBox(height: 12),
                       TextFormField(
                         controller: _publisher,
                         decoration: const InputDecoration(
@@ -352,6 +352,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                         ),
                       ),
                       _sourceRow('publisher', const ['publisher']),
+                      const SizedBox(height: 12),
                       TextFormField(
                         controller: _publishDate,
                         decoration: const InputDecoration(
@@ -370,6 +371,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                         'publishDate',
                         'publishDatePrecision',
                       ]),
+                      const SizedBox(height: 12),
                       TextFormField(
                         controller: _language,
                         decoration: const InputDecoration(
@@ -378,6 +380,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                         ),
                       ),
                       _sourceRow('language', const ['language']),
+                      const SizedBox(height: 12),
                       TextFormField(
                         controller: _description,
                         minLines: 3,
@@ -398,11 +401,12 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                           spacing: 8,
                           runSpacing: 8,
                           children: [
-                            for (final tag in _tags.toList()
-                              ..sort(
-                                (a, b) =>
-                                    a.toLowerCase().compareTo(b.toLowerCase()),
-                              ))
+                            for (final tag
+                                in _tags.toList()..sort(
+                                  (a, b) => a.toLowerCase().compareTo(
+                                    b.toLowerCase(),
+                                  ),
+                                ))
                               InputChip(
                                 label: Text(tag),
                                 onDeleted: () => setState(() {
