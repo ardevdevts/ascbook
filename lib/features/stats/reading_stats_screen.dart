@@ -53,7 +53,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 1000),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -101,11 +101,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
           _formatDuration(summary.totalSeconds),
           AppIcons.clock,
         ),
-        (
-          AppStrings.statsSessions,
-          '${summary.sessionCount}',
-          AppIcons.book,
-        ),
+        (AppStrings.statsSessions, '${summary.sessionCount}', AppIcons.book),
         (
           AppStrings.statsReadingDays,
           '${summary.activeDays}',
