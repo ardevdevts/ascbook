@@ -132,6 +132,7 @@ abstract final class AppStrings {
   static const columnsLabel = 'Columns';
   static const listSizeLabel = 'Row size';
   static const sortBy = 'Sort by';
+  static const moreOptions = 'More options';
   static const sortRecent = 'Recently read';
   static const sortAdded = 'Recently added';
   static const sortTitle = 'Title';

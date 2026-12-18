@@ -524,24 +524,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  List<String> _activeFilterLabels(LibraryFilter filter) {
-    final repository = _store?.repository;
-    final labels = <String>[];
-    if (filter.status != null) {
-      labels.add(AppStrings.statusLabelFor(filter.status!));
-    }
-    if (filter.format != null) labels.add(filter.format!.label);
-    if (filter.collectionId != null && repository != null) {
-      final match = repository
-          .listCollections()
-          .where((c) => c.id == filter.collectionId);
-      if (match.isNotEmpty) labels.add(match.first.name);
-    }
-    if (filter.tag != null) labels.add(filter.tag!);
-    if (filter.author != null) labels.add(filter.author!);
-    return labels;
-  }
-
   @override
   Widget build(BuildContext context) {
     final store = _store;
@@ -554,10 +536,48 @@ class _LibraryScreenState extends State<LibraryScreen> {
       librarySortFromName(prefs.sort),
     );
     final hasLibrary = allBooks.isNotEmpty;
+    final isCompact = MediaQuery.sizeOf(context).width < 600;
+    final filterCount = [
+      _statusFilter != null,
+      _formatFilter != null,
+      _collectionFilter != null,
+      _tagFilter != null,
+      _authorFilter != null,
+    ].where((value) => value).length;
+    final viewModeLabel = prefs.viewMode == 'grid'
+        ? AppStrings.listView
+        : AppStrings.gridView;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(AppStrings.libraryTitle),
+        titleSpacing: 0,
+        title: hasLibrary
+            ? Padding(
+                padding: const EdgeInsets.only(left: 12),
+                child: SizedBox(
+                  height: 40,
+                  child: TextField(
+                    controller: _searchController,
+                    decoration: InputDecoration(
+                      hintText: AppStrings.searchLibraryHint,
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _searchController.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: AppStrings.clearSearch,
+                              icon: const Icon(Icons.clear),
+                              onPressed: _clearSearch,
+                            ),
+                      isDense: true,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                      ),
+                    ),
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+              )
+            : null,
         actions: [
           if (_importing)
             const Padding(
@@ -570,34 +590,100 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ),
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: TextButton.icon(
-              onPressed: canImport ? _addBooks : null,
-              icon: const Icon(Icons.add),
-              label: const Text(AppStrings.addBooks),
+          if (hasLibrary)
+            PopupMenuButton<String>(
+              tooltip: AppStrings.sortBy,
+              icon: const Icon(Icons.sort),
+              initialValue: prefs.sort,
+              onSelected: widget.settings.setLibrarySort,
+              itemBuilder: (context) => [
+                for (final option in _sortOptions)
+                  PopupMenuItem(
+                    value: option.$1,
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 22,
+                          child: prefs.sort == option.$1
+                              ? const Icon(Icons.check, size: 18)
+                              : null,
+                        ),
+                        Text(option.$2),
+                      ],
+                    ),
+                  ),
+              ],
             ),
-          ),
-          IconButton(
-            tooltip: AppStrings.settings,
-            onPressed: _openSettings,
-            icon: const Icon(Icons.settings_outlined),
-          ),
+          if (hasLibrary && !isCompact) ...[
+            IconButton(
+              tooltip: AppStrings.filters,
+              onPressed: _openFilters,
+              icon: Badge(
+                isLabelVisible: filterCount > 0,
+                label: Text('$filterCount'),
+                child: const Icon(Icons.filter_list),
+              ),
+            ),
+            IconButton(
+              tooltip: viewModeLabel,
+              onPressed: _toggleViewMode,
+              icon: Icon(
+                prefs.viewMode == 'grid'
+                    ? Icons.view_list_outlined
+                    : Icons.grid_view_outlined,
+              ),
+            ),
+            IconButton(
+              tooltip: AppStrings.viewSize,
+              onPressed: _openSizeDialog,
+              icon: const Icon(Icons.photo_size_select_large),
+            ),
+          ],
           if (store != null)
             PopupMenuButton<String>(
-              tooltip: AppStrings.bookMenuTooltip,
+              tooltip: AppStrings.moreOptions,
+              icon: Badge(
+                isLabelVisible: isCompact && filterCount > 0,
+                label: Text('$filterCount'),
+                child: const Icon(Icons.more_vert),
+              ),
               onSelected: (value) {
+                if (value == 'filters') _openFilters();
+                if (value == 'viewMode') _toggleViewMode();
+                if (value == 'viewSize') _openSizeDialog();
+                if (value == 'clearFilters') _clearFilters();
                 if (value == 'authors') _manageAuthors();
                 if (value == 'tags') _manageTags();
+                if (value == 'settings') _openSettings();
               },
-              itemBuilder: (context) => const [
-                PopupMenuItem(
+              itemBuilder: (context) => [
+                if (isCompact && hasLibrary) ...[
+                  PopupMenuItem(
+                    value: 'filters',
+                    child: Text(AppStrings.filters),
+                  ),
+                  PopupMenuItem(value: 'viewMode', child: Text(viewModeLabel)),
+                  const PopupMenuItem(
+                    value: 'viewSize',
+                    child: Text(AppStrings.viewSize),
+                  ),
+                ],
+                if (filter.isActive)
+                  const PopupMenuItem(
+                    value: 'clearFilters',
+                    child: Text(AppStrings.clearFilters),
+                  ),
+                const PopupMenuItem(
                   value: 'authors',
                   child: Text(AppStrings.manageAuthors),
                 ),
-                PopupMenuItem(
+                const PopupMenuItem(
                   value: 'tags',
                   child: Text(AppStrings.manageTags),
+                ),
+                const PopupMenuItem(
+                  value: 'settings',
+                  child: Text(AppStrings.settings),
                 ),
               ],
             ),
@@ -606,7 +692,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
       body: Column(
         children: [
           if (_importing) const LinearProgressIndicator(),
-          if (hasLibrary) _toolbar(context, filter, prefs, visible.length, allBooks.length),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
@@ -649,141 +734,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  Widget _toolbar(
-    BuildContext context,
-    LibraryFilter filter,
-    LibraryPrefs prefs,
-    int visibleCount,
-    int totalCount,
-  ) {
-    final theme = Theme.of(context);
-    final filterCount = [
-      _statusFilter != null,
-      _formatFilter != null,
-      _collectionFilter != null,
-      _tagFilter != null,
-      _authorFilter != null,
-    ].where((value) => value).length;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TextField(
-            controller: _searchController,
-            decoration: InputDecoration(
-              hintText: AppStrings.searchLibraryHint,
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: _searchController.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: AppStrings.clearSearch,
-                      icon: const Icon(Icons.clear),
-                      onPressed: _clearSearch,
-                    ),
-              isDense: true,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(24),
-              ),
-            ),
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                IconButton(
-                  tooltip: AppStrings.filters,
-                  onPressed: _openFilters,
-                  icon: Badge(
-                    isLabelVisible: filterCount > 0,
-                    label: Text('$filterCount'),
-                    child: const Icon(Icons.filter_list),
-                  ),
-                ),
-                IconButton(
-                  tooltip: prefs.viewMode == 'grid'
-                      ? AppStrings.listView
-                      : AppStrings.gridView,
-                  onPressed: () => widget.settings.setLibraryViewMode(
-                    prefs.viewMode == 'grid' ? 'list' : 'grid',
-                  ),
-                  icon: Icon(
-                    prefs.viewMode == 'grid'
-                        ? Icons.view_list_outlined
-                        : Icons.grid_view_outlined,
-                  ),
-                ),
-                IconButton(
-                  tooltip: AppStrings.viewSize,
-                  onPressed: _openSizeDialog,
-                  icon: const Icon(Icons.photo_size_select_large),
-                ),
-                PopupMenuButton<String>(
-                  tooltip: AppStrings.sortBy,
-                  icon: const Icon(Icons.sort),
-                  initialValue: prefs.sort,
-                  onSelected: widget.settings.setLibrarySort,
-                  itemBuilder: (context) => [
-                    for (final option in _sortOptions)
-                      PopupMenuItem(
-                        value: option.$1,
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 22,
-                              child: prefs.sort == option.$1
-                                  ? const Icon(Icons.check, size: 18)
-                                  : null,
-                            ),
-                            Text(option.$2),
-                          ],
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          if (filter.isActive)
-            Padding(
-              padding: const EdgeInsets.only(top: 6, right: 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          AppStrings.showingBooks(visibleCount, totalCount),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        if (_searchController.text.trim().isNotEmpty)
-                          InputChip(
-                            label: Text('"${_searchController.text.trim()}"'),
-                            onDeleted: _clearSearch,
-                          ),
-                        for (final label in _activeFilterLabels(filter))
-                          Chip(label: Text(label)),
-                      ],
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: _clearFilters,
-                    child: const Text(AppStrings.clearAll),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
+  void _toggleViewMode() {
+    final viewMode = widget.settings.libraryPrefs.viewMode;
+    widget.settings.setLibraryViewMode(viewMode == 'grid' ? 'list' : 'grid');
   }
 }
 
