@@ -612,6 +612,7 @@ class AppSettingsController extends ChangeNotifier {
   List<String>? _systemFonts;
   final Map<String, BookOverrides> _bookOverrides = {};
   final Set<String> _loadedBookOverrides = {};
+  static const int _maxCachedBookOverrides = 32;
   LibraryPrefs _libraryPrefs = const LibraryPrefs();
   ReaderColors? _dynamicLight;
   ReaderColors? _dynamicDark;
@@ -744,6 +745,11 @@ class AppSettingsController extends ChangeNotifier {
     } else {
       _bookOverrides[bookId] = overrides;
       _repository?.setBookSettings(bookId, overrides.toJson());
+      while (_bookOverrides.length > _maxCachedBookOverrides) {
+        final evicted = _bookOverrides.keys.first;
+        _bookOverrides.remove(evicted);
+        _loadedBookOverrides.remove(evicted);
+      }
     }
     notifyListeners();
   }
