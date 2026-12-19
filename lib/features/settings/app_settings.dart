@@ -840,6 +840,26 @@ class AppSettingsController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Resets in-memory settings to defaults after deleting all app data.
+  void resetForNewLibrary(LibraryRepository repository) {
+    _repository = null;
+    _appThemeMode = 'light';
+    _appColorScheme = 'neutral';
+    _readingPrefs = const ReadingPrefs();
+    _dailyGoalMinutes = 20;
+    _goalHistory = [const DailyGoalEntry(startMs: 0, minutes: 20)];
+    _readerThemes = defaultReaderThemes();
+    _selectedReaderThemeId = 'default';
+    _typography = const ReaderTypography();
+    _importedFonts = [];
+    _libraryPrefs = const LibraryPrefs();
+    _bookOverrides.clear();
+    _loadedBookOverrides.clear();
+    _repository = repository;
+    unawaited(applyReadingOrientation(_readingPrefs.orientation));
+    notifyListeners();
+  }
+
   Object? _readSetting(String key) {
     final raw = _repository?.getSetting(key);
     if (raw == null) return null;

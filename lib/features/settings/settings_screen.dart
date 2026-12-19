@@ -75,6 +75,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _storageSection(context),
                 const SizedBox(height: 24),
                 _backupSection(context),
+                const SizedBox(height: 24),
+                _deleteAllSection(context),
               ],
             ),
           ),
@@ -564,6 +566,112 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ],
     );
+  }
+
+  Widget _deleteAllSection(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SectionHeader(
+          title: AppStrings.deleteAllDataSection,
+          description: AppStrings.deleteAllDataDescription,
+        ),
+        _Panel(
+          children: [
+            ListTile(
+              leading: Icon(AppIcons.delete, size: 20, color: scheme.error),
+              title: Text(
+                AppStrings.deleteAllData,
+                style: TextStyle(
+                  color: scheme.error,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+              enabled: !_busy,
+              onTap: _deleteAllData,
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Future<void> _deleteAllData() async {
+    if (_busy) return;
+    final counts = widget.store.repository?.dataCounts();
+    if (counts == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final theme = Theme.of(dialogContext);
+        Widget line(String text) => Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('•  '),
+              Expanded(child: Text(text)),
+            ],
+          ),
+        );
+        return AlertDialog(
+          title: const Text(AppStrings.deleteAllDataTitle),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(AppStrings.deleteAllDataIntro),
+                  line(AppStrings.deleteAllBooksLine(counts.books)),
+                  line(AppStrings.deleteAllSessionsLine(counts.sessions)),
+                  line(AppStrings.deleteAllNotesLine(counts.notes)),
+                  line(AppStrings.deleteAllOtherLine),
+                  const SizedBox(height: 12),
+                  Text(
+                    AppStrings.deleteAllCannotUndo,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text(AppStrings.cancel),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: theme.colorScheme.error,
+                foregroundColor: theme.colorScheme.onError,
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text(AppStrings.deleteAllData),
+            ),
+          ],
+        );
+      },
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await widget.store.deleteAllData();
+      final repository = widget.store.repository;
+      if (repository != null) settings.resetForNewLibrary(repository);
+      await _refreshStorage();
+      if (mounted) _showMessage(AppStrings.deleteAllDone);
+    } on Object {
+      if (mounted) _showMessage(AppStrings.deleteAllFailed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _changeLocation() async {

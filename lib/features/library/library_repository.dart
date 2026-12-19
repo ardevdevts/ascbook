@@ -415,6 +415,21 @@ class LibraryRepository {
     }
   }
 
+  /// Counts shown in the delete-all-data confirmation (FR-DAT-03).
+  ({int books, int sessions, int notes}) dataCounts() {
+    int count(String sql) {
+      final rows = _db.raw.select(sql);
+      final value = rows.isEmpty ? null : rows.first.values.first;
+      return (value as num?)?.toInt() ?? 0;
+    }
+
+    return (
+      books: count('SELECT COUNT(*) FROM books'),
+      sessions: count('SELECT COALESCE(SUM(session_count), 0) FROM book_stats'),
+      notes: count('SELECT COUNT(*) FROM book_notes'),
+    );
+  }
+
   /// Ids of active books marked finished within a Unix-second range.
   Set<String> finishedBookIds({int? startTime, int? endTime}) {
     final clauses = ["r.status = 'finished'", 'r.finished_at IS NOT NULL'];

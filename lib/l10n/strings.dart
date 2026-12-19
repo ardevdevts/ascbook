@@ -237,6 +237,26 @@ abstract final class AppStrings {
       'Choose another period or keep reading to build your history.';
   static const statsHoursShort = 'h';
   static const statsMinutesShort = 'm';
+  static const deleteAllDataSection = 'Delete all data';
+  static const deleteAllDataDescription =
+      'Erase all books, files, reading data, and settings on this device.';
+  static const deleteAllData = 'Delete all data';
+  static const deleteAllDataTitle = 'Delete all data?';
+  static const deleteAllDataIntro = 'This removes:';
+  static String deleteAllBooksLine(int count) => count == 1
+      ? '1 book and its copied file'
+      : '$count books and their copied files';
+  static String deleteAllSessionsLine(int count) => count == 1
+      ? '1 reading session and its statistics'
+      : '$count reading sessions and their statistics';
+  static String deleteAllNotesLine(int count) => count == 1
+      ? '1 note or bookmark'
+      : '$count notes and bookmarks';
+  static const deleteAllOtherLine =
+      'Collections, tags, reading positions, dictionaries, and settings';
+  static const deleteAllCannotUndo = 'This cannot be undone.';
+  static const deleteAllDone = 'All app data was deleted.';
+  static const deleteAllFailed = 'Could not delete all app data.';
   static const libraryStorageSection = 'Library storage';
   static const libraryStorageDescription =
       'Where your books and reading data are stored on this device.';

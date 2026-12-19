@@ -216,6 +216,18 @@ class LibraryStore {
     }
   }
 
+  /// Deletes every copied book file, the database, dictionaries, and settings.
+  Future<void> deleteAllData() async {
+    close();
+    for (final name in const ['.ascbook', 'library']) {
+      final directory = Directory(p.join(rootDirectory.path, name));
+      if (await directory.exists()) {
+        await directory.delete(recursive: true);
+      }
+    }
+    await load();
+  }
+
   void close() {
     _db?.close();
     _db = null;
