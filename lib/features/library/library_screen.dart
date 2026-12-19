@@ -1041,57 +1041,57 @@ class _LibraryScreenState extends State<LibraryScreen> {
               .toList()
         : const <BookRecord>[];
 
-    return Column(
-      children: [
-        if (_importing)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                LinearProgressIndicator(
-                  value: _importTotal > 0 ? _importDone / _importTotal : null,
-                  minHeight: 4,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  AppStrings.importProgress(_importDone, _importTotal),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+    return SingleChildScrollView(
+      child: Column(
+        children: [
+          if (_importing)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  LinearProgressIndicator(
+                    value: _importTotal > 0 ? _importDone / _importTotal : null,
+                    minHeight: 4,
                   ),
-                ),
-              ],
+                  const SizedBox(height: 6),
+                  Text(
+                    AppStrings.importProgress(_importDone, _importTotal),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        if (hasLibrary)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: scopeLabel == null
-                      ? const SizedBox.shrink()
-                      : Text(
-                          scopeLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w600,
+          if (hasLibrary)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: scopeLabel == null
+                        ? const SizedBox.shrink()
+                        : Text(
+                            scopeLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                ),
-                if (scopeLabel != null)
-                  TextButton(
-                    onPressed: _clearScope,
-                    child: const Text(AppStrings.clear),
                   ),
-              ],
+                  if (scopeLabel != null)
+                    TextButton(
+                      onPressed: _clearScope,
+                      child: const Text(AppStrings.clear),
+                    ),
+                ],
+              ),
             ),
-          ),
-        if (continueReading.isNotEmpty)
-          _ContinueReadingRow(books: continueReading, onOpen: _openBook),
-        Expanded(
-          child: _loading
+          if (continueReading.isNotEmpty)
+            _ContinueReadingRow(books: continueReading, onOpen: _openBook),
+          _loading
               ? const _LibraryLoading()
               : !hasLibrary
               ? _EmptyLibrary(
@@ -1107,6 +1107,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   rowSize: prefs.listSize,
                   onOpen: _openBook,
                   onMenu: _showBookMenu,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
                 )
               : _BookGrid(
                   books: visible,
@@ -1115,9 +1117,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   coverOnly: prefs.gridCoverOnly,
                   onOpen: _openBook,
                   onMenu: _showBookMenu,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
                 ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -1762,6 +1766,8 @@ class _BookGrid extends StatelessWidget {
     required this.coverOnly,
     required this.onOpen,
     required this.onMenu,
+    this.shrinkWrap = false,
+    this.physics,
   });
 
   final List<BookRecord> books;
@@ -1770,6 +1776,8 @@ class _BookGrid extends StatelessWidget {
   final bool coverOnly;
   final ValueChanged<BookRecord> onOpen;
   final Future<void> Function(BuildContext, Offset, BookRecord) onMenu;
+  final bool shrinkWrap;
+  final ScrollPhysics? physics;
 
   @override
   Widget build(BuildContext context) {
@@ -1781,6 +1789,8 @@ class _BookGrid extends StatelessWidget {
         final coverHeight = actualWidth * 1.45;
         return GridView.builder(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          shrinkWrap: shrinkWrap,
+          physics: physics,
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: count,
             crossAxisSpacing: 16,
@@ -1821,6 +1831,8 @@ class _BookList extends StatelessWidget {
     required this.rowSize,
     required this.onOpen,
     required this.onMenu,
+    this.shrinkWrap = false,
+    this.physics,
   });
 
   final List<BookRecord> books;
@@ -1828,6 +1840,8 @@ class _BookList extends StatelessWidget {
   final double rowSize;
   final ValueChanged<BookRecord> onOpen;
   final Future<void> Function(BuildContext, Offset, BookRecord) onMenu;
+  final bool shrinkWrap;
+  final ScrollPhysics? physics;
 
   @override
   Widget build(BuildContext context) {
@@ -1835,6 +1849,8 @@ class _BookList extends StatelessWidget {
     final height = rowSize.clamp(48.0, 140.0);
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 24),
+      shrinkWrap: shrinkWrap,
+      physics: physics,
       itemCount: books.length,
       itemBuilder: (context, index) {
         final book = books[index];
