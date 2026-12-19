@@ -237,6 +237,22 @@ abstract final class AppStrings {
       'Choose another period or keep reading to build your history.';
   static const statsHoursShort = 'h';
   static const statsMinutesShort = 'm';
+  static const statsBreakdownTitle = 'Breakdown';
+  static const statsByAuthor = 'Authors';
+  static const statsBySeries = 'Series';
+  static const statsByTag = 'Tags';
+  static const statsByCollection = 'Collections';
+  static const statsByFormat = 'Format';
+  static const statsNoSeriesGroup = 'No series';
+  static const statsUntaggedGroup = 'Untagged';
+  static const statsNoCollectionGroup = 'No collection';
+  static const statsUnknownAuthorGroup = 'Unknown author';
+  static const statsBreakdownEmpty =
+      'No reading activity to group for this period.';
+  static String statsBooksFinishedShort(int count) => count == 1
+      ? '1 book finished'
+      : '$count books finished';
+  static String statsPaceRefPages(int value) => '$value pages/hour';
   static const statsPace = 'Pace';
   static const statsTimeLeft = 'Time left';
   static String statsPaceWordsPerHour(int value) => '$value words/hour';

@@ -30,6 +30,15 @@ class ReadingStatsScreen extends StatefulWidget {
 class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
   _StatsPeriod _period = _StatsPeriod.week;
   DateTime? _selectedDay;
+  ReadingBreakdownDimension _dimension = ReadingBreakdownDimension.author;
+
+  static const _dimensions = [
+    (ReadingBreakdownDimension.author, AppStrings.statsByAuthor),
+    (ReadingBreakdownDimension.series, AppStrings.statsBySeries),
+    (ReadingBreakdownDimension.tag, AppStrings.statsByTag),
+    (ReadingBreakdownDimension.collection, AppStrings.statsByCollection),
+    (ReadingBreakdownDimension.format, AppStrings.statsByFormat),
+  ];
 
   static const _periods = [
     (_StatsPeriod.today, AppStrings.statsToday),
@@ -76,6 +85,29 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
       startTime: startSeconds,
       endTime: nowSeconds,
     );
+    final finishedIds = widget.repository.finishedBookIds(
+      startTime: startSeconds,
+      endTime: nowSeconds,
+    );
+    final collectionNames = {
+      for (final collection in widget.repository.listCollections())
+        collection.id: collection.name,
+    };
+    final breakdownBooks = [
+      for (final book in widget.repository.loadBooks())
+        ReadingBreakdownBook(
+          bookId: book.id,
+          authors: book.authors,
+          seriesName: book.seriesName,
+          tags: book.tags,
+          collections: [
+            for (final id in book.collectionIds)
+              if (collectionNames[id] != null) collectionNames[id]!,
+          ],
+          format: book.format.name,
+          isFinished: finishedIds.contains(book.id),
+        ),
+    ];
     final todaySeconds = allDaily[today] ?? 0;
     final firstEvent = events.isEmpty ? null : events.first;
     final firstDay = firstEvent == null
@@ -135,6 +167,14 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                 _mostReadCard(context, summary.topBooks),
                 const SizedBox(height: 16),
               ],
+              _breakdownCard(
+                context,
+                events,
+                breakdownBooks,
+                start: start,
+                end: now,
+              ),
+              const SizedBox(height: 16),
               _calendarCard(context, events, allDaily, today, firstDay),
             ],
           ),
@@ -609,6 +649,121 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                   ),
                 ),
               ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _breakdownCard(
+    BuildContext context,
+    List<ReadingStatsEvent> events,
+    List<ReadingBreakdownBook> books, {
+    required DateTime? start,
+    required DateTime end,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final groups = readingBreakdownGroups(
+      events,
+      books: books,
+      dimension: _dimension,
+      start: start,
+      end: end,
+      unknownAuthor: AppStrings.statsUnknownAuthorGroup,
+      noSeries: AppStrings.statsNoSeriesGroup,
+      untagged: AppStrings.statsUntaggedGroup,
+      noCollection: AppStrings.statsNoCollectionGroup,
+    );
+    final anyFallback = groups.any((group) => group.paceIsFallback);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              AppStrings.statsBreakdownTitle,
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 10),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final (dimension, label) in _dimensions) ...[
+                    if (dimension != _dimensions.first.$1)
+                      const SizedBox(width: 8),
+                    ChoiceChip(
+                      label: Text(label),
+                      selected: _dimension == dimension,
+                      onSelected: (_) =>
+                          setState(() => _dimension = dimension),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (groups.isEmpty)
+              Text(
+                AppStrings.statsBreakdownEmpty,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              )
+            else ...[
+              for (final group in groups) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              group.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${AppStrings.statsBooksFinishedShort(group.booksFinished)} · '
+                              '${AppStrings.statsPaceRefPages(group.referencePagesPerHour.round())}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        _formatDuration(group.seconds),
+                        style: theme.textTheme.labelMedium,
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(
+                  height: 1,
+                  thickness: 0.6,
+                  color: scheme.outlineVariant,
+                ),
+              ],
+              if (anyFallback) ...[
+                const SizedBox(height: 8),
+                Text(
+                  AppStrings.statsPaceFallback,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ],
           ],
         ),

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'reading_pace.dart';
 import 'reading_stats_event.dart';
 
 /// Minimum active seconds for a local day to count as a reading day.
@@ -241,4 +242,160 @@ int readingHeatLevel(int seconds) {
   if (seconds < 30 * 60) return 2;
   if (seconds < 60 * 60) return 3;
   return 4;
+}
+
+enum ReadingBreakdownDimension { author, series, tag, collection, format }
+
+/// Current metadata of one book used to group reading history.
+class ReadingBreakdownBook {
+  const ReadingBreakdownBook({
+    required this.bookId,
+    required this.authors,
+    this.seriesName,
+    this.tags = const [],
+    this.collections = const [],
+    required this.format,
+    this.isFinished = false,
+  });
+
+  final String bookId;
+  final List<String> authors;
+  final String? seriesName;
+  final List<String> tags;
+  final List<String> collections;
+  final String format;
+  final bool isFinished;
+}
+
+class ReadingBreakdownGroup {
+  const ReadingBreakdownGroup({
+    required this.label,
+    required this.seconds,
+    required this.booksFinished,
+    required this.referencePagesPerHour,
+    required this.paceIsFallback,
+  });
+
+  final String label;
+  final int seconds;
+  final int booksFinished;
+
+  /// Average pace in reference pages per hour (300 words per page for EPUB).
+  final double referencePagesPerHour;
+  final bool paceIsFallback;
+}
+
+class _BreakdownAccumulator {
+  int seconds = 0;
+  final Set<String> finishedBooks = {};
+  final Set<String> bookIds = {};
+  final Map<String, int> secondsByBook = {};
+}
+
+/// Groups period reading time and finished books by current metadata.
+List<ReadingBreakdownGroup> readingBreakdownGroups(
+  List<ReadingStatsEvent> events, {
+  required List<ReadingBreakdownBook> books,
+  required ReadingBreakdownDimension dimension,
+  required DateTime? start,
+  required DateTime end,
+  required String unknownAuthor,
+  required String noSeries,
+  required String untagged,
+  required String noCollection,
+}) {
+  final byId = {for (final book in books) book.bookId: book};
+  final groups = <String, _BreakdownAccumulator>{};
+
+  List<String> labelsFor(ReadingBreakdownBook? book) {
+    if (dimension == ReadingBreakdownDimension.format) {
+      return [(book?.format ?? 'epub').toUpperCase()];
+    }
+    if (book == null) {
+      return switch (dimension) {
+        ReadingBreakdownDimension.author => [unknownAuthor],
+        ReadingBreakdownDimension.series => [noSeries],
+        ReadingBreakdownDimension.tag => [untagged],
+        ReadingBreakdownDimension.collection => [noCollection],
+        ReadingBreakdownDimension.format => const [],
+      };
+    }
+    return switch (dimension) {
+      ReadingBreakdownDimension.author =>
+        book.authors.isEmpty ? [unknownAuthor] : book.authors,
+      ReadingBreakdownDimension.series => [book.seriesName ?? noSeries],
+      ReadingBreakdownDimension.tag =>
+        book.tags.isEmpty ? [untagged] : book.tags,
+      ReadingBreakdownDimension.collection =>
+        book.collections.isEmpty ? [noCollection] : book.collections,
+      ReadingBreakdownDimension.format => [book.format.toUpperCase()],
+    };
+  }
+
+  for (final event in events) {
+    final interval = readingEventInterval(event, start: start, end: end);
+    if (interval == null) continue;
+    final seconds = interval.end.difference(interval.start).inSeconds;
+    if (seconds <= 0) continue;
+    final book = byId[event.bookId];
+    final labels = labelsFor(book).toSet();
+    for (final label in labels) {
+      final group = groups.putIfAbsent(label, _BreakdownAccumulator.new);
+      group.seconds += seconds;
+      group.bookIds.add(event.bookId);
+      group.secondsByBook[event.bookId] =
+          (group.secondsByBook[event.bookId] ?? 0) + seconds;
+    }
+  }
+
+  for (final book in books) {
+    if (!book.isFinished) continue;
+    for (final label in labelsFor(book).toSet()) {
+      final group = groups.putIfAbsent(label, _BreakdownAccumulator.new);
+      group.finishedBooks.add(book.bookId);
+      group.bookIds.add(book.bookId);
+    }
+  }
+
+  final eventsByBook = <String, List<ReadingStatsEvent>>{};
+  for (final event in events) {
+    eventsByBook.putIfAbsent(event.bookId, () => []).add(event);
+  }
+
+  final result = <ReadingBreakdownGroup>[];
+  for (final entry in groups.entries) {
+    final group = entry.value;
+    var weightedPace = 0.0;
+    var weight = 0.0;
+    var measuredWeight = 0.0;
+    for (final bookId in group.bookIds) {
+      final book = byId[bookId];
+      final eventList = eventsByBook[bookId];
+      if (book == null || eventList == null || eventList.isEmpty) continue;
+      final bookSeconds = group.secondsByBook[bookId] ?? 0;
+      final bookWeight = bookSeconds > 0 ? bookSeconds.toDouble() : 1.0;
+      final pace = estimateBookPace(events: eventList, format: book.format);
+      final referencePace = pace.unit == 'words'
+          ? pace.valuePerHour / 300
+          : pace.valuePerHour;
+      weightedPace += referencePace * bookWeight;
+      weight += bookWeight;
+      if (!pace.isFallback) measuredWeight += bookWeight;
+    }
+    final referencePace = weight > 0 ? weightedPace / weight : 0.0;
+    result.add(
+      ReadingBreakdownGroup(
+        label: entry.key,
+        seconds: group.seconds,
+        booksFinished: group.finishedBooks.length,
+        referencePagesPerHour: referencePace,
+        paceIsFallback: measuredWeight <= 0,
+      ),
+    );
+  }
+  result.sort((a, b) {
+    final bySeconds = b.seconds.compareTo(a.seconds);
+    return bySeconds != 0 ? bySeconds : a.label.compareTo(b.label);
+  });
+  return result;
 }

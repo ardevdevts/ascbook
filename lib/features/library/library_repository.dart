@@ -415,6 +415,27 @@ class LibraryRepository {
     }
   }
 
+  /// Ids of active books marked finished within a Unix-second range.
+  Set<String> finishedBookIds({int? startTime, int? endTime}) {
+    final clauses = ["r.status = 'finished'", 'r.finished_at IS NOT NULL'];
+    final parameters = <Object?>[];
+    if (startTime != null) {
+      clauses.add('r.finished_at >= ?');
+      parameters.add(startTime * 1000);
+    }
+    if (endTime != null) {
+      clauses.add('r.finished_at < ?');
+      parameters.add(endTime * 1000);
+    }
+    final rows = _db.raw.select(
+      'SELECT r.book_id FROM reading_state r '
+      'JOIN books b ON b.id = r.book_id AND b.deleted_at IS NULL '
+      'WHERE ${clauses.join(' AND ')}',
+      parameters,
+    );
+    return {for (final row in rows) row['book_id'] as String};
+  }
+
   /// Distinct active books marked finished within a Unix-second range.
   int finishedBooksCount({int? startTime, int? endTime}) {
     final clauses = ["r.status = 'finished'", 'r.finished_at IS NOT NULL'];
