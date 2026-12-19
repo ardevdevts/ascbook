@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import '../../core/db/app_database.dart';
 import '../metadata/book_metadata.dart';
 import 'book_record.dart';
+import 'library_location.dart';
 import 'library_repository.dart';
 
 /// Owns the library index backed by SQLite (`.ascbook/library.db`).
@@ -15,9 +16,9 @@ import 'library_repository.dart';
 class LibraryStore {
   LibraryStore(this.rootDirectory);
 
-  /// App documents directory. The database lives in `.ascbook/` inside it and
+  /// Library root folder. The database lives in `.ascbook/` inside it and
   /// book files live under `library/`.
-  final Directory rootDirectory;
+  Directory rootDirectory;
 
   final List<BookRecord> _books = [];
 
@@ -149,6 +150,70 @@ class LibraryStore {
     final repository = _repository;
     if (repository != null) return repository.containsFingerprint(sha256);
     return _books.any((b) => b.sha256 == sha256);
+  }
+
+  /// Total bytes used by the database and copied book files.
+  Future<int> usedSpaceBytes() async {
+    var total = 0;
+    for (final directory in [
+      libraryDirectory,
+      Directory(p.join(rootDirectory.path, '.ascbook')),
+    ]) {
+      if (!await directory.exists()) continue;
+      try {
+        await for (final entity in directory.list(
+          recursive: true,
+          followLinks: false,
+        )) {
+          if (entity is File) total += await entity.length();
+        }
+      } on Object {
+        // Ignore unreadable files in the total.
+      }
+    }
+    return total;
+  }
+
+  /// Copies library data to [newRoot] and reopens the library there.
+  Future<void> moveTo(Directory newRoot) async {
+    if (p.equals(rootDirectory.path, newRoot.path)) return;
+    await newRoot.create(recursive: true);
+    try {
+      for (final name in const ['.ascbook', 'library']) {
+        final source = Directory(p.join(rootDirectory.path, name));
+        if (!await source.exists()) continue;
+        await _copyDirectory(source, Directory(p.join(newRoot.path, name)));
+      }
+    } on Object {
+      throw const FileSystemException('Could not copy the library.');
+    }
+    close();
+    rootDirectory = newRoot;
+    await LibraryLocation.savePath(newRoot.path);
+    await load();
+  }
+
+  /// Switches to [newRoot] without copying existing data.
+  Future<void> switchTo(Directory newRoot) async {
+    if (p.equals(rootDirectory.path, newRoot.path)) return;
+    await newRoot.create(recursive: true);
+    close();
+    rootDirectory = newRoot;
+    await LibraryLocation.savePath(newRoot.path);
+    await load();
+  }
+
+  Future<void> _copyDirectory(Directory source, Directory target) async {
+    await target.create(recursive: true);
+    await for (final entity in source.list(followLinks: false)) {
+      final name = p.basename(entity.path);
+      final destination = p.join(target.path, name);
+      if (entity is Directory) {
+        await _copyDirectory(entity, Directory(destination));
+      } else if (entity is File) {
+        await entity.copy(destination);
+      }
+    }
   }
 
   void close() {

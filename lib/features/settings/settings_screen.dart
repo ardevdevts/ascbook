@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/strings.dart';
 import '../backup/backup_service.dart';
 import '../dictionary/dictionary_settings_screen.dart';
+import '../library/library_location.dart';
 import '../library/library_store.dart';
 import 'app_settings.dart';
 import 'reader_theme_editor_screen.dart';
@@ -30,8 +31,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _busy = false;
   bool _isRestoring = false;
   BackupProgress? _progress;
+  int? _usedBytes;
 
   AppSettingsController get settings => widget.settings;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshStorage();
+  }
+
+  Future<void> _refreshStorage() async {
+    try {
+      final bytes = await widget.store.usedSpaceBytes();
+      if (mounted) setState(() => _usedBytes = bytes);
+    } on Object {
+      if (mounted) setState(() => _usedBytes = 0);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,6 +71,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _readerThemesSection(context),
                 const SizedBox(height: 24),
                 _dictionarySection(context),
+                const SizedBox(height: 24),
+                _storageSection(context),
                 const SizedBox(height: 24),
                 _backupSection(context),
               ],
@@ -495,6 +514,117 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ],
     );
+  }
+
+  Widget _storageSection(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final path = widget.store.rootDirectory.path;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SectionHeader(
+          title: AppStrings.libraryStorageSection,
+          description: AppStrings.libraryStorageDescription,
+        ),
+        _Panel(
+          children: [
+            ListTile(
+              leading: const Icon(AppIcons.folder, size: 20),
+              title: const Text(AppStrings.libraryLocationLabel),
+              subtitle: Text(
+                isDesktopPlatform ? path : AppStrings.libraryMobileStorageNote,
+              ),
+            ),
+            Divider(height: 0.6, thickness: 0.6, color: scheme.outlineVariant),
+            ListTile(
+              leading: const Icon(AppIcons.archive, size: 20),
+              title: const Text(AppStrings.libraryUsedSpaceLabel),
+              trailing: Text(
+                _usedBytes == null
+                    ? '…'
+                    : formatStorageBytes(_usedBytes!),
+                style: theme.textTheme.labelLarge,
+              ),
+            ),
+            if (isDesktopPlatform) ...[
+              Divider(height: 0.6, thickness: 0.6, color: scheme.outlineVariant),
+              ListTile(
+                leading: const Icon(AppIcons.folder, size: 20),
+                title: const Text(AppStrings.changeLocation),
+                trailing: Icon(
+                  AppIcons.chevronRight,
+                  size: 18,
+                  color: scheme.outline,
+                ),
+                onTap: _busy ? null : _changeLocation,
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  Future<void> _changeLocation() async {
+    final folderUri = await FilePicker.pickDirectory();
+    if (folderUri == null || !mounted) return;
+    final String path;
+    try {
+      path = folderUri.toFilePath();
+    } on UnsupportedError {
+      return;
+    }
+    if (path == widget.store.rootDirectory.path) return;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text(AppStrings.moveLibraryTitle),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(AppStrings.moveLibraryBody),
+              const SizedBox(height: 8),
+              Text(path, style: Theme.of(dialogContext).textTheme.bodySmall),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text(AppStrings.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop('empty'),
+            child: const Text(AppStrings.useEmptyLibrary),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop('move'),
+            child: const Text(AppStrings.move),
+          ),
+        ],
+      ),
+    );
+    if (choice == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final directory = Directory(path);
+      if (choice == 'move') {
+        await widget.store.moveTo(directory);
+      } else {
+        await widget.store.switchTo(directory);
+      }
+      await settings.load(widget.store.repository!);
+      await _refreshStorage();
+      if (mounted) _showMessage(AppStrings.libraryLocationChanged);
+    } on Object {
+      if (mounted) _showMessage(AppStrings.libraryLocationFailed);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Widget _backupSection(BuildContext context) {

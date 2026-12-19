@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../../core/app_icons.dart';
 import '../../core/external_imports.dart';
@@ -20,6 +19,7 @@ import 'book_detail_screen.dart';
 import 'book_importer.dart';
 import 'book_record.dart';
 import 'library_filter.dart';
+import 'library_location.dart';
 import 'library_store.dart';
 import 'management_dialogs.dart';
 import 'metadata_editor_screen.dart';
@@ -113,8 +113,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   Future<void> _load() async {
     try {
-      final documents = await getApplicationDocumentsDirectory();
-      final store = LibraryStore(documents);
+      final root = await LibraryLocation.resolveRoot();
+      final store = LibraryStore(root);
       await store.load();
       await widget.settings.load(store.repository!);
       if (!mounted) return;
@@ -123,10 +123,77 @@ class _LibraryScreenState extends State<LibraryScreen> {
         _loading = false;
       });
       _drainExternalImports();
+      if (isDesktopPlatform && !await LibraryLocation.hasSavedPath()) {
+        if (!mounted) return;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          unawaited(_askFirstRunLocation());
+        });
+      }
     } on Object {
       // No documents directory (e.g. in a widget test): show an empty library.
       if (!mounted) return;
       setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _askFirstRunLocation() async {
+    final store = _store;
+    if (store == null || !mounted) return;
+    final choice = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text(AppStrings.libraryLocationTitle),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(AppStrings.firstRunLocationBody),
+              const SizedBox(height: 8),
+              Text(
+                store.rootDirectory.path,
+                style: Theme.of(dialogContext).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop('default'),
+            child: const Text(AppStrings.keepDefault),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop('choose'),
+            child: const Text(AppStrings.chooseFolder),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return;
+    if (choice == 'default') {
+      await LibraryLocation.savePath(store.rootDirectory.path);
+      return;
+    }
+    final folderUri = await FilePicker.pickDirectory();
+    if (folderUri == null || !mounted) return;
+    final String path;
+    try {
+      path = folderUri.toFilePath();
+    } on UnsupportedError {
+      return;
+    }
+    try {
+      await store.switchTo(Directory(path));
+      await widget.settings.load(store.repository!);
+      if (mounted) setState(() {});
+    } on Object {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(AppStrings.libraryLocationFailed)),
+        );
+      }
     }
   }
 

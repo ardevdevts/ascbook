@@ -237,6 +237,26 @@ abstract final class AppStrings {
       'Choose another period or keep reading to build your history.';
   static const statsHoursShort = 'h';
   static const statsMinutesShort = 'm';
+  static const libraryStorageSection = 'Library storage';
+  static const libraryStorageDescription =
+      'Where your books and reading data are stored on this device.';
+  static const libraryLocationLabel = 'Location';
+  static const libraryUsedSpaceLabel = 'Used space';
+  static const libraryMobileStorageNote = 'Managed by the app.';
+  static const changeLocation = 'Change location';
+  static const chooseFolder = 'Choose folder';
+  static const keepDefault = 'Keep default';
+  static const move = 'Move';
+  static const useEmptyLibrary = 'Use empty';
+  static const libraryLocationTitle = 'Library location';
+  static const firstRunLocationBody =
+      'Books and reading data will be stored in this folder. You can keep it or choose another folder.';
+  static const moveLibraryTitle = 'Move library data?';
+  static const moveLibraryBody =
+      'Copy existing books and reading data to the new location, or start with an empty library there.';
+  static const libraryLocationChanged = 'Library location changed.';
+  static const libraryLocationFailed =
+      'Could not change the library location.';
   static const statsBreakdownTitle = 'Breakdown';
   static const statsByAuthor = 'Authors';
   static const statsBySeries = 'Series';
