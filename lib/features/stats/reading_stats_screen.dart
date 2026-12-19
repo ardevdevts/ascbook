@@ -698,8 +698,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                     ChoiceChip(
                       label: Text(label),
                       selected: _dimension == dimension,
-                      onSelected: (_) =>
-                          setState(() => _dimension = dimension),
+                      onSelected: (_) => setState(() => _dimension = dimension),
                     ),
                   ],
                 ],

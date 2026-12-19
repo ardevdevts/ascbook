@@ -79,6 +79,8 @@ abstract final class AppIcons {
   static const IconData brightness = LucideIcons.sunMedium;
   static const IconData keepAwake = LucideIcons.eye;
   static const IconData timer = LucideIcons.timer;
+  static const IconData battery = LucideIcons.batteryMedium;
+  static const IconData statusBar = LucideIcons.panelBottomOpen;
   static const IconData preview = LucideIcons.eye;
   static const IconData code = LucideIcons.code;
 
@@ -89,4 +91,15 @@ abstract final class AppIcons {
   static const IconData clock = LucideIcons.clock;
   static const IconData archive = LucideIcons.archive;
   static const IconData restore = LucideIcons.archiveRestore;
+
+  // Read aloud.
+  static const IconData headphones = LucideIcons.headphones;
+  static const IconData play = LucideIcons.play;
+  static const IconData pause = LucideIcons.pause;
+  static const IconData stop = LucideIcons.square;
+  static const IconData skipPrevious = LucideIcons.skipBack;
+  static const IconData skipNext = LucideIcons.skipForward;
+  static const IconData voice = LucideIcons.micVocal;
+  static const IconData volume = LucideIcons.volume2;
+  static const IconData speech = LucideIcons.audioLines;
 }

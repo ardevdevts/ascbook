@@ -1,6 +1,6 @@
 # AscBook — Requirements & User Stories
 
-Status: Draft v0.4 · Last updated 2026-12-17
+Status: Draft v0.5 · Last updated 2026-12-19
 
 AscBook is a local-first reader for PDF and EPUB. It aims at two things: a
 reading surface that disappears behind the text, and reading statistics that
@@ -21,6 +21,7 @@ technology proposal: with what, and where the risk is.
 | 07 | [Non-functional requirements](07-non-functional-requirements.md) | Performance, accessibility, privacy, compatibility targets |
 | 08 | [Roadmap and open questions](08-roadmap-and-open-questions.md) | Deferred scope, future candidates, decisions still to make |
 | 09 | [Technology proposal](09-technology-proposal.md) | How v1 would be built: engines, data layer, architecture, packages, risks. A companion, not part of the product contract |
+| 10 | [Text-to-speech](10-text-to-speech.md) | Post-v1 feature spec: offline reading aloud with the device speech engine, reader controls, settings, and technical design |
 
 Document 09 answers "with what" and may change without changing a requirement.
 Documents 01–08 answer "what" and "why", and are the contract.
@@ -44,6 +45,7 @@ questions are `OQ-<NN>`. IDs are stable: never renumber, retire instead.
 | SET | Settings |
 | DAT | Data, backup, privacy |
 | ACC | Accessibility |
+| TTS | Text-to-speech |
 
 **Priorities.**
 
@@ -81,3 +83,4 @@ scattered through the requirements.
 | 0.2 | 2026-12-15 | Technology proposal added; requirements and stories unchanged |
 | 0.3 | 2026-12-17 | Technology proposal (09): EPUB engine decision — vendor Galley v0.2.2 at a pinned commit, spike still gates; requirements and stories unchanged |
 | 0.4 | 2026-12-17 | Phase-0 vendoring executed at `packages/galley/`; proposal records the baseline verification. Requirements, stories, and stats rules unchanged |
+| 0.5 | 2026-12-19 | Document 10 added: offline text-to-speech feature spec (device engine, configurations, technical design) |

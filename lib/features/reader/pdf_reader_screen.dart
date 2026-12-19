@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,8 +19,12 @@ import '../library/pdf_password_dialog.dart';
 import '../settings/app_settings.dart';
 import '../stats/reading_pace.dart';
 import '../stats/reading_tracker.dart';
+import '../tts/speech_engine.dart';
+import '../tts/tts_controller.dart';
+import '../tts/tts_sources.dart';
 import 'reader_navigation_screen.dart';
 import 'reader_ribbon.dart';
+import 'reader_tts_bar.dart';
 import 'reading_position.dart';
 
 /// Opens one PDF with the `pdfrx` engine.
@@ -75,6 +80,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   bool _promptingPassword = false;
   bool _pagedMode = false;
   BookReadingPace? _pace;
+  TtsController? _tts;
+  bool _ttsNavigating = false;
 
   ReaderColors get _colors =>
       widget.settings.activeReaderColorsFor(widget.book.id);
@@ -94,6 +101,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     _keepAwake = reading.keepAwake;
     _pagedMode = widget.book.positionJson?['paging'] == 'paged';
     widget.settings.addListener(_onSettingsChanged);
+    _tts = TtsController(onEnded: _onTtsEnded, onNotice: _onTtsNotice)
+      ..addListener(_onTtsChanged);
     unawaited(setKeepAwake(_keepAwake));
     unawaited(applyReadingOrientation(reading.orientation));
   }
@@ -138,6 +147,10 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     HardwareKeyboard.instance.removeHandler(_onHardwareKey);
     WidgetsBinding.instance.removeObserver(this);
     _tracker?.dispose();
+    final tts = _tts;
+    _tts = null;
+    tts?.removeListener(_onTtsChanged);
+    tts?.dispose();
     unawaited(_dictionaryLibrary.close());
     super.dispose();
   }
@@ -175,6 +188,81 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     _scheduleAutoHide();
   }
 
+  void _onTtsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _onTtsEnded(TtsEndReason reason) {
+    if (!mounted) return;
+    _showSnackBar(
+      reason == TtsEndReason.endOfBook
+          ? AppStrings.speechEnded
+          : AppStrings.listenNoTextLayer,
+    );
+  }
+
+  void _onTtsNotice(TtsNotice notice) {
+    if (!mounted) return;
+    final message = switch (notice) {
+      TtsNotice.voiceUnavailable => AppStrings.speechVoiceUnavailable,
+    };
+    _showSnackBar(message);
+  }
+
+  Future<void> _startListening() async {
+    final tts = _tts;
+    if (tts == null) return;
+    if (!ttsPlatformSupported) {
+      _showSnackBar(AppStrings.listenUnavailablePlatform);
+      return;
+    }
+    if (_document == null) {
+      _showSnackBar(AppStrings.listenNoText);
+      return;
+    }
+    _hideChrome();
+    await tts.start(
+      settings: widget.settings.tts,
+      sourceFactory: _createTtsSource,
+    );
+    final error = tts.error;
+    if (error != null && mounted) _showSnackBar(speechErrorMessage(error));
+  }
+
+  Future<TtsSource?> _createTtsSource(
+    TtsSettings settings,
+    TtsUtterance? from,
+  ) async {
+    final document = _document;
+    if (document == null) return null;
+    final token = from?.token;
+    final startPage = token is PdfSentenceRange ? token.page : _pageNumber;
+    return PdfTtsSource(
+      document: document,
+      startPage: startPage,
+      onPage: (page) {
+        if (!mounted) return;
+        _ttsNavigating = true;
+        unawaited(
+          _controller.goToPage(pageNumber: page).whenComplete(() {
+            Future<void>.delayed(const Duration(milliseconds: 400), () {
+              _ttsNavigating = false;
+            });
+          }),
+        );
+      },
+      onEmptyPage: () {
+        if (mounted) _showSnackBar(AppStrings.listenNoTextLayer);
+      },
+    );
+  }
+
+  Future<void> _openTtsSheet() async {
+    await showTtsSheet(context, settings: widget.settings, controller: _tts);
+    if (!mounted) return;
+    _hideChrome();
+  }
+
   void _onViewerReady(PdfDocument document, PdfViewerController controller) {
     final pageCount = document.pages.length;
     final page = controller.pageNumber ?? _initialPage;
@@ -206,6 +294,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     _zoom = _controller.currentZoom;
     _report(pageNumber, _pageCount, _zoom);
     _tracker?.pageChanged(pageNumber, _pageCount);
+    if (_tts?.isActive == true && !_ttsNavigating) {
+      unawaited(_tts!.jumpToVisible());
+    }
     if (mounted) setState(() {});
   }
 
@@ -584,6 +675,27 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     );
     final pageCount = _pageCount;
     final colors = _colors;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final ttsActive = _tts?.isActive == true;
+    final chromeBottom =
+        bottomInset +
+        readerStatusBarHeight +
+        (ttsActive ? readerTtsBarHeight : 0);
+    final pdfProgress = pageCount == null
+        ? null
+        : pageCount <= 1
+        ? 0.0
+        : ((_pageNumber - 1) / (pageCount - 1)).clamp(0.0, 1.0).toDouble();
+    final pace = _pace;
+    final timeLeftMinutes =
+        pace == null || pdfProgress == null || pageCount == null
+        ? null
+        : estimatedTimeLeftMinutes(
+            format: 'pdf',
+            progress: pdfProgress,
+            pageCount: pageCount,
+            pace: pace,
+          );
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final chromeDuration = reduceMotion
         ? Duration.zero
@@ -596,86 +708,95 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
       body: Stack(
         children: [
           Positioned.fill(
-            child: PdfViewer.file(
-              path,
-              key: ValueKey('pdf-viewer-$_passwordAttempt'),
-              controller: _controller,
-              initialPageNumber: _initialPage,
-              passwordProvider: _pdfPassword == null
-                  ? null
-                  : createSimplePasswordProvider(_pdfPassword),
-              params: PdfViewerParams(
-                backgroundColor: colors.backgroundColor,
-                onGeneralTap: (context, controller, details) {
-                  if (details.type != PdfViewerGeneralTapType.tap) {
-                    return false;
-                  }
-                  _toggleChrome();
-                  return true;
-                },
-                paging: _pagedMode
-                    ? PdfPaging(
-                        duration: reduceMotion
-                            ? Duration.zero
-                            : const Duration(milliseconds: 250),
-                      )
-                    : null,
-                layoutStrategy: _pagedMode
-                    ? const SequentialPagesLayout(fitMode: PdfFitMode.fit)
-                    : const SequentialPagesLayout(),
-                onViewerReady: _onViewerReady,
-                onPageChanged: _onPageChanged,
-                errorBannerBuilder: (context, error, stackTrace, documentRef) {
-                  if (error is PdfPasswordException) {
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      unawaited(_promptPassword());
-                    });
-                    return Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          _passwordAttempt > 0
-                              ? AppStrings.pdfPasswordIncorrect
-                              : AppStrings.passwordProtectedPdf,
-                          textAlign: TextAlign.center,
-                        ),
+            child: Padding(
+              padding: EdgeInsets.only(
+                bottom:
+                    bottomInset +
+                    readerStatusBarHeight +
+                    (ttsActive ? readerTtsBarHeight : 0),
+              ),
+              child: PdfViewer.file(
+                path,
+                key: ValueKey('pdf-viewer-$_passwordAttempt'),
+                controller: _controller,
+                initialPageNumber: _initialPage,
+                passwordProvider: _pdfPassword == null
+                    ? null
+                    : createSimplePasswordProvider(_pdfPassword),
+                params: PdfViewerParams(
+                  backgroundColor: colors.backgroundColor,
+                  onGeneralTap: (context, controller, details) {
+                    if (details.type != PdfViewerGeneralTapType.tap) {
+                      return false;
+                    }
+                    _toggleChrome();
+                    return true;
+                  },
+                  paging: _pagedMode
+                      ? PdfPaging(
+                          duration: reduceMotion
+                              ? Duration.zero
+                              : const Duration(milliseconds: 250),
+                        )
+                      : null,
+                  layoutStrategy: _pagedMode
+                      ? const SequentialPagesLayout(fitMode: PdfFitMode.fit)
+                      : const SequentialPagesLayout(),
+                  onViewerReady: _onViewerReady,
+                  onPageChanged: _onPageChanged,
+                  errorBannerBuilder:
+                      (context, error, stackTrace, documentRef) {
+                        if (error is PdfPasswordException) {
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            unawaited(_promptPassword());
+                          });
+                          return Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Text(
+                                _passwordAttempt > 0
+                                    ? AppStrings.pdfPasswordIncorrect
+                                    : AppStrings.passwordProtectedPdf,
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          );
+                        }
+                        return Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              AppStrings.readerFailed,
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        );
+                      },
+                  // pdfrx selects by default; show its Copy toolbar right
+                  // after the selection on every platform, not only touch.
+                  textSelectionParams: const PdfTextSelectionParams(
+                    enabled: true,
+                    showContextMenuAutomatically: true,
+                  ),
+                  customizeContextMenuItems: (params, items) {
+                    final selection = params.textSelectionDelegate;
+                    if (params.contextMenuFor != PdfViewerPart.selectedText ||
+                        !selection.isCopyAllowed ||
+                        !selection.hasSelectedText) {
+                      return;
+                    }
+                    items.add(
+                      ContextMenuButtonItem(
+                        onPressed: () {
+                          params.dismissContextMenu();
+                          unawaited(_openDictionaryFromSelection(selection));
+                        },
+                        type: ContextMenuButtonType.custom,
+                        label: AppStrings.dictionaryAction,
                       ),
                     );
-                  }
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        AppStrings.readerFailed,
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  );
-                },
-                // pdfrx selects by default; show its Copy toolbar right
-                // after the selection on every platform, not only touch.
-                textSelectionParams: const PdfTextSelectionParams(
-                  enabled: true,
-                  showContextMenuAutomatically: true,
+                  },
                 ),
-                customizeContextMenuItems: (params, items) {
-                  final selection = params.textSelectionDelegate;
-                  if (params.contextMenuFor != PdfViewerPart.selectedText ||
-                      !selection.isCopyAllowed ||
-                      !selection.hasSelectedText) {
-                    return;
-                  }
-                  items.add(
-                    ContextMenuButtonItem(
-                      onPressed: () {
-                        params.dismissContextMenu();
-                        unawaited(_openDictionaryFromSelection(selection));
-                      },
-                      type: ContextMenuButtonType.custom,
-                      label: AppStrings.dictionaryAction,
-                    ),
-                  );
-                },
               ),
             ),
           ),
@@ -741,57 +862,94 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
           Positioned(
             left: 0,
             right: 0,
-            bottom: 0,
-            child: IgnorePointer(
-              ignoring: !_chromeVisible,
-              child: AnimatedSlide(
-                offset: _chromeVisible ? Offset.zero : const Offset(0, 1.2),
-                duration: chromeDuration,
-                curve: Curves.easeOut,
-                child: AnimatedOpacity(
-                  opacity: _chromeVisible ? 1 : 0,
-                  duration: fadeDuration,
-                  child: ReaderBottomBar(
-                    colors: colors,
-                    progress: pageCount == null
-                        ? null
-                        : pageCount <= 1
-                        ? 0.0
-                        : ((_pageNumber - 1) / (pageCount - 1)).clamp(0.0, 1.0),
-                    pageLabel: pageCount == null
-                        ? null
-                        : AppStrings.pageOf(_pageNumber, pageCount),
-                    onPrevious: pageCount == null || _pageNumber <= 1
-                        ? null
-                        : () => _goToPage(_pageNumber - 1),
-                    onNext: pageCount == null || _pageNumber >= pageCount
-                        ? null
-                        : () => _goToPage(_pageNumber + 1),
-                    onContents: _openContents,
-                    onBookmark: widget.repository == null
-                        ? null
-                        : _bookmarkCurrentPage,
-                    onTheme: _openThemeDrawer,
-                    onZoomOut: pageCount == null
-                        ? null
-                        : () => unawaited(_zoomOut()),
-                    onZoomIn: pageCount == null
-                        ? null
-                        : () => unawaited(_zoomIn()),
-                    onFitWidth: pageCount == null
-                        ? null
-                        : () => unawaited(_fitWidth()),
-                    onFitPage: pageCount == null
-                        ? null
-                        : () => unawaited(_fitPage()),
-                    onPageJump: pageCount == null
-                        ? null
-                        : () => unawaited(_promptPageJump()),
-                    onTogglePaging: _togglePaging,
-                    pagedMode: _pagedMode,
+            bottom: chromeBottom,
+            child: MediaQuery.removePadding(
+              context: context,
+              removeBottom: true,
+              child: IgnorePointer(
+                ignoring: !_chromeVisible,
+                child: AnimatedSlide(
+                  offset: _chromeVisible ? Offset.zero : const Offset(0, 1.2),
+                  duration: chromeDuration,
+                  curve: Curves.easeOut,
+                  child: AnimatedOpacity(
+                    opacity: _chromeVisible ? 1 : 0,
+                    duration: fadeDuration,
+                    child: ReaderBottomBar(
+                      colors: colors,
+                      progress: pageCount == null
+                          ? null
+                          : pageCount <= 1
+                          ? 0.0
+                          : ((_pageNumber - 1) / (pageCount - 1)).clamp(
+                              0.0,
+                              1.0,
+                            ),
+                      pageLabel: pageCount == null
+                          ? null
+                          : AppStrings.pageOf(_pageNumber, pageCount),
+                      onPrevious: pageCount == null || _pageNumber <= 1
+                          ? null
+                          : () => _goToPage(_pageNumber - 1),
+                      onNext: pageCount == null || _pageNumber >= pageCount
+                          ? null
+                          : () => _goToPage(_pageNumber + 1),
+                      onContents: _openContents,
+                      onBookmark: widget.repository == null
+                          ? null
+                          : _bookmarkCurrentPage,
+                      onListen: ttsActive
+                          ? null
+                          : () => unawaited(_startListening()),
+                      onTheme: _openThemeDrawer,
+                      onZoomOut: pageCount == null
+                          ? null
+                          : () => unawaited(_zoomOut()),
+                      onZoomIn: pageCount == null
+                          ? null
+                          : () => unawaited(_zoomIn()),
+                      onFitWidth: pageCount == null
+                          ? null
+                          : () => unawaited(_fitWidth()),
+                      onFitPage: pageCount == null
+                          ? null
+                          : () => unawaited(_fitPage()),
+                      onPageJump: pageCount == null
+                          ? null
+                          : () => unawaited(_promptPageJump()),
+                      onTogglePaging: _togglePaging,
+                      pagedMode: _pagedMode,
+                    ),
                   ),
                 ),
               ),
+            ),
+          ),
+          if (ttsActive)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: bottomInset + readerStatusBarHeight,
+              child: ReaderTtsBar(
+                colors: colors,
+                controller: _tts!,
+                onSettings: _openTtsSheet,
+              ),
+            ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: ReaderStatusBar(
+              colors: colors,
+              settings: widget.settings,
+              timeLeft: timeLeftMinutes == null
+                  ? null
+                  : formatTimeLeftMinutes(timeLeftMinutes),
+              pagesLeft: pageCount == null
+                  ? null
+                  : math.max(0, pageCount - _pageNumber),
+              progress: pdfProgress,
             ),
           ),
         ],

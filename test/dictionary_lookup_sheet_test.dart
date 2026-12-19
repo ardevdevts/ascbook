@@ -44,7 +44,7 @@ void main() {
     }
   });
 
-  testWidgets('shows an offline lookup and renders HTML as plain text', (
+  testWidgets('shows only the lookup result for the selected word', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -70,18 +70,38 @@ void main() {
     }
 
     expect(find.text(AppStrings.dictionaryLookupTitle), findsOneWidget);
-    expect(find.text('Sample'), findsOneWidget);
-    expect(find.text('Fruit\ndefinition & uses'), findsOneWidget);
+    expect(find.text('Fruit'), findsOneWidget);
+    expect(find.text('definition & uses'), findsOneWidget);
 
-    await tester.tap(find.byType(DropdownButtonFormField<String>));
-    await tester.pump();
-    await tester.tap(find.text('Other').last);
+    // No search input or other actions are offered.
+    expect(find.byType(TextField), findsNothing);
+    expect(find.byType(DropdownButtonFormField<String>), findsNothing);
+  });
+
+  testWidgets('shows no matches when the word is absent', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => FilledButton(
+              onPressed: () => showDictionaryLookupSheet(
+                context: context,
+                library: library,
+                query: 'absent',
+              ),
+              child: const Text('Open lookup'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('Open lookup'));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 200));
     }
 
-    expect(find.text('Other definition.'), findsOneWidget);
-    expect(library.activeDictionary?.name, 'Other');
+    expect(find.text(AppStrings.dictionaryNoMatches), findsOneWidget);
   });
 }
 

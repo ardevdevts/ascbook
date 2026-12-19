@@ -39,26 +39,17 @@ class DictionaryLookupSheet extends StatefulWidget {
 }
 
 class _DictionaryLookupSheetState extends State<DictionaryLookupSheet> {
-  late final TextEditingController _queryController;
   List<InstalledDictionary> _dictionaries = const [];
   List<DictionaryEntry> _entries = const [];
   String? _dictionaryId;
   String? _error;
   bool _loading = true;
-  bool _importing = false;
   int _request = 0;
 
   @override
   void initState() {
     super.initState();
-    _queryController = TextEditingController(text: widget.query);
     unawaited(_load());
-  }
-
-  @override
-  void dispose() {
-    _queryController.dispose();
-    super.dispose();
   }
 
   Future<void> _load() async {
@@ -92,7 +83,7 @@ class _DictionaryLookupSheetState extends State<DictionaryLookupSheet> {
     });
     try {
       final entries = await widget.library.lookup(
-        _queryController.text,
+        widget.query,
         dictionaryId: _dictionaryId,
       );
       if (!mounted || request != _request) return;
@@ -110,126 +101,40 @@ class _DictionaryLookupSheetState extends State<DictionaryLookupSheet> {
     }
   }
 
-  Future<void> _selectDictionary(String? id) async {
-    if (id == null) return;
-    setState(() => _dictionaryId = id);
-    await widget.library.selectDictionary(id);
-    await _lookup();
-  }
-
-  Future<void> _import() async {
-    if (_importing) return;
-    setState(() {
-      _importing = true;
-      _error = null;
-    });
-    try {
-      final dictionary = await widget.library.pickAndImport();
-      if (!mounted) return;
-      if (dictionary != null) {
-        setState(() {
-          _dictionaries = widget.library.dictionaries;
-          _dictionaryId = widget.library.activeDictionary?.id;
-        });
-        await _lookup();
-      }
-      if (mounted) setState(() => _importing = false);
-    } on Object catch (error) {
-      if (mounted) {
-        setState(() {
-          _importing = false;
-          _error = AppStrings.dictionaryImportFailed('$error');
-        });
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final viewInsets = MediaQuery.viewInsetsOf(context);
-    return Padding(
-      padding: EdgeInsets.only(bottom: viewInsets.bottom),
-      child: Column(
-        children: [
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  AppStrings.dictionaryLookupTitle,
+                  style: theme.textTheme.titleLarge,
+                ),
+              ),
+              IconButton(
+                tooltip: AppStrings.close,
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(AppIcons.close),
+              ),
+            ],
+          ),
+        ),
+        if (_loading) const LinearProgressIndicator(),
+        if (_error case final error?)
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    AppStrings.dictionaryLookupTitle,
-                    style: theme.textTheme.titleLarge,
-                  ),
-                ),
-                IconButton(
-                  tooltip: AppStrings.close,
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(AppIcons.close),
-                ),
-              ],
+            padding: const EdgeInsets.all(12),
+            child: Text(
+              error,
+              style: TextStyle(color: theme.colorScheme.error),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _queryController,
-                    autofocus: true,
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: (_) => unawaited(_lookup()),
-                    decoration: const InputDecoration(
-                      labelText: AppStrings.dictionaryQueryHint,
-                      prefixIcon: Icon(AppIcons.search),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                IconButton.filled(
-                  tooltip: AppStrings.dictionarySearchAction,
-                  onPressed: _loading ? null : () => unawaited(_lookup()),
-                  icon: const Icon(AppIcons.search),
-                ),
-              ],
-            ),
-          ),
-          if (_dictionaries.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: DropdownButtonFormField<String>(
-                key: ValueKey(_dictionaryId),
-                initialValue: _dictionaryId,
-                decoration: const InputDecoration(
-                  labelText: AppStrings.dictionaryChoose,
-                ),
-                items: [
-                  for (final dictionary in _dictionaries)
-                    DropdownMenuItem(
-                      value: dictionary.id,
-                      child: Text(
-                        dictionary.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                ],
-                onChanged: _selectDictionary,
-              ),
-            ),
-          if (_loading) const LinearProgressIndicator(),
-          if (_error case final error?)
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(
-                error,
-                style: TextStyle(color: theme.colorScheme.error),
-              ),
-            ),
-          Expanded(child: _results(context)),
-        ],
-      ),
+        Expanded(child: _results(context)),
+      ],
     );
   }
 
@@ -238,18 +143,7 @@ class _DictionaryLookupSheetState extends State<DictionaryLookupSheet> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text(AppStrings.dictionaryNoInstalled),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _importing ? null : _import,
-                icon: const Icon(AppIcons.add),
-                label: const Text(AppStrings.dictionaryAdd),
-              ),
-            ],
-          ),
+          child: Text(AppStrings.dictionaryNoInstalled),
         ),
       );
     }

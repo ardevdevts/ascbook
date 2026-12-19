@@ -3,7 +3,9 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
+  battery_plus
   dynamic_color
+  flutter_tts
   url_launcher_windows
 )
 

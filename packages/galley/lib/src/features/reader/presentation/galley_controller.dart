@@ -1452,6 +1452,32 @@ class GalleyController extends ChangeNotifier
     });
   }
 
+  /// Resolves the location of a navigation [entry] (path and optional
+  /// fragment) without moving the reader, or `null` when it is not in the book
+  /// or the book is not ready.
+  Future<DocumentPosition?> positionForNavPoint(NavPoint entry) async {
+    DocumentPosition? result;
+    await _withBook((b) async {
+      final items = b.book.spine.items;
+      final path = entry.path;
+      final spine = path == null
+          ? null
+          : spineIndexByPath(items, b.book.manifest)[path];
+      if (spine == null) return;
+      var node = 0;
+      final fragment = entry.fragment;
+      if (fragment != null && fragment.isNotEmpty) {
+        try {
+          node = await b.source.nodeOfId(spine, fragment) ?? 0;
+        } on GalleyException {
+          node = 0;
+        }
+      }
+      result = DocumentPosition(spine, node, 0);
+    });
+    return result;
+  }
+
   /// Roda [action] sobre o livro aberto — **na hora**, se a sessão já
   /// existe (pedidos síncronos em sequência se fundem na sessão, na ordem
   /// em que foram feitos); senão, quando a abertura em andamento criar a

@@ -55,6 +55,8 @@ dependencies:
   html_unescape: 2.0.0
   lucide_icons_flutter: ^4.0.5
   url_launcher: ^6.3.3
+  battery_plus: ^7.1.2
+  flutter_tts: ^4.2.5
 
 dev_dependencies:
   flutter_test:

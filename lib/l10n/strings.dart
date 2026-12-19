@@ -261,9 +261,8 @@ abstract final class AppStrings {
   static String deleteAllSessionsLine(int count) => count == 1
       ? '1 reading session and its statistics'
       : '$count reading sessions and their statistics';
-  static String deleteAllNotesLine(int count) => count == 1
-      ? '1 note or bookmark'
-      : '$count notes and bookmarks';
+  static String deleteAllNotesLine(int count) =>
+      count == 1 ? '1 note or bookmark' : '$count notes and bookmarks';
   static const deleteAllOtherLine =
       'Collections, tags, reading positions, dictionaries, and settings';
   static const deleteAllCannotUndo = 'This cannot be undone.';
@@ -287,8 +286,7 @@ abstract final class AppStrings {
   static const moveLibraryBody =
       'Copy existing books and reading data to the new location, or start with an empty library there.';
   static const libraryLocationChanged = 'Library location changed.';
-  static const libraryLocationFailed =
-      'Could not change the library location.';
+  static const libraryLocationFailed = 'Could not change the library location.';
   static const statsBreakdownTitle = 'Breakdown';
   static const statsByAuthor = 'Authors';
   static const statsBySeries = 'Series';
@@ -301,9 +299,8 @@ abstract final class AppStrings {
   static const statsUnknownAuthorGroup = 'Unknown author';
   static const statsBreakdownEmpty =
       'No reading activity to group for this period.';
-  static String statsBooksFinishedShort(int count) => count == 1
-      ? '1 book finished'
-      : '$count books finished';
+  static String statsBooksFinishedShort(int count) =>
+      count == 1 ? '1 book finished' : '$count books finished';
   static String statsPaceRefPages(int value) => '$value pages/hour';
   static const statsPace = 'Pace';
   static const statsTimeLeft = 'Time left';
@@ -311,8 +308,7 @@ abstract final class AppStrings {
   static String statsPacePagesPerHour(int value) => '$value pages/hour';
   static const statsPaceFallback =
       'Using the default pace until there is enough data.';
-  static const statsPaceMeasured =
-      'Based on your last 30 days of reading.';
+  static const statsPaceMeasured = 'Based on your last 30 days of reading.';
   static const statsLessThanMinute = '<1 min';
 
   static const statsAverageSession = 'Average session';
@@ -672,6 +668,18 @@ abstract final class AppStrings {
   static const pageNumberHint = 'Page number';
   static String pageJumpRange(int total) => 'Enter a page from 1 to $total.';
   static const go = 'Go';
+  static const statusBarConfigure = 'Status bar items';
+  static const statusBarConfigureHint =
+      'Choose what the reader status bar shows.';
+  static const statusBarSettingsTooltip = 'Status bar settings';
+  static const statusBarTimeLeft = 'Time left';
+  static const statusBarRemainingPages = 'Pages left';
+  static const statusBarProgress = 'Progress';
+  static const statusBarBattery = 'Battery';
+  static String statusBarBatteryLevel(int level) => 'Battery $level%';
+  static String statusBarPagesLeft(int count) =>
+      count == 1 ? '1 page left' : '$count pages left';
+  static String statusBarProgressPercent(int percent) => '$percent%';
   static const zoomIn = 'Zoom in';
   static const zoomOut = 'Zoom out';
   static const fitWidth = 'Fit width';
@@ -821,4 +829,69 @@ abstract final class AppStrings {
     'abandoned' => statusAbandoned,
     _ => statusUnread,
   };
+
+  // Read aloud (TTS)
+  static const listenAction = 'Listen';
+  static const listenUnavailablePlatform =
+      'Read aloud is not available on this platform.';
+  static const listenUnavailableNoEngine =
+      'No speech engine is available on this device.';
+  static const listenUnavailableNoVoices =
+      'No speech voices are installed. Add voices in your device settings.';
+  static const listenNoText = 'No text to read aloud here.';
+  static const listenNoTextLayer = 'This PDF has no text layer to read aloud.';
+  static const speechSection = 'Speech';
+  static const speechSectionDescription =
+      'Read books aloud with the voices installed on your device. Everything runs offline.';
+  static const speechSettingsAction = 'Speech settings';
+  static const speechTitle = 'Speech';
+  static const speechVoiceLabel = 'Voice';
+  static const speechDeviceDefault = 'Device default';
+  static const speechPreview = 'Preview';
+  static const speechPreviewSample =
+      'The quick brown fox jumps over the lazy dog.';
+  static const speechSpeedLabel = 'Speed';
+  static const speechPitchLabel = 'Pitch';
+  static const speechVolumeLabel = 'Volume';
+  static const speechContentLabel = 'Spoken content';
+  static const speechSkipNotesLabel = 'Skip footnotes and endnotes';
+  static const speechSkipRubyLabel = 'Skip ruby annotations';
+  static const speechReadImageAltLabel = 'Read image alternative text';
+  static const speechHighlightLabel = 'Sentence highlight';
+  static const speechFollowLabel = 'Follow spoken text';
+  static const speechSleepTimerLabel = 'Sleep timer';
+  static const speechSleepOff = 'Off';
+  static const speechSleepChapterEnd = 'End of chapter';
+  static const speechReset = 'Reset speech settings';
+  static const speechVoicesNote =
+      'Voices come from your device settings. Install more there.';
+  static const speechShowAllVoices = 'Show all voices';
+  static const speechNoVoices = 'No voices installed.';
+  static const speechVoiceLoadFailed = 'Could not load the voices.';
+  static const speechVoiceUnavailable =
+      'The saved voice is not installed; using another voice.';
+  static const speechLanguageNoVoice =
+      'No voice for this book’s language; using the device default.';
+  static const speechEnded = 'Finished reading aloud.';
+  static const speechFailed = 'Speech stopped because of an error.';
+  static const speechRetry = 'Retry';
+  static const speechPlaying = 'Reading aloud';
+  static const speechPaused = 'Paused';
+  static const speechPrevious = 'Previous sentence';
+  static const speechNext = 'Next sentence';
+  static const speechPlay = 'Play';
+  static const speechPause = 'Pause';
+  static const speechStop = 'Stop';
+  static const speechSettings = 'Speech settings';
+  static const speechVoiceQuality = 'Quality';
+  static String speechSpeed(double rate) {
+    final text = rate.toStringAsFixed(2);
+    final trimmed = text.endsWith('0')
+        ? text.substring(0, text.length - 1)
+        : text;
+    return '$trimmed×';
+  }
+
+  static String speechPageSkipped(int page) =>
+      'Page $page has no text; skipping.';
 }

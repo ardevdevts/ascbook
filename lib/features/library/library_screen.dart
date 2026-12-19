@@ -242,9 +242,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final files = await findSupportedBookFiles(folder);
     if (!mounted) return;
     if (files.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text(AppStrings.importFolderEmpty)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(AppStrings.importFolderEmpty)),
+      );
       return;
     }
     final confirmed = await showDialog<bool>(
@@ -1494,9 +1494,8 @@ class _DropTargetOverlay extends StatelessWidget {
                 Text(
                   AppStrings.dropToImportBody,
                   textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ],
             ),

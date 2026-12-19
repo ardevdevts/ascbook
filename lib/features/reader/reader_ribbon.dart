@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:battery_plus/battery_plus.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_icons.dart';
@@ -19,6 +22,7 @@ class ReaderBottomBar extends StatelessWidget {
     this.onLayout,
     this.onFont,
     this.onBookmark,
+    this.onListen,
     this.onSearch,
     this.onZoomOut,
     this.onZoomIn,
@@ -39,6 +43,7 @@ class ReaderBottomBar extends StatelessWidget {
   final VoidCallback? onLayout;
   final VoidCallback? onFont;
   final VoidCallback? onBookmark;
+  final VoidCallback? onListen;
   final VoidCallback? onSearch;
   final VoidCallback? onZoomOut;
   final VoidCallback? onZoomIn;
@@ -168,6 +173,8 @@ class ReaderBottomBar extends StatelessWidget {
     }
     final actions = <Widget>[
       button(AppIcons.bookmarkAdd, AppStrings.bookmarkAction, onBookmark),
+      if (onListen != null)
+        button(AppIcons.headphones, AppStrings.listenAction, onListen),
       button(AppIcons.contents, AppStrings.readerDrawerContents, onContents),
       button(AppIcons.theme, AppStrings.readerDrawerTheme, onTheme),
       if (onSearch != null)
@@ -431,8 +438,7 @@ Future<void> showReaderThemeDrawer(
         final selectedThemeId = bookId == null
             ? settings.selectedReaderThemeId
             : settings.selectedReaderThemeIdFor(bookId);
-        final hasOverride =
-            bookId != null && settings.hasBookOverrides(bookId);
+        final hasOverride = bookId != null && settings.hasBookOverrides(bookId);
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
@@ -504,8 +510,10 @@ Future<void> showReaderThemeDrawer(
                               value: readingPrefs.keepAwake,
                               onChanged: bookId == null
                                   ? settings.setKeepAwake
-                                  : (value) =>
-                                        settings.setBookKeepAwake(bookId, value),
+                                  : (value) => settings.setBookKeepAwake(
+                                      bookId,
+                                      value,
+                                    ),
                             ),
                           ],
                         ),
@@ -1416,6 +1424,224 @@ class _ThemeSwatch extends StatelessWidget {
     );
   }
 }
+
+/// Height of the slim status strip at the bottom of a reader, not counting
+/// the device bottom safe area.
+const double readerStatusBarHeight = 28;
+
+/// Always-visible slim strip at the bottom of a reader.
+///
+/// Shows the items selected in [AppSettingsController.statusBarItems]. Tap it
+/// to choose which items are visible.
+class ReaderStatusBar extends StatefulWidget {
+  const ReaderStatusBar({
+    super.key,
+    required this.colors,
+    required this.settings,
+    this.timeLeft,
+    this.pagesLeft,
+    this.progress,
+  });
+
+  final ReaderColors colors;
+  final AppSettingsController settings;
+  final String? timeLeft;
+  final int? pagesLeft;
+  final double? progress;
+
+  @override
+  State<ReaderStatusBar> createState() => _ReaderStatusBarState();
+}
+
+class _ReaderStatusBarState extends State<ReaderStatusBar> {
+  int? _batteryLevel;
+  Timer? _batteryTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.settings.addListener(_onSettings);
+    _syncBattery();
+  }
+
+  @override
+  void didUpdateWidget(ReaderStatusBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.settings, widget.settings)) {
+      oldWidget.settings.removeListener(_onSettings);
+      widget.settings.addListener(_onSettings);
+    }
+    _syncBattery();
+  }
+
+  @override
+  void dispose() {
+    widget.settings.removeListener(_onSettings);
+    _batteryTimer?.cancel();
+    super.dispose();
+  }
+
+  void _onSettings() {
+    if (mounted) setState(() {});
+    _syncBattery();
+  }
+
+  bool get _needsBattery =>
+      widget.settings.statusBarItems.contains(ReaderStatusItem.battery);
+
+  void _syncBattery() {
+    if (!_needsBattery) {
+      _batteryTimer?.cancel();
+      _batteryTimer = null;
+      return;
+    }
+    if (_batteryTimer != null) return;
+    unawaited(_refreshBattery());
+    _batteryTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+      unawaited(_refreshBattery());
+    });
+  }
+
+  Future<void> _refreshBattery() async {
+    try {
+      final level = await Battery().batteryLevel;
+      if (mounted) setState(() => _batteryLevel = level);
+    } on Object {
+      if (mounted) setState(() => _batteryLevel = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = widget.settings.statusBarItems;
+    final labels = <String>[
+      if (items.contains(ReaderStatusItem.timeLeft) && widget.timeLeft != null)
+        widget.timeLeft!,
+      if (items.contains(ReaderStatusItem.remainingPages) &&
+          widget.pagesLeft != null)
+        AppStrings.statusBarPagesLeft(widget.pagesLeft!),
+      if (items.contains(ReaderStatusItem.progress) && widget.progress != null)
+        AppStrings.statusBarProgressPercent(
+          (widget.progress!.clamp(0.0, 1.0) * 100).round(),
+        ),
+      if (items.contains(ReaderStatusItem.battery) && _batteryLevel != null)
+        AppStrings.statusBarBatteryLevel(_batteryLevel!),
+    ];
+    final fg = widget.colors.foregroundColor;
+    final muted = fg.withValues(alpha: 0.65);
+    return Material(
+      color: widget.colors.backgroundColor,
+      elevation: 0,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(
+            top: BorderSide(color: fg.withValues(alpha: 0.12), width: 0.6),
+          ),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Tooltip(
+            message: AppStrings.statusBarSettingsTooltip,
+            child: InkWell(
+              onTap: () => unawaited(
+                showReaderStatusBarSheet(context, settings: widget.settings),
+              ),
+              child: SizedBox(
+                height: readerStatusBarHeight,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          labels.join(' · '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: muted,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Icon(
+                        AppIcons.tune,
+                        size: 13,
+                        color: muted.withValues(alpha: 0.8),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+Future<void> showReaderStatusBarSheet(
+  BuildContext context, {
+  required AppSettingsController settings,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    builder: (sheetContext) => ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) {
+        final selected = settings.statusBarItems.toSet();
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const _SheetHeader(title: AppStrings.statusBarConfigure),
+                const _SettingLabel(AppStrings.statusBarConfigureHint),
+                _Panel(
+                  children: [
+                    for (final item in ReaderStatusItem.values)
+                      SwitchListTile(
+                        secondary: Icon(_statusBarIcon(item), size: 20),
+                        title: Text(_statusBarLabel(item)),
+                        value: selected.contains(item),
+                        onChanged: (value) {
+                          final next = selected.toSet();
+                          if (value) {
+                            next.add(item);
+                          } else {
+                            next.remove(item);
+                          }
+                          settings.setStatusBarItems(next);
+                        },
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+String _statusBarLabel(ReaderStatusItem item) => switch (item) {
+  ReaderStatusItem.timeLeft => AppStrings.statusBarTimeLeft,
+  ReaderStatusItem.remainingPages => AppStrings.statusBarRemainingPages,
+  ReaderStatusItem.progress => AppStrings.statusBarProgress,
+  ReaderStatusItem.battery => AppStrings.statusBarBattery,
+};
+
+IconData _statusBarIcon(ReaderStatusItem item) => switch (item) {
+  ReaderStatusItem.timeLeft => AppIcons.timer,
+  ReaderStatusItem.remainingPages => AppIcons.book,
+  ReaderStatusItem.progress => AppIcons.trending,
+  ReaderStatusItem.battery => AppIcons.battery,
+};
 
 class _Half extends StatelessWidget {
   const _Half({required this.colors});

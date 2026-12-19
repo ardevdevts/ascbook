@@ -92,7 +92,7 @@ do not design around it", not "nobody thought of it".
 
 | Excluded | Reason |
 |----------|--------|
-| Text-to-speech | Deliberately deferred; the reading surface and stats come first |
+| Text-to-speech | Deferred from v1; post-v1 design is in [10](10-text-to-speech.md), using the device speech engine offline |
 | Highlights, notes, annotations | Large feature with its own data model; v1 must not half-build it |
 | Accounts, cloud sync, multi-device | Local-first v1; sync changes identity, conflict, and privacy rules |
 | Online metadata lookup or editing from external sources | The metadata model must support it first (provenance, field locks) |

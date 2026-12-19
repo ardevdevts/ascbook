@@ -7,6 +7,7 @@ import '../../l10n/strings.dart';
 import '../backup/backup_service.dart';
 import '../dictionary/dictionary_settings_screen.dart';
 import '../library/library_location.dart';
+import '../reader/reader_tts_bar.dart';
 import '../library/library_store.dart';
 import 'app_settings.dart';
 import 'reader_theme_editor_screen.dart';
@@ -65,6 +66,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _appThemeSection(context),
                 const SizedBox(height: 24),
                 _readingSection(context),
+                const SizedBox(height: 24),
+                _speechSection(context),
                 const SizedBox(height: 24),
                 _dailyGoalSection(context),
                 const SizedBox(height: 24),
@@ -543,14 +546,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
               leading: const Icon(AppIcons.archive, size: 20),
               title: const Text(AppStrings.libraryUsedSpaceLabel),
               trailing: Text(
-                _usedBytes == null
-                    ? '…'
-                    : formatStorageBytes(_usedBytes!),
+                _usedBytes == null ? '…' : formatStorageBytes(_usedBytes!),
                 style: theme.textTheme.labelLarge,
               ),
             ),
             if (isDesktopPlatform) ...[
-              Divider(height: 0.6, thickness: 0.6, color: scheme.outlineVariant),
+              Divider(
+                height: 0.6,
+                thickness: 0.6,
+                color: scheme.outlineVariant,
+              ),
               ListTile(
                 leading: const Icon(AppIcons.folder, size: 20),
                 title: const Text(AppStrings.changeLocation),

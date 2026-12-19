@@ -14,7 +14,12 @@ import '../library/library_repository.dart';
 import '../settings/app_settings.dart';
 import '../stats/reading_tracker.dart';
 import '../text/plain_text.dart';
+import '../tts/sentence_splitter.dart';
+import '../tts/speech_engine.dart';
+import '../tts/tts_controller.dart';
+import '../tts/tts_sources.dart';
 import 'markdown_view.dart';
+import 'reader_tts_bar.dart';
 
 /// Opens a plain text or Markdown file with a rendered Markdown preview and
 /// simple in-place editing.
@@ -64,6 +69,8 @@ class _TextReaderScreenState extends State<TextReaderScreen>
   bool _allowPop = false;
   bool _keepAwake = true;
   ReadingTracker? _tracker;
+  TtsController? _tts;
+  bool _ttsFollowing = false;
 
   File get _file =>
       File(p.join(widget.rootDirectory.path, widget.book.fileRelativePath));
@@ -93,6 +100,8 @@ class _TextReaderScreenState extends State<TextReaderScreen>
     widget.settings.addListener(_onSettingsChanged);
     final reading = _readingPrefs;
     _keepAwake = reading.keepAwake;
+    _tts = TtsController(onEnded: _onTtsEnded, onNotice: _onTtsNotice)
+      ..addListener(_onTtsChanged);
     unawaited(setKeepAwake(_keepAwake));
     unawaited(applyReadingOrientation(reading.orientation));
     unawaited(_load());
@@ -105,6 +114,10 @@ class _TextReaderScreenState extends State<TextReaderScreen>
     unawaited(setKeepAwake(false));
     WidgetsBinding.instance.removeObserver(this);
     _tracker?.dispose();
+    final tts = _tts;
+    _tts = null;
+    tts?.removeListener(_onTtsChanged);
+    tts?.dispose();
     _editor.dispose();
     _editorFocus.dispose();
     _scroll.dispose();
@@ -189,7 +202,90 @@ class _TextReaderScreenState extends State<TextReaderScreen>
     _tracker?.pageChanged(_trackPage(progress), _trackTotalPages);
   }
 
+  int get _visibleTextOffset {
+    if (!_scroll.hasClients || _text.isEmpty) return 0;
+    final max = _scroll.position.maxScrollExtent;
+    final fraction = max <= 0 ? 0.0 : (_scroll.offset / max).clamp(0.0, 1.0);
+    return (fraction * _text.length).round();
+  }
+
+  void _onTtsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _onTtsEnded(TtsEndReason reason) {
+    if (!mounted) return;
+    _showSnackBar(
+      reason == TtsEndReason.endOfBook
+          ? AppStrings.speechEnded
+          : AppStrings.listenNoText,
+    );
+  }
+
+  void _onTtsNotice(TtsNotice notice) {
+    if (!mounted) return;
+    final message = switch (notice) {
+      TtsNotice.voiceUnavailable => AppStrings.speechVoiceUnavailable,
+    };
+    _showSnackBar(message);
+  }
+
+  Future<void> _startListening() async {
+    final tts = _tts;
+    if (tts == null) return;
+    if (!ttsPlatformSupported) {
+      _showSnackBar(AppStrings.listenUnavailablePlatform);
+      return;
+    }
+    if (_text.trim().isEmpty) {
+      _showSnackBar(AppStrings.listenNoText);
+      return;
+    }
+    await tts.start(
+      settings: widget.settings.tts,
+      sourceFactory: _createTtsSource,
+    );
+    final error = tts.error;
+    if (error != null && mounted) _showSnackBar(speechErrorMessage(error));
+  }
+
+  Future<TtsSource?> _createTtsSource(
+    TtsSettings settings,
+    TtsUtterance? from,
+  ) async {
+    final token = from?.token;
+    final fromOffset = token is TextSentence ? token.start : _visibleTextOffset;
+    return TextTtsSource(
+      text: _text,
+      fromOffset: fromOffset,
+      onShow: _showTtsSentence,
+    );
+  }
+
+  Future<void> _showTtsSentence(TextSentence? sentence, bool follow) async {
+    if (sentence == null || !follow || !_scroll.hasClients) return;
+    final max = _scroll.position.maxScrollExtent;
+    if (max <= 0 || _text.isEmpty) return;
+    final target = (sentence.start / _text.length * max).clamp(0.0, max);
+    _ttsFollowing = true;
+    try {
+      await _scroll.animateTo(
+        target,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    } finally {
+      _ttsFollowing = false;
+    }
+    _reportPosition();
+  }
+
+  Future<void> _openTtsSheet() async {
+    await showTtsSheet(context, settings: widget.settings, controller: _tts);
+  }
+
   void _startEditing() {
+    unawaited(_tts?.stop());
     setState(() {
       _editing = true;
       _preview = false;
@@ -314,6 +410,16 @@ class _TextReaderScreenState extends State<TextReaderScreen>
             actions: _actions(),
           ),
           body: _body(colors),
+          bottomNavigationBar: _tts?.isActive == true
+              ? SafeArea(
+                  top: false,
+                  child: ReaderTtsBar(
+                    colors: colors,
+                    controller: _tts!,
+                    onSettings: _openTtsSheet,
+                  ),
+                )
+              : null,
         ),
       ),
     );
@@ -348,6 +454,12 @@ class _TextReaderScreenState extends State<TextReaderScreen>
               : AppStrings.textReaderShowPreview,
           icon: Icon(_preview ? AppIcons.code : AppIcons.preview, size: 20),
           onPressed: () => setState(() => _preview = !_preview),
+        ),
+      if (_tts?.isActive != true && _text.trim().isNotEmpty)
+        IconButton(
+          tooltip: AppStrings.listenAction,
+          icon: const Icon(AppIcons.headphones, size: 20),
+          onPressed: () => unawaited(_startListening()),
         ),
       IconButton(
         tooltip: AppStrings.textReaderEdit,
@@ -407,6 +519,9 @@ class _TextReaderScreenState extends State<TextReaderScreen>
     return NotificationListener<ScrollEndNotification>(
       onNotification: (_) {
         _reportPosition();
+        if (_tts?.isActive == true && !_ttsFollowing) {
+          unawaited(_tts!.jumpToVisible());
+        }
         return false;
       },
       child: Scrollbar(
