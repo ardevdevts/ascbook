@@ -27,6 +27,9 @@ import 'reader_ribbon.dart';
 import 'reader_tts_bar.dart';
 import 'reading_position.dart';
 
+const int _pdfImageCacheBudgetBytes = 48 << 20;
+const double _pdfMaxRenderDimension = 2600;
+
 /// Opens one PDF with the `pdfrx` engine.
 ///
 /// Position is saved as page number plus zoom in [BookRecord.positionJson].
@@ -63,6 +66,9 @@ class PdfReaderScreen extends StatefulWidget {
 class _PdfReaderScreenState extends State<PdfReaderScreen>
     with WidgetsBindingObserver {
   final PdfViewerController _controller = PdfViewerController();
+  final PdfImageCacheBudget _imageBudget = PdfImageCacheBudget(
+    maximumBytes: _pdfImageCacheBudgetBytes,
+  );
   Timer? _chromeTimer;
   Timer? _reportTimer;
   bool _listeningToController = false;
@@ -152,6 +158,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     tts?.removeListener(_onTtsChanged);
     tts?.dispose();
     unawaited(_dictionaryLibrary.close());
+    _imageBudget.dispose();
     super.dispose();
   }
 
@@ -725,6 +732,23 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                     : createSimplePasswordProvider(_pdfPassword),
                 params: PdfViewerParams(
                   backgroundColor: colors.backgroundColor,
+                  imageCacheBudget: _imageBudget,
+                  maxImageBytesCachedOnMemory: _pdfImageCacheBudgetBytes,
+                  verticalCacheExtent: 0.5,
+                  horizontalCacheExtent: 0.5,
+                  getPageRenderingScale:
+                      (context, page, controller, estimatedScale) {
+                        final width = page.width * estimatedScale;
+                        final height = page.height * estimatedScale;
+                        if (width > _pdfMaxRenderDimension ||
+                            height > _pdfMaxRenderDimension) {
+                          return math.min(
+                            _pdfMaxRenderDimension / page.width,
+                            _pdfMaxRenderDimension / page.height,
+                          );
+                        }
+                        return estimatedScale;
+                      },
                   onGeneralTap: (context, controller, details) {
                     if (details.type != PdfViewerGeneralTapType.tap) {
                       return false;
