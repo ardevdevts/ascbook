@@ -1041,11 +1041,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
               .toList()
         : const <BookRecord>[];
 
-    return SingleChildScrollView(
-      child: Column(
-        children: [
-          if (_importing)
-            Padding(
+    return CustomScrollView(
+      slivers: [
+        if (_importing)
+          SliverToBoxAdapter(
+            child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1064,8 +1064,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ],
               ),
             ),
-          if (hasLibrary)
-            Padding(
+          ),
+        if (hasLibrary)
+          SliverToBoxAdapter(
+            child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
               child: Row(
                 children: [
@@ -1089,39 +1091,50 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ],
               ),
             ),
-          if (continueReading.isNotEmpty)
-            _ContinueReadingRow(books: continueReading, onOpen: _openBook),
-          _loading
-              ? const _LibraryLoading()
-              : !hasLibrary
-              ? _EmptyLibrary(
+          ),
+        if (continueReading.isNotEmpty)
+          SliverToBoxAdapter(
+            child: _ContinueReadingRow(
+              books: continueReading,
+              onOpen: _openBook,
+            ),
+          ),
+        _loading
+            ? const SliverFillRemaining(
+                hasScrollBody: false,
+                child: _LibraryLoading(),
+              )
+            : !hasLibrary
+            ? SliverFillRemaining(
+                hasScrollBody: false,
+                child: _EmptyLibrary(
                   onAdd: canImport ? _addBooks : null,
                   importing: _importing,
-                )
-              : visible.isEmpty
-              ? _NoResults(onClear: _clearFilters)
-              : prefs.viewMode == 'list'
-              ? _BookList(
-                  books: visible,
-                  rootDirectory: store!.rootDirectory,
-                  rowSize: prefs.listSize,
-                  onOpen: _openBook,
-                  onMenu: _showBookMenu,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                )
-              : _BookGrid(
-                  books: visible,
-                  rootDirectory: store!.rootDirectory,
-                  columns: prefs.gridColumns,
-                  coverOnly: prefs.gridCoverOnly,
-                  onOpen: _openBook,
-                  onMenu: _showBookMenu,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
                 ),
-        ],
-      ),
+              )
+            : visible.isEmpty
+            ? SliverFillRemaining(
+                hasScrollBody: false,
+                child: _NoResults(onClear: _clearFilters),
+              )
+            : prefs.viewMode == 'list'
+            ? _BookList(
+                books: visible,
+                rootDirectory: store!.rootDirectory,
+                rowSize: prefs.listSize,
+                onOpen: _openBook,
+                onMenu: _showBookMenu,
+                sliver: true,
+              )
+            : _BookGrid(
+                books: visible,
+                rootDirectory: store!.rootDirectory,
+                columns: prefs.gridColumns,
+                coverOnly: prefs.gridCoverOnly,
+                onOpen: _openBook,
+                onMenu: _showBookMenu,
+              ),
+      ],
     );
   }
 
@@ -1765,8 +1778,6 @@ class _BookGrid extends StatelessWidget {
     required this.coverOnly,
     required this.onOpen,
     required this.onMenu,
-    this.shrinkWrap = false,
-    this.physics,
   });
 
   final List<BookRecord> books;
@@ -1775,40 +1786,43 @@ class _BookGrid extends StatelessWidget {
   final bool coverOnly;
   final ValueChanged<BookRecord> onOpen;
   final Future<void> Function(BuildContext, Offset, BookRecord) onMenu;
-  final bool shrinkWrap;
-  final ScrollPhysics? physics;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final count = columns.clamp(1, 8);
-        final actualWidth = (width - 32 - (count - 1) * 16) / count;
-        final coverHeight = actualWidth * 1.45;
-        return GridView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          shrinkWrap: shrinkWrap,
-          physics: physics,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: count,
-            crossAxisSpacing: 16,
-            mainAxisSpacing: coverOnly ? 12 : 20,
-            mainAxisExtent: coverHeight + (coverOnly ? 20 : 114),
-          ),
-          itemCount: books.length,
-          itemBuilder: (context, index) {
-            final book = books[index];
-            return _BookCard(
-              book: book,
-              rootDirectory: rootDirectory,
-              coverOnly: coverOnly,
-              onTap: () => onOpen(book),
-              onMenu: onMenu,
-            );
-          },
-        );
-      },
+    return SliverLayoutBuilder(
+      builder: (context, constraints) =>
+          _grid(context, constraints.crossAxisExtent),
+    );
+  }
+
+  Widget _grid(BuildContext context, double width) {
+    final count = columns.clamp(1, 8);
+    final actualWidth = (width - 32 - (count - 1) * 16) / count;
+    final coverHeight = actualWidth * 1.45;
+    final coverCacheHeight =
+        (coverHeight * MediaQuery.devicePixelRatioOf(context)).ceil();
+
+    return SliverPadding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      sliver: SliverGrid(
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: count,
+          crossAxisSpacing: 16,
+          mainAxisSpacing: coverOnly ? 12 : 20,
+          mainAxisExtent: coverHeight + (coverOnly ? 20 : 114),
+        ),
+        delegate: SliverChildBuilderDelegate((context, index) {
+          final book = books[index];
+          return _BookCard(
+            book: book,
+            rootDirectory: rootDirectory,
+            coverOnly: coverOnly,
+            coverCacheHeight: coverCacheHeight,
+            onTap: () => onOpen(book),
+            onMenu: onMenu,
+          );
+        }, childCount: books.length),
+      ),
     );
   }
 }
@@ -1830,8 +1844,7 @@ class _BookList extends StatelessWidget {
     required this.rowSize,
     required this.onOpen,
     required this.onMenu,
-    this.shrinkWrap = false,
-    this.physics,
+    this.sliver = false,
   });
 
   final List<BookRecord> books;
@@ -1839,113 +1852,119 @@ class _BookList extends StatelessWidget {
   final double rowSize;
   final ValueChanged<BookRecord> onOpen;
   final Future<void> Function(BuildContext, Offset, BookRecord) onMenu;
-  final bool shrinkWrap;
-  final ScrollPhysics? physics;
+  final bool sliver;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final height = rowSize.clamp(48.0, 140.0);
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 24),
-      shrinkWrap: shrinkWrap,
-      physics: physics,
-      itemCount: books.length,
-      itemBuilder: (context, index) {
-        final book = books[index];
-        final coverPath = book.coverRelativePath == null
-            ? null
-            : p.join(rootDirectory.path, book.coverRelativePath!);
-        return SizedBox(
-          height: height + 12,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onLongPressStart: (details) =>
-                onMenu(context, details.globalPosition, book),
-            onSecondaryTapDown: (details) =>
-                onMenu(context, details.globalPosition, book),
-            child: Semantics(
-              button: true,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: () => onOpen(book),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 6,
-                  ),
-                  child: Row(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: SizedBox(
-                          width: height * 0.68,
-                          height: height,
-                          child:
-                              coverPath != null && File(coverPath).existsSync()
-                              ? Image.file(
-                                  File(coverPath),
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) =>
-                                      const _CoverPlaceholder(),
-                                )
-                              : const _CoverPlaceholder(),
-                        ),
+    final coverCacheHeight = (height * MediaQuery.devicePixelRatioOf(context))
+        .ceil();
+    Widget row(BuildContext context, int index) {
+      final book = books[index];
+      final coverPath = book.coverRelativePath == null
+          ? null
+          : p.join(rootDirectory.path, book.coverRelativePath!);
+      return SizedBox(
+        height: height + 12,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onLongPressStart: (details) =>
+              onMenu(context, details.globalPosition, book),
+          onSecondaryTapDown: (details) =>
+              onMenu(context, details.globalPosition, book),
+          child: Semantics(
+            button: true,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => onOpen(book),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: SizedBox(
+                        width: height * 0.68,
+                        height: height,
+                        child: coverPath != null && File(coverPath).existsSync()
+                            ? Image.file(
+                                File(coverPath),
+                                cacheHeight: coverCacheHeight,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) =>
+                                    const _CoverPlaceholder(),
+                              )
+                            : const _CoverPlaceholder(),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              book.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleSmall,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              _authorLabel(book),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                            if (book.progress > 0) ...[
-                              const SizedBox(height: 6),
-                              LinearProgressIndicator(
-                                value: book.progress.clamp(0.0, 1.0),
-                                minHeight: 3,
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      _StatusPill(status: book.status),
-                      const SizedBox(width: 4),
-                      Builder(
-                        builder: (buttonContext) => IconButton(
-                          tooltip: AppStrings.bookMenuTooltip,
-                          icon: const Icon(AppIcons.more, size: 20),
-                          visualDensity: VisualDensity.compact,
-                          onPressed: () => onMenu(
-                            buttonContext,
-                            _menuButtonOffset(buttonContext),
-                            book,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            book.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall,
                           ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _authorLabel(book),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          if (book.progress > 0) ...[
+                            const SizedBox(height: 6),
+                            LinearProgressIndicator(
+                              value: book.progress.clamp(0.0, 1.0),
+                              minHeight: 3,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    _StatusPill(status: book.status),
+                    const SizedBox(width: 4),
+                    Builder(
+                      builder: (buttonContext) => IconButton(
+                        tooltip: AppStrings.bookMenuTooltip,
+                        icon: const Icon(AppIcons.more, size: 20),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => onMenu(
+                          buttonContext,
+                          _menuButtonOffset(buttonContext),
+                          book,
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
-        );
-      },
+        ),
+      );
+    }
+
+    if (sliver) {
+      return SliverPadding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 24),
+        sliver: SliverList(
+          delegate: SliverChildBuilderDelegate(row, childCount: books.length),
+        ),
+      );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 24),
+      itemCount: books.length,
+      itemBuilder: row,
     );
   }
 }
@@ -2023,6 +2042,7 @@ class _BookCard extends StatelessWidget {
     required this.coverOnly,
     required this.onTap,
     required this.onMenu,
+    this.coverCacheHeight,
   });
 
   final BookRecord book;
@@ -2030,6 +2050,7 @@ class _BookCard extends StatelessWidget {
   final bool coverOnly;
   final VoidCallback onTap;
   final Future<void> Function(BuildContext, Offset, BookRecord) onMenu;
+  final int? coverCacheHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -2067,6 +2088,7 @@ class _BookCard extends StatelessWidget {
                         child: coverPath != null && File(coverPath).existsSync()
                             ? Image.file(
                                 File(coverPath),
+                                cacheHeight: coverCacheHeight,
                                 fit: BoxFit.cover,
                                 width: double.infinity,
                                 height: double.infinity,

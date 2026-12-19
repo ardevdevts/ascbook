@@ -202,6 +202,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             child: hasCover
                 ? Image.file(
                     File(coverPath),
+                    cacheHeight: (172 * MediaQuery.devicePixelRatioOf(context))
+                        .ceil(),
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => const _CoverFallback(),
                   )
@@ -317,7 +319,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     final lastRead = details.lastReadAt ?? details.lastSessionAt;
     final pace = estimateBookPace(
       events:
-          widget.store.repository?.readingEvents(bookId: details.id) ?? const [],
+          widget.store.repository?.readingEvents(bookId: details.id) ??
+          const [],
       format: details.format,
     );
     final timeLeft = estimatedTimeLeftMinutes(
