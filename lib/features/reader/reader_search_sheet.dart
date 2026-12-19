@@ -34,6 +34,8 @@ class _BookSearchSheet extends StatefulWidget {
 class _BookSearchSheetState extends State<_BookSearchSheet> {
   final _query = TextEditingController();
   final List<SearchHit> _hits = [];
+  final List<SearchHit> _pendingHits = [];
+  bool _flushScheduled = false;
   Timer? _debounce;
   GalleySearch? _search;
   GalleySearch? _progressSearch;
@@ -55,6 +57,7 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
   void _stopSearch({bool cancel = true}) {
     _debounce?.cancel();
     _debounce = null;
+    _pendingHits.clear();
     final progressSearch = _progressSearch;
     final progressListener = _progressListener;
     if (progressSearch != null && progressListener != null) {
@@ -90,10 +93,27 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
     });
   }
 
+  void _queueHit(SearchHit hit) {
+    _pendingHits.add(hit);
+    if (_flushScheduled) return;
+    _flushScheduled = true;
+    scheduleMicrotask(() {
+      _flushScheduled = false;
+      if (!mounted || _pendingHits.isEmpty) {
+        _pendingHits.clear();
+        return;
+      }
+      setState(() {
+        _hits.addAll(_pendingHits);
+        _pendingHits.clear();
+      });
+    });
+  }
+
   void _startSearch(String query, int run) {
     final search = widget.reader.search(
       query,
-      options: const SearchOptions(highlightAll: true),
+      options: const SearchOptions(maxResults: 200, highlightAll: true),
     );
     _search = search;
     void onProgress() {
@@ -107,10 +127,7 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
     _results = search.results.listen(
       (hit) {
         if (!mounted || run != _run) return;
-        setState(() {
-          _hits.add(hit);
-          _progress = search.progress.value;
-        });
+        _queueHit(hit);
       },
       onError: (Object _) {
         if (!mounted || run != _run) return;
