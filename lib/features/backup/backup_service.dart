@@ -645,8 +645,8 @@ class BackupService {
     var books = 0;
     var isReadest = false;
     if (hasLibrary) {
-      final decoded = _decodeJsonBytes(
-        _readArchiveBytes(files[BackupFiles.library]!),
+      final decoded = _decodeArchiveJson(
+        files[BackupFiles.library]!,
         BackupFiles.library,
       );
       if (decoded is! List) {
@@ -663,8 +663,8 @@ class BackupService {
     }
     var events = 0;
     if (hasStatistics) {
-      final decoded = _decodeJsonBytes(
-        _readArchiveBytes(files[BackupFiles.statistics]!),
+      final decoded = _decodeArchiveJson(
+        files[BackupFiles.statistics]!,
         BackupFiles.statistics,
       );
       if (decoded is Map) {
@@ -778,17 +778,15 @@ class BackupService {
     }
 
     Map<String, dynamic> decodeMap(String name) {
-      final decoded = _decodeJsonBytes(_readArchiveBytes(files[name]!), name);
+      final decoded = _decodeArchiveJson(files[name]!, name);
       if (decoded is Map) return decoded.cast<String, dynamic>();
       throw BackupFormatException('$name is not a valid JSON object.');
     }
 
-    Uint8List readEntry(String name) => _readArchiveBytes(files[name]!);
-
     var libraryEntries = <Map<String, dynamic>>[];
     if (hasLibrary) {
-      final decoded = _decodeJsonBytes(
-        readEntry(BackupFiles.library),
+      final decoded = _decodeArchiveJson(
+        files[BackupFiles.library]!,
         BackupFiles.library,
       );
       if (decoded is! List) {
@@ -1333,26 +1331,24 @@ class BackupService {
     return files;
   }
 
-  static Uint8List _readArchiveBytes(ArchiveFile entry) {
+  static Object? _decodeArchiveJson(ArchiveFile entry, String name) {
+    if (entry.rawContent == null) {
+      throw const BackupFormatException('The backup archive is incomplete.');
+    }
+    final output = _JsonDecodeOutputStream();
     try {
-      if (entry.rawContent == null) {
-        throw const BackupFormatException('The backup archive is incomplete.');
-      }
-      final output = OutputMemoryStream();
       entry.writeContent(output);
-      return output.getBytes();
     } on BackupFormatException {
       rethrow;
+    } on _InvalidJsonText {
+      throw BackupFormatException('$name is not valid JSON.');
     } on Object {
       throw const BackupFormatException(
         'The backup archive failed its integrity check.',
       );
     }
-  }
-
-  static Object? _decodeJsonBytes(Uint8List bytes, String name) {
     try {
-      return jsonDecode(utf8.decode(bytes));
+      return jsonDecode(output.finish());
     } on Object {
       throw BackupFormatException('$name is not valid JSON.');
     }
@@ -1399,4 +1395,82 @@ class _RestorePlan {
   final String? coverRelativePath;
   final String? stagedBookPath;
   final String? stagedCoverPath;
+}
+
+class _JsonDecodeOutputStream extends OutputStream {
+  final StringBuffer _buffer = StringBuffer();
+  late final ByteConversionSink _decoder = utf8.decoder.startChunkedConversion(
+    StringConversionSink.fromStringSink(_buffer),
+  );
+  final Uint8List _single = Uint8List(1);
+  final Uint8List _chunk = Uint8List(32 * 1024);
+  int _length = 0;
+  bool _finished = false;
+
+  _JsonDecodeOutputStream() : super(byteOrder: ByteOrder.littleEndian);
+
+  @override
+  int get length => _length;
+
+  @override
+  void writeByte(int value) {
+    _single[0] = value & 0xff;
+    writeBytes(_single);
+  }
+
+  @override
+  void writeBytes(List<int> bytes, {int? length}) {
+    final count = length ?? bytes.length;
+    if (count <= 0) return;
+    final view = count == bytes.length
+        ? bytes
+        : bytes is Uint8List
+        ? Uint8List.sublistView(bytes, 0, count)
+        : bytes.sublist(0, count);
+    try {
+      _decoder.add(view);
+    } on FormatException {
+      throw const _InvalidJsonText();
+    }
+    _length += count;
+  }
+
+  @override
+  void writeStream(InputStream stream) {
+    final start = stream.position;
+    try {
+      while (!stream.isEOS) {
+        final got = stream.readInto(_chunk, 0, _chunk.length);
+        if (got <= 0) break;
+        writeBytes(Uint8List.sublistView(_chunk, 0, got));
+      }
+    } finally {
+      stream.setPosition(start);
+    }
+  }
+
+  String finish() {
+    if (!_finished) {
+      _finished = true;
+      _decoder.close();
+    }
+    return _buffer.toString();
+  }
+
+  @override
+  void clear() {
+    throw UnsupportedError('A streaming JSON decoder cannot be cleared.');
+  }
+
+  @override
+  void flush() {}
+
+  @override
+  Uint8List subset(int start, [int? end]) {
+    throw UnsupportedError('A streaming JSON decoder cannot be read back.');
+  }
+}
+
+class _InvalidJsonText implements Exception {
+  const _InvalidJsonText();
 }
