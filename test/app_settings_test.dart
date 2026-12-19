@@ -126,6 +126,28 @@ void main() {
     expect(reloaded.selectedReaderThemeId, 'dynamic');
   });
 
+  test('reading preferences and system theme persist', () async {
+    final db = AppDatabase.inMemory();
+    addTearDown(db.close);
+    final repo = LibraryRepository(db);
+    final settings = AppSettingsController();
+    await settings.load(repo);
+
+    settings.setAppThemeMode('system');
+    settings.setKeepAwake(false);
+    settings.setReaderDim(0.45);
+    settings.setAutoHideSeconds(0);
+    settings.setReadingOrientation('landscape');
+
+    final reloaded = AppSettingsController();
+    await reloaded.load(repo);
+    expect(reloaded.appThemeMode, 'system');
+    expect(reloaded.readingPrefs.keepAwake, isFalse);
+    expect(reloaded.readingPrefs.dimLevel, closeTo(0.45, 0.001));
+    expect(reloaded.readingPrefs.autoHideSeconds, 0);
+    expect(reloaded.readingPrefs.orientation, 'landscape');
+  });
+
   test('contrast ratio warns on unreadable color pairs', () {
     const good = ReaderColors(background: '#FFFFFF', foreground: '#000000');
     const bad = ReaderColors(background: '#FFFFFF', foreground: '#EEEEEE');

@@ -235,9 +235,29 @@ abstract final class AppStrings {
   static const settings = 'Settings';
   static const appThemeSection = 'App theme';
   static const appThemeDescription =
-      'Choose light or dark for the app. The reader colors are separate.';
+      'Choose light, dark, or match the system. The reader colors are separate.';
   static const themeLight = 'Light';
   static const themeDark = 'Dark';
+  static const themeSystem = 'System';
+  static const readingSettingsSection = 'Reading';
+  static const readingSettingsDescription =
+      'Control orientation, screen wake, dimming, and reader chrome.';
+  static const readingOrientationLabel = 'Orientation';
+  static const readingOrientationSystem = 'Auto';
+  static const readingOrientationPortrait = 'Portrait';
+  static const readingOrientationLandscape = 'Landscape';
+  static const readingKeepAwakeLabel = 'Keep screen awake';
+  static const readingKeepAwakeDescription =
+      'Prevents sleep while a book is open.';
+  static const readingAutoHideLabel = 'Auto-hide controls';
+  static const readingAutoHideDescription =
+      'Hide reader controls after a short delay.';
+  static const readingAutoHideNever = 'Never';
+  static const readingDimLabel = 'Dim page';
+  static const readingDimDescription =
+      'Lowers page brightness while reading without changing book colors.';
+  static String readingAutoHideSeconds(int seconds) => '${seconds}s';
+  static String readingDimPercent(int percent) => '$percent%';
   static const appPaletteSection = 'App colors';
   static const appPaletteDescription =
       'Use the neutral palette or Android system colors when available.';

@@ -1,5 +1,8 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+#include <windows.h>
+
 #include <optional>
 
 #include "flutter/generated_plugin_registrant.h"
@@ -25,6 +28,28 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  power_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(), "ascbook/power",
+          &flutter::StandardMethodCodec::GetInstance());
+  power_channel_->SetMethodCallHandler(
+      [](const flutter::MethodCall<flutter::EncodableValue>& call,
+         std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+             result) {
+        if (call.method_name() != "setKeepAwake") {
+          result->NotImplemented();
+          return;
+        }
+        const bool* enabled = std::get_if<bool>(call.arguments());
+        if (enabled == nullptr) {
+          result->Error("bad_args", "Expected a boolean.");
+          return;
+        }
+        SetThreadExecutionState(
+            *enabled ? (ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)
+                     : ES_CONTINUOUS);
+        result->Success();
+      });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -40,6 +65,8 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  SetThreadExecutionState(ES_CONTINUOUS);
+  power_channel_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }

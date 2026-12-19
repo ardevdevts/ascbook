@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/device_controls.dart';
 import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
 import '../dictionary/dictionary_library.dart';
@@ -66,6 +67,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   int _pageNumber = 1;
   double _zoom = 1;
   bool _chromeVisible = false;
+  bool _keepAwake = true;
 
   ReaderColors get _colors => widget.settings.activeReaderColors;
 
@@ -77,14 +79,37 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_onHardwareKey);
     _dictionaryLibrary = DictionaryLibrary(rootDirectory: widget.rootDirectory);
+    final reading = widget.settings.readingPrefs;
+    _keepAwake = reading.keepAwake;
+    widget.settings.addListener(_onSettingsChanged);
+    unawaited(setKeepAwake(_keepAwake));
+    unawaited(applyReadingOrientation(reading.orientation));
+  }
+
+  bool get _isForeground {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.resumed;
+  }
+
+  void _onSettingsChanged() {
+    if (!mounted) return;
+    final reading = widget.settings.readingPrefs;
+    if (reading.keepAwake != _keepAwake) {
+      _keepAwake = reading.keepAwake;
+      unawaited(setKeepAwake(_keepAwake && _isForeground));
+    }
+    setState(() {});
+    _scheduleAutoHide();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _tracker?.resume();
+      if (_keepAwake) unawaited(setKeepAwake(true));
     } else {
       _tracker?.pause();
+      unawaited(setKeepAwake(false));
     }
   }
 
@@ -96,6 +121,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
       _controller.removeListener(_onControllerChanged);
       _listeningToController = false;
     }
+    widget.settings.removeListener(_onSettingsChanged);
+    unawaited(setKeepAwake(false));
     HardwareKeyboard.instance.removeHandler(_onHardwareKey);
     WidgetsBinding.instance.removeObserver(this);
     _tracker?.dispose();
@@ -265,8 +292,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
 
   void _scheduleAutoHide() {
     _chromeTimer?.cancel();
+    _chromeTimer = null;
     if (!_chromeVisible) return;
-    _chromeTimer = Timer(const Duration(seconds: 4), () {
+    final seconds = widget.settings.readingPrefs.autoHideSeconds;
+    if (seconds <= 0) return;
+    _chromeTimer = Timer(Duration(seconds: seconds), () {
       _chromeTimer = null;
       if (mounted) setState(() => _chromeVisible = false);
     });
@@ -551,6 +581,16 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
               ),
             ),
           ),
+          if (pageCount != null && widget.settings.readingPrefs.dimLevel > 0)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: ColoredBox(
+                  color: Colors.black.withValues(
+                    alpha: widget.settings.readingPrefs.dimLevel,
+                  ),
+                ),
+              ),
+            ),
           Positioned(
             top: 0,
             left: 0,

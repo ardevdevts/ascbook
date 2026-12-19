@@ -72,6 +72,11 @@ abstract final class AppIcons {
   static const IconData palette = LucideIcons.swatchBook;
   static const IconData lightMode = LucideIcons.sun;
   static const IconData darkMode = LucideIcons.moon;
+  static const IconData systemMode = LucideIcons.monitor;
+  static const IconData rotate = LucideIcons.rotateCcw;
+  static const IconData brightness = LucideIcons.sunMedium;
+  static const IconData keepAwake = LucideIcons.eye;
+  static const IconData timer = LucideIcons.timer;
 
   // Stats, metadata, and backup.
   static const IconData trending = LucideIcons.trendingUp;

@@ -8,6 +8,8 @@ import 'package:galley/galley.dart' hide HighlightStyle;
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
+import '../../core/app_icons.dart';
+import '../../core/device_controls.dart';
 import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
 import '../dictionary/dictionary_library.dart';
@@ -21,7 +23,6 @@ import 'reader_ribbon.dart';
 import 'reader_search_sheet.dart';
 import 'reader_selection_toolbar.dart';
 import 'reading_position.dart';
-import '../../core/app_icons.dart';
 
 /// Opens one EPUB with the vendored Galley engine.
 ///
@@ -69,6 +70,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   );
   bool _chromeVisible = false;
   Timer? _chromeTimer;
+  bool _keepAwake = true;
   List<BookNote> _annotations = const [];
 
   /// Total pages shown in the ribbon. Kept steady while the layout is
@@ -84,7 +86,28 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_onHardwareKey);
     _dictionaryLibrary = DictionaryLibrary(rootDirectory: widget.rootDirectory);
+    final reading = widget.settings.readingPrefs;
+    _keepAwake = reading.keepAwake;
+    widget.settings.addListener(_onSettingsChanged);
+    unawaited(setKeepAwake(_keepAwake));
+    unawaited(applyReadingOrientation(reading.orientation));
     unawaited(_open());
+  }
+
+  bool get _isForeground {
+    final state = WidgetsBinding.instance.lifecycleState;
+    return state == null || state == AppLifecycleState.resumed;
+  }
+
+  void _onSettingsChanged() {
+    if (!mounted) return;
+    final reading = widget.settings.readingPrefs;
+    if (reading.keepAwake != _keepAwake) {
+      _keepAwake = reading.keepAwake;
+      unawaited(setKeepAwake(_keepAwake && _isForeground));
+    }
+    setState(() {});
+    _scheduleAutoHide();
   }
 
   /// Keyboard page turns, chrome toggle, copy, and in-book search. A text
@@ -324,8 +347,10 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _tracker?.resume();
+      if (_keepAwake) unawaited(setKeepAwake(true));
     } else {
       _tracker?.pause();
+      unawaited(setKeepAwake(false));
     }
   }
 
@@ -532,8 +557,11 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
 
   void _scheduleAutoHide() {
     _chromeTimer?.cancel();
+    _chromeTimer = null;
     if (!_chromeVisible) return;
-    _chromeTimer = Timer(const Duration(seconds: 4), () {
+    final seconds = widget.settings.readingPrefs.autoHideSeconds;
+    if (seconds <= 0) return;
+    _chromeTimer = Timer(Duration(seconds: seconds), () {
       _chromeTimer = null;
       if (mounted) setState(() => _chromeVisible = false);
     });
@@ -733,6 +761,8 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   @override
   void dispose() {
     _chromeTimer?.cancel();
+    widget.settings.removeListener(_onSettingsChanged);
+    unawaited(setKeepAwake(false));
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onHardwareKey);
     _tracker?.dispose();
@@ -787,6 +817,16 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                     ),
                   ),
           ),
+          if (controller != null && widget.settings.readingPrefs.dimLevel > 0)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: ColoredBox(
+                  color: Colors.black.withValues(
+                    alpha: widget.settings.readingPrefs.dimLevel,
+                  ),
+                ),
+              ),
+            ),
           Positioned(
             top: 0,
             left: 0,

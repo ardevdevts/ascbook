@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui';
@@ -5,6 +6,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../core/device_controls.dart';
 import '../library/library_repository.dart';
 import 'font_service.dart';
 
@@ -288,6 +290,62 @@ class LibraryPrefs {
   }
 }
 
+/// Reader ergonomics shared across books (FR-NAV-08, FR-NAV-09, FR-NAV-12).
+class ReadingPrefs {
+  const ReadingPrefs({
+    this.keepAwake = true,
+    this.dimLevel = 0,
+    this.autoHideSeconds = 3,
+    this.orientation = 'system',
+  });
+
+  final bool keepAwake;
+
+  /// Black overlay opacity from 0 to 0.7 applied only while reading.
+  final double dimLevel;
+
+  /// Seconds before reader controls hide; 0 means never.
+  final int autoHideSeconds;
+
+  /// `system`, `portrait`, or `landscape`.
+  final String orientation;
+
+  ReadingPrefs copyWith({
+    bool? keepAwake,
+    double? dimLevel,
+    int? autoHideSeconds,
+    String? orientation,
+  }) => ReadingPrefs(
+    keepAwake: keepAwake ?? this.keepAwake,
+    dimLevel: dimLevel ?? this.dimLevel,
+    autoHideSeconds: autoHideSeconds ?? this.autoHideSeconds,
+    orientation: orientation ?? this.orientation,
+  );
+
+  Map<String, Object?> toJson() => {
+    'keepAwake': keepAwake,
+    'dimLevel': dimLevel,
+    'autoHideSeconds': autoHideSeconds,
+    'orientation': orientation,
+  };
+
+  static ReadingPrefs fromJson(Map<String, dynamic> json) {
+    final dim = (json['dimLevel'] as num?)?.toDouble() ?? 0;
+    final orientation = json['orientation'];
+    return ReadingPrefs(
+      keepAwake: json['keepAwake'] as bool? ?? true,
+      dimLevel: dim.isFinite ? dim.clamp(0, 0.7).toDouble() : 0,
+      autoHideSeconds: ((json['autoHideSeconds'] as num?)?.toInt() ?? 3).clamp(
+        0,
+        120,
+      ),
+      orientation: orientation == 'portrait' || orientation == 'landscape'
+          ? orientation as String
+          : 'system',
+    );
+  }
+}
+
 /// Built-in reader themes used when no saved themes exist yet.
 List<ReaderThemePreset> defaultReaderThemes() => List.of(const [
   ReaderThemePreset(
@@ -322,11 +380,13 @@ class AppSettingsController extends ChangeNotifier {
   static const _kTypography = 'reader.typography';
   static const _kImportedFonts = 'reader.imported_fonts';
   static const _kLibraryPrefs = 'library.view';
+  static const _kReadingPrefs = 'reader.reading';
   static const _uuid = Uuid();
 
   LibraryRepository? _repository;
   String _appThemeMode = 'light';
   String _appColorScheme = 'neutral';
+  ReadingPrefs _readingPrefs = const ReadingPrefs();
   List<ReaderThemePreset> _readerThemes = defaultReaderThemes();
   String _selectedReaderThemeId = 'default';
   ReaderTypography _typography = const ReaderTypography();
@@ -337,8 +397,14 @@ class AppSettingsController extends ChangeNotifier {
   ReaderColors? _dynamicDark;
 
   String get appThemeMode => _appThemeMode;
-  bool get isDark => _appThemeMode == 'dark';
+  bool get isDark => switch (_appThemeMode) {
+    'system' =>
+      PlatformDispatcher.instance.platformBrightness == Brightness.dark,
+    'dark' => true,
+    _ => false,
+  };
   bool get usesDynamicColors => _appColorScheme == 'dynamic';
+  ReadingPrefs get readingPrefs => _readingPrefs;
   ReaderThemePreset get dynamicReaderTheme => const ReaderThemePreset(
     id: dynamicThemeId,
     name: 'Dynamic',
@@ -460,7 +526,9 @@ class AppSettingsController extends ChangeNotifier {
   Future<void> load(LibraryRepository repository) async {
     _repository = repository;
     final mode = _readSetting(_kAppTheme);
-    if (mode == 'light' || mode == 'dark') _appThemeMode = mode as String;
+    if (mode == 'light' || mode == 'dark' || mode == 'system') {
+      _appThemeMode = mode as String;
+    }
     final colorScheme = _readSetting(_kAppColorScheme);
     if (colorScheme == 'neutral' || colorScheme == 'dynamic') {
       _appColorScheme = colorScheme as String;
@@ -510,6 +578,16 @@ class AppSettingsController extends ChangeNotifier {
       }
     }
 
+    final readingPrefs = _readSetting(_kReadingPrefs);
+    if (readingPrefs is Map<String, dynamic>) {
+      try {
+        _readingPrefs = ReadingPrefs.fromJson(readingPrefs);
+      } on Object {
+        _readingPrefs = const ReadingPrefs();
+      }
+    }
+    unawaited(applyReadingOrientation(_readingPrefs.orientation));
+
     final fontsRaw = _readSetting(_kImportedFonts);
     if (fontsRaw is List) {
       _importedFonts = [
@@ -543,10 +621,45 @@ class AppSettingsController extends ChangeNotifier {
   }
 
   void setAppThemeMode(String mode) {
-    if (mode != 'light' && mode != 'dark') return;
+    if (mode != 'light' && mode != 'dark' && mode != 'system') return;
     if (mode == _appThemeMode) return;
     _appThemeMode = mode;
     _writeSetting(_kAppTheme, mode);
+    notifyListeners();
+  }
+
+  void setKeepAwake(bool value) {
+    if (_readingPrefs.keepAwake == value) return;
+    _setReadingPrefs(_readingPrefs.copyWith(keepAwake: value));
+  }
+
+  void setReaderDim(double value) {
+    if (!value.isFinite) return;
+    final dim = value.clamp(0, 0.7).toDouble();
+    if (_readingPrefs.dimLevel == dim) return;
+    _setReadingPrefs(_readingPrefs.copyWith(dimLevel: dim));
+  }
+
+  void setAutoHideSeconds(int seconds) {
+    final value = seconds.clamp(0, 120);
+    if (_readingPrefs.autoHideSeconds == value) return;
+    _setReadingPrefs(_readingPrefs.copyWith(autoHideSeconds: value));
+  }
+
+  void setReadingOrientation(String orientation) {
+    if (orientation != 'system' &&
+        orientation != 'portrait' &&
+        orientation != 'landscape') {
+      return;
+    }
+    if (_readingPrefs.orientation == orientation) return;
+    _setReadingPrefs(_readingPrefs.copyWith(orientation: orientation));
+    unawaited(applyReadingOrientation(orientation));
+  }
+
+  void _setReadingPrefs(ReadingPrefs prefs) {
+    _readingPrefs = prefs;
+    _writeSetting(_kReadingPrefs, prefs.toJson());
     notifyListeners();
   }
 
@@ -599,7 +712,7 @@ class AppSettingsController extends ChangeNotifier {
   /// `settings.json` backup. Device-local font paths are kept.
   void applyBackupSnapshot(Map<String, dynamic> snapshot) {
     final mode = snapshot['themeMode'];
-    if (mode == 'light' || mode == 'dark') {
+    if (mode == 'light' || mode == 'dark' || mode == 'system') {
       _appThemeMode = mode as String;
       _writeSetting(_kAppTheme, _appThemeMode);
     }
@@ -661,6 +774,17 @@ class AppSettingsController extends ChangeNotifier {
         // Keep the current library view on a corrupt snapshot.
       }
     }
+
+    final reading = snapshot['readingPrefs'];
+    if (reading is Map<String, dynamic>) {
+      try {
+        _readingPrefs = ReadingPrefs.fromJson(reading);
+        _writeSetting(_kReadingPrefs, _readingPrefs.toJson());
+        unawaited(applyReadingOrientation(_readingPrefs.orientation));
+      } on Object {
+        // Keep the current reading preferences on a corrupt snapshot.
+      }
+    }
     notifyListeners();
   }
 
@@ -672,5 +796,6 @@ class AppSettingsController extends ChangeNotifier {
     'selectedReaderTheme': _selectedReaderThemeId,
     'typography': _typography.toJson(),
     'libraryView': _libraryPrefs.toJson(),
+    'readingPrefs': _readingPrefs.toJson(),
   };
 }

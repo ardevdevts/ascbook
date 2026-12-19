@@ -530,7 +530,11 @@ class AscBookApp extends StatelessWidget {
             debugShowCheckedModeBanner: false,
             theme: _theme(Brightness.light, dynamicScheme: lightScheme),
             darkTheme: _theme(Brightness.dark, dynamicScheme: darkScheme),
-            themeMode: settings.isDark ? ThemeMode.dark : ThemeMode.light,
+            themeMode: switch (settings.appThemeMode) {
+              'dark' => ThemeMode.dark,
+              'system' => ThemeMode.system,
+              _ => ThemeMode.light,
+            },
             home: LibraryScreen(settings: settings),
           ),
         );

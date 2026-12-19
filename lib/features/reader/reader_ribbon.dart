@@ -385,34 +385,92 @@ Future<void> showReaderThemeDrawer(
                 const _SheetHeader(title: AppStrings.readerThemesSection),
                 Flexible(
                   child: SingleChildScrollView(
-                    child: _Panel(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        for (final preset in settings.readerThemes) ...[
-                          if (preset != settings.readerThemes.first)
-                            Divider(
-                              height: 0.6,
-                              thickness: 0.6,
-                              color: scheme.outlineVariant,
+                        const _SettingLabel(AppStrings.readingDimLabel),
+                        _Panel(
+                          padded: true,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(AppIcons.brightness, size: 20),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Slider(
+                                    value: settings.readingPrefs.dimLevel,
+                                    min: 0,
+                                    max: 0.7,
+                                    divisions: 14,
+                                    onChanged: settings.setReaderDim,
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: 40,
+                                  child: Text(
+                                    AppStrings.readingDimPercent(
+                                      (settings.readingPrefs.dimLevel * 100)
+                                          .round(),
+                                    ),
+                                    textAlign: TextAlign.end,
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ListTile(
-                            leading: _ThemeSwatch(preset: preset),
-                            title: Text(preset.name),
-                            selected:
-                                settings.selectedReaderThemeId == preset.id,
-                            trailing:
-                                settings.selectedReaderThemeId == preset.id
-                                ? Icon(
-                                    AppIcons.check,
-                                    size: 20,
-                                    color: scheme.primary,
-                                  )
-                                : null,
-                            onTap: () {
-                              settings.selectReaderTheme(preset.id);
-                              Navigator.of(sheetContext).pop();
-                            },
-                          ),
-                        ],
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        _Panel(
+                          children: [
+                            SwitchListTile(
+                              secondary: const Icon(
+                                AppIcons.keepAwake,
+                                size: 20,
+                              ),
+                              title: const Text(
+                                AppStrings.readingKeepAwakeLabel,
+                              ),
+                              value: settings.readingPrefs.keepAwake,
+                              onChanged: settings.setKeepAwake,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        _Panel(
+                          children: [
+                            for (final preset in settings.readerThemes) ...[
+                              if (preset != settings.readerThemes.first)
+                                Divider(
+                                  height: 0.6,
+                                  thickness: 0.6,
+                                  color: scheme.outlineVariant,
+                                ),
+                              ListTile(
+                                leading: _ThemeSwatch(preset: preset),
+                                title: Text(preset.name),
+                                selected:
+                                    settings.selectedReaderThemeId == preset.id,
+                                trailing:
+                                    settings.selectedReaderThemeId == preset.id
+                                    ? Icon(
+                                        AppIcons.check,
+                                        size: 20,
+                                        color: scheme.primary,
+                                      )
+                                    : null,
+                                onTap: () {
+                                  settings.selectReaderTheme(preset.id);
+                                  Navigator.of(sheetContext).pop();
+                                },
+                              ),
+                            ],
+                          ],
+                        ),
                       ],
                     ),
                   ),
