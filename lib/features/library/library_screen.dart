@@ -573,8 +573,26 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final collections = repository?.listCollections() ?? const [];
     final tags = repository?.listTags() ?? const [];
     final authors = repository?.listAuthors() ?? const [];
-    int countFor(LibraryFilter filter) =>
-        applyLibraryFilter(allBooks, filter).length;
+    final statusCounts = <String, int>{};
+    final formatCounts = <BookFormat, int>{};
+    final collectionCounts = <String, int>{};
+    final tagCounts = <String, int>{};
+    final authorCounts = <String, int>{};
+    for (final book in allBooks) {
+      statusCounts.update(book.status, (v) => v + 1, ifAbsent: () => 1);
+      formatCounts.update(book.format, (v) => v + 1, ifAbsent: () => 1);
+      for (final id in book.collectionIds.toSet()) {
+        collectionCounts.update(id, (v) => v + 1, ifAbsent: () => 1);
+      }
+      for (final tag in {for (final tag in book.tags) tag.toLowerCase()}) {
+        tagCounts.update(tag, (v) => v + 1, ifAbsent: () => 1);
+      }
+      for (final author in {
+        for (final author in book.authors) author.toLowerCase(),
+      }) {
+        authorCounts.update(author, (v) => v + 1, ifAbsent: () => 1);
+      }
+    }
 
     void select(VoidCallback change) {
       change();
@@ -663,140 +681,138 @@ class _LibraryScreenState extends State<LibraryScreen> {
         visibleAuthors.isEmpty &&
         !showAllBooks;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 24),
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
-          child: TextField(
-            controller: _sidebarFilterController,
-            focusNode: _sidebarFilterFocusNode,
-            onTapOutside: (_) => _sidebarFilterFocusNode.unfocus(),
-            decoration: InputDecoration(
-              hintText: AppStrings.filterSidebar,
-              prefixIcon: const Icon(AppIcons.search, size: 18),
-              suffixIcon: _sidebarFilterController.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: AppStrings.clearSearch,
-                      icon: const Icon(AppIcons.clear, size: 16),
-                      onPressed: () {
-                        _sidebarFilterController.clear();
-                        setState(() {});
-                      },
-                    ),
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 10,
+    final items = <Widget Function()>[
+      () => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+        child: TextField(
+          controller: _sidebarFilterController,
+          focusNode: _sidebarFilterFocusNode,
+          onTapOutside: (_) => _sidebarFilterFocusNode.unfocus(),
+          decoration: InputDecoration(
+            hintText: AppStrings.filterSidebar,
+            prefixIcon: const Icon(AppIcons.search, size: 18),
+            suffixIcon: _sidebarFilterController.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: AppStrings.clearSearch,
+                    icon: const Icon(AppIcons.clear, size: 16),
+                    onPressed: () {
+                      _sidebarFilterController.clear();
+                      setState(() {});
+                    },
+                  ),
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 12,
+              vertical: 10,
+            ),
+          ),
+          onChanged: (_) => setState(() {}),
+        ),
+      ),
+      if (noMatches)
+        () => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 32),
+          child: Center(
+            child: Text(
+              AppStrings.sidebarNoResults,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
               ),
             ),
-            onChanged: (_) => setState(() {}),
           ),
         ),
-        if (noMatches)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 32),
-            child: Center(
-              child: Text(
-                AppStrings.sidebarNoResults,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          ),
-        if (showAllBooks) ...[
-          sectionHeader(AppStrings.libraryTitle),
-          row(
-            icon: AppIcons.library,
-            label: AppStrings.allBooks,
-            count: allBooks.length,
-            selected: !_hasScope,
-            onTap: () => select(_clearScope),
-          ),
-        ],
-        if (visibleStatus.isNotEmpty) ...[
-          if (searching)
-            sectionHeader(AppStrings.statusFilter)
-          else
-            collapsibleHeader('status', AppStrings.statusFilter),
-          if (searching || _expandedSections.contains('status'))
-            for (final option in visibleStatus)
-              row(
-                icon: option.$3,
-                label: option.$2,
-                count: countFor(LibraryFilter(status: option.$1)),
-                selected: _statusFilter == option.$1,
-                onTap: () => select(() => _selectScope(status: option.$1)),
-              ),
-        ],
-        if (visibleFormats.isNotEmpty) ...[
-          if (searching)
-            sectionHeader(AppStrings.formatFilter)
-          else
-            collapsibleHeader('format', AppStrings.formatFilter),
-          if (searching || _expandedSections.contains('format'))
-            for (final format in visibleFormats)
-              row(
-                icon: switch (format) {
-                  BookFormat.epub => AppIcons.formatEpub,
-                  BookFormat.pdf => AppIcons.formatPdf,
-                  BookFormat.text => AppIcons.formatText,
-                },
-                label: format.label,
-                count: countFor(LibraryFilter(format: format)),
-                selected: _formatFilter == format,
-                onTap: () => select(() => _selectScope(format: format)),
-              ),
-        ],
-        if (visibleCollections.isNotEmpty) ...[
-          if (searching)
-            sectionHeader(AppStrings.collectionsSection)
-          else
-            collapsibleHeader('collections', AppStrings.collectionsSection),
-          if (searching || _expandedSections.contains('collections'))
-            for (final collection in visibleCollections)
-              row(
-                icon: AppIcons.collections,
-                label: collection.name,
-                count: countFor(LibraryFilter(collectionId: collection.id)),
-                selected: _collectionFilter == collection.id,
-                onTap: () =>
-                    select(() => _selectScope(collectionId: collection.id)),
-              ),
-        ],
-        if (visibleTags.isNotEmpty) ...[
-          if (searching)
-            sectionHeader(AppStrings.tagsSection)
-          else
-            collapsibleHeader('tags', AppStrings.tagsSection),
-          if (searching || _expandedSections.contains('tags'))
-            for (final tag in visibleTags)
-              row(
-                icon: AppIcons.tags,
-                label: tag.name,
-                count: countFor(LibraryFilter(tag: tag.name)),
-                selected: _tagFilter == tag.name,
-                onTap: () => select(() => _selectScope(tag: tag.name)),
-              ),
-        ],
-        if (visibleAuthors.isNotEmpty) ...[
-          if (searching)
-            sectionHeader(AppStrings.authorsSection)
-          else
-            collapsibleHeader('authors', AppStrings.authorsSection),
-          if (searching || _expandedSections.contains('authors'))
-            for (final author in visibleAuthors)
-              row(
-                icon: AppIcons.authors,
-                label: author.name,
-                count: countFor(LibraryFilter(author: author.name)),
-                selected: _authorFilter == author.name,
-                onTap: () => select(() => _selectScope(author: author.name)),
-              ),
-        ],
+      if (showAllBooks) ...[
+        () => sectionHeader(AppStrings.libraryTitle),
+        () => row(
+          icon: AppIcons.library,
+          label: AppStrings.allBooks,
+          count: allBooks.length,
+          selected: !_hasScope,
+          onTap: () => select(_clearScope),
+        ),
       ],
+      if (visibleStatus.isNotEmpty) ...[
+        () => searching
+            ? sectionHeader(AppStrings.statusFilter)
+            : collapsibleHeader('status', AppStrings.statusFilter),
+        if (searching || _expandedSections.contains('status'))
+          for (final option in visibleStatus)
+            () => row(
+              icon: option.$3,
+              label: option.$2,
+              count: statusCounts[option.$1] ?? 0,
+              selected: _statusFilter == option.$1,
+              onTap: () => select(() => _selectScope(status: option.$1)),
+            ),
+      ],
+      if (visibleFormats.isNotEmpty) ...[
+        () => searching
+            ? sectionHeader(AppStrings.formatFilter)
+            : collapsibleHeader('format', AppStrings.formatFilter),
+        if (searching || _expandedSections.contains('format'))
+          for (final format in visibleFormats)
+            () => row(
+              icon: switch (format) {
+                BookFormat.epub => AppIcons.formatEpub,
+                BookFormat.pdf => AppIcons.formatPdf,
+                BookFormat.text => AppIcons.formatText,
+              },
+              label: format.label,
+              count: formatCounts[format] ?? 0,
+              selected: _formatFilter == format,
+              onTap: () => select(() => _selectScope(format: format)),
+            ),
+      ],
+      if (visibleCollections.isNotEmpty) ...[
+        () => searching
+            ? sectionHeader(AppStrings.collectionsSection)
+            : collapsibleHeader('collections', AppStrings.collectionsSection),
+        if (searching || _expandedSections.contains('collections'))
+          for (final collection in visibleCollections)
+            () => row(
+              icon: AppIcons.collections,
+              label: collection.name,
+              count: collectionCounts[collection.id] ?? 0,
+              selected: _collectionFilter == collection.id,
+              onTap: () =>
+                  select(() => _selectScope(collectionId: collection.id)),
+            ),
+      ],
+      if (visibleTags.isNotEmpty) ...[
+        () => searching
+            ? sectionHeader(AppStrings.tagsSection)
+            : collapsibleHeader('tags', AppStrings.tagsSection),
+        if (searching || _expandedSections.contains('tags'))
+          for (final tag in visibleTags)
+            () => row(
+              icon: AppIcons.tags,
+              label: tag.name,
+              count: tagCounts[tag.name.toLowerCase()] ?? 0,
+              selected: _tagFilter == tag.name,
+              onTap: () => select(() => _selectScope(tag: tag.name)),
+            ),
+      ],
+      if (visibleAuthors.isNotEmpty) ...[
+        () => searching
+            ? sectionHeader(AppStrings.authorsSection)
+            : collapsibleHeader('authors', AppStrings.authorsSection),
+        if (searching || _expandedSections.contains('authors'))
+          for (final author in visibleAuthors)
+            () => row(
+              icon: AppIcons.authors,
+              label: author.name,
+              count: authorCounts[author.name.toLowerCase()] ?? 0,
+              selected: _authorFilter == author.name,
+              onTap: () => select(() => _selectScope(author: author.name)),
+            ),
+      ],
+    ];
+
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 24),
+      itemCount: items.length,
+      itemBuilder: (context, index) => items[index](),
     );
   }
 
