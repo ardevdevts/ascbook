@@ -8,6 +8,7 @@ import '../annotations/book_note.dart';
 import '../metadata/book_metadata.dart';
 import '../metadata/metadata_rules.dart';
 import '../metadata/metadata_service.dart';
+import '../stats/reading_stats.dart';
 import '../stats/reading_stats_event.dart';
 import 'book_details.dart';
 import 'book_record.dart';
@@ -1125,6 +1126,83 @@ class LibraryRepository {
           format: row['format'] as String? ?? 'epub',
         ),
     ];
+  }
+
+  /// Earliest stored reading event start time, or null when there are none.
+  int? firstReadingEventTime() {
+    final rows = _db.raw.select(
+      'SELECT MIN(e.start_time) AS first FROM reading_events e '
+      'JOIN books b ON b.id = e.book_id',
+    );
+    return (rows.first['first'] as num?)?.toInt();
+  }
+
+  /// Active seconds per local calendar day up to [endTime], split at midnight.
+  ///
+  /// Events that stay within one local day are summed in SQL; the few events
+  /// that cross midnight or [endTime] are split in Dart.
+  Map<DateTime, int> readingDayTotals({int? endTime}) {
+    final totals = <DateTime, int>{};
+    final sameDayRows = _db.raw.select(
+      'SELECT date(e.start_time, \'unixepoch\', \'localtime\') AS day, '
+      'SUM(e.duration) AS seconds '
+      'FROM reading_events e '
+      'JOIN books b ON b.id = e.book_id '
+      'WHERE e.duration > 0 '
+      '${endTime == null ? '' : 'AND e.start_time < ? '}'
+      '${endTime == null ? '' : 'AND e.start_time + e.duration <= ? '}'
+      'AND date(e.start_time, \'unixepoch\', \'localtime\') = '
+      'date(e.start_time + e.duration, \'unixepoch\', \'localtime\') '
+      'GROUP BY day',
+      [
+        if (endTime != null) ...[endTime, endTime],
+      ],
+    );
+    for (final row in sameDayRows) {
+      final day = row['day'] as String?;
+      if (day == null) continue;
+      final parts = day.split('-');
+      totals[DateTime(
+        int.parse(parts[0]),
+        int.parse(parts[1]),
+        int.parse(parts[2]),
+      )] = (row['seconds'] as num)
+          .toInt();
+    }
+
+    final specialRows = _db.raw.select(
+      'SELECT e.start_time, e.duration FROM reading_events e '
+      'JOIN books b ON b.id = e.book_id '
+      'WHERE e.duration > 0 '
+      '${endTime == null ? '' : 'AND e.start_time < ? '}'
+      'AND (date(e.start_time, \'unixepoch\', \'localtime\') != '
+      'date(e.start_time + e.duration, \'unixepoch\', \'localtime\') '
+      '${endTime == null ? '' : 'OR e.start_time + e.duration > ? '})',
+      [
+        if (endTime != null) ...[endTime, endTime],
+      ],
+    );
+    if (specialRows.isEmpty) return totals;
+    final split = readingDailyTotals(
+      [
+        for (final row in specialRows)
+          ReadingStatsEvent(
+            bookId: '',
+            bookTitle: '',
+            startTime: (row['start_time'] as num).toInt(),
+            duration: (row['duration'] as num).toInt(),
+            sessionId: null,
+          ),
+      ],
+      start: null,
+      end: endTime == null
+          ? DateTime(9999)
+          : DateTime.fromMillisecondsSinceEpoch(endTime * 1000),
+    );
+    for (final entry in split.entries) {
+      totals[entry.key] = (totals[entry.key] ?? 0) + entry.value;
+    }
+    return totals;
   }
 
   void setReadestMd5(String bookId, String md5) {

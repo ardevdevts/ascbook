@@ -77,18 +77,15 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
       end: now,
       goalMinutesForDay: _goalForDay,
     );
-    final allDaily = readingDailyTotals(events, start: null, end: now);
+    final allDaily = widget.repository.readingDayTotals(endTime: nowSeconds);
     final startSeconds = start == null
         ? null
         : start.toUtc().millisecondsSinceEpoch ~/ 1000;
-    final booksFinished = widget.repository.finishedBooksCount(
-      startTime: startSeconds,
-      endTime: nowSeconds,
-    );
     final finishedIds = widget.repository.finishedBookIds(
       startTime: startSeconds,
       endTime: nowSeconds,
     );
+    final booksFinished = finishedIds.length;
     final collectionNames = {
       for (final collection in widget.repository.listCollections())
         collection.id: collection.name,
@@ -109,12 +106,12 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
         ),
     ];
     final todaySeconds = allDaily[today] ?? 0;
-    final firstEvent = events.isEmpty ? null : events.first;
-    final firstDay = firstEvent == null
+    final firstStart = widget.repository.firstReadingEventTime();
+    final firstDay = firstStart == null
         ? null
         : readingDateOnly(
             DateTime.fromMillisecondsSinceEpoch(
-              firstEvent.startTime * 1000,
+              firstStart * 1000,
               isUtc: true,
             ).toLocal(),
           );
