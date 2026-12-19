@@ -16,9 +16,15 @@ class ReaderBottomBar extends StatelessWidget {
     required this.colors,
     required this.onContents,
     required this.onTheme,
-    required this.onLayout,
-    required this.onFont,
+    this.onLayout,
+    this.onFont,
     this.onBookmark,
+    this.onSearch,
+    this.onZoomOut,
+    this.onZoomIn,
+    this.onFitWidth,
+    this.onFitPage,
+    this.onPageJump,
     this.onPrevious,
     this.onNext,
     this.progress,
@@ -28,9 +34,15 @@ class ReaderBottomBar extends StatelessWidget {
   final ReaderColors colors;
   final VoidCallback onContents;
   final VoidCallback onTheme;
-  final VoidCallback onLayout;
-  final VoidCallback onFont;
+  final VoidCallback? onLayout;
+  final VoidCallback? onFont;
   final VoidCallback? onBookmark;
+  final VoidCallback? onSearch;
+  final VoidCallback? onZoomOut;
+  final VoidCallback? onZoomIn;
+  final VoidCallback? onFitWidth;
+  final VoidCallback? onFitPage;
+  final VoidCallback? onPageJump;
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
   final double? progress;
@@ -98,12 +110,73 @@ class ReaderBottomBar extends StatelessWidget {
       );
     }
 
+    Widget miniButton(IconData icon, String tooltip, VoidCallback? onTap) {
+      return IconButton(
+        tooltip: tooltip,
+        onPressed: onTap,
+        visualDensity: VisualDensity.compact,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+        style: IconButton.styleFrom(
+          shape: const CircleBorder(),
+          foregroundColor: fg,
+          disabledForegroundColor: fg.withValues(alpha: 0.3),
+        ),
+        icon: Icon(
+          icon,
+          size: 18,
+          color: onTap == null ? fg.withValues(alpha: 0.3) : fg,
+        ),
+      );
+    }
+
     final value = progress?.clamp(0.0, 1.0);
     final showPosition =
         value != null ||
         pageLabel != null ||
         onPrevious != null ||
         onNext != null;
+    Widget? pageLabelWidget;
+    if (pageLabel != null) {
+      final label = Text(
+        pageLabel!,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: muted, fontSize: 12),
+      );
+      pageLabelWidget = onPageJump == null
+          ? label
+          : InkWell(
+              onTap: onPageJump,
+              borderRadius: BorderRadius.circular(6),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(child: label),
+                    const SizedBox(width: 2),
+                    Icon(AppIcons.chevronDown, size: 14, color: muted),
+                  ],
+                ),
+              ),
+            );
+    }
+    final actions = <Widget>[
+      button(AppIcons.bookmarkAdd, AppStrings.bookmarkAction, onBookmark),
+      button(AppIcons.contents, AppStrings.readerDrawerContents, onContents),
+      button(AppIcons.theme, AppStrings.readerDrawerTheme, onTheme),
+      if (onSearch != null)
+        button(AppIcons.search, AppStrings.searchTab, onSearch),
+      if (onLayout != null)
+        button(AppIcons.layout, AppStrings.readerDrawerLayout, onLayout),
+      if (onFont != null)
+        button(AppIcons.font, AppStrings.readerDrawerFont, onFont),
+      if (onZoomOut != null)
+        button(AppIcons.zoomOut, AppStrings.zoomOut, onZoomOut),
+      if (onZoomIn != null)
+        button(AppIcons.zoomIn, AppStrings.zoomIn, onZoomIn),
+    ];
     return Material(
       color: colors.backgroundColor,
       elevation: 0,
@@ -140,24 +213,33 @@ class ReaderBottomBar extends StatelessWidget {
                                   color: fg,
                                 ),
                               ),
-                            if (pageLabel != null || value != null)
+                            if (pageLabelWidget != null ||
+                                value != null ||
+                                onFitWidth != null ||
+                                onFitPage != null)
                               Padding(
                                 padding: const EdgeInsets.only(top: 5),
                                 child: Row(
                                   children: [
+                                    if (onFitWidth != null)
+                                      miniButton(
+                                        AppIcons.fitWidth,
+                                        AppStrings.fitWidth,
+                                        onFitWidth,
+                                      ),
                                     Expanded(
-                                      child: pageLabel == null
-                                          ? const SizedBox.shrink()
-                                          : Text(
-                                              pageLabel!,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                color: muted,
-                                                fontSize: 12,
-                                              ),
-                                            ),
+                                      child: Center(
+                                        child:
+                                            pageLabelWidget ??
+                                            const SizedBox.shrink(),
+                                      ),
                                     ),
+                                    if (onFitPage != null)
+                                      miniButton(
+                                        AppIcons.fitPage,
+                                        AppStrings.fitPage,
+                                        onFitPage,
+                                      ),
                                     if (value != null)
                                       Text(
                                         '${(value * 100).round()}%',
@@ -185,31 +267,7 @@ class ReaderBottomBar extends StatelessWidget {
                 Divider(height: 0.6, thickness: 0.6, color: hairline),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                child: Row(
-                  children: [
-                    button(
-                      AppIcons.bookmarkAdd,
-                      AppStrings.bookmarkAction,
-                      onBookmark,
-                    ),
-                    button(
-                      AppIcons.contents,
-                      AppStrings.readerDrawerContents,
-                      onContents,
-                    ),
-                    button(
-                      AppIcons.theme,
-                      AppStrings.readerDrawerTheme,
-                      onTheme,
-                    ),
-                    button(
-                      AppIcons.layout,
-                      AppStrings.readerDrawerLayout,
-                      onLayout,
-                    ),
-                    button(AppIcons.font, AppStrings.readerDrawerFont, onFont),
-                  ],
-                ),
+                child: Row(children: actions),
               ),
             ],
           ),

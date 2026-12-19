@@ -18,6 +18,7 @@ import '../settings/app_settings.dart';
 import '../stats/reading_tracker.dart';
 import 'reader_navigation_screen.dart';
 import 'reader_ribbon.dart';
+import 'reader_search_sheet.dart';
 import 'reader_selection_toolbar.dart';
 import 'reading_position.dart';
 import '../../core/app_icons.dart';
@@ -67,6 +68,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     margins: PageInsets.all(24),
   );
   bool _chromeVisible = false;
+  Timer? _chromeTimer;
   List<BookNote> _annotations = const [];
 
   /// Total pages shown in the ribbon. Kept steady while the layout is
@@ -85,19 +87,61 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     unawaited(_open());
   }
 
-  /// Ctrl/Cmd+C copies the current selection; the toolbar covers touch and
-  /// mouse, this covers the keyboard. A text field keeps its own copy.
+  /// Keyboard page turns, chrome toggle, copy, and in-book search. A text
+  /// field or an open selection keeps its own key handling.
   bool _onHardwareKey(KeyEvent event) {
-    if (event is! KeyDownEvent || event.logicalKey != LogicalKeyboardKey.keyC) {
-      return false;
-    }
+    if (event is! KeyDownEvent) return false;
     final keyboard = HardwareKeyboard.instance;
-    if (!keyboard.isControlPressed && !keyboard.isMetaPressed) return false;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.keyC &&
+        (keyboard.isControlPressed || keyboard.isMetaPressed)) {
+      if (_isEditingText()) return false;
+      final selection = _controller?.selection.value;
+      if (selection == null || selection.text.isEmpty) return false;
+      unawaited(_copySelection(selection.text));
+      return true;
+    }
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    if (key == LogicalKeyboardKey.escape) {
+      if (!_chromeVisible) return false;
+      _hideChrome();
+      return true;
+    }
     if (_isEditingText()) return false;
-    final selection = _controller?.selection.value;
-    if (selection == null || selection.text.isEmpty) return false;
-    unawaited(_copySelection(selection.text));
-    return true;
+    if (key == LogicalKeyboardKey.keyF &&
+        (keyboard.isControlPressed || keyboard.isMetaPressed)) {
+      unawaited(_openSearch());
+      return true;
+    }
+    final controller = _controller;
+    if (controller == null) return false;
+    if (controller.selection.value != null) return false;
+    final state = controller.value;
+    final previous =
+        key == LogicalKeyboardKey.arrowLeft ||
+        key == LogicalKeyboardKey.pageUp ||
+        (key == LogicalKeyboardKey.space && keyboard.isShiftPressed);
+    final next =
+        key == LogicalKeyboardKey.arrowRight ||
+        key == LogicalKeyboardKey.pageDown ||
+        (key == LogicalKeyboardKey.space && !keyboard.isShiftPressed);
+    if (previous) {
+      if (!state.isFirstPage) {
+        _tracker?.activity();
+        unawaited(controller.previous());
+        _scheduleAutoHide();
+      }
+      return true;
+    }
+    if (next) {
+      if (!state.isLastPage) {
+        _tracker?.activity();
+        unawaited(controller.next());
+        _scheduleAutoHide();
+      }
+      return true;
+    }
+    return false;
   }
 
   bool _isEditingText() {
@@ -235,6 +279,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     _annotations = [..._annotations, bookmark];
     widget.repository?.saveBookNotes(widget.book.id, [bookmark]);
     _tracker?.activity();
+    _scheduleAutoHide();
     _showSnackBar(AppStrings.bookmarked);
   }
 
@@ -472,12 +517,57 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   };
 
   void _toggleChrome() {
+    if (_chromeVisible) {
+      _hideChrome();
+    } else {
+      _showChrome();
+    }
+  }
+
+  void _showChrome() {
     _tracker?.activity();
-    setState(() => _chromeVisible = !_chromeVisible);
+    if (mounted) setState(() => _chromeVisible = true);
+    _scheduleAutoHide();
+  }
+
+  void _scheduleAutoHide() {
+    _chromeTimer?.cancel();
+    if (!_chromeVisible) return;
+    _chromeTimer = Timer(const Duration(seconds: 4), () {
+      _chromeTimer = null;
+      if (mounted) setState(() => _chromeVisible = false);
+    });
   }
 
   void _hideChrome() {
-    if (mounted) setState(() => _chromeVisible = false);
+    _chromeTimer?.cancel();
+    _chromeTimer = null;
+    if (_chromeVisible && mounted) setState(() => _chromeVisible = false);
+  }
+
+  Future<void> _openSearch() async {
+    final controller = _controller;
+    if (controller == null) return;
+    _hideChrome();
+    final hit = await showBookSearchSheet(context, reader: controller);
+    if (!mounted) return;
+    if (hit == null) {
+      controller.clearSearchHighlight();
+      return;
+    }
+    _tracker?.activity();
+    await controller.showSearchHit(hit);
+  }
+
+  void _applyNoteChange(BookNote updated) {
+    final deleted = updated.deletedAt != null;
+    _annotations = [
+      for (final note in _annotations)
+        if (note.id != updated.id) note else if (!deleted) updated,
+    ];
+    widget.repository?.saveBookNotes(widget.book.id, [updated]);
+    _paintHighlights();
+    _tracker?.activity();
   }
 
   Future<void> _openContents() async {
@@ -516,6 +606,8 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
               : AppStrings.pageOf(page, total),
           progress: state.progress.clamp(0.0, 1.0),
           onOpenNote: _openNote,
+          onUpdateNote: widget.repository == null ? null : _applyNoteChange,
+          onDeleteNote: widget.repository == null ? null : _applyNoteChange,
         ),
       ),
     );
@@ -612,7 +704,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   Future<void> _openThemeDrawer() async {
     await showReaderThemeDrawer(context, settings: widget.settings);
     if (!mounted) return;
-    setState(() => _chromeVisible = false);
+    _hideChrome();
     _applyPreferences();
   }
 
@@ -640,6 +732,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
 
   @override
   void dispose() {
+    _chromeTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onHardwareKey);
     _tracker?.dispose();
@@ -658,7 +751,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   Widget build(BuildContext context) {
     final controller = _controller;
     final colors = _colors;
-    final showTopBar = _chromeVisible || controller == null || _error != null;
+    final showTopBar = _chromeVisible || _error != null;
     return Scaffold(
       backgroundColor: colors.backgroundColor,
       body: Stack(
@@ -741,14 +834,21 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                               : AppStrings.pageOf(page, total),
                           onPrevious: state.isFirstPage
                               ? null
-                              : () => unawaited(controller.previous()),
+                              : () {
+                                  unawaited(controller.previous());
+                                  _scheduleAutoHide();
+                                },
                           onNext: state.isLastPage
                               ? null
-                              : () => unawaited(controller.next()),
+                              : () {
+                                  unawaited(controller.next());
+                                  _scheduleAutoHide();
+                                },
                           onContents: _openContents,
                           onBookmark: widget.repository == null
                               ? null
                               : _bookmarkCurrentPosition,
+                          onSearch: _openSearch,
                           onTheme: _openThemeDrawer,
                           onLayout: _openLayoutDrawer,
                           onFont: _openFontDrawer,

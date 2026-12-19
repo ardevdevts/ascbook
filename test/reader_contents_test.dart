@@ -1,3 +1,4 @@
+import 'package:ascbook/core/app_icons.dart';
 import 'package:ascbook/features/annotations/book_note.dart';
 import 'package:ascbook/features/reader/reader_navigation_screen.dart';
 import 'package:ascbook/features/reader/reader_ribbon.dart';
@@ -14,6 +15,8 @@ Future<void> _openScreen(
   List<BookNote> notes = const [],
   String emptyMessage = AppStrings.contentsEmptyEpub,
   void Function(BookNote note)? onOpenNote,
+  ValueChanged<BookNote>? onUpdateNote,
+  ValueChanged<BookNote>? onDeleteNote,
 }) {
   return tester.pumpWidget(
     MaterialApp(
@@ -28,6 +31,8 @@ Future<void> _openScreen(
                   notes: notes,
                   emptyContentsMessage: emptyMessage,
                   onOpenNote: onOpenNote ?? (note) {},
+                  onUpdateNote: onUpdateNote,
+                  onDeleteNote: onDeleteNote,
                 ),
               ),
             ),
@@ -74,8 +79,8 @@ void main() {
 
     await tester.tap(find.text(AppStrings.readerDrawerContents));
     await tester.tap(find.text(AppStrings.bookmarkAction));
-    await tester.tap(find.widgetWithIcon(IconButton, Icons.chevron_left));
-    await tester.tap(find.widgetWithIcon(IconButton, Icons.chevron_right));
+    await tester.tap(find.widgetWithIcon(IconButton, AppIcons.chevronLeft));
+    await tester.tap(find.widgetWithIcon(IconButton, AppIcons.chevronRight));
     expect(contents, 1);
     expect(bookmarks, 1);
     expect(previous, 1);
@@ -101,10 +106,10 @@ void main() {
     );
 
     final previous = tester.widget<IconButton>(
-      find.widgetWithIcon(IconButton, Icons.chevron_left),
+      find.widgetWithIcon(IconButton, AppIcons.chevronLeft),
     );
     final next = tester.widget<IconButton>(
-      find.widgetWithIcon(IconButton, Icons.chevron_right),
+      find.widgetWithIcon(IconButton, AppIcons.chevronRight),
     );
     expect(previous.onPressed, isNull);
     expect(next.onPressed, isNull);
@@ -229,5 +234,104 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(AppStrings.contentsEmptyPdf), findsOneWidget);
+  });
+
+  testWidgets('navigation screen title follows the active tab', (tester) async {
+    await _openScreen(tester, entries: const []);
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(AppStrings.readerTabNotes));
+    await tester.pumpAndSettle();
+    expect(
+      (tester.widget<AppBar>(find.byType(AppBar)).title as Text).data,
+      AppStrings.readerTabNotes,
+    );
+
+    await tester.tap(find.text(AppStrings.readerTabBookmarks));
+    await tester.pumpAndSettle();
+    expect(
+      (tester.widget<AppBar>(find.byType(AppBar)).title as Text).data,
+      AppStrings.readerTabBookmarks,
+    );
+  });
+
+  testWidgets('bookmarks can be renamed and deleted from the bookmarks tab', (
+    tester,
+  ) async {
+    final bookmark = BookNote(
+      id: 'bm',
+      type: BookNoteType.bookmark.value,
+      cfi: 'epubcfi(/6/2)',
+      note: 'Start',
+      createdAt: 1,
+      updatedAt: 1,
+    );
+    BookNote? updated;
+    BookNote? deleted;
+    await _openScreen(
+      tester,
+      entries: const [],
+      notes: [bookmark],
+      onUpdateNote: (note) => updated = note,
+      onDeleteNote: (note) => deleted = note,
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppStrings.readerTabBookmarks));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(AppIcons.more));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppStrings.rename));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'New start');
+    await tester.tap(find.text(AppStrings.save));
+    await tester.pumpAndSettle();
+    expect(updated?.id, 'bm');
+    expect(updated?.note, 'New start');
+    expect(find.text('New start'), findsOneWidget);
+
+    await tester.tap(find.byIcon(AppIcons.more));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppStrings.delete));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppStrings.delete));
+    await tester.pumpAndSettle();
+    expect(deleted?.id, 'bm');
+    expect(deleted?.deletedAt, isNotNull);
+    expect(find.text(AppStrings.readerBookmarksEmpty), findsOneWidget);
+  });
+
+  testWidgets('bottom bar hides unavailable drawers and shows pdf controls', (
+    tester,
+  ) async {
+    var jumps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ReaderBottomBar(
+            colors: _colors,
+            pageLabel: AppStrings.pdfPageOf(2, 5),
+            onContents: () {},
+            onTheme: () {},
+            onZoomOut: () {},
+            onZoomIn: () {},
+            onFitWidth: () {},
+            onFitPage: () {},
+            onPageJump: () => jumps++,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text(AppStrings.readerDrawerLayout), findsNothing);
+    expect(find.text(AppStrings.readerDrawerFont), findsNothing);
+    expect(find.text(AppStrings.zoomIn), findsOneWidget);
+    expect(find.text(AppStrings.zoomOut), findsOneWidget);
+    expect(find.byTooltip(AppStrings.fitWidth), findsOneWidget);
+    expect(find.byTooltip(AppStrings.fitPage), findsOneWidget);
+    await tester.tap(find.text('Page 2 of 5'));
+    expect(jumps, 1);
   });
 }

@@ -197,6 +197,9 @@ class BookNote {
     String? bookHash,
     String? metaHash,
     Map<String, Object?>? positionJson,
+    String? note,
+    int? updatedAt,
+    int? deletedAt,
   }) {
     return BookNote(
       id: id,
@@ -210,14 +213,14 @@ class BookNote {
       text: text,
       style: style,
       color: color,
-      note: note,
+      note: note ?? this.note,
       global: global,
       ink: ink,
       crosspoint: crosspoint,
       positionJson: positionJson ?? this.positionJson,
       createdAt: createdAt,
-      updatedAt: updatedAt,
-      deletedAt: deletedAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
       raw: raw,
     );
   }

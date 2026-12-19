@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
@@ -54,6 +55,9 @@ class PdfReaderScreen extends StatefulWidget {
 class _PdfReaderScreenState extends State<PdfReaderScreen>
     with WidgetsBindingObserver {
   final PdfViewerController _controller = PdfViewerController();
+  Timer? _chromeTimer;
+  Timer? _reportTimer;
+  bool _listeningToController = false;
   ReadingTracker? _tracker;
   late final DictionaryLibrary _dictionaryLibrary;
   PdfDocument? _document;
@@ -71,6 +75,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_onHardwareKey);
     _dictionaryLibrary = DictionaryLibrary(rootDirectory: widget.rootDirectory);
   }
 
@@ -85,6 +90,13 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
 
   @override
   void dispose() {
+    _chromeTimer?.cancel();
+    _reportTimer?.cancel();
+    if (_listeningToController) {
+      _controller.removeListener(_onControllerChanged);
+      _listeningToController = false;
+    }
+    HardwareKeyboard.instance.removeHandler(_onHardwareKey);
     WidgetsBinding.instance.removeObserver(this);
     _tracker?.dispose();
     unawaited(_dictionaryLibrary.close());
@@ -123,12 +135,18 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     _pageCount = pageCount;
     _pageNumber = page;
     _zoom = controller.currentZoom;
+    if (!_listeningToController) {
+      _controller.addListener(_onControllerChanged);
+      _listeningToController = true;
+    }
     _report(page, pageCount, _zoom);
     _startTracker(page, pageCount);
   }
 
   void _onPageChanged(int? pageNumber) {
     if (pageNumber == null) return;
+    _reportTimer?.cancel();
+    _reportTimer = null;
     _pageNumber = pageNumber;
     _zoom = _controller.currentZoom;
     _report(pageNumber, _pageCount, _zoom);
@@ -136,9 +154,128 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     if (mounted) setState(() {});
   }
 
+  void _onControllerChanged() {
+    if (!mounted || !_controller.isReady) return;
+    final zoom = _controller.currentZoom;
+    final page = _controller.pageNumber ?? _pageNumber;
+    var changed = false;
+    if (page != _pageNumber) {
+      _pageNumber = page;
+      changed = true;
+    }
+    if ((zoom - _zoom).abs() > 0.0001) {
+      _zoom = zoom;
+      changed = true;
+      _reportTimer?.cancel();
+      _reportTimer = Timer(const Duration(milliseconds: 250), () {
+        _reportTimer = null;
+        if (mounted) _report(_pageNumber, _pageCount, _zoom);
+      });
+    }
+    if (changed) setState(() {});
+  }
+
+  bool _isEditingText() {
+    final context = FocusManager.instance.primaryFocus?.context;
+    if (context == null) return false;
+    if (context.widget is EditableText) return true;
+    var editing = false;
+    context.visitAncestorElements((element) {
+      if (element.widget is EditableText) editing = true;
+      return !editing;
+    });
+    return editing;
+  }
+
+  bool _onHardwareKey(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
+    if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return false;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape) {
+      if (!_chromeVisible) return false;
+      _hideChrome();
+      return true;
+    }
+    if (_isEditingText()) return false;
+    final keyboard = HardwareKeyboard.instance;
+    final previous =
+        key == LogicalKeyboardKey.arrowLeft ||
+        key == LogicalKeyboardKey.pageUp ||
+        (key == LogicalKeyboardKey.space && keyboard.isShiftPressed);
+    final next =
+        key == LogicalKeyboardKey.arrowRight ||
+        key == LogicalKeyboardKey.pageDown ||
+        (key == LogicalKeyboardKey.space && !keyboard.isShiftPressed);
+    if (previous) {
+      final count = _pageCount;
+      if (count != null && _pageNumber > 1) {
+        _tracker?.activity();
+        _goToPage(_pageNumber - 1);
+        _scheduleAutoHide();
+      }
+      return true;
+    }
+    if (next) {
+      final count = _pageCount;
+      if (count != null && _pageNumber < count) {
+        _tracker?.activity();
+        _goToPage(_pageNumber + 1);
+        _scheduleAutoHide();
+      }
+      return true;
+    }
+    if (_pageCount == null) return false;
+    if (key == LogicalKeyboardKey.minus ||
+        key == LogicalKeyboardKey.numpadSubtract) {
+      unawaited(_zoomOut());
+      return true;
+    }
+    if (key == LogicalKeyboardKey.equal ||
+        key == LogicalKeyboardKey.add ||
+        key == LogicalKeyboardKey.numpadAdd) {
+      unawaited(_zoomIn());
+      return true;
+    }
+    if (key == LogicalKeyboardKey.digit0 &&
+        (keyboard.isControlPressed || keyboard.isMetaPressed)) {
+      unawaited(_fitPage());
+      return true;
+    }
+    if (key == LogicalKeyboardKey.digit1 &&
+        (keyboard.isControlPressed || keyboard.isMetaPressed)) {
+      unawaited(_fitWidth());
+      return true;
+    }
+    return false;
+  }
+
   void _toggleChrome() {
+    if (_chromeVisible) {
+      _hideChrome();
+    } else {
+      _showChrome();
+    }
+  }
+
+  void _showChrome() {
     _tracker?.activity();
-    setState(() => _chromeVisible = !_chromeVisible);
+    if (mounted) setState(() => _chromeVisible = true);
+    _scheduleAutoHide();
+  }
+
+  void _scheduleAutoHide() {
+    _chromeTimer?.cancel();
+    if (!_chromeVisible) return;
+    _chromeTimer = Timer(const Duration(seconds: 4), () {
+      _chromeTimer = null;
+      if (mounted) setState(() => _chromeVisible = false);
+    });
+  }
+
+  void _hideChrome() {
+    _chromeTimer?.cancel();
+    _chromeTimer = null;
+    if (_chromeVisible && mounted) setState(() => _chromeVisible = false);
   }
 
   void _goToPage(int page) {
@@ -147,6 +284,54 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     final target = page.clamp(1, count);
     if (target == _pageNumber) return;
     unawaited(_controller.goToPage(pageNumber: target));
+  }
+
+  Future<void> _zoomIn() async {
+    if (_pageCount == null) return;
+    _tracker?.activity();
+    await _controller.zoomUp();
+    if (mounted) _scheduleAutoHide();
+  }
+
+  Future<void> _zoomOut() async {
+    if (_pageCount == null) return;
+    _tracker?.activity();
+    await _controller.zoomDown();
+    if (mounted) _scheduleAutoHide();
+  }
+
+  Future<void> _fitWidth() async {
+    if (_pageCount == null || !_controller.isReady) return;
+    final matrix = _controller.calcMatrixFitWidthForPage(
+      pageNumber: _pageNumber,
+    );
+    if (matrix == null) return;
+    _tracker?.activity();
+    await _controller.goTo(matrix);
+    if (mounted) _scheduleAutoHide();
+  }
+
+  Future<void> _fitPage() async {
+    if (_pageCount == null || !_controller.isReady) return;
+    final matrix = _controller.calcMatrixForFit(pageNumber: _pageNumber);
+    if (matrix == null) return;
+    _tracker?.activity();
+    await _controller.goTo(matrix);
+    if (mounted) _scheduleAutoHide();
+  }
+
+  Future<void> _promptPageJump() async {
+    final count = _pageCount;
+    if (count == null) return;
+    _tracker?.activity();
+    final page = await showDialog<int>(
+      context: context,
+      builder: (_) =>
+          _PageJumpDialog(pageCount: count, initialPage: _pageNumber),
+    );
+    if (page == null || !mounted) return;
+    _goToPage(page);
+    _scheduleAutoHide();
   }
 
   Future<void> _openDictionary(String text) async {
@@ -195,7 +380,13 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     );
     repository.saveBookNotes(widget.book.id, [bookmark]);
     _tracker?.activity();
+    _scheduleAutoHide();
     _showSnackBar(AppStrings.bookmarked);
+  }
+
+  void _applyNoteChange(BookNote updated) {
+    widget.repository?.saveBookNotes(widget.book.id, [updated]);
+    _tracker?.activity();
   }
 
   void _showSnackBar(String message) {
@@ -219,7 +410,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   Future<void> _openContents() async {
     final outline = await _loadOutline();
     if (!mounted) return;
-    if (mounted) setState(() => _chromeVisible = false);
+    _hideChrome();
     final pages = _pageCount ?? widget.book.pageCount;
     final progress = pages == null
         ? null
@@ -241,6 +432,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
               : AppStrings.pdfPageOf(_pageNumber, pages),
           progress: progress,
           onOpenNote: _openNote,
+          onUpdateNote: widget.repository == null ? null : _applyNoteChange,
+          onDeleteNote: widget.repository == null ? null : _applyNoteChange,
         ),
       ),
     );
@@ -303,30 +496,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
 
   Future<void> _openThemeDrawer() async {
     await showReaderThemeDrawer(context, settings: widget.settings);
-    if (!mounted) return;
-    setState(() => _chromeVisible = false);
-  }
-
-  Future<void> _openLayoutDrawer() async {
-    await showReaderLayoutDrawer(
-      context,
-      isEpub: false,
-      mode: 'single',
-      margin: 24,
-      onModeChanged: (_) {},
-      onMarginChanged: (_) {},
-    );
-    if (mounted) setState(() => _chromeVisible = false);
-  }
-
-  Future<void> _openFontDrawer() async {
-    await showReaderFontDrawer(
-      context,
-      isEpub: false,
-      settings: widget.settings,
-      onChanged: () {},
-    );
-    if (mounted) setState(() => _chromeVisible = false);
+    _hideChrome();
   }
 
   @override
@@ -439,8 +609,21 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                         ? null
                         : _bookmarkCurrentPage,
                     onTheme: _openThemeDrawer,
-                    onLayout: _openLayoutDrawer,
-                    onFont: _openFontDrawer,
+                    onZoomOut: pageCount == null
+                        ? null
+                        : () => unawaited(_zoomOut()),
+                    onZoomIn: pageCount == null
+                        ? null
+                        : () => unawaited(_zoomIn()),
+                    onFitWidth: pageCount == null
+                        ? null
+                        : () => unawaited(_fitWidth()),
+                    onFitPage: pageCount == null
+                        ? null
+                        : () => unawaited(_fitPage()),
+                    onPageJump: pageCount == null
+                        ? null
+                        : () => unawaited(_promptPageJump()),
                   ),
                 ),
               ),
@@ -448,6 +631,69 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
           ),
         ],
       ),
+    );
+  }
+}
+
+class _PageJumpDialog extends StatefulWidget {
+  const _PageJumpDialog({required this.pageCount, required this.initialPage});
+
+  final int pageCount;
+  final int initialPage;
+
+  @override
+  State<_PageJumpDialog> createState() => _PageJumpDialogState();
+}
+
+class _PageJumpDialogState extends State<_PageJumpDialog> {
+  late final TextEditingController _controller;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    final text = '${widget.initialPage}';
+    _controller = TextEditingController(text: text)
+      ..selection = TextSelection(baseOffset: 0, extentOffset: text.length);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final value = int.tryParse(_controller.text.trim());
+    if (value == null || value < 1 || value > widget.pageCount) {
+      setState(() => _error = AppStrings.pageJumpRange(widget.pageCount));
+      return;
+    }
+    Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text(AppStrings.goToPageTitle),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        textInputAction: TextInputAction.go,
+        decoration: InputDecoration(
+          hintText: AppStrings.pageNumberHint,
+          errorText: _error,
+        ),
+        onSubmitted: (_) => _submit(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text(AppStrings.cancel),
+        ),
+        TextButton(onPressed: _submit, child: const Text(AppStrings.go)),
+      ],
     );
   }
 }

@@ -499,6 +499,29 @@ abstract final class AppStrings {
   static const bookmarkAction = 'Bookmark';
   static const bookmarked = 'Bookmark saved.';
   static const alreadyBookmarked = 'Already bookmarked here.';
+  static const readerBookmarkUntitled = 'Untitled bookmark';
+  static const renameBookmarkTitle = 'Rename bookmark';
+  static const deleteBookmarkTitle = 'Delete bookmark';
+  static const deleteBookmarkBody = 'Remove this bookmark?';
+  static const bookSearchHint = 'Search in book';
+  static const bookSearchPrompt = 'Type to find a word or phrase.';
+  static const bookSearchNoResults = 'No results in this book.';
+  static const bookSearchFailed = 'Search failed.';
+  static const bookSearching = 'Searching…';
+  static String bookSearchProgress(int done, int total) =>
+      'Searching $done of $total chapters…';
+  static String bookSearchResults(int count) =>
+      '$count result${count == 1 ? '' : 's'}';
+  static String bookSearchTruncated(int count) =>
+      'Showing the first $count results.';
+  static const goToPageTitle = 'Go to page';
+  static const pageNumberHint = 'Page number';
+  static String pageJumpRange(int total) => 'Enter a page from 1 to $total.';
+  static const go = 'Go';
+  static const zoomIn = 'Zoom in';
+  static const zoomOut = 'Zoom out';
+  static const fitWidth = 'Fit width';
+  static const fitPage = 'Fit page';
   static const noteAction = 'Note';
   static const addNote = 'Add note';
   static const noteHint = 'Write a note';

@@ -28,7 +28,7 @@ class ContentsEntry {
 ///
 /// Every row is tappable and closes the screen before navigating. Notes are
 /// split into Notes, Highlights, and Bookmarks using Readest's note types.
-class ReaderNavigationScreen extends StatelessWidget {
+class ReaderNavigationScreen extends StatefulWidget {
   const ReaderNavigationScreen({
     super.key,
     required this.title,
@@ -36,6 +36,8 @@ class ReaderNavigationScreen extends StatelessWidget {
     required this.notes,
     required this.emptyContentsMessage,
     required this.onOpenNote,
+    this.onUpdateNote,
+    this.onDeleteNote,
     this.currentTitle,
     this.currentPageLabel,
     this.progress,
@@ -47,6 +49,12 @@ class ReaderNavigationScreen extends StatelessWidget {
   final String emptyContentsMessage;
   final void Function(BookNote note) onOpenNote;
 
+  /// Called when a bookmark is renamed; the updated note is saved by owner.
+  final ValueChanged<BookNote>? onUpdateNote;
+
+  /// Called when a bookmark is deleted; the tombstone note is saved by owner.
+  final ValueChanged<BookNote>? onDeleteNote;
+
   /// Name of the chapter or section the reader is on, for the summary card.
   final String? currentTitle;
 
@@ -57,10 +65,94 @@ class ReaderNavigationScreen extends StatelessWidget {
   final double? progress;
 
   @override
+  State<ReaderNavigationScreen> createState() => _ReaderNavigationScreenState();
+}
+
+class _ReaderNavigationScreenState extends State<ReaderNavigationScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs;
+  late List<BookNote> _notes;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabs = TabController(length: 4, vsync: this)..addListener(_onTabChanged);
+    _notes = List.of(widget.notes);
+  }
+
+  void _onTabChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _tabs
+      ..removeListener(_onTabChanged)
+      ..dispose();
+    super.dispose();
+  }
+
+  String _titleForTab(int index) =>
+      index == 0 ? widget.title : _tabLabels[index];
+
+  static const _tabLabels = [
+    AppStrings.readerTabContents,
+    AppStrings.readerTabNotes,
+    AppStrings.readerTabHighlights,
+    AppStrings.readerTabBookmarks,
+  ];
+
+  Future<void> _renameBookmark(BookNote note) async {
+    final label = await showDialog<String>(
+      context: context,
+      builder: (_) => _RenameBookmarkDialog(initialValue: note.note),
+    );
+    if (label == null || !mounted) return;
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    final updated = note.copyWith(note: label, updatedAt: now);
+    setState(() {
+      _notes = [
+        for (final item in _notes) item.id == updated.id ? updated : item,
+      ];
+    });
+    widget.onUpdateNote?.call(updated);
+  }
+
+  Future<void> _deleteBookmark(BookNote note) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text(AppStrings.deleteBookmarkTitle),
+        content: const Text(AppStrings.deleteBookmarkBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text(AppStrings.cancel),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text(AppStrings.delete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    final deleted = note.copyWith(updatedAt: now, deletedAt: now);
+    setState(() {
+      _notes = [
+        for (final item in _notes)
+          if (item.id != deleted.id) item,
+      ];
+    });
+    widget.onDeleteNote?.call(deleted);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final bookmarks = notes.where((note) => note.isBookmark).toList();
-    final highlights = notes.where((note) => note.isHighlight).toList();
-    final generalNotes = notes.where((note) {
+    final bookmarks = _notes.where((note) => note.isBookmark).toList();
+    final highlights = _notes.where((note) => note.isHighlight).toList();
+    final generalNotes = _notes.where((note) {
       if (note.isBookmark) return false;
       if (note.note.trim().isNotEmpty) return true;
       return const {
@@ -70,57 +162,64 @@ class ReaderNavigationScreen extends StatelessWidget {
       }.contains(note.noteType);
     }).toList();
 
-    return DefaultTabController(
-      length: 4,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(title),
-          actions: [
-            IconButton(
-              tooltip: AppStrings.close,
-              icon: const Icon(AppIcons.close, size: 20),
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ],
-          bottom: const TabBar(
-            isScrollable: true,
-            tabs: [
-              Tab(text: AppStrings.readerTabContents),
-              Tab(text: AppStrings.readerTabNotes),
-              Tab(text: AppStrings.readerTabHighlights),
-              Tab(text: AppStrings.readerTabBookmarks),
-            ],
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: AppStrings.back,
+          icon: const Icon(AppIcons.back, size: 20),
+          onPressed: () => Navigator.of(context).maybePop(),
+        ),
+        title: Text(_titleForTab(_tabs.index)),
+        actions: [
+          IconButton(
+            tooltip: AppStrings.close,
+            icon: const Icon(AppIcons.close, size: 20),
+            onPressed: () => Navigator.of(context).pop(),
           ),
-        ),
-        body: TabBarView(
-          children: [
-            _ContentsList(
-              entries: contents,
-              emptyMessage: emptyContentsMessage,
-              currentTitle: currentTitle,
-              currentPageLabel: currentPageLabel,
-              progress: progress,
-            ),
-            _NoteList(
-              notes: generalNotes,
-              icon: AppIcons.note,
-              emptyMessage: AppStrings.readerNotesEmpty,
-              onOpen: onOpenNote,
-            ),
-            _NoteList(
-              notes: highlights,
-              icon: AppIcons.highlight,
-              emptyMessage: AppStrings.readerHighlightsEmpty,
-              onOpen: onOpenNote,
-            ),
-            _NoteList(
-              notes: bookmarks,
-              icon: AppIcons.bookmark,
-              emptyMessage: AppStrings.readerBookmarksEmpty,
-              onOpen: onOpenNote,
-            ),
+        ],
+        bottom: TabBar(
+          controller: _tabs,
+          isScrollable: true,
+          tabs: const [
+            Tab(text: AppStrings.readerTabContents),
+            Tab(text: AppStrings.readerTabNotes),
+            Tab(text: AppStrings.readerTabHighlights),
+            Tab(text: AppStrings.readerTabBookmarks),
           ],
         ),
+      ),
+      body: TabBarView(
+        controller: _tabs,
+        children: [
+          _ContentsList(
+            entries: widget.contents,
+            emptyMessage: widget.emptyContentsMessage,
+            currentTitle: widget.currentTitle,
+            currentPageLabel: widget.currentPageLabel,
+            progress: widget.progress,
+          ),
+          _NoteList(
+            notes: generalNotes,
+            icon: AppIcons.note,
+            emptyMessage: AppStrings.readerNotesEmpty,
+            preferNoteBody: true,
+            onOpen: widget.onOpenNote,
+          ),
+          _NoteList(
+            notes: highlights,
+            icon: AppIcons.highlight,
+            emptyMessage: AppStrings.readerHighlightsEmpty,
+            onOpen: widget.onOpenNote,
+          ),
+          _NoteList(
+            notes: bookmarks,
+            icon: AppIcons.bookmark,
+            emptyMessage: AppStrings.readerBookmarksEmpty,
+            onOpen: widget.onOpenNote,
+            onRename: widget.onUpdateNote == null ? null : _renameBookmark,
+            onDelete: widget.onDeleteNote == null ? null : _deleteBookmark,
+          ),
+        ],
       ),
     );
   }
@@ -412,12 +511,40 @@ class _NoteList extends StatelessWidget {
     required this.icon,
     required this.emptyMessage,
     required this.onOpen,
+    this.preferNoteBody = false,
+    this.onRename,
+    this.onDelete,
   });
 
   final List<BookNote> notes;
   final IconData icon;
   final String emptyMessage;
   final void Function(BookNote note) onOpen;
+  final bool preferNoteBody;
+  final ValueChanged<BookNote>? onRename;
+  final ValueChanged<BookNote>? onDelete;
+
+  String _titleFor(BookNote note) {
+    final text = note.text?.trim() ?? '';
+    final body = note.note.trim();
+    if (preferNoteBody) {
+      if (body.isNotEmpty) return body;
+      if (text.isNotEmpty) return text;
+    } else {
+      if (text.isNotEmpty) return text;
+      if (body.isNotEmpty) return body;
+    }
+    return note.isBookmark
+        ? AppStrings.readerBookmarkUntitled
+        : AppStrings.readerNoteUntitled;
+  }
+
+  String? _subtitleFor(BookNote note) {
+    final text = note.text?.trim() ?? '';
+    final body = note.note.trim();
+    if (text.isEmpty || body.isEmpty || text == body) return null;
+    return preferNoteBody ? text : body;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -426,13 +553,13 @@ class _NoteList extends StatelessWidget {
     }
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final hasMenu = onRename != null || onDelete != null;
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       itemCount: notes.length,
       itemBuilder: (context, index) {
         final note = notes[index];
-        final text = note.text?.trim() ?? '';
-        final body = note.note.trim();
+        final subtitle = _subtitleFor(note);
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: _Panel(
@@ -440,27 +567,72 @@ class _NoteList extends StatelessWidget {
               ListTile(
                 leading: Icon(icon, size: 20, color: scheme.onSurfaceVariant),
                 title: Text(
-                  text.isEmpty
-                      ? (body.isEmpty ? AppStrings.readerNoteUntitled : body)
-                      : text,
+                  _titleFor(note),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
-                subtitle: text.isNotEmpty && body.isNotEmpty && text != body
-                    ? Text(body, maxLines: 1, overflow: TextOverflow.ellipsis)
-                    : null,
-                trailing: note.page == null
-                    ? Icon(
+                subtitle: subtitle == null
+                    ? null
+                    : Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (note.page == null)
+                      Icon(
                         AppIcons.chevronRight,
                         size: 18,
                         color: scheme.outline,
                       )
-                    : Text(
+                    else
+                      Text(
                         AppStrings.pageNumberLabel(note.page!),
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
                       ),
+                    if (hasMenu)
+                      PopupMenuButton<_NoteMenuAction>(
+                        tooltip: AppStrings.moreOptions,
+                        icon: Icon(
+                          AppIcons.more,
+                          size: 18,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        onSelected: (action) {
+                          switch (action) {
+                            case _NoteMenuAction.rename:
+                              onRename?.call(note);
+                            case _NoteMenuAction.delete:
+                              onDelete?.call(note);
+                          }
+                        },
+                        itemBuilder: (context) => [
+                          if (onRename != null)
+                            const PopupMenuItem(
+                              value: _NoteMenuAction.rename,
+                              child: ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: Icon(AppIcons.edit, size: 18),
+                                title: Text(AppStrings.rename),
+                              ),
+                            ),
+                          if (onDelete != null)
+                            const PopupMenuItem(
+                              value: _NoteMenuAction.delete,
+                              child: ListTile(
+                                contentPadding: EdgeInsets.zero,
+                                leading: Icon(AppIcons.delete, size: 18),
+                                title: Text(AppStrings.delete),
+                              ),
+                            ),
+                        ],
+                      ),
+                  ],
+                ),
                 onTap: () {
                   Navigator.of(context).pop();
                   onOpen(note);
@@ -470,6 +642,58 @@ class _NoteList extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+enum _NoteMenuAction { rename, delete }
+
+class _RenameBookmarkDialog extends StatefulWidget {
+  const _RenameBookmarkDialog({required this.initialValue});
+
+  final String initialValue;
+
+  @override
+  State<_RenameBookmarkDialog> createState() => _RenameBookmarkDialogState();
+}
+
+class _RenameBookmarkDialogState extends State<_RenameBookmarkDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialValue);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text(AppStrings.renameBookmarkTitle),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        decoration: const InputDecoration(
+          hintText: AppStrings.readerBookmarkUntitled,
+        ),
+        onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text(AppStrings.cancel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
+          child: const Text(AppStrings.save),
+        ),
+      ],
     );
   }
 }

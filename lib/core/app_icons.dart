@@ -62,6 +62,10 @@ abstract final class AppIcons {
   static const IconData fontIncrease = LucideIcons.aArrowUp;
   static const IconData fontDecrease = LucideIcons.aArrowDown;
   static const IconData fontDownload = LucideIcons.download;
+  static const IconData zoomIn = LucideIcons.zoomIn;
+  static const IconData zoomOut = LucideIcons.zoomOut;
+  static const IconData fitWidth = LucideIcons.moveHorizontal;
+  static const IconData fitPage = LucideIcons.scan;
   static const IconData contents = LucideIcons.tableOfContents;
   static const IconData colorFill = LucideIcons.paintBucket;
   static const IconData tune = LucideIcons.slidersHorizontal;
