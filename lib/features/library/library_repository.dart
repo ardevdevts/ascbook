@@ -224,8 +224,13 @@ class LibraryRepository {
   /// Active (not soft-deleted) books as the UI view model.
   List<BookRecord> loadBooks() {
     final rows = _db.raw.select(
-      'SELECT b.*, r.position_json, r.progress AS state_progress, '
-      'r.status AS reading_status, s.name AS series_name '
+      'SELECT b.id, b.title, b.subtitle, b.publisher, b.language, '
+      'b.publish_date, b.description, b.series_index, b.series_index_display, '
+      'b.format, b.file_path, b.cover_path, b.file_name, b.file_size, '
+      'b.fingerprint, b.word_count, b.page_count_file, b.added_at, '
+      'b.last_read_at, b.progress_percent, r.position_json, '
+      'r.progress AS state_progress, r.status AS reading_status, '
+      's.name AS series_name '
       'FROM books b '
       'LEFT JOIN reading_state r ON r.book_id = b.id '
       'LEFT JOIN series s ON s.id = b.series_id '
@@ -296,14 +301,8 @@ class LibraryRepository {
     List<String> tags = const [],
     List<String> collectionIds = const [],
   }) {
-    final read = _db.raw.select(
-      'SELECT position_json FROM reading_state WHERE book_id = ?',
-      [row['id']],
-    );
     Map<String, Object?>? position;
-    final positionRaw =
-        row['position_json'] as String? ??
-        (read.isEmpty ? null : read.first['position_json'] as String?);
+    final positionRaw = row['position_json'] as String?;
     if (positionRaw != null) {
       try {
         position = (jsonDecode(positionRaw) as Map<String, dynamic>)
