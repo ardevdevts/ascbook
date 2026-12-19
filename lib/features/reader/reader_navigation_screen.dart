@@ -308,40 +308,81 @@ class _ContentsList extends StatelessWidget {
       return _EmptyState(icon: AppIcons.contents, message: emptyMessage);
     }
     final scheme = Theme.of(context).colorScheme;
-    final rows = <Widget>[];
+    final rows = <({ContentsEntry entry, int depth})>[];
     void addEntries(List<ContentsEntry> list, int depth) {
       for (final entry in list) {
-        if (rows.isNotEmpty) {
-          rows.add(
-            Divider(
-              height: 0.6,
-              thickness: 0.6,
-              indent: 14 + depth * 20,
-              color: scheme.outlineVariant,
-            ),
-          );
-        }
-        rows.add(_ContentsTile(entry: entry, depth: depth));
+        rows.add((entry: entry, depth: depth));
         addEntries(entry.children, depth + 1);
       }
     }
 
     addEntries(entries, 0);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      children: [
-        if (hasSummary) ...[
-          _CurrentLocationCard(
-            title: currentTitle,
-            pageLabel: currentPageLabel,
-            progress: progress,
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              if (hasSummary)
+                SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _CurrentLocationCard(
+                        title: currentTitle,
+                        pageLabel: currentPageLabel,
+                        progress: progress,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                  ),
+                ),
+              if (rows.isEmpty)
+                SliverToBoxAdapter(
+                  child: _EmptyState(
+                    icon: AppIcons.contents,
+                    message: emptyMessage,
+                  ),
+                )
+              else
+                SliverClipRRect(
+                  borderRadius: BorderRadius.circular(14),
+                  sliver: DecoratedSliver(
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: scheme.outlineVariant.withValues(alpha: 0.6),
+                        width: 0.6,
+                      ),
+                    ),
+                    sliver: SliverList.builder(
+                      itemCount: rows.length,
+                      itemBuilder: (context, index) {
+                        final row = rows[index];
+                        return Material(
+                          type: MaterialType.transparency,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (index > 0)
+                                Divider(
+                                  height: 0.6,
+                                  thickness: 0.6,
+                                  indent: 14 + row.depth * 20,
+                                  color: scheme.outlineVariant,
+                                ),
+                              _ContentsTile(entry: row.entry, depth: row.depth),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+            ],
           ),
-          const SizedBox(height: 12),
-        ],
-        if (rows.isEmpty)
-          _EmptyState(icon: AppIcons.contents, message: emptyMessage)
-        else
-          _Panel(children: rows),
+        ),
       ],
     );
   }
