@@ -10,6 +10,9 @@ import 'l10n/strings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  PaintingBinding.instance.imageCache
+    ..maximumSize = 200
+    ..maximumSizeBytes = 48 << 20;
   PerformanceMonitor.instance.markAppStart();
   LucideIcons.forceCompileTimeTreeShaking();
   await pdfrxFlutterInitialize();
