@@ -2,12 +2,58 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
+import '../library/book_record.dart';
 import '../library/library_repository.dart';
 import '../settings/app_settings.dart';
 import 'reading_stats.dart';
 import 'reading_stats_event.dart';
 
 enum _StatsPeriod { today, week, month, year, allTime }
+
+class _LibrarySnapshot {
+  const _LibrarySnapshot({required this.books, required this.collectionNames});
+
+  final List<BookRecord> books;
+  final Map<String, String> collectionNames;
+}
+
+class _AllDailySnapshot {
+  const _AllDailySnapshot({
+    required this.daily,
+    required this.firstDay,
+    required this.longestStreak,
+  });
+
+  final Map<DateTime, int> daily;
+  final DateTime? firstDay;
+  final int longestStreak;
+}
+
+class _StatsSnapshot {
+  _StatsSnapshot({
+    required this.period,
+    required this.today,
+    required this.goalKey,
+    required this.start,
+    required this.end,
+    required this.events,
+    required this.summary,
+    required this.booksFinished,
+    required this.breakdownBooks,
+  });
+
+  final _StatsPeriod period;
+  final DateTime today;
+  final String goalKey;
+  final DateTime? start;
+  final DateTime end;
+  final List<ReadingStatsEvent> events;
+  final ReadingSummary summary;
+  final int booksFinished;
+  final List<ReadingBreakdownBook> breakdownBooks;
+  final Map<ReadingBreakdownDimension, List<ReadingBreakdownGroup>> breakdowns =
+      {};
+}
 
 class ReadingStatsScreen extends StatefulWidget {
   const ReadingStatsScreen({
@@ -30,7 +76,12 @@ class ReadingStatsScreen extends StatefulWidget {
 class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
   _StatsPeriod _period = _StatsPeriod.week;
   DateTime? _selectedDay;
+  List<ReadingDaySession> _selectedSessions = const [];
   ReadingBreakdownDimension _dimension = ReadingBreakdownDimension.author;
+
+  _LibrarySnapshot? _library;
+  _AllDailySnapshot? _allDaily;
+  _StatsSnapshot? _snapshot;
 
   static const _dimensions = [
     (ReadingBreakdownDimension.author, AppStrings.statsByAuthor),
@@ -54,6 +105,18 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
       20;
 
   @override
+  void didUpdateWidget(covariant ReadingStatsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.repository != widget.repository) {
+      _library = null;
+      _allDaily = null;
+      _snapshot = null;
+      _selectedDay = null;
+      _selectedSessions = const [];
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final settings = widget.settings;
     if (settings != null) {
@@ -65,47 +128,30 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
     return _buildContent(context);
   }
 
-  Widget _buildContent(BuildContext context) {
-    final now = DateTime.now();
-    final today = readingDateOnly(now);
-    final nowSeconds = now.toUtc().millisecondsSinceEpoch ~/ 1000;
-    final start = _periodStart(_period, now);
-    final events = widget.repository.readingEvents(endTime: nowSeconds);
-    final summary = summarizeReadingEvents(
-      events,
-      start: start,
-      end: now,
-      goalMinutesForDay: _goalForDay,
-    );
-    final allDaily = widget.repository.readingDayTotals(endTime: nowSeconds);
-    final startSeconds = start == null
-        ? null
-        : start.toUtc().millisecondsSinceEpoch ~/ 1000;
-    final finishedIds = widget.repository.finishedBookIds(
-      startTime: startSeconds,
-      endTime: nowSeconds,
-    );
-    final booksFinished = finishedIds.length;
+  String _goalKeyFor(AppSettingsController? settings) {
+    if (settings == null) return '';
+    final buffer = StringBuffer('${settings.dailyGoalMinutes}');
+    for (final entry in settings.dailyGoalHistory) {
+      buffer.write('|${entry.startMs}:${entry.minutes}');
+    }
+    return buffer.toString();
+  }
+
+  _LibrarySnapshot _loadLibrary() {
     final collectionNames = {
       for (final collection in widget.repository.listCollections())
         collection.id: collection.name,
     };
-    final breakdownBooks = [
-      for (final book in widget.repository.loadBooks())
-        ReadingBreakdownBook(
-          bookId: book.id,
-          authors: book.authors,
-          seriesName: book.seriesName,
-          tags: book.tags,
-          collections: [
-            for (final id in book.collectionIds)
-              if (collectionNames[id] != null) collectionNames[id]!,
-          ],
-          format: book.format.name,
-          isFinished: finishedIds.contains(book.id),
-        ),
-    ];
-    final todaySeconds = allDaily[today] ?? 0;
+    return _LibrarySnapshot(
+      books: widget.repository.loadBooks(),
+      collectionNames: collectionNames,
+    );
+  }
+
+  _AllDailySnapshot _allDailyFor(int nowSeconds) {
+    final cached = _allDaily;
+    if (cached != null) return cached;
+    final daily = widget.repository.readingDayTotals(endTime: nowSeconds);
     final firstStart = widget.repository.firstReadingEventTime();
     final firstDay = firstStart == null
         ? null
@@ -115,6 +161,121 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
               isUtc: true,
             ).toLocal(),
           );
+    return _allDaily = _AllDailySnapshot(
+      daily: daily,
+      firstDay: firstDay,
+      longestStreak: longestReadingStreak(daily),
+    );
+  }
+
+  _StatsSnapshot _snapshotFor({
+    required DateTime now,
+    required DateTime today,
+    required int nowSeconds,
+    required String goalKey,
+  }) {
+    final cached = _snapshot;
+    if (cached != null &&
+        cached.period == _period &&
+        cached.today == today &&
+        cached.goalKey == goalKey) {
+      return cached;
+    }
+    final start = _periodStart(_period, now);
+    final startSeconds = start == null
+        ? null
+        : start.toUtc().millisecondsSinceEpoch ~/ 1000;
+    final events = widget.repository.readingEvents(
+      startTime: startSeconds,
+      endTime: nowSeconds,
+    );
+    final summary = summarizeReadingEvents(
+      events,
+      start: start,
+      end: now,
+      goalMinutesForDay: _goalForDay,
+    );
+    final finishedIds = widget.repository.finishedBookIds(
+      startTime: startSeconds,
+      endTime: nowSeconds,
+    );
+    final library = _library ??= _loadLibrary();
+    final breakdownBooks = [
+      for (final book in library.books)
+        ReadingBreakdownBook(
+          bookId: book.id,
+          authors: book.authors,
+          seriesName: book.seriesName,
+          tags: book.tags,
+          collections: [
+            for (final id in book.collectionIds)
+              if (library.collectionNames[id] != null)
+                library.collectionNames[id]!,
+          ],
+          format: book.format.name,
+          isFinished: finishedIds.contains(book.id),
+        ),
+    ];
+    return _snapshot = _StatsSnapshot(
+      period: _period,
+      today: today,
+      goalKey: goalKey,
+      start: start,
+      end: now,
+      events: events,
+      summary: summary,
+      booksFinished: finishedIds.length,
+      breakdownBooks: breakdownBooks,
+    );
+  }
+
+  List<ReadingBreakdownGroup> _breakdownGroups(_StatsSnapshot snapshot) {
+    return snapshot.breakdowns.putIfAbsent(
+      _dimension,
+      () => readingBreakdownGroups(
+        snapshot.events,
+        books: snapshot.breakdownBooks,
+        dimension: _dimension,
+        start: snapshot.start,
+        end: snapshot.end,
+        unknownAuthor: AppStrings.statsUnknownAuthorGroup,
+        noSeries: AppStrings.statsNoSeriesGroup,
+        untagged: AppStrings.statsUntaggedGroup,
+        noCollection: AppStrings.statsNoCollectionGroup,
+      ),
+    );
+  }
+
+  void _selectDay(DateTime day) {
+    final selected = readingDateOnly(day);
+    final dayStart = selected.toUtc().millisecondsSinceEpoch ~/ 1000;
+    final nextDay = DateTime(selected.year, selected.month, selected.day + 1);
+    final dayEnd = nextDay.toUtc().millisecondsSinceEpoch ~/ 1000;
+    final events = widget.repository.readingEvents(
+      startTime: dayStart,
+      endTime: dayEnd,
+    );
+    final sessions = readingDaySessions(events, selected);
+    setState(() {
+      _selectedDay = selected;
+      _selectedSessions = sessions;
+    });
+  }
+
+  Widget _buildContent(BuildContext context) {
+    final now = DateTime.now();
+    final today = readingDateOnly(now);
+    final nowSeconds = now.toUtc().millisecondsSinceEpoch ~/ 1000;
+    final goalKey = _goalKeyFor(widget.settings);
+    final snapshot = _snapshotFor(
+      now: now,
+      today: today,
+      nowSeconds: nowSeconds,
+      goalKey: goalKey,
+    );
+    final allDaily = _allDailyFor(nowSeconds);
+    final todaySeconds = allDaily.daily[today] ?? 0;
+    final groups = _breakdownGroups(snapshot);
 
     final content = Center(
       child: ConstrainedBox(
@@ -144,10 +305,10 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
               const SizedBox(height: 12),
               _metricGrid(
                 context,
-                summary,
-                booksFinished: booksFinished,
-                currentStreak: currentReadingStreak(allDaily, today),
-                longestStreak: longestReadingStreak(allDaily),
+                snapshot.summary,
+                booksFinished: snapshot.booksFinished,
+                currentStreak: currentReadingStreak(allDaily.daily, today),
+                longestStreak: allDaily.longestStreak,
               ),
               const SizedBox(height: 6),
               Text(
@@ -157,22 +318,16 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              if (summary.totalSeconds == 0) ...[
+              if (snapshot.summary.totalSeconds == 0) ...[
                 _emptyState(context),
                 const SizedBox(height: 16),
               ] else ...[
-                _mostReadCard(context, summary.topBooks),
+                _mostReadCard(context, snapshot.summary.topBooks),
                 const SizedBox(height: 16),
               ],
-              _breakdownCard(
-                context,
-                events,
-                breakdownBooks,
-                start: start,
-                end: now,
-              ),
+              _breakdownCard(context, groups),
               const SizedBox(height: 16),
-              _calendarCard(context, events, allDaily, today, firstDay),
+              _calendarCard(context, allDaily.daily, today, allDaily.firstDay),
             ],
           ),
         ),
@@ -309,7 +464,6 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
 
   Widget _calendarCard(
     BuildContext context,
-    List<ReadingStatsEvent> events,
     Map<DateTime, int> dailyTotals,
     DateTime today,
     DateTime? firstDay,
@@ -344,9 +498,6 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
 
     final selected = _selectedDay;
     final selectedTotal = selected == null ? 0 : dailyTotals[selected] ?? 0;
-    final selectedSessions = selected == null
-        ? const <ReadingDaySession>[]
-        : readingDaySessions(events, selected);
 
     return Card(
       child: Padding(
@@ -437,8 +588,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                                     ),
                                     child: GestureDetector(
                                       behavior: HitTestBehavior.opaque,
-                                      onTap: () =>
-                                          setState(() => _selectedDay = day),
+                                      onTap: () => _selectDay(day),
                                       child: SizedBox(
                                         width: 16,
                                         height: 16,
@@ -551,7 +701,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                 ),
               ),
               const SizedBox(height: 8),
-              if (selectedSessions.isEmpty)
+              if (_selectedSessions.isEmpty)
                 Text(
                   AppStrings.statsNoSessions,
                   style: theme.textTheme.bodyMedium?.copyWith(
@@ -559,7 +709,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                   ),
                 )
               else
-                for (final session in selectedSessions)
+                for (final session in _selectedSessions)
                   ListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
@@ -655,24 +805,10 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
 
   Widget _breakdownCard(
     BuildContext context,
-    List<ReadingStatsEvent> events,
-    List<ReadingBreakdownBook> books, {
-    required DateTime? start,
-    required DateTime end,
-  }) {
+    List<ReadingBreakdownGroup> groups,
+  ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final groups = readingBreakdownGroups(
-      events,
-      books: books,
-      dimension: _dimension,
-      start: start,
-      end: end,
-      unknownAuthor: AppStrings.statsUnknownAuthorGroup,
-      noSeries: AppStrings.statsNoSeriesGroup,
-      untagged: AppStrings.statsUntaggedGroup,
-      noCollection: AppStrings.statsNoCollectionGroup,
-    );
     final anyFallback = groups.any((group) => group.paceIsFallback);
     return Card(
       child: Padding(
