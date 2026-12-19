@@ -140,3 +140,160 @@ bool isMarkdownPath(String path) {
   if (dot < 0) return false;
   return isMarkdownExtension(path.substring(dot + 1));
 }
+
+/// Title and word count accumulated from streamed text chunks.
+class TextDocumentSummary {
+  const TextDocumentSummary({required this.title, required this.wordCount});
+
+  final String? title;
+  final int wordCount;
+}
+
+/// Accumulates the first Markdown heading and word count without keeping the
+/// document in memory.
+class TextDocumentAccumulator {
+  int _wordCount = 0;
+  bool _inToken = false;
+  bool _tokenHasWord = false;
+
+  String? _title;
+  bool _titleDone = false;
+  int _lineStage = 0;
+  int _leading = 0;
+  int _hashes = 0;
+  final StringBuffer _rest = StringBuffer();
+
+  /// Adds the next decoded [chunk] of the document.
+  void add(String chunk) {
+    if (chunk.isEmpty) return;
+    _countWords(chunk);
+    if (!_titleDone) _scanTitle(chunk);
+  }
+
+  /// Finishes accumulation and returns the result.
+  TextDocumentSummary finish() {
+    if (!_titleDone && _lineStage == 3) _finishHeadingLine();
+    if (_inToken && _tokenHasWord) _wordCount++;
+    _inToken = false;
+    _tokenHasWord = false;
+    return TextDocumentSummary(title: _title, wordCount: _wordCount);
+  }
+
+  void _countWords(String chunk) {
+    final length = chunk.length;
+    var i = 0;
+    while (i < length) {
+      final code = chunk.codeUnitAt(i);
+      if (_isProbeWhitespace(code)) {
+        if (_inToken) {
+          if (_tokenHasWord) _wordCount++;
+          _inToken = false;
+          _tokenHasWord = false;
+        }
+        i++;
+        continue;
+      }
+      var end = i + 1;
+      while (end < length && !_isProbeWhitespace(chunk.codeUnitAt(end))) {
+        end++;
+      }
+      if (!_inToken) {
+        _inToken = true;
+        _tokenHasWord = false;
+      }
+      if (!_tokenHasWord && _wordPattern.hasMatch(chunk.substring(i, end))) {
+        _tokenHasWord = true;
+      }
+      i = end;
+    }
+  }
+
+  void _scanTitle(String chunk) {
+    for (final code in chunk.codeUnits) {
+      if (code == 0x0A || code == 0x0D) {
+        if (_lineStage == 3) {
+          _finishHeadingLine();
+          if (_titleDone) return;
+        } else {
+          _resetLine();
+        }
+        continue;
+      }
+      switch (_lineStage) {
+        case 0:
+          if (_isProbeWhitespace(code)) {
+            if (_leading < 3) {
+              _leading++;
+            } else {
+              _lineStage = 4;
+            }
+          } else if (code == 0x23) {
+            _hashes = 1;
+            _lineStage = 1;
+          } else {
+            _lineStage = 4;
+          }
+        case 1:
+          if (code == 0x23) {
+            if (_hashes < 6) {
+              _hashes++;
+            } else {
+              _lineStage = 4;
+            }
+          } else if (_isProbeWhitespace(code)) {
+            _rest.clear();
+            _lineStage = 3;
+          } else {
+            _lineStage = 4;
+          }
+        case 3:
+          _rest.writeCharCode(code);
+        default:
+          break;
+      }
+    }
+  }
+
+  void _finishHeadingLine() {
+    final title = _titleFromRest(_rest.toString());
+    if (title != null) {
+      _title = title;
+      _titleDone = true;
+    }
+    _resetLine();
+  }
+
+  void _resetLine() {
+    _lineStage = 0;
+    _leading = 0;
+    _hashes = 0;
+    _rest.clear();
+  }
+
+  String? _titleFromRest(String rest) {
+    final trimmed = rest.trim();
+    if (trimmed.isEmpty) return null;
+    var end = trimmed.length;
+    while (end > 1) {
+      final code = trimmed.codeUnitAt(end - 1);
+      if (code != 0x23 && !_isProbeWhitespace(code)) break;
+      end--;
+    }
+    final title = trimmed.substring(0, end).trim();
+    return title.isEmpty ? null : title;
+  }
+}
+
+bool _isProbeWhitespace(int code) =>
+    (code >= 0x09 && code <= 0x0D) ||
+    code == 0x20 ||
+    code == 0x85 ||
+    code == 0xA0 ||
+    code == 0x1680 ||
+    (code >= 0x2000 && code <= 0x200A) ||
+    code == 0x2028 ||
+    code == 0x2029 ||
+    code == 0x202F ||
+    code == 0x205F ||
+    code == 0x3000 ||
+    code == 0xFEFF;
