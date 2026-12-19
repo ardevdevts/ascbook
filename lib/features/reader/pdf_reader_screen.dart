@@ -68,7 +68,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   int? _pageCount;
   int _pageNumber = 1;
   double _zoom = 1;
-  bool _chromeVisible = false;
+  bool _chromeVisible = true;
   bool _keepAwake = true;
   String? _pdfPassword;
   int _passwordAttempt = 0;
@@ -195,6 +195,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     }
     _report(page, pageCount, _zoom);
     _startTracker(page, pageCount);
+    _scheduleAutoHide();
   }
 
   void _onPageChanged(int? pageNumber) {
@@ -565,9 +566,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     _promptingPassword = true;
     final password = await showPdfPasswordDialog(
       context,
-      errorText: _passwordAttempt > 0
-          ? AppStrings.pdfPasswordIncorrect
-          : null,
+      errorText: _passwordAttempt > 0 ? AppStrings.pdfPasswordIncorrect : null,
     );
     _promptingPassword = false;
     if (!mounted || password == null) return;
@@ -597,83 +596,86 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
       body: Stack(
         children: [
           Positioned.fill(
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: _toggleChrome,
-              child: PdfViewer.file(
-                path,
-                key: ValueKey('pdf-viewer-$_passwordAttempt'),
-                controller: _controller,
-                initialPageNumber: _initialPage,
-                passwordProvider: _pdfPassword == null
-                    ? null
-                    : createSimplePasswordProvider(_pdfPassword),
-                params: PdfViewerParams(
-                  backgroundColor: colors.backgroundColor,
-                  paging: _pagedMode
-                      ? PdfPaging(
-                          duration: reduceMotion
-                              ? Duration.zero
-                              : const Duration(milliseconds: 250),
-                        )
-                      : null,
-                  layoutStrategy: _pagedMode
-                      ? const SequentialPagesLayout(fitMode: PdfFitMode.fit)
-                      : const SequentialPagesLayout(),
-                  onViewerReady: _onViewerReady,
-                  onPageChanged: _onPageChanged,
-                  errorBannerBuilder: (context, error, stackTrace, documentRef) {
-                    if (error is PdfPasswordException) {
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        unawaited(_promptPassword());
-                      });
-                      return Center(
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text(
-                            _passwordAttempt > 0
-                                ? AppStrings.pdfPasswordIncorrect
-                                : AppStrings.passwordProtectedPdf,
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      );
-                    }
+            child: PdfViewer.file(
+              path,
+              key: ValueKey('pdf-viewer-$_passwordAttempt'),
+              controller: _controller,
+              initialPageNumber: _initialPage,
+              passwordProvider: _pdfPassword == null
+                  ? null
+                  : createSimplePasswordProvider(_pdfPassword),
+              params: PdfViewerParams(
+                backgroundColor: colors.backgroundColor,
+                onGeneralTap: (context, controller, details) {
+                  if (details.type != PdfViewerGeneralTapType.tap) {
+                    return false;
+                  }
+                  _toggleChrome();
+                  return true;
+                },
+                paging: _pagedMode
+                    ? PdfPaging(
+                        duration: reduceMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 250),
+                      )
+                    : null,
+                layoutStrategy: _pagedMode
+                    ? const SequentialPagesLayout(fitMode: PdfFitMode.fit)
+                    : const SequentialPagesLayout(),
+                onViewerReady: _onViewerReady,
+                onPageChanged: _onPageChanged,
+                errorBannerBuilder: (context, error, stackTrace, documentRef) {
+                  if (error is PdfPasswordException) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      unawaited(_promptPassword());
+                    });
                     return Center(
                       child: Padding(
                         padding: const EdgeInsets.all(24),
                         child: Text(
-                          AppStrings.readerFailed,
+                          _passwordAttempt > 0
+                              ? AppStrings.pdfPasswordIncorrect
+                              : AppStrings.passwordProtectedPdf,
                           textAlign: TextAlign.center,
                         ),
                       ),
                     );
-                  },
-                  // pdfrx selects by default; show its Copy toolbar right
-                  // after the selection on every platform, not only touch.
-                  textSelectionParams: const PdfTextSelectionParams(
-                    enabled: true,
-                    showContextMenuAutomatically: true,
-                  ),
-                  customizeContextMenuItems: (params, items) {
-                    final selection = params.textSelectionDelegate;
-                    if (params.contextMenuFor != PdfViewerPart.selectedText ||
-                        !selection.isCopyAllowed ||
-                        !selection.hasSelectedText) {
-                      return;
-                    }
-                    items.add(
-                      ContextMenuButtonItem(
-                        onPressed: () {
-                          params.dismissContextMenu();
-                          unawaited(_openDictionaryFromSelection(selection));
-                        },
-                        type: ContextMenuButtonType.custom,
-                        label: AppStrings.dictionaryAction,
+                  }
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        AppStrings.readerFailed,
+                        textAlign: TextAlign.center,
                       ),
-                    );
-                  },
+                    ),
+                  );
+                },
+                // pdfrx selects by default; show its Copy toolbar right
+                // after the selection on every platform, not only touch.
+                textSelectionParams: const PdfTextSelectionParams(
+                  enabled: true,
+                  showContextMenuAutomatically: true,
                 ),
+                customizeContextMenuItems: (params, items) {
+                  final selection = params.textSelectionDelegate;
+                  if (params.contextMenuFor != PdfViewerPart.selectedText ||
+                      !selection.isCopyAllowed ||
+                      !selection.hasSelectedText) {
+                    return;
+                  }
+                  items.add(
+                    ContextMenuButtonItem(
+                      onPressed: () {
+                        params.dismissContextMenu();
+                        unawaited(_openDictionaryFromSelection(selection));
+                      },
+                      type: ContextMenuButtonType.custom,
+                      label: AppStrings.dictionaryAction,
+                    ),
+                  );
+                },
               ),
             ),
           ),
@@ -681,9 +683,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
             Positioned.fill(
               child: IgnorePointer(
                 child: ColoredBox(
-                  color: Colors.black.withValues(
-                    alpha: _readingPrefs.dimLevel,
-                  ),
+                  color: Colors.black.withValues(alpha: _readingPrefs.dimLevel),
                 ),
               ),
             ),
