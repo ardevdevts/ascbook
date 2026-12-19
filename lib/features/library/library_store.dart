@@ -56,15 +56,17 @@ class LibraryStore {
     try {
       final decoded = jsonDecode(await legacy.readAsString());
       if (decoded is! List<dynamic>) return;
-      for (final entry in decoded) {
-        if (entry is! Map<String, dynamic>) continue;
-        try {
-          final record = BookRecord.fromJson(entry);
-          repository.insertBook(record);
-        } on Object {
-          // Skip a corrupt entry rather than losing the whole library.
+      db.transaction(() {
+        for (final entry in decoded) {
+          if (entry is! Map<String, dynamic>) continue;
+          try {
+            final record = BookRecord.fromJson(entry);
+            repository.insertBook(record);
+          } on Object {
+            // Skip a corrupt entry rather than losing the whole library.
+          }
         }
-      }
+      });
       await legacy.rename('${legacy.path}.migrated');
     } on Object {
       // Leave the legacy file in place if it cannot be read.
