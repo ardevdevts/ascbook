@@ -457,44 +457,15 @@ Future<void> showReaderThemeDrawer(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const _SettingLabel(AppStrings.readingDimLabel),
-                        _Panel(
-                          padded: true,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(AppIcons.brightness, size: 20),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Slider(
-                                    value: readingPrefs.dimLevel,
-                                    min: 0,
-                                    max: 0.7,
-                                    divisions: 14,
-                                    onChanged: bookId == null
-                                        ? settings.setReaderDim
-                                        : (value) => settings.setBookReaderDim(
-                                            bookId,
-                                            value,
-                                          ),
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: 40,
-                                  child: Text(
-                                    AppStrings.readingDimPercent(
-                                      (readingPrefs.dimLevel * 100).round(),
-                                    ),
-                                    textAlign: TextAlign.end,
-                                    style: theme.textTheme.labelMedium
-                                        ?.copyWith(
-                                          color: scheme.onSurfaceVariant,
-                                        ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                        _DimSlider(
+                          initialValue: readingPrefs.dimLevel,
+                          onChanged: (value) {
+                            if (bookId == null) {
+                              settings.setReaderDim(value);
+                            } else {
+                              settings.setBookReaderDim(bookId, value);
+                            }
+                          },
                         ),
                         const SizedBox(height: 10),
                         _Panel(
@@ -564,6 +535,100 @@ Future<void> showReaderThemeDrawer(
       },
     ),
   );
+}
+
+/// Slider for the reader dim level that debounces writes to settings.
+///
+/// Dragging updates a local value immediately so the thumb follows the
+/// finger; the persisted setting is written only once dragging pauses.
+class _DimSlider extends StatefulWidget {
+  const _DimSlider({required this.initialValue, required this.onChanged});
+
+  final double initialValue;
+  final ValueChanged<double> onChanged;
+
+  @override
+  State<_DimSlider> createState() => _DimSliderState();
+}
+
+class _DimSliderState extends State<_DimSlider> {
+  static const _debounceDelay = Duration(milliseconds: 300);
+
+  late double _value;
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    _value = widget.initialValue.clamp(0, 0.7);
+  }
+
+  @override
+  void didUpdateWidget(_DimSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialValue != oldWidget.initialValue) {
+      _value = widget.initialValue.clamp(0, 0.7);
+    }
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _schedule(double value) {
+    _value = value;
+    setState(() {});
+    _debounce?.cancel();
+    _debounce = Timer(_debounceDelay, () {
+      _debounce = null;
+      widget.onChanged(_value.clamp(0, 0.7));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SettingLabel(AppStrings.readingDimLabel),
+        _Panel(
+          padded: true,
+          children: [
+            Row(
+              children: [
+                const Icon(AppIcons.brightness, size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Slider(
+                    value: _value,
+                    min: 0,
+                    max: 0.7,
+                    divisions: 14,
+                    onChanged: _schedule,
+                  ),
+                ),
+                SizedBox(
+                  width: 40,
+                  child: Text(
+                    AppStrings.readingDimPercent((_value * 100).round()),
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 /// Layout quick drawer. EPUB has reading mode and margins; PDF shows a note.
