@@ -93,6 +93,21 @@ class _LibraryScreenState extends State<LibraryScreen> {
     author: _authorFilter,
   );
 
+  /// Lowercase search haystack per book id, computed once per book instance
+  /// so every keystroke/filter change reuses it instead of rebuilding strings.
+  final Map<String, String> _bookHaystacks = {};
+  List<BookRecord>? _haystackSource;
+
+  void _refreshHaystacks(List<BookRecord> books) {
+    if (identical(_haystackSource, books)) return;
+    _haystackSource = books;
+    final currentIds = books.map((book) => book.id).toSet();
+    _bookHaystacks.removeWhere((id, _) => !currentIds.contains(id));
+    for (final book in books) {
+      _bookHaystacks.putIfAbsent(book.id, () => bookSearchHaystack(book));
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -1040,8 +1055,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final allBooks = store?.books ?? const <BookRecord>[];
     final canImport = store != null && !_importing;
     final prefs = widget.settings.libraryPrefs;
+    _refreshHaystacks(allBooks);
     final visible = sortLibraryBooks(
-      applyLibraryFilter(allBooks, _filter),
+      applyLibraryFilter(allBooks, _filter, bookHaystacks: _bookHaystacks),
       librarySortFromName(prefs.sort),
     );
     final hasLibrary = allBooks.isNotEmpty;
@@ -1160,9 +1176,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final allBooks = _store?.books ?? const <BookRecord>[];
     final query = _searchController.text.trim();
     final hasQuery = query.isNotEmpty;
+    _refreshHaystacks(allBooks);
     final results = hasQuery
         ? sortLibraryBooks(
-            applyLibraryFilter(allBooks, LibraryFilter(query: query)),
+            applyLibraryFilter(
+              allBooks,
+              LibraryFilter(query: query),
+              bookHaystacks: _bookHaystacks,
+            ),
             librarySortFromName(widget.settings.libraryPrefs.sort),
           )
         : const <BookRecord>[];

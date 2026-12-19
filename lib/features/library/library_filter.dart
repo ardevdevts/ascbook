@@ -44,11 +44,14 @@ class LibraryFilter {
 
   bool get isActive => activeCount > 0;
 
-  int get activeCount =>
-      [query.trim().isNotEmpty, status != null, format != null,
-        collectionId != null, tag != null, author != null]
-          .where((value) => value)
-          .length;
+  int get activeCount => [
+    query.trim().isNotEmpty,
+    status != null,
+    format != null,
+    collectionId != null,
+    tag != null,
+    author != null,
+  ].where((value) => value).length;
 
   LibraryFilter copyWith({
     String? query,
@@ -78,8 +81,9 @@ class LibraryFilter {
 /// and ISBN, ignoring case.
 List<BookRecord> applyLibraryFilter(
   List<BookRecord> books,
-  LibraryFilter filter,
-) {
+  LibraryFilter filter, {
+  Map<String, String>? bookHaystacks,
+}) {
   final query = filter.query.trim().toLowerCase();
   return books.where((book) {
     if (filter.status != null && book.status != filter.status) return false;
@@ -101,30 +105,28 @@ List<BookRecord> applyLibraryFilter(
       return false;
     }
     if (query.isNotEmpty) {
-      final haystack = [
-        book.title,
-        book.subtitle ?? '',
-        ...book.authors,
-        book.seriesName ?? '',
-        ...book.tags,
-        book.isbn ?? '',
-      ].join(' ').toLowerCase();
+      final haystack = bookHaystacks?[book.id] ?? bookSearchHaystack(book);
       if (!haystack.contains(query)) return false;
     }
     return true;
   }).toList();
 }
 
+/// Lowercase searchable text for one book, precomputed once per book id.
+String bookSearchHaystack(BookRecord book) => [
+  book.title,
+  book.subtitle ?? '',
+  ...book.authors,
+  book.seriesName ?? '',
+  ...book.tags,
+  book.isbn ?? '',
+].join(' ').toLowerCase();
+
 /// Returns a sorted copy of [books].
-List<BookRecord> sortLibraryBooks(
-  List<BookRecord> books,
-  LibrarySort sort,
-) {
+List<BookRecord> sortLibraryBooks(List<BookRecord> books, LibrarySort sort) {
   final list = List.of(books);
-  String titleKey(BookRecord book) => sortTitle(
-    book.title,
-    language: book.language ?? 'en',
-  ).toLowerCase();
+  String titleKey(BookRecord book) =>
+      sortTitle(book.title, language: book.language ?? 'en').toLowerCase();
 
   int byTitle(BookRecord a, BookRecord b) => titleKey(a).compareTo(titleKey(b));
 
