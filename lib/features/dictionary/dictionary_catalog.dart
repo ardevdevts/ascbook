@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
@@ -342,19 +341,29 @@ class DictionaryCatalogClient {
         AppStrings.dictionaryCatalogTooLarge,
       );
     }
-    final bytes = BytesBuilder(copy: false);
     var received = 0;
-    await for (final chunk in response.timeout(_requestTimeout)) {
-      received += chunk.length;
-      if (received > _maxCatalogBytes) {
-        throw const DictionaryCatalogException(
-          AppStrings.dictionaryCatalogTooLarge,
-        );
+    final parts = <String>[];
+    final sink = utf8.decoder.startChunkedConversion(
+      StringConversionSink.withCallback((part) => parts.add(part)),
+    );
+    try {
+      await for (final chunk in response.timeout(_requestTimeout)) {
+        received += chunk.length;
+        if (received > _maxCatalogBytes) {
+          throw const DictionaryCatalogException(
+            AppStrings.dictionaryCatalogTooLarge,
+          );
+        }
+        sink.add(chunk);
       }
-      bytes.add(chunk);
+      sink.close();
+    } on FormatException {
+      throw const DictionaryCatalogException(
+        AppStrings.dictionaryCatalogBadFormat,
+      );
     }
     try {
-      return jsonDecode(utf8.decode(bytes.takeBytes()));
+      return jsonDecode(parts.join());
     } on FormatException {
       throw const DictionaryCatalogException(
         AppStrings.dictionaryCatalogBadFormat,
