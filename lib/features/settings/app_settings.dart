@@ -236,7 +236,7 @@ class LibraryPrefs {
     this.gridColumns = 4,
     this.gridCoverOnly = false,
     this.listSize = 72,
-    this.sort = 'added',
+    this.sort = 'recent',
   });
 
   /// `grid` or `list`.
@@ -285,7 +285,7 @@ class LibraryPrefs {
       gridColumns: ((json['gridColumns'] as num?)?.toInt() ?? 4).clamp(1, 8),
       gridCoverOnly: json['gridCoverOnly'] as bool? ?? false,
       listSize: clamp((json['listSize'] as num?)?.toDouble() ?? 72, 48, 140),
-      sort: json['sort'] as String? ?? 'added',
+      sort: json['sort'] as String? ?? 'recent',
     );
   }
 }

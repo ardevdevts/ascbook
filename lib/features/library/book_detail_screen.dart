@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
+import '../annotations/book_note.dart';
 import 'book_actions.dart';
 import 'book_details.dart';
 import 'book_record.dart';
@@ -34,6 +35,7 @@ class BookDetailScreen extends StatefulWidget {
 class _BookDetailScreenState extends State<BookDetailScreen> {
   BookDetails? _details;
   BookRecord? _book;
+  List<BookNote> _bookmarks = const [];
 
   @override
   void initState() {
@@ -45,6 +47,9 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     _details = widget.store.repository?.loadBookDetails(widget.bookId);
     final index = widget.store.books.indexWhere((b) => b.id == widget.bookId);
     _book = index < 0 ? null : widget.store.books[index];
+    _bookmarks = (widget.store.repository?.bookNotes(widget.bookId) ?? const [])
+        .where((note) => note.isBookmark)
+        .toList();
   }
 
   void _reload() {
@@ -160,6 +165,10 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                     const SizedBox(height: 20),
                     _readingSection(context, details),
                     const SizedBox(height: 20),
+                    if (_bookmarks.isNotEmpty) ...[
+                      _bookmarksSection(context),
+                      const SizedBox(height: 20),
+                    ],
                     _metadataSection(context, details),
                     const SizedBox(height: 20),
                     _collectionsSection(context, details),
@@ -344,6 +353,42 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         ),
     ];
     return _Section(title: AppStrings.readingSection, children: children);
+  }
+
+  Widget _bookmarksSection(BuildContext context) {
+    final theme = Theme.of(context);
+    return _Section(
+      title: AppStrings.readerTabBookmarks,
+      children: [
+        for (final bookmark in _bookmarks)
+          ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(AppIcons.bookmark, size: 18),
+            title: Text(
+              _bookmarkTitle(bookmark),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            subtitle: Text(
+              _formatDate(
+                DateTime.fromMillisecondsSinceEpoch(bookmark.createdAt),
+              ),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  String _bookmarkTitle(BookNote bookmark) {
+    final text = bookmark.text?.trim() ?? '';
+    if (text.isNotEmpty) return text;
+    final body = bookmark.note.trim();
+    if (body.isNotEmpty) return body;
+    return AppStrings.readerBookmarkUntitled;
   }
 
   Widget _metadataSection(BuildContext context, BookDetails details) {

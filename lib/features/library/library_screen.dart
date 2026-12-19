@@ -56,6 +56,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
   LibraryStore? _store;
   bool _loading = true;
   bool _importing = false;
+  int _importTotal = 0;
+  int _importDone = 0;
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final TextEditingController _searchController = TextEditingController();
@@ -127,28 +129,38 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
     if (files.isEmpty || !mounted) return;
 
-    setState(() => _importing = true);
+    setState(() {
+      _importing = true;
+      _importTotal = files.length;
+      _importDone = 0;
+    });
     final importer = BookImporter(store);
     final messages = <String>[];
     var added = 0;
     for (final file in files) {
       final path = file.path;
-      if (path == null) continue;
-      final outcome = await importer.importFile(path);
-      final book = outcome.book;
-      if (book != null) {
-        store.add(book, probed: outcome.probed);
-        added++;
-        if (mounted) setState(() {});
-      } else if (outcome.isDuplicate) {
-        messages.add(AppStrings.duplicateBook);
-      } else if (outcome.errorMessage != null) {
-        messages.add(outcome.errorMessage!);
+      if (path != null) {
+        final outcome = await importer.importFile(path);
+        final book = outcome.book;
+        if (book != null) {
+          store.add(book, probed: outcome.probed);
+          added++;
+        } else if (outcome.isDuplicate) {
+          messages.add(AppStrings.duplicateBook);
+        } else if (outcome.errorMessage != null) {
+          messages.add(outcome.errorMessage!);
+        }
       }
+      if (!mounted) return;
+      setState(() => _importDone++);
     }
     await store.save();
     if (!mounted) return;
-    setState(() => _importing = false);
+    setState(() {
+      _importing = false;
+      _importTotal = 0;
+      _importDone = 0;
+    });
     if (messages.isNotEmpty) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(messages.join('\n'))));
@@ -832,10 +844,39 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
     final hasLibrary = allBooks.isNotEmpty;
     final scopeLabel = _scopeLabel();
+    final continueReading = _filter.activeCount == 0
+        ? sortLibraryBooks(allBooks, LibrarySort.recent)
+              .where(
+                (book) =>
+                    book.status == 'reading' ||
+                    (book.progress > 0 && book.progress < 1),
+              )
+              .take(8)
+              .toList()
+        : const <BookRecord>[];
 
     return Column(
       children: [
-        if (_importing) const LinearProgressIndicator(),
+        if (_importing)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LinearProgressIndicator(
+                  value: _importTotal > 0 ? _importDone / _importTotal : null,
+                  minHeight: 4,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  AppStrings.importProgress(_importDone, _importTotal),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
         if (hasLibrary)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
@@ -861,6 +902,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ],
             ),
           ),
+        if (continueReading.isNotEmpty)
+          _ContinueReadingRow(books: continueReading, onOpen: _openBook),
         Expanded(
           child: _loading
               ? const _LibraryLoading()
@@ -1309,6 +1352,123 @@ class _SearchMessage extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ContinueReadingRow extends StatelessWidget {
+  const _ContinueReadingRow({required this.books, required this.onOpen});
+
+  final List<BookRecord> books;
+  final ValueChanged<BookRecord> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+          child: Text(
+            AppStrings.continueReading,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        SizedBox(
+          height: 104,
+          child: ListView.separated(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            scrollDirection: Axis.horizontal,
+            itemCount: books.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 12),
+            itemBuilder: (context, index) {
+              final book = books[index];
+              final progress = book.progress.clamp(0.0, 1.0);
+              final author = book.authors.isEmpty
+                  ? AppStrings.unknownAuthor
+                  : book.displayAuthor;
+              return SizedBox(
+                width: 220,
+                child: Material(
+                  color: scheme.surfaceContainerLow,
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(
+                      color: scheme.outlineVariant.withValues(alpha: 0.6),
+                      width: 0.6,
+                    ),
+                  ),
+                  child: InkWell(
+                    onTap: () => onOpen(book),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                AppIcons.book,
+                                size: 18,
+                                color: scheme.primary,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  book.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleSmall,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            author,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const Spacer(),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: LinearProgressIndicator(
+                                  value: progress,
+                                  minHeight: 3,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                '${(progress * 100).round()}%',
+                                style: theme.textTheme.labelSmall,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 8),
+        Divider(
+          height: 1,
+          thickness: 0.6,
+          color: scheme.outlineVariant.withValues(alpha: 0.6),
+        ),
+      ],
     );
   }
 }

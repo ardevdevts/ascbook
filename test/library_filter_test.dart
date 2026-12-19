@@ -216,6 +216,7 @@ void main() {
     final settings = AppSettingsController();
     await settings.load(repo);
     expect(settings.libraryPrefs.viewMode, 'grid');
+    expect(settings.libraryPrefs.sort, 'recent');
     settings.setLibraryViewMode('list');
     settings.setLibraryListSize(96);
     settings.setLibraryColumns(6);
