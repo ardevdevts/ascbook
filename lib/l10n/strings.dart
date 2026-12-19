@@ -36,6 +36,9 @@ abstract final class AppStrings {
   static const aboutOpenLinkFailed = 'Could not open this link.';
   static const addBooks = 'Add books';
   static const addBooksTooltip = 'Add books';
+  static const dropToImportTitle = 'Drop to import';
+  static const dropToImportBody =
+      'EPUB and PDF files will be added to your library.';
   static const emptyLibraryTitle = 'No books yet';
   static const emptyLibraryBody =
       'Add an EPUB or PDF and it will show up here.';

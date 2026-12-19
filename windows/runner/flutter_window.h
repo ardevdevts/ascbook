@@ -6,8 +6,12 @@
 #include <flutter/method_channel.h>
 
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "win32_window.h"
+
+class ImportDropTarget;
 
 // A window that does nothing but host a Flutter view.
 class FlutterWindow : public Win32Window {
@@ -33,6 +37,12 @@ class FlutterWindow : public Win32Window {
   // Keeps the display awake while a book is open.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       power_channel_;
+
+  // Receives dropped files and files passed on the command line.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      import_channel_;
+  std::unique_ptr<ImportDropTarget> drop_target_;
+  std::vector<std::string> pending_imports_;
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

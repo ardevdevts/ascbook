@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/app_icons.dart';
+import '../../core/external_imports.dart';
 import '../../l10n/strings.dart';
 import '../about/about_screen.dart';
 import '../reader/epub_reader_screen.dart';
@@ -21,7 +23,6 @@ import 'library_filter.dart';
 import 'library_store.dart';
 import 'management_dialogs.dart';
 import 'metadata_editor_screen.dart';
-import '../../core/app_icons.dart';
 
 const List<(String, String)> _sortOptions = [
   ('recent', AppStrings.sortRecent),
@@ -58,6 +59,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
   bool _importing = false;
   int _importTotal = 0;
   int _importDone = 0;
+  StreamSubscription<ExternalImportRequest>? _externalImportsSub;
+  final List<ExternalImportRequest> _queuedExternalImports = [];
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final TextEditingController _searchController = TextEditingController();
@@ -90,11 +93,16 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   void initState() {
     super.initState();
+    _externalImportsSub = ExternalImports.requests.listen(
+      _onExternalImportRequest,
+    );
+    unawaited(ExternalImports.init());
     unawaited(_load());
   }
 
   @override
   void dispose() {
+    _externalImportsSub?.cancel();
     _searchController.dispose();
     _searchFocusNode.dispose();
     _sidebarFilterController.dispose();
@@ -113,11 +121,28 @@ class _LibraryScreenState extends State<LibraryScreen> {
         _store = store;
         _loading = false;
       });
+      _drainExternalImports();
     } on Object {
       // No documents directory (e.g. in a widget test): show an empty library.
       if (!mounted) return;
       setState(() => _loading = false);
     }
+  }
+
+  void _onExternalImportRequest(ExternalImportRequest request) {
+    _queuedExternalImports.add(request);
+    _drainExternalImports();
+  }
+
+  void _drainExternalImports() {
+    if (_store == null || _loading || _queuedExternalImports.isEmpty) return;
+    if (_importing) return;
+    final request = _queuedExternalImports.removeAt(0);
+    unawaited(
+      _importPaths(request.paths, openFirst: request.openFirst).whenComplete(
+        _drainExternalImports,
+      ),
+    );
   }
 
   Future<void> _addBooks() async {
@@ -128,28 +153,39 @@ class _LibraryScreenState extends State<LibraryScreen> {
       allowedExtensions: const ['epub', 'pdf'],
     );
     if (files.isEmpty || !mounted) return;
+    await _importPaths([
+      for (final file in files)
+        if (file.path != null) file.path!,
+    ]);
+  }
+
+  Future<void> _importPaths(
+    List<String> paths, {
+    bool openFirst = false,
+  }) async {
+    final store = _store;
+    if (store == null || _importing || paths.isEmpty) return;
 
     setState(() {
       _importing = true;
-      _importTotal = files.length;
+      _importTotal = paths.length;
       _importDone = 0;
     });
     final importer = BookImporter(store);
     final messages = <String>[];
     var added = 0;
-    for (final file in files) {
-      final path = file.path;
-      if (path != null) {
-        final outcome = await importer.importFile(path);
-        final book = outcome.book;
-        if (book != null) {
-          store.add(book, probed: outcome.probed);
-          added++;
-        } else if (outcome.isDuplicate) {
-          messages.add(AppStrings.duplicateBook);
-        } else if (outcome.errorMessage != null) {
-          messages.add(outcome.errorMessage!);
-        }
+    BookRecord? firstAdded;
+    for (final path in paths) {
+      final outcome = await importer.importFile(path);
+      final book = outcome.book;
+      if (book != null) {
+        store.add(book, probed: outcome.probed);
+        added++;
+        firstAdded ??= book;
+      } else if (outcome.isDuplicate) {
+        messages.add(AppStrings.duplicateBook);
+      } else if (outcome.errorMessage != null) {
+        messages.add(outcome.errorMessage!);
       }
       if (!mounted) return;
       setState(() => _importDone++);
@@ -167,6 +203,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
     } else if (added > 0) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(AppStrings.booksAdded(added))));
+    }
+    if (openFirst && firstAdded != null) {
+      _openBook(firstAdded);
     }
   }
 
@@ -1126,32 +1165,45 @@ class _LibraryScreenState extends State<LibraryScreen> {
         showSidebar: showSidebar,
         hasLibrary: hasLibrary,
       ),
-      body: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTap: () {
-          _searchFocusNode.unfocus();
-          _sidebarFilterFocusNode.unfocus();
-        },
-        child: Row(
-          children: [
-            if (isWide && showSidebar) ...[
-              SizedBox(width: 280, child: _sidebar(context, inDrawer: false)),
-              VerticalDivider(
-                width: 1,
-                thickness: 0.6,
-                color: scheme.outlineVariant,
-              ),
-            ],
-            Expanded(
-              child: switch (_tabIndex) {
-                0 => _libraryTab(context),
-                1 => _searchTab(context),
-                2 => _statsTab(context),
-                _ => _moreTab(context),
-              },
+      body: Stack(
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: () {
+              _searchFocusNode.unfocus();
+              _sidebarFilterFocusNode.unfocus();
+            },
+            child: Row(
+              children: [
+                if (isWide && showSidebar) ...[
+                  SizedBox(
+                    width: 280,
+                    child: _sidebar(context, inDrawer: false),
+                  ),
+                  VerticalDivider(
+                    width: 1,
+                    thickness: 0.6,
+                    color: scheme.outlineVariant,
+                  ),
+                ],
+                Expanded(
+                  child: switch (_tabIndex) {
+                    0 => _libraryTab(context),
+                    1 => _searchTab(context),
+                    2 => _statsTab(context),
+                    _ => _moreTab(context),
+                  },
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+          ValueListenableBuilder<bool>(
+            valueListenable: ExternalImports.dragging,
+            builder: (context, dragging, _) => dragging
+                ? const Positioned.fill(child: _DropTargetOverlay())
+                : const SizedBox.shrink(),
+          ),
+        ],
       ),
       floatingActionButton: _tabIndex == 0 && store != null
           ? FloatingActionButton(
@@ -1270,6 +1322,50 @@ class _LibraryScreenState extends State<LibraryScreen> {
   void _toggleViewMode() {
     final viewMode = widget.settings.libraryPrefs.viewMode;
     widget.settings.setLibraryViewMode(viewMode == 'grid' ? 'list' : 'grid');
+  }
+}
+
+class _DropTargetOverlay extends StatelessWidget {
+  const _DropTargetOverlay();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return IgnorePointer(
+      child: ColoredBox(
+        color: scheme.scrim.withValues(alpha: 0.45),
+        child: Center(
+          child: Container(
+            margin: const EdgeInsets.all(24),
+            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: scheme.primary, width: 2),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(AppIcons.upload, size: 44, color: scheme.primary),
+                const SizedBox(height: 12),
+                Text(
+                  AppStrings.dropToImportTitle,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  AppStrings.dropToImportBody,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

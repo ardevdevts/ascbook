@@ -14,6 +14,96 @@ struct _MyApplication {
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
+static FlMethodChannel* import_channel = nullptr;
+static GPtrArray* pending_imports = nullptr;
+
+static gboolean is_supported_import(const gchar* path) {
+  if (path == nullptr) return FALSE;
+  gchar* lower = g_ascii_strdown(path, -1);
+  gboolean supported =
+      g_str_has_suffix(lower, ".epub") || g_str_has_suffix(lower, ".pdf");
+  g_free(lower);
+  return supported;
+}
+
+static void import_response_cb(FlMethodChannel* channel,
+                               FlMethodResponse* response,
+                               gpointer user_data) {}
+
+static void import_method_call_cb(FlMethodChannel* channel,
+                                  FlMethodCall* method_call,
+                                  gpointer user_data) {
+  const gchar* name = fl_method_call_get_name(method_call);
+  if (g_strcmp0(name, "takePendingFiles") != 0) {
+    fl_method_call_respond_not_implemented(method_call, nullptr);
+    return;
+  }
+  FlValue* files = fl_value_new_list();
+  if (pending_imports != nullptr) {
+    for (guint i = 0; i < pending_imports->len; i++) {
+      fl_value_append_take(files, fl_value_new_string(
+                                      static_cast<const gchar*>(
+                                          g_ptr_array_index(pending_imports, i))));
+    }
+    g_ptr_array_set_size(pending_imports, 0);
+  }
+  fl_method_call_respond_success(method_call, files, nullptr);
+  fl_value_unref(files);
+}
+
+static void send_import_event(const gchar* method, FlValue* args) {
+  if (import_channel == nullptr) return;
+  fl_method_channel_invoke_method(import_channel, method, args,
+                                  import_response_cb, nullptr);
+}
+
+static gboolean import_drag_motion_cb(GtkWidget* widget,
+                                      GdkDragContext* context, gint x, gint y,
+                                      guint time, gpointer user_data) {
+  FlValue* args = fl_value_new_null();
+  send_import_event("dragEnter", args);
+  fl_value_unref(args);
+  gdk_drag_status(context, GDK_ACTION_COPY, time);
+  return TRUE;
+}
+
+static void import_drag_leave_cb(GtkWidget* widget, GdkDragContext* context,
+                                 guint time, gpointer user_data) {
+  FlValue* args = fl_value_new_null();
+  send_import_event("dragLeave", args);
+  fl_value_unref(args);
+}
+
+static void import_drag_data_cb(GtkWidget* widget, GdkDragContext* context,
+                                gint x, gint y, GtkSelectionData* data,
+                                guint info, guint time, gpointer user_data) {
+  gchar** uris = gtk_selection_data_get_uris(data);
+  FlValue* files = fl_value_new_list();
+  gboolean has_files = FALSE;
+  if (uris != nullptr) {
+    for (gchar** uri = uris; *uri != nullptr; uri++) {
+      gchar* path = g_filename_from_uri(*uri, nullptr, nullptr);
+      if (is_supported_import(path)) {
+        fl_value_append_take(files, fl_value_new_string(path));
+        has_files = TRUE;
+      }
+      g_free(path);
+    }
+    g_strfreev(uris);
+  }
+  if (has_files) {
+    send_import_event("filesDropped", files);
+  } else {
+    send_import_event("dragLeave", files);
+  }
+  fl_value_unref(files);
+  gtk_drag_finish(context, TRUE, FALSE, time);
+}
+
+static GtkTargetEntry import_drop_targets[] = {
+    {(gchar*)"text/uri-list", 0, 0},
+};
+
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
@@ -54,6 +144,17 @@ static void my_application_activate(GApplication* application) {
 
   gtk_window_set_default_size(window, 1280, 720);
 
+  pending_imports = g_ptr_array_new_with_free_func(g_free);
+  if (self->dart_entrypoint_arguments != nullptr) {
+    for (gchar** arg = self->dart_entrypoint_arguments; *arg != nullptr;
+         arg++) {
+      if ((*arg)[0] == '-') continue;
+      if (is_supported_import(*arg)) {
+        g_ptr_array_add(pending_imports, g_strdup(*arg));
+      }
+    }
+  }
+
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
       project, self->dart_entrypoint_arguments);
@@ -74,6 +175,23 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+
+  FlBinaryMessenger* messenger =
+      fl_engine_get_binary_messenger(fl_view_get_engine(view));
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  import_channel =
+      fl_method_channel_new(messenger, "ascbook/import", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      import_channel, import_method_call_cb, nullptr, nullptr);
+
+  gtk_drag_dest_set(GTK_WIDGET(view), GTK_DEST_DEFAULT_ALL,
+                    import_drop_targets, 1, GDK_ACTION_COPY);
+  g_signal_connect(view, "drag-motion", G_CALLBACK(import_drag_motion_cb),
+                   nullptr);
+  g_signal_connect(view, "drag-leave", G_CALLBACK(import_drag_leave_cb),
+                   nullptr);
+  g_signal_connect(view, "drag-data-received",
+                   G_CALLBACK(import_drag_data_cb), nullptr);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
