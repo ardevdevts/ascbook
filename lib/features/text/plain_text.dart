@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io' show Platform;
+import 'dart:math' as math;
 
 import '../library/book_record.dart';
 
@@ -70,6 +71,43 @@ String? markdownTitle(String text) {
   }
   return null;
 }
+
+/// End offsets for chunks of [text] of roughly [maxLength] characters.
+///
+/// Prefers line breaks, then whitespace, so chunked rendering keeps paragraphs
+/// together; a single line longer than [maxLength] is split at whitespace.
+List<int> textChunkEnds(String text, {int maxLength = 4000}) {
+  final length = text.length;
+  if (length == 0) return const [];
+  final ends = <int>[];
+  var start = 0;
+  while (start < length) {
+    var end = math.min(start + maxLength, length);
+    if (end < length) {
+      final newline = text.lastIndexOf('\n', end - 1);
+      if (newline > start + maxLength ~/ 2) {
+        ends.add(newline);
+        start = newline + 1;
+        continue;
+      }
+      var split = end - 1;
+      while (split > start && !_isChunkWhitespace(text.codeUnitAt(split))) {
+        split--;
+      }
+      if (split > start + maxLength ~/ 2) {
+        ends.add(split);
+        start = split + 1;
+        continue;
+      }
+    }
+    ends.add(end);
+    start = end;
+  }
+  return ends;
+}
+
+bool _isChunkWhitespace(int code) =>
+    code == 0x20 || code == 0x09 || code == 0x0A || code == 0x0D;
 
 /// True when [path] should open with the Markdown preview available.
 bool isMarkdownPath(String path) {

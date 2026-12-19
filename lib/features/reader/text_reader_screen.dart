@@ -61,6 +61,8 @@ class _TextReaderScreenState extends State<TextReaderScreen>
 
   String _text = '';
   String _savedText = '';
+  List<int> _textChunkEnds = const [];
+  List<MarkdownBlock> _markdownBlocks = const [];
   bool _loading = true;
   Object? _error;
   bool _preview = false;
@@ -70,6 +72,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
   bool _keepAwake = true;
   ReadingTracker? _tracker;
   TtsController? _tts;
+  bool _ttsActive = false;
   bool _ttsFollowing = false;
 
   File get _file =>
@@ -154,6 +157,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
         _savedText = text;
         _editor.text = text;
         _preview = _isMarkdown;
+        _prepareTextLayout();
         _loading = false;
       });
       _restorePosition();
@@ -165,6 +169,13 @@ class _TextReaderScreenState extends State<TextReaderScreen>
         _loading = false;
       });
     }
+  }
+
+  void _prepareTextLayout() {
+    _textChunkEnds = _text.isEmpty ? const [] : textChunkEnds(_text);
+    _markdownBlocks = _isMarkdown && _text.isNotEmpty
+        ? parseMarkdownDocument(_text)
+        : const [];
   }
 
   void _restorePosition() {
@@ -210,7 +221,9 @@ class _TextReaderScreenState extends State<TextReaderScreen>
   }
 
   void _onTtsChanged() {
-    if (mounted) setState(() {});
+    final active = _tts?.isActive == true;
+    if (!mounted || active == _ttsActive) return;
+    setState(() => _ttsActive = active);
   }
 
   void _onTtsEnded(TtsEndReason reason) {
@@ -343,6 +356,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
       setState(() {
         _text = _editor.text;
         _savedText = _text;
+        _prepareTextLayout();
         _saving = false;
         _editing = false;
       });
@@ -410,7 +424,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
             actions: _actions(),
           ),
           body: _body(colors),
-          bottomNavigationBar: _tts?.isActive == true
+          bottomNavigationBar: _ttsActive && _tts != null
               ? SafeArea(
                   top: false,
                   child: ReaderTtsBar(
@@ -455,7 +469,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
           icon: Icon(_preview ? AppIcons.code : AppIcons.preview, size: 20),
           onPressed: () => setState(() => _preview = !_preview),
         ),
-      if (_tts?.isActive != true && _text.trim().isNotEmpty)
+      if (!_ttsActive && _text.trim().isNotEmpty)
         IconButton(
           tooltip: AppStrings.listenAction,
           icon: const Icon(AppIcons.headphones, size: 20),
@@ -516,6 +530,8 @@ class _TextReaderScreenState extends State<TextReaderScreen>
 
   Widget _readingBody(ReaderColors colors) {
     final base = _baseStyle(colors);
+    final markdown = _preview && _isMarkdown;
+    final itemCount = markdown ? _markdownBlocks.length : _textChunkEnds.length;
     return NotificationListener<ScrollEndNotification>(
       onNotification: (_) {
         _reportPosition();
@@ -526,22 +542,31 @@ class _TextReaderScreenState extends State<TextReaderScreen>
       },
       child: Scrollbar(
         controller: _scroll,
-        child: SingleChildScrollView(
-          controller: _scroll,
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 48),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: _preview && _isMarkdown
-                  ? SelectionArea(
-                      child: MarkdownView(
-                        data: _text,
-                        baseStyle: base,
-                        accentColor: colors.foregroundColor,
-                      ),
-                    )
-                  : SelectableText(_text, style: base),
-            ),
+        child: SelectionArea(
+          child: ListView.builder(
+            controller: _scroll,
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 48),
+            itemCount: itemCount,
+            itemBuilder: (context, index) {
+              final Widget child;
+              if (markdown) {
+                child = MarkdownBlockView(
+                  block: _markdownBlocks[index],
+                  baseStyle: base,
+                  accentColor: colors.foregroundColor,
+                );
+              } else {
+                final start = index == 0 ? 0 : _textChunkEnds[index - 1];
+                final end = _textChunkEnds[index];
+                child = Text(_text.substring(start, end), style: base);
+              }
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: child,
+                ),
+              );
+            },
           ),
         ),
       ),

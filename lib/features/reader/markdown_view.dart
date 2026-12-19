@@ -189,6 +189,81 @@ List<MarkdownBlock> parseMarkdown(String source) {
   return blocks;
 }
 
+/// Parses [source] and splits text blocks too large to lay out at once.
+List<MarkdownBlock> parseMarkdownDocument(
+  String source, {
+  int maxBlockLength = 4000,
+}) {
+  final result = <MarkdownBlock>[];
+  void split(String text, MarkdownBlock Function(String chunk) build) {
+    final ends = textChunkEnds(text, maxLength: maxBlockLength);
+    if (ends.length <= 1) {
+      result.add(build(text));
+      return;
+    }
+    var start = 0;
+    for (final end in ends) {
+      result.add(build(text.substring(start, end)));
+      start = end;
+    }
+  }
+
+  for (final block in parseMarkdown(source)) {
+    switch (block) {
+      case MarkdownParagraph(:final text):
+        split(text, MarkdownParagraph.new);
+      case MarkdownQuote(:final text):
+        split(text, MarkdownQuote.new);
+      case MarkdownCodeBlock(:final code, :final language):
+        final ends = textChunkEnds(code, maxLength: maxBlockLength);
+        if (ends.length <= 1) {
+          result.add(block);
+        } else {
+          var start = 0;
+          var first = true;
+          for (final end in ends) {
+            result.add(
+              MarkdownCodeBlock(
+                code.substring(start, end),
+                language: first ? language : null,
+              ),
+            );
+            first = false;
+            start = end;
+          }
+        }
+      case MarkdownListItem(
+        :final marker,
+        :final text,
+        :final depth,
+        :final ordered,
+      ):
+        final ends = textChunkEnds(text, maxLength: maxBlockLength);
+        if (ends.length <= 1) {
+          result.add(block);
+        } else {
+          var start = 0;
+          var first = true;
+          for (final end in ends) {
+            result.add(
+              MarkdownListItem(
+                marker: first ? marker : '',
+                text: text.substring(start, end),
+                depth: depth,
+                ordered: ordered,
+              ),
+            );
+            first = false;
+            start = end;
+          }
+        }
+      default:
+        result.add(block);
+    }
+  }
+  return result;
+}
+
 bool _startsBlock(String line) {
   final text = line.trimLeft();
   if (text.isEmpty) return true;
@@ -235,18 +310,18 @@ List<String> _splitTableRow(String line) {
   return cells;
 }
 
-/// Renders a Markdown document with the app's typography.
+/// Renders one parsed Markdown block with the app's typography.
 ///
 /// Wrap it in a [SelectionArea] to make the text selectable.
-class MarkdownView extends StatelessWidget {
-  const MarkdownView({
+class MarkdownBlockView extends StatelessWidget {
+  const MarkdownBlockView({
     super.key,
-    required this.data,
+    required this.block,
     this.baseStyle,
     this.accentColor,
   });
 
-  final String data;
+  final MarkdownBlock block;
 
   /// Body text style. Defaults to the theme's body text.
   final TextStyle? baseStyle;
@@ -265,174 +340,169 @@ class MarkdownView extends StatelessWidget {
     final outline = textColor.withValues(alpha: 0.2);
 
     final children = <Widget>[];
-    for (final block in parseMarkdown(data)) {
-      switch (block) {
-        case MarkdownHeading(:final level, :final text):
-          children.add(
-            Padding(
-              padding: EdgeInsets.only(top: level <= 2 ? 14 : 8, bottom: 8),
-              child: Text.rich(
-                TextSpan(
-                  children: _inlineSpans(
-                    text,
-                    base.copyWith(
-                      fontSize: baseSize * _headingScale(level),
-                      fontWeight: FontWeight.w700,
-                      height: 1.25,
-                    ),
-                    accent: accent,
-                    codeBackground: codeBackground,
+    switch (block) {
+      case MarkdownHeading(:final level, :final text):
+        children.add(
+          Padding(
+            padding: EdgeInsets.only(top: level <= 2 ? 14 : 8, bottom: 8),
+            child: Text.rich(
+              TextSpan(
+                children: _inlineSpans(
+                  text,
+                  base.copyWith(
+                    fontSize: baseSize * _headingScale(level),
+                    fontWeight: FontWeight.w700,
+                    height: 1.25,
                   ),
+                  accent: accent,
+                  codeBackground: codeBackground,
                 ),
               ),
             ),
-          );
-        case MarkdownParagraph(:final text):
-          children.add(
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Text.rich(
-                TextSpan(
-                  children: _inlineSpans(
-                    text,
-                    base.copyWith(height: base.height ?? 1.5),
-                    accent: accent,
-                    codeBackground: codeBackground,
-                  ),
+          ),
+        );
+      case MarkdownParagraph(:final text):
+        children.add(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text.rich(
+              TextSpan(
+                children: _inlineSpans(
+                  text,
+                  base.copyWith(height: base.height ?? 1.5),
+                  accent: accent,
+                  codeBackground: codeBackground,
                 ),
               ),
             ),
-          );
-        case MarkdownCodeBlock(:final code, :final language):
-          children.add(
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: codeBackground,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (language != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Text(
-                        language.toUpperCase(),
-                        style: base.copyWith(
-                          fontSize: baseSize * 0.72,
-                          letterSpacing: 0.6,
-                          fontWeight: FontWeight.w600,
-                          color: base.color?.withValues(alpha: 0.6),
-                        ),
-                      ),
-                    ),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
+          ),
+        );
+      case MarkdownCodeBlock(:final code, :final language):
+        children.add(
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: codeBackground,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (language != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
                     child: Text(
-                      code,
-                      style: _monospace(
-                        base.copyWith(fontSize: baseSize * 0.9, height: 1.45),
+                      language.toUpperCase(),
+                      style: base.copyWith(
+                        fontSize: baseSize * 0.72,
+                        letterSpacing: 0.6,
+                        fontWeight: FontWeight.w600,
+                        color: base.color?.withValues(alpha: 0.6),
                       ),
                     ),
                   ),
-                ],
-              ),
-            ),
-          );
-        case MarkdownQuote(:final text):
-          children.add(
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.fromLTRB(12, 2, 0, 2),
-              decoration: BoxDecoration(
-                border: Border(
-                  left: BorderSide(
-                    color: accent.withValues(alpha: 0.5),
-                    width: 3,
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Text(
+                    code,
+                    style: _monospace(
+                      base.copyWith(fontSize: baseSize * 0.9, height: 1.45),
+                    ),
                   ),
                 ),
-              ),
-              child: Text.rich(
-                TextSpan(
-                  children: _inlineSpans(
-                    text,
-                    base.copyWith(
-                      color: base.color?.withValues(alpha: 0.75),
-                      fontStyle: FontStyle.italic,
-                      height: base.height ?? 1.5,
-                    ),
-                    accent: accent,
-                    codeBackground: codeBackground,
-                  ),
+              ],
+            ),
+          ),
+        );
+      case MarkdownQuote(:final text):
+        children.add(
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.fromLTRB(12, 2, 0, 2),
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(
+                  color: accent.withValues(alpha: 0.5),
+                  width: 3,
                 ),
               ),
             ),
-          );
-        case MarkdownListItem(
-          :final marker,
-          :final text,
-          :final depth,
-          :final ordered,
-        ):
-          children.add(
-            Padding(
-              padding: EdgeInsets.only(left: depth * 16.0, bottom: 4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: ordered ? 30 : 18,
-                    child: Text(
-                      marker,
-                      style: base.copyWith(fontWeight: FontWeight.w600),
-                    ),
+            child: Text.rich(
+              TextSpan(
+                children: _inlineSpans(
+                  text,
+                  base.copyWith(
+                    color: base.color?.withValues(alpha: 0.75),
+                    fontStyle: FontStyle.italic,
+                    height: base.height ?? 1.5,
                   ),
-                  Expanded(
-                    child: Text.rich(
-                      TextSpan(
-                        children: _inlineSpans(
-                          text,
-                          base.copyWith(height: base.height ?? 1.5),
-                          accent: accent,
-                          codeBackground: codeBackground,
-                        ),
+                  accent: accent,
+                  codeBackground: codeBackground,
+                ),
+              ),
+            ),
+          ),
+        );
+      case MarkdownListItem(
+        :final marker,
+        :final text,
+        :final depth,
+        :final ordered,
+      ):
+        children.add(
+          Padding(
+            padding: EdgeInsets.only(left: depth * 16.0, bottom: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: ordered ? 30 : 18,
+                  child: Text(
+                    marker,
+                    style: base.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(
+                      children: _inlineSpans(
+                        text,
+                        base.copyWith(height: base.height ?? 1.5),
+                        accent: accent,
+                        codeBackground: codeBackground,
                       ),
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          );
-        case MarkdownRule():
-          children.add(
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Container(height: 0.6, color: outline),
+          ),
+        );
+      case MarkdownRule():
+        children.add(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Container(height: 0.6, color: outline),
+          ),
+        );
+      case MarkdownTable(:final header, :final rows):
+        children.add(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: _TableView(
+              header: header,
+              rows: rows,
+              base: base,
+              accent: accent,
+              codeBackground: codeBackground,
+              outline: outline,
             ),
-          );
-        case MarkdownTable(:final header, :final rows):
-          children.add(
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _TableView(
-                header: header,
-                rows: rows,
-                base: base,
-                accent: accent,
-                codeBackground: codeBackground,
-                outline: outline,
-              ),
-            ),
-          );
-      }
+          ),
+        );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: children,
-    );
+    return children.single;
   }
 }
 
