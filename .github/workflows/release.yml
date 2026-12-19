@@ -55,8 +55,8 @@ jobs:
           echo "ANDROID_KEYSTORE_PASSWORD=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS }}" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_PASSWORD=${{ secrets.ANDROID_KEY_PASSWORD }}" >> "$GITHUB_ENV"
-      - run: flutter build apk --release --split-per-abi --build-name=0.0.4 --build-number=4
-      - run: flutter build appbundle --release --build-name=0.0.4 --build-number=4
+      - run: flutter build apk --release --split-per-abi --build-name=0.0.5 --build-number=5
+      - run: flutter build appbundle --release --build-name=0.0.5 --build-number=5
       - uses: actions/upload-artifact@v4
         with:
           name: ascbook-android
