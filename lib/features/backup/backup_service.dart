@@ -152,7 +152,7 @@ class BackupService {
   final AppSettingsController settings;
 
   static const _uuid = Uuid();
-  static const _json = JsonEncoder.withIndent('  ');
+  static const _json = JsonEncoder();
   static const _bookExtensions = {'epub', 'pdf', ...textFileExtensions};
 
   Directory get backupDirectory =>
