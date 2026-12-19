@@ -60,12 +60,17 @@ class _LibraryScreenState extends State<LibraryScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
-  bool _searchExpanded = false;
   int _tabIndex = 0;
-  final TextEditingController _sidebarSearchController =
+  final TextEditingController _sidebarFilterController =
       TextEditingController();
-  final FocusNode _sidebarSearchFocusNode = FocusNode();
-  final Set<String> _expandedSections = {};
+  final FocusNode _sidebarFilterFocusNode = FocusNode();
+  final Set<String> _expandedSections = {
+    'status',
+    'format',
+    'collections',
+    'tags',
+    'authors',
+  };
   String? _statusFilter;
   BookFormat? _formatFilter;
   String? _collectionFilter;
@@ -73,7 +78,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
   String? _authorFilter;
 
   LibraryFilter get _filter => LibraryFilter(
-    query: _searchController.text,
     status: _statusFilter,
     format: _formatFilter,
     collectionId: _collectionFilter,
@@ -84,37 +88,16 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   void initState() {
     super.initState();
-    _searchFocusNode.addListener(_handleSearchFocusChange);
     unawaited(_load());
   }
 
   @override
   void dispose() {
     _searchController.dispose();
-    _searchFocusNode.removeListener(_handleSearchFocusChange);
     _searchFocusNode.dispose();
-    _sidebarSearchController.dispose();
-    _sidebarSearchFocusNode.dispose();
+    _sidebarFilterController.dispose();
+    _sidebarFilterFocusNode.dispose();
     super.dispose();
-  }
-
-  void _handleSearchFocusChange() {
-    if (_searchFocusNode.hasFocus ||
-        _searchController.text.isNotEmpty ||
-        !_searchExpanded) {
-      return;
-    }
-    setState(() => _searchExpanded = false);
-  }
-
-  void _expandSearch() {
-    setState(() {
-      _tabIndex = 0;
-      _searchExpanded = true;
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _searchFocusNode.requestFocus();
-    });
   }
 
   Future<void> _load() async {
@@ -238,16 +221,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
         .push(MaterialPageRoute<void>(builder: (_) => const AboutScreen()));
   }
 
-  Future<void> _openStatistics() async {
-    final repository = _store?.repository;
-    if (repository == null) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ReadingStatsScreen(repository: repository),
-      ),
-    );
-  }
-
   Future<void> _manageAuthors() async {
     final store = _store;
     if (store == null) return;
@@ -324,18 +297,20 @@ class _LibraryScreenState extends State<LibraryScreen> {
     unawaited(store.save());
   }
 
+  void _openBookById(String bookId) {
+    final books = _store?.books ?? const <BookRecord>[];
+    final index = books.indexWhere((book) => book.id == bookId);
+    if (index >= 0) _openBook(books[index]);
+  }
+
   void _clearSearch() {
     _searchController.clear();
-    setState(() {
-      if (!_searchFocusNode.hasFocus) _searchExpanded = false;
-    });
+    setState(() {});
   }
 
   void _clearFilters() {
-    _searchController.clear();
     _searchFocusNode.unfocus();
     setState(() {
-      _searchExpanded = false;
       _statusFilter = null;
       _formatFilter = null;
       _collectionFilter = null;
@@ -471,12 +446,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       );
     }
 
-    void run(VoidCallback action) {
-      if (inDrawer) Navigator.of(context).pop();
-      action();
-    }
-
-    final query = _sidebarSearchController.text.trim().toLowerCase();
+    final query = _sidebarFilterController.text.trim().toLowerCase();
     final searching = query.isNotEmpty;
     bool matches(String label) =>
         !searching || label.toLowerCase().contains(query);
@@ -493,19 +463,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final visibleAuthors = authors
         .where((author) => matches(author.name))
         .toList();
-    final showStatistics = matches(AppStrings.statistics);
-    final showAuthors = matches(AppStrings.manageAuthors);
-    final showTags = matches(AppStrings.manageTags);
-    final showCollections = matches(AppStrings.manageCollections);
-    final showSettings = matches(AppStrings.settings);
-    final showAbout = matches(AppStrings.about);
-    final showMore =
-        showStatistics ||
-        showAuthors ||
-        showTags ||
-        showCollections ||
-        showSettings ||
-        showAbout;
     final showAllBooks = matches(AppStrings.allBooks);
     final noMatches =
         searching &&
@@ -514,7 +471,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
         visibleCollections.isEmpty &&
         visibleTags.isEmpty &&
         visibleAuthors.isEmpty &&
-        !showMore &&
         !showAllBooks;
 
     return ListView(
@@ -523,19 +479,19 @@ class _LibraryScreenState extends State<LibraryScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
           child: TextField(
-            controller: _sidebarSearchController,
-            focusNode: _sidebarSearchFocusNode,
-            onTapOutside: (_) => _sidebarSearchFocusNode.unfocus(),
+            controller: _sidebarFilterController,
+            focusNode: _sidebarFilterFocusNode,
+            onTapOutside: (_) => _sidebarFilterFocusNode.unfocus(),
             decoration: InputDecoration(
-              hintText: AppStrings.searchSidebar,
+              hintText: AppStrings.filterSidebar,
               prefixIcon: const Icon(AppIcons.search, size: 18),
-              suffixIcon: _sidebarSearchController.text.isEmpty
+              suffixIcon: _sidebarFilterController.text.isEmpty
                   ? null
                   : IconButton(
                       tooltip: AppStrings.clearSearch,
                       icon: const Icon(AppIcons.clear, size: 16),
                       onPressed: () {
-                        _sidebarSearchController.clear();
+                        _sidebarFilterController.clear();
                         setState(() {});
                       },
                     ),
@@ -560,45 +516,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
             ),
           ),
-        if (showMore) ...[
-          sectionHeader(AppStrings.moreSection),
-          if (showStatistics)
-            row(
-              icon: AppIcons.graph,
-              label: AppStrings.statistics,
-              onTap: () => run(_openStatistics),
-            ),
-          if (showAuthors)
-            row(
-              icon: AppIcons.authors,
-              label: AppStrings.manageAuthors,
-              onTap: () => run(_manageAuthors),
-            ),
-          if (showTags)
-            row(
-              icon: AppIcons.tags,
-              label: AppStrings.manageTags,
-              onTap: () => run(_manageTags),
-            ),
-          if (showCollections)
-            row(
-              icon: AppIcons.collections,
-              label: AppStrings.manageCollections,
-              onTap: () => run(_manageCollections),
-            ),
-          if (showSettings)
-            row(
-              icon: AppIcons.tune,
-              label: AppStrings.settings,
-              onTap: () => run(_openSettings),
-            ),
-          if (showAbout)
-            row(
-              icon: AppIcons.info,
-              label: AppStrings.about,
-              onTap: () => run(_openAbout),
-            ),
-        ],
         if (showAllBooks) ...[
           sectionHeader(AppStrings.libraryTitle),
           row(
@@ -767,6 +684,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      showDragHandle: true,
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
@@ -785,17 +703,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Center(
-                          child: Container(
-                            width: 36,
-                            height: 4,
-                            margin: const EdgeInsets.only(bottom: 12),
-                            decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.outlineVariant,
-                              borderRadius: BorderRadius.circular(2),
-                            ),
-                          ),
-                        ),
                         Text(
                           AppStrings.displayControls,
                           style: Theme.of(context).textTheme.titleMedium,
@@ -867,6 +774,288 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
+  PreferredSizeWidget _appBar(
+    BuildContext context, {
+    required bool showSidebar,
+    required bool hasLibrary,
+  }) {
+    final narrow = MediaQuery.sizeOf(context).width < 900;
+    final title = switch (_tabIndex) {
+      0 => AppStrings.libraryTitle,
+      1 => AppStrings.searchTab,
+      2 => AppStrings.statistics,
+      _ => AppStrings.moreSection,
+    };
+    return AppBar(
+      automaticallyImplyLeading: false,
+      leading: showSidebar && narrow
+          ? IconButton(
+              tooltip: AppStrings.openSidebar,
+              icon: const Icon(AppIcons.sidebar),
+              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+            )
+          : null,
+      leadingWidth: 40,
+      titleSpacing: 0,
+      title: Text(title),
+      actions: [
+        if (_importing && _tabIndex == 0)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 12),
+            child: Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          ),
+        if (_tabIndex == 0 && hasLibrary)
+          IconButton(
+            tooltip: AppStrings.displayControls,
+            icon: const Icon(AppIcons.tune),
+            onPressed: _openDisplaySheet,
+          ),
+      ],
+    );
+  }
+
+  Widget _libraryTab(BuildContext context) {
+    final theme = Theme.of(context);
+    final store = _store;
+    final allBooks = store?.books ?? const <BookRecord>[];
+    final canImport = store != null && !_importing;
+    final prefs = widget.settings.libraryPrefs;
+    final visible = sortLibraryBooks(
+      applyLibraryFilter(allBooks, _filter),
+      librarySortFromName(prefs.sort),
+    );
+    final hasLibrary = allBooks.isNotEmpty;
+    final scopeLabel = _scopeLabel();
+
+    return Column(
+      children: [
+        if (_importing) const LinearProgressIndicator(),
+        if (hasLibrary)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: scopeLabel == null
+                      ? const SizedBox.shrink()
+                      : Text(
+                          scopeLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                ),
+                if (scopeLabel != null)
+                  TextButton(
+                    onPressed: _clearScope,
+                    child: const Text(AppStrings.clear),
+                  ),
+              ],
+            ),
+          ),
+        Expanded(
+          child: _loading
+              ? const _LibraryLoading()
+              : !hasLibrary
+              ? _EmptyLibrary(
+                  onAdd: canImport ? _addBooks : null,
+                  importing: _importing,
+                )
+              : visible.isEmpty
+              ? _NoResults(onClear: _clearFilters)
+              : prefs.viewMode == 'list'
+              ? _BookList(
+                  books: visible,
+                  rootDirectory: store!.rootDirectory,
+                  rowSize: prefs.listSize,
+                  onOpen: _openBook,
+                  onMenu: _showBookMenu,
+                )
+              : _BookGrid(
+                  books: visible,
+                  rootDirectory: store!.rootDirectory,
+                  columns: prefs.gridColumns,
+                  coverOnly: prefs.gridCoverOnly,
+                  onOpen: _openBook,
+                  onMenu: _showBookMenu,
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _searchTab(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final allBooks = _store?.books ?? const <BookRecord>[];
+    final query = _searchController.text.trim();
+    final hasQuery = query.isNotEmpty;
+    final results = hasQuery
+        ? sortLibraryBooks(
+            applyLibraryFilter(allBooks, LibraryFilter(query: query)),
+            librarySortFromName(widget.settings.libraryPrefs.sort),
+          )
+        : const <BookRecord>[];
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: TextField(
+            controller: _searchController,
+            focusNode: _searchFocusNode,
+            onTapOutside: (_) => _searchFocusNode.unfocus(),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: AppStrings.searchLibraryHint,
+              prefixIcon: const Icon(AppIcons.search),
+              suffixIcon: _searchController.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: AppStrings.clearSearch,
+                      icon: const Icon(AppIcons.clear),
+                      onPressed: _clearSearch,
+                    ),
+              filled: true,
+              fillColor: scheme.surfaceContainerHighest,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 12,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide.none,
+              ),
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
+        ),
+        if (hasQuery && results.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                AppStrings.showingBooks(results.length, allBooks.length),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ),
+        Expanded(
+          child: !hasQuery
+              ? _SearchMessage(
+                  icon: AppIcons.search,
+                  title: AppStrings.searchEmptyTitle,
+                  body: AppStrings.searchEmptyBody,
+                )
+              : results.isEmpty
+              ? _SearchMessage(
+                  icon: AppIcons.searchOff,
+                  title: AppStrings.noResultsTitle,
+                  body: AppStrings.searchNoResultsBody,
+                )
+              : _BookList(
+                  books: results,
+                  rootDirectory: _store!.rootDirectory,
+                  rowSize: widget.settings.libraryPrefs.listSize,
+                  onOpen: _openBook,
+                  onMenu: _showBookMenu,
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _statsTab(BuildContext context) {
+    final repository = _store?.repository;
+    if (repository == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return ReadingStatsScreen(
+      repository: repository,
+      embedded: true,
+      onOpenBook: _openBookById,
+    );
+  }
+
+  Widget _moreTab(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget tile({
+      required IconData icon,
+      required String label,
+      required VoidCallback onTap,
+    }) {
+      return ListTile(
+        leading: Icon(icon, size: 20),
+        title: Text(label),
+        trailing: Icon(AppIcons.chevronRight, size: 18, color: scheme.outline),
+        onTap: onTap,
+      );
+    }
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+          children: [
+            Card(
+              child: Column(
+                children: [
+                  tile(
+                    icon: AppIcons.authors,
+                    label: AppStrings.manageAuthors,
+                    onTap: _manageAuthors,
+                  ),
+                  const Divider(height: 1),
+                  tile(
+                    icon: AppIcons.tags,
+                    label: AppStrings.manageTags,
+                    onTap: _manageTags,
+                  ),
+                  const Divider(height: 1),
+                  tile(
+                    icon: AppIcons.collections,
+                    label: AppStrings.manageCollections,
+                    onTap: _manageCollections,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              child: Column(
+                children: [
+                  tile(
+                    icon: AppIcons.tune,
+                    label: AppStrings.settings,
+                    onTap: _openSettings,
+                  ),
+                  const Divider(height: 1),
+                  tile(
+                    icon: AppIcons.info,
+                    label: AppStrings.about,
+                    onTap: _openAbout,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = _store;
@@ -874,20 +1063,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final scheme = theme.colorScheme;
     final allBooks = store?.books ?? const <BookRecord>[];
     final canImport = store != null && !_importing;
-    final prefs = widget.settings.libraryPrefs;
-    final filter = _filter;
-    final visible = sortLibraryBooks(
-      applyLibraryFilter(allBooks, filter),
-      librarySortFromName(prefs.sort),
-    );
     final hasLibrary = allBooks.isNotEmpty;
     final width = MediaQuery.sizeOf(context).width;
     final isWide = width >= 900;
-    final showSidebar = hasLibrary;
-    final scopeLabel = _scopeLabel();
-    final searchActive =
-        _searchExpanded || _searchController.text.isNotEmpty;
-    final showSearchField = hasLibrary && searchActive;
+    final showSidebar = hasLibrary && _tabIndex == 0;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -898,155 +1077,39 @@ class _LibraryScreenState extends State<LibraryScreen> {
               child: SafeArea(child: _sidebar(context, inDrawer: true)),
             )
           : null,
-      appBar: _tabIndex == 1
-          ? null
-          : AppBar(
-              automaticallyImplyLeading: false,
-              leading: showSidebar && !isWide
-                  ? IconButton(
-                      tooltip: AppStrings.openSidebar,
-                      icon: const Icon(AppIcons.sidebar),
-                      onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-                    )
-                  : null,
-              leadingWidth: 40,
-              titleSpacing: 0,
-              title: showSearchField
-                  ? Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: SizedBox(
-                        height: 40,
-                        child: TextField(
-                          controller: _searchController,
-                          focusNode: _searchFocusNode,
-                          onTapOutside: (_) => _searchFocusNode.unfocus(),
-                          decoration: InputDecoration(
-                            hintText: AppStrings.searchLibraryHint,
-                            prefixIcon: const Icon(AppIcons.search),
-                            suffixIcon: _searchController.text.isEmpty
-                                ? null
-                                : IconButton(
-                                    tooltip: AppStrings.clearSearch,
-                                    icon: const Icon(AppIcons.clear),
-                                    onPressed: _clearSearch,
-                                  ),
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 8,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(10),
-                              borderSide: BorderSide.none,
-                            ),
-                          ),
-                          onChanged: (_) => setState(() {}),
-                        ),
-                      ),
-                    )
-                  : const Text(AppStrings.appTitle),
-              actions: [
-                if (_importing)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 12),
-                    child: Center(
-                      child: SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    ),
-                  ),
-                if (hasLibrary)
-                  IconButton(
-                    tooltip: AppStrings.displayControls,
-                    icon: const Icon(AppIcons.tune),
-                    onPressed: _openDisplaySheet,
-                  ),
-              ],
-            ),
+      appBar: _appBar(
+        context,
+        showSidebar: showSidebar,
+        hasLibrary: hasLibrary,
+      ),
       body: GestureDetector(
         behavior: HitTestBehavior.translucent,
-        onTap: () => _searchFocusNode.unfocus(),
+        onTap: () {
+          _searchFocusNode.unfocus();
+          _sidebarFilterFocusNode.unfocus();
+        },
         child: Row(
-        children: [
-          if (isWide && showSidebar && _tabIndex != 1) ...[
-            SizedBox(width: 280, child: _sidebar(context, inDrawer: false)),
-            VerticalDivider(
-              width: 1,
-              thickness: 0.6,
-              color: scheme.outlineVariant,
+          children: [
+            if (isWide && showSidebar) ...[
+              SizedBox(width: 280, child: _sidebar(context, inDrawer: false)),
+              VerticalDivider(
+                width: 1,
+                thickness: 0.6,
+                color: scheme.outlineVariant,
+              ),
+            ],
+            Expanded(
+              child: switch (_tabIndex) {
+                0 => _libraryTab(context),
+                1 => _searchTab(context),
+                2 => _statsTab(context),
+                _ => _moreTab(context),
+              },
             ),
           ],
-          Expanded(
-            child: _tabIndex == 1
-                ? (store?.repository != null
-                    ? ReadingStatsScreen(repository: store!.repository!)
-                    : const Center(child: CircularProgressIndicator()))
-                : Column(
-                    children: [
-                      if (_importing) const LinearProgressIndicator(),
-                      if (hasLibrary) ...[
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: scopeLabel == null
-                                    ? const SizedBox.shrink()
-                                    : Text(
-                                        scopeLabel,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.titleSmall
-                                            ?.copyWith(
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                              ),
-                              if (scopeLabel != null)
-                                TextButton(
-                                  onPressed: _clearScope,
-                                  child: const Text(AppStrings.clear),
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                      Expanded(
-                        child: _loading
-                            ? const _LibraryLoading()
-                            : !hasLibrary
-                            ? _EmptyLibrary(
-                                onAdd: canImport ? _addBooks : null,
-                                importing: _importing,
-                              )
-                            : visible.isEmpty
-                            ? _NoResults(onClear: _clearFilters)
-                            : prefs.viewMode == 'list'
-                            ? _BookList(
-                                books: visible,
-                                rootDirectory: store!.rootDirectory,
-                                rowSize: prefs.listSize,
-                                onOpen: _openBook,
-                                onMenu: _showBookMenu,
-                              )
-                            : _BookGrid(
-                                books: visible,
-                                rootDirectory: store!.rootDirectory,
-                                columns: prefs.gridColumns,
-                                coverOnly: prefs.gridCoverOnly,
-                                onOpen: _openBook,
-                                onMenu: _showBookMenu,
-                              ),
-                      ),
-                    ],
-                  ),
-          ),
-        ],
+        ),
       ),
-      ),
-      floatingActionButton: _tabIndex != 1 && _store != null
+      floatingActionButton: _tabIndex == 0 && store != null
           ? FloatingActionButton(
               tooltip: AppStrings.addBooksTooltip,
               onPressed: canImport ? _addBooks : null,
@@ -1074,25 +1137,23 @@ class _LibraryScreenState extends State<LibraryScreen> {
               elevation: 0,
               type: BottomNavigationBarType.fixed,
               currentIndex: _tabIndex,
-              onTap: (index) {
-                if (index == 2) {
-                  _expandSearch();
-                  return;
-                }
-                setState(() => _tabIndex = index);
-              },
+              onTap: (index) => setState(() => _tabIndex = index),
               items: const [
                 BottomNavigationBarItem(
                   icon: Icon(AppIcons.library),
                   label: AppStrings.libraryTitle,
                 ),
                 BottomNavigationBarItem(
+                  icon: Icon(AppIcons.search),
+                  label: AppStrings.searchTab,
+                ),
+                BottomNavigationBarItem(
                   icon: Icon(AppIcons.graph),
                   label: AppStrings.statistics,
                 ),
                 BottomNavigationBarItem(
-                  icon: Icon(AppIcons.search),
-                  label: AppStrings.searchTab,
+                  icon: Icon(AppIcons.more),
+                  label: AppStrings.moreSection,
                 ),
               ],
             ),
@@ -1209,6 +1270,48 @@ class _NoResults extends StatelessWidget {
   }
 }
 
+class _SearchMessage extends StatelessWidget {
+  const _SearchMessage({
+    required this.icon,
+    required this.title,
+    required this.body,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 56, color: theme.colorScheme.outline),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              style: theme.textTheme.titleLarge,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              body,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _EmptyLibrary extends StatelessWidget {
   const _EmptyLibrary({required this.onAdd, required this.importing});
 
@@ -1313,6 +1416,13 @@ class _BookGrid extends StatelessWidget {
 String _authorLabel(BookRecord book) =>
     book.authors.isEmpty ? AppStrings.unknownAuthor : book.displayAuthor;
 
+Offset _menuButtonOffset(BuildContext context) {
+  final box = context.findRenderObject();
+  return box is RenderBox
+      ? box.localToGlobal(box.size.bottomLeft(Offset.zero))
+      : Offset.zero;
+}
+
 class _BookList extends StatelessWidget {
   const _BookList({
     required this.books,
@@ -1348,62 +1458,82 @@ class _BookList extends StatelessWidget {
                 onMenu(context, details.globalPosition, book),
             onSecondaryTapDown: (details) =>
                 onMenu(context, details.globalPosition, book),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: () => onOpen(book),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Row(
-                  children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: SizedBox(
-                        width: height * 0.68,
-                        height: height,
-                        child: coverPath != null && File(coverPath).existsSync()
-                            ? Image.file(
-                                File(coverPath),
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, _, _) =>
-                                    const _CoverPlaceholder(),
-                              )
-                            : const _CoverPlaceholder(),
+            child: Semantics(
+              button: true,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => onOpen(book),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: SizedBox(
+                          width: height * 0.68,
+                          height: height,
+                          child:
+                              coverPath != null && File(coverPath).existsSync()
+                              ? Image.file(
+                                  File(coverPath),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, _, _) =>
+                                      const _CoverPlaceholder(),
+                                )
+                              : const _CoverPlaceholder(),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            book.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleSmall,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _authorLabel(book),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              book.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleSmall,
                             ),
-                          ),
-                          if (book.progress > 0) ...[
-                            const SizedBox(height: 6),
-                            LinearProgressIndicator(
-                              value: book.progress.clamp(0.0, 1.0),
-                              minHeight: 3,
+                            const SizedBox(height: 2),
+                            Text(
+                              _authorLabel(book),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
                             ),
+                            if (book.progress > 0) ...[
+                              const SizedBox(height: 6),
+                              LinearProgressIndicator(
+                                value: book.progress.clamp(0.0, 1.0),
+                                minHeight: 3,
+                              ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    _StatusPill(status: book.status),
-                  ],
+                      const SizedBox(width: 8),
+                      _StatusPill(status: book.status),
+                      const SizedBox(width: 4),
+                      Builder(
+                        builder: (buttonContext) => IconButton(
+                          tooltip: AppStrings.bookMenuTooltip,
+                          icon: const Icon(AppIcons.more, size: 20),
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => onMenu(
+                            buttonContext,
+                            _menuButtonOffset(buttonContext),
+                            book,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1514,27 +1644,57 @@ class _BookCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: SizedBox(
-              width: double.infinity,
-              child: Material(
-                color: theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(14),
-                clipBehavior: Clip.antiAlias,
-                elevation: 0,
-                child: InkWell(
-                  onTap: onTap,
-                  child: coverPath != null && File(coverPath).existsSync()
-                      ? Image.file(
-                          File(coverPath),
-                          fit: BoxFit.cover,
-                          width: double.infinity,
-                          height: double.infinity,
-                          alignment: Alignment.center,
-                          errorBuilder: (_, _, _) => const _CoverPlaceholder(),
-                        )
-                      : const _CoverPlaceholder(),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                SizedBox(
+                  width: double.infinity,
+                  child: Material(
+                    color: theme.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(14),
+                    clipBehavior: Clip.antiAlias,
+                    elevation: 0,
+                    child: Semantics(
+                      button: true,
+                      child: InkWell(
+                        onTap: onTap,
+                        child: coverPath != null && File(coverPath).existsSync()
+                            ? Image.file(
+                                File(coverPath),
+                                fit: BoxFit.cover,
+                                width: double.infinity,
+                                height: double.infinity,
+                                alignment: Alignment.center,
+                                errorBuilder: (_, _, _) =>
+                                    const _CoverPlaceholder(),
+                              )
+                            : const _CoverPlaceholder(),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+                Positioned(
+                  top: 4,
+                  right: 4,
+                  child: Builder(
+                    builder: (buttonContext) => Material(
+                      color: theme.colorScheme.surface.withValues(alpha: 0.9),
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: IconButton(
+                        tooltip: AppStrings.bookMenuTooltip,
+                        icon: const Icon(AppIcons.more, size: 18),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => onMenu(
+                          buttonContext,
+                          _menuButtonOffset(buttonContext),
+                          book,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           if (coverOnly) ...[

@@ -171,7 +171,11 @@ abstract final class AppStrings {
   static const openSidebar = 'Open sidebar';
   static const displaySection = 'Display';
   static const moreSection = 'More';
-  static const searchSidebar = 'Search sidebar';
+  static const filterSidebar = 'Filter sidebar';
+  static const searchEmptyTitle = 'Search your library';
+  static const searchEmptyBody = 'Find books by title, author, series, or tag.';
+  static const searchNoResultsBody =
+      'Try a different title, author, series, or tag.';
   static const sidebarNoResults = 'No matches';
   static const statusFilter = 'Status';
   static const formatFilter = 'Format';

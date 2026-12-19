@@ -8,9 +8,16 @@ import '../../core/app_icons.dart';
 enum _StatsPeriod { today, week, month, year, allTime }
 
 class ReadingStatsScreen extends StatefulWidget {
-  const ReadingStatsScreen({super.key, required this.repository});
+  const ReadingStatsScreen({
+    super.key,
+    required this.repository,
+    this.embedded = false,
+    this.onOpenBook,
+  });
 
   final LibraryRepository repository;
+  final bool embedded;
+  final ValueChanged<String>? onOpenBook;
 
   @override
   State<ReadingStatsScreen> createState() => _ReadingStatsScreenState();
@@ -47,46 +54,48 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
     final summary = _summarize(events, start: start, end: now);
     final activity = _dailyTotals(events, start: activityStart, end: now);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text(AppStrings.statistics)),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final (period, label) in _periods) ...[
-                        if (period != _periods.first.$1)
-                          const SizedBox(width: 8),
-                        ChoiceChip(
-                          label: Text(label),
-                          selected: _period == period,
-                          onSelected: (_) => setState(() => _period = period),
-                        ),
-                      ],
+    final content = Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1000),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final (period, label) in _periods) ...[
+                      if (period != _periods.first.$1) const SizedBox(width: 8),
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: _period == period,
+                        onSelected: (_) => setState(() => _period = period),
+                      ),
                     ],
-                  ),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                _metricGrid(summary),
-                const SizedBox(height: 16),
-                _activityCard(context, activity, today),
-                const SizedBox(height: 16),
-                if (summary.totalSeconds == 0)
-                  _emptyState(context)
-                else
-                  _mostReadCard(summary.topBooks),
-              ],
-            ),
+              ),
+              const SizedBox(height: 16),
+              _metricGrid(summary),
+              const SizedBox(height: 16),
+              _activityCard(context, activity, today),
+              const SizedBox(height: 16),
+              if (summary.totalSeconds == 0)
+                _emptyState(context)
+              else
+                _mostReadCard(summary.topBooks),
+            ],
           ),
         ),
       ),
+    );
+
+    if (widget.embedded) return content;
+    return Scaffold(
+      appBar: AppBar(title: const Text(AppStrings.statistics)),
+      body: content,
     );
   }
 
@@ -233,36 +242,50 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
             ),
             const SizedBox(height: 8),
             for (final book in books) ...[
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            book.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                          const SizedBox(height: 6),
-                          LinearProgressIndicator(
-                            value: maxSeconds == 0
-                                ? 0
-                                : book.seconds / maxSeconds,
-                            minHeight: 3,
-                          ),
-                        ],
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: widget.onOpenBook == null
+                    ? null
+                    : () => widget.onOpenBook!(book.bookId),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              book.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                            const SizedBox(height: 6),
+                            LinearProgressIndicator(
+                              value: maxSeconds == 0
+                                  ? 0
+                                  : book.seconds / maxSeconds,
+                              minHeight: 3,
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Text(
-                      _formatDuration(book.seconds),
-                      style: theme.textTheme.labelMedium,
-                    ),
-                  ],
+                      const SizedBox(width: 16),
+                      Text(
+                        _formatDuration(book.seconds),
+                        style: theme.textTheme.labelMedium,
+                      ),
+                      if (widget.onOpenBook != null) ...[
+                        const SizedBox(width: 4),
+                        Icon(
+                          AppIcons.chevronRight,
+                          size: 16,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -326,6 +349,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
       totalSeconds += seconds;
       final current = secondsByBook[event.bookId];
       secondsByBook[event.bookId] = _BookReadingTotal(
+        bookId: event.bookId,
         title: event.bookTitle,
         seconds: (current?.seconds ?? 0) + seconds,
       );
@@ -417,8 +441,13 @@ class _StatsSummary {
 }
 
 class _BookReadingTotal {
-  const _BookReadingTotal({required this.title, required this.seconds});
+  const _BookReadingTotal({
+    required this.bookId,
+    required this.title,
+    required this.seconds,
+  });
 
+  final String bookId;
   final String title;
   final int seconds;
 }
