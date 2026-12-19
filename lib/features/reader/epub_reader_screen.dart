@@ -19,10 +19,14 @@ import '../library/library_repository.dart';
 import '../settings/app_settings.dart';
 import '../stats/reading_pace.dart';
 import '../stats/reading_tracker.dart';
+import '../tts/speech_engine.dart';
+import '../tts/tts_controller.dart';
+import '../tts/tts_sources.dart';
 import 'reader_navigation_screen.dart';
 import 'reader_ribbon.dart';
 import 'reader_search_sheet.dart';
 import 'reader_selection_toolbar.dart';
+import 'reader_tts_bar.dart';
 import 'reading_position.dart';
 
 /// Opens one EPUB with the vendored Galley engine.
@@ -74,6 +78,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   bool _keepAwake = true;
   List<BookNote> _annotations = const [];
   BookReadingPace? _pace;
+  TtsController? _tts;
 
   /// Total pages shown in the ribbon. Kept steady while the layout is
   /// incomplete: it changes only when the whole-book estimate first arrives,
@@ -96,6 +101,8 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     _keepAwake = reading.keepAwake;
     _layout = _layout.copyWith(margins: PageInsets.all(reading.margin));
     widget.settings.addListener(_onSettingsChanged);
+    _tts = TtsController(onEnded: _onTtsEnded, onNotice: _onTtsNotice)
+      ..addListener(_onTtsChanged);
     unawaited(setKeepAwake(_keepAwake));
     unawaited(applyReadingOrientation(reading.orientation));
     _refreshPace();
@@ -393,6 +400,74 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     _tracker?.pageChanged(_trackPage(progress), _trackTotalPages);
   }
 
+  void _onTtsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _onTtsEnded(TtsEndReason reason) {
+    if (!mounted) return;
+    _showSnackBar(
+      reason == TtsEndReason.endOfBook
+          ? AppStrings.speechEnded
+          : AppStrings.listenNoText,
+    );
+  }
+
+  void _onTtsNotice(TtsNotice notice) {
+    if (!mounted) return;
+    final message = switch (notice) {
+      TtsNotice.voiceUnavailable => AppStrings.speechVoiceUnavailable,
+    };
+    _showSnackBar(message);
+  }
+
+  Future<void> _startListening() async {
+    final tts = _tts;
+    if (tts == null) return;
+    if (!ttsPlatformSupported) {
+      _showSnackBar(AppStrings.listenUnavailablePlatform);
+      return;
+    }
+    _hideChrome();
+    await tts.start(
+      settings: widget.settings.tts,
+      sourceFactory: _createTtsSource,
+      bookLanguage: _book?.metadata.language,
+    );
+    final error = tts.error;
+    if (error != null && mounted) _showSnackBar(speechErrorMessage(error));
+  }
+
+  Future<TtsSource?> _createTtsSource(
+    TtsSettings settings,
+    TtsUtterance? from,
+  ) async {
+    final controller = _controller;
+    if (controller == null) return null;
+    final token = from?.token;
+    final position = token is Sentence
+        ? token.start
+        : controller.value.position;
+    if (position == null) return null;
+    final reader = await controller.sentencesFrom(
+      position,
+      options: speechOptionsFor(settings),
+    );
+    return EpubTtsSource(controller: controller, reader: reader);
+  }
+
+  Future<void> _openTtsSheet() async {
+    await showTtsSheet(
+      context,
+      settings: widget.settings,
+      controller: _tts,
+      bookLanguage: _book?.metadata.language,
+      supportChapterSleep: true,
+    );
+    if (!mounted) return;
+    _hideChrome();
+  }
+
   Future<void> _open() async {
     try {
       final path = p.join(
@@ -410,9 +485,12 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
           case PositionSettled(:final position, :final progress):
             widget.onPosition(position.toJson(), progress);
             _trackProgress(progress);
-          case PageChanged(:final position):
+          case PageChanged(:final position, :final origin):
             widget.onPosition(position.toJson(), widget.book.progress);
             _trackProgress(widget.book.progress);
+            if (_tts?.isActive == true && origin != PageChangeOrigin.speech) {
+              unawaited(_tts!.jumpToVisible());
+            }
           case _:
             break;
         }
@@ -801,6 +879,10 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onHardwareKey);
     _tracker?.dispose();
+    final tts = _tts;
+    _tts = null;
+    tts?.removeListener(_onTtsChanged);
+    tts?.dispose();
     unawaited(_dictionaryLibrary.close());
     unawaited(_subscription?.cancel());
     final controller = _controller;
@@ -851,13 +933,18 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                     ),
                   )
                 : SafeArea(
-                    child: GalleyReader(
-                      controller: controller,
-                      transition: reduceMotion
-                          ? PageTransitions.none
-                          : PageTransitions.slide,
-                      edgeTaps: const EdgeTapZones(fraction: 0.28),
-                      onTap: (_) => _toggleChrome(),
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        bottom: _tts?.isActive == true ? readerTtsBarHeight : 0,
+                      ),
+                      child: GalleyReader(
+                        controller: controller,
+                        transition: reduceMotion
+                            ? PageTransitions.none
+                            : PageTransitions.slide,
+                        edgeTaps: const EdgeTapZones(fraction: 0.28),
+                        onTap: (_) => _toggleChrome(),
+                      ),
                     ),
                   ),
           ),
@@ -865,9 +952,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
             Positioned.fill(
               child: IgnorePointer(
                 child: ColoredBox(
-                  color: Colors.black.withValues(
-                    alpha: _readingPrefs.dimLevel,
-                  ),
+                  color: Colors.black.withValues(alpha: _readingPrefs.dimLevel),
                 ),
               ),
             ),
@@ -909,7 +994,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
             Positioned(
               left: 0,
               right: 0,
-              bottom: 0,
+              bottom: _tts?.isActive == true ? readerTtsBarHeight : 0,
               child: IgnorePointer(
                 ignoring: !_chromeVisible,
                 child: AnimatedSlide(
@@ -948,6 +1033,9 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                           onBookmark: widget.repository == null
                               ? null
                               : _bookmarkCurrentPosition,
+                          onListen: _tts?.isActive == true
+                              ? null
+                              : () => unawaited(_startListening()),
                           onSearch: _openSearch,
                           onTheme: _openThemeDrawer,
                           onLayout: _openLayoutDrawer,
@@ -956,6 +1044,20 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                       },
                     ),
                   ),
+                ),
+              ),
+            ),
+          if (_tts?.isActive == true)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: SafeArea(
+                top: false,
+                child: ReaderTtsBar(
+                  colors: colors,
+                  controller: _tts!,
+                  onSettings: _openTtsSheet,
                 ),
               ),
             ),

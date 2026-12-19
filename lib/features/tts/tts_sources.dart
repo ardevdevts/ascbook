@@ -15,10 +15,9 @@ SpeechOptions speechOptionsFor(TtsSettings settings) => SpeechOptions(
 /// Speaks an EPUB through Galley's sentence reader and paints the spoken
 /// range with `showSpoken`.
 class EpubTtsSource implements TtsSource {
-  EpubTtsSource({required GalleyController controller, required this.reader})
-    : _controller = controller;
+  EpubTtsSource({required this.controller, required this.reader});
 
-  final GalleyController _controller;
+  final GalleyController controller;
   final SentenceReader reader;
 
   @override
@@ -34,14 +33,19 @@ class EpubTtsSource implements TtsSource {
   }
 
   @override
-  Future<void> show(TtsUtterance? utterance, {required bool follow}) async {
+  Future<void> show(
+    TtsUtterance? utterance, {
+    required bool follow,
+    bool highlight = true,
+  }) async {
     if (utterance == null) {
-      _controller.clearSpoken();
+      controller.clearSpoken();
       return;
     }
     final sentence = utterance.token;
     if (sentence is! Sentence) return;
-    await _controller.showSpoken(sentence.start, sentence.end, follow: follow);
+    await controller.showSpoken(sentence.start, sentence.end, follow: follow);
+    if (!highlight) controller.clearSpoken();
   }
 
   @override
@@ -74,7 +78,11 @@ class TextTtsSource implements TtsSource {
   }
 
   @override
-  Future<void> show(TtsUtterance? utterance, {required bool follow}) async {
+  Future<void> show(
+    TtsUtterance? utterance, {
+    required bool follow,
+    bool highlight = true,
+  }) async {
     final sentence = utterance?.token;
     await onShow(sentence is TextSentence ? sentence : null, follow);
   }
@@ -155,7 +163,11 @@ class PdfTtsSource implements TtsSource {
   }
 
   @override
-  Future<void> show(TtsUtterance? utterance, {required bool follow}) async {
+  Future<void> show(
+    TtsUtterance? utterance, {
+    required bool follow,
+    bool highlight = true,
+  }) async {
     final token = utterance?.token;
     if (token is! PdfSentenceRange) return;
     if (token.page == _shownPage) return;

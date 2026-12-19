@@ -59,6 +59,17 @@ class SpeechVoice {
   String get stableKey => '$id|${locale.trim().toLowerCase()}';
 }
 
+/// Whether [voice] is the voice saved in speech settings.
+bool speechVoiceMatches(SpeechVoice? voice, {String? id, String? locale}) {
+  if (voice == null) return false;
+  String norm(String? value) =>
+      (value ?? '').trim().toLowerCase().replaceAll('_', '-');
+  final wantedId = norm(id);
+  final wantedLocale = norm(locale);
+  if (wantedId.isEmpty || norm(voice.id) != wantedId) return false;
+  return wantedLocale.isEmpty || norm(voice.locale) == wantedLocale;
+}
+
 /// Picks the installed voice that best matches saved speech settings.
 ///
 /// Tries the saved id with its locale, then the id alone, then the voice name,

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -339,6 +340,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _speechSection(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SectionHeader(
+          title: AppStrings.speechSection,
+          description: AppStrings.speechSectionDescription,
+        ),
+        _Panel(
+          children: [
+            ListTile(
+              leading: const Icon(AppIcons.headphones, size: 20),
+              title: const Text(AppStrings.speechSettingsAction),
+              trailing: const Icon(AppIcons.chevronRight, size: 18),
+              onTap: () => unawaited(showTtsSheet(context, settings: settings)),
             ),
           ],
         ),

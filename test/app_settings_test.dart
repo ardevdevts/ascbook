@@ -184,6 +184,82 @@ void main() {
     },
   );
 
+  test(
+    'speech settings persist, clamp, reset, and round trip backup',
+    () async {
+      final db = AppDatabase.inMemory();
+      addTearDown(db.close);
+      final repo = LibraryRepository(db);
+      final settings = AppSettingsController();
+      await settings.load(repo);
+      expect(settings.tts.rate, 1);
+      expect(settings.tts.skipNotes, isTrue);
+      expect(settings.tts.readImageAlt, isFalse);
+
+      settings.setTtsSettings(
+        const TtsSettings(
+          voiceId: 'voice-1',
+          voiceName: 'Voice One',
+          voiceLocale: 'en-US',
+          rate: 1.5,
+          pitch: 0.8,
+          volume: 0.6,
+          highlightSentence: false,
+          followSpeech: false,
+          skipNotes: false,
+          skipRuby: false,
+          readImageAlt: true,
+        ),
+      );
+      expect(settings.tts.voiceId, 'voice-1');
+
+      final reloaded = AppSettingsController();
+      await reloaded.load(repo);
+      expect(reloaded.tts.voiceId, 'voice-1');
+      expect(reloaded.tts.voiceName, 'Voice One');
+      expect(reloaded.tts.voiceLocale, 'en-US');
+      expect(reloaded.tts.rate, 1.5);
+      expect(reloaded.tts.pitch, 0.8);
+      expect(reloaded.tts.volume, 0.6);
+      expect(reloaded.tts.highlightSentence, isFalse);
+      expect(reloaded.tts.followSpeech, isFalse);
+      expect(reloaded.tts.skipNotes, isFalse);
+      expect(reloaded.tts.skipRuby, isFalse);
+      expect(reloaded.tts.readImageAlt, isTrue);
+
+      // Backup round trip carries the speech settings.
+      final snapshot = reloaded.backupSnapshot();
+      expect(snapshot['tts'], isA<Map<String, Object?>>());
+      final restored = AppSettingsController();
+      await restored.load(repo);
+      restored.resetTts();
+      expect(restored.tts.rate, 1);
+      restored.applyBackupSnapshot(snapshot);
+      expect(restored.tts.voiceId, 'voice-1');
+      expect(restored.tts.rate, 1.5);
+      expect(restored.tts.skipRuby, isFalse);
+
+      // Out-of-range and unknown fields fall back to defaults or clamp.
+      final parsed = TtsSettings.fromJson({
+        'voiceId': 42,
+        'rate': 99,
+        'pitch': -3,
+        'volume': 5,
+        'skipNotes': 'yes',
+      });
+      expect(parsed.voiceId, isNull);
+      expect(parsed.rate, 2.5);
+      expect(parsed.pitch, 0.5);
+      expect(parsed.volume, 1.0);
+      expect(parsed.skipNotes, isTrue);
+      expect(parsed.readImageAlt, isFalse);
+
+      reloaded.resetTts();
+      expect(reloaded.tts.rate, 1);
+      expect(reloaded.tts.voiceId, isNull);
+    },
+  );
+
   test('contrast ratio warns on unreadable color pairs', () {
     const good = ReaderColors(background: '#FFFFFF', foreground: '#000000');
     const bad = ReaderColors(background: '#FFFFFF', foreground: '#EEEEEE');

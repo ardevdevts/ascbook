@@ -42,8 +42,13 @@ abstract class TtsSource {
   Future<TtsUtterance?> next();
 
   /// Shows [utterance] in the reader, or clears the highlight when it is
-  /// `null`. [follow] scrolls or turns the page to keep it on screen.
-  Future<void> show(TtsUtterance? utterance, {required bool follow});
+  /// `null`. [follow] scrolls or turns the page to keep it on screen;
+  /// [highlight] paints the spoken range when the format supports it.
+  Future<void> show(
+    TtsUtterance? utterance, {
+    required bool follow,
+    bool highlight = true,
+  });
 
   /// Releases the source. Pending [next] calls complete with `null`.
   Future<void> dispose();
@@ -143,7 +148,12 @@ class TtsController extends ChangeNotifier {
       locale: settings.voiceLocale,
       language: bookLanguage,
     );
-    if (settings.hasVoice && _voice == null) {
+    if (settings.hasVoice &&
+        !speechVoiceMatches(
+          _voice,
+          id: settings.voiceId,
+          locale: settings.voiceLocale,
+        )) {
       onNotice?.call(TtsNotice.voiceUnavailable);
     }
     final source = await _openSource(null);
@@ -212,7 +222,11 @@ class TtsController extends ChangeNotifier {
       final source = _source;
       if (source == null) return;
       try {
-        await source.show(utterance, follow: _settings.followSpeech);
+        await source.show(
+          utterance,
+          follow: _settings.followSpeech,
+          highlight: _settings.highlightSentence,
+        );
         if (generation != _generation || _state != TtsPlaybackState.playing) {
           return;
         }
@@ -368,7 +382,11 @@ class TtsController extends ChangeNotifier {
       final utterance = await source.next();
       _current = utterance;
       if (utterance != null) {
-        await source.show(utterance, follow: _settings.followSpeech);
+        await source.show(
+          utterance,
+          follow: _settings.followSpeech,
+          highlight: _settings.highlightSentence,
+        );
       }
     } on Object catch (error) {
       _error = SpeechException(SpeechExceptionKind.failed, '$error');
@@ -381,7 +399,11 @@ class TtsController extends ChangeNotifier {
     final current = _current;
     if (source == null || current == null) return;
     try {
-      await source.show(current, follow: _settings.followSpeech);
+      await source.show(
+        current,
+        follow: _settings.followSpeech,
+        highlight: _settings.highlightSentence,
+      );
     } on Object {
       // Best effort while paused.
     }
@@ -410,7 +432,12 @@ class TtsController extends ChangeNotifier {
       );
       _appliedVoiceKey = null;
       _appliedLanguage = null;
-      if (next.hasVoice && _voice == null) {
+      if (next.hasVoice &&
+          !speechVoiceMatches(
+            _voice,
+            id: next.voiceId,
+            locale: next.voiceLocale,
+          )) {
         onNotice?.call(TtsNotice.voiceUnavailable);
       }
       await _restartCurrent();

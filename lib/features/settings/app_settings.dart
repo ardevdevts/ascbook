@@ -359,6 +359,136 @@ class ReadingPrefs {
   }
 }
 
+/// An item the reader can show in its bottom status bar.
+enum ReaderStatusItem { timeLeft, remainingPages, progress, battery }
+
+/// Saved read-aloud settings (FR-TTS-14..19).
+///
+/// Speech settings are global across books. The sleep timer, the voice filter,
+/// and the playback state are not part of this model.
+class TtsSettings {
+  const TtsSettings({
+    this.voiceId,
+    this.voiceName,
+    this.voiceLocale,
+    this.rate = 1,
+    this.pitch = 1,
+    this.volume = 1,
+    this.highlightSentence = true,
+    this.followSpeech = true,
+    this.skipNotes = true,
+    this.skipRuby = true,
+    this.readImageAlt = false,
+  });
+
+  /// Best-effort platform voice identifier; `null` is the device default.
+  final String? voiceId;
+  final String? voiceName;
+
+  /// BCP-47 style tag, for example `en-US`.
+  final String? voiceLocale;
+
+  /// 0.5 to 2.5, where 1.0 is normal speed.
+  final double rate;
+
+  /// 0.5 to 2.0.
+  final double pitch;
+
+  /// 0 to 1.
+  final double volume;
+
+  final bool highlightSentence;
+  final bool followSpeech;
+  final bool skipNotes;
+  final bool skipRuby;
+  final bool readImageAlt;
+
+  bool get hasVoice => (voiceId ?? '').isNotEmpty;
+
+  static const _unset = Object();
+
+  TtsSettings copyWith({
+    Object? voiceId = _unset,
+    Object? voiceName = _unset,
+    Object? voiceLocale = _unset,
+    double? rate,
+    double? pitch,
+    double? volume,
+    bool? highlightSentence,
+    bool? followSpeech,
+    bool? skipNotes,
+    bool? skipRuby,
+    bool? readImageAlt,
+  }) => TtsSettings(
+    voiceId: identical(voiceId, _unset) ? this.voiceId : voiceId as String?,
+    voiceName: identical(voiceName, _unset)
+        ? this.voiceName
+        : voiceName as String?,
+    voiceLocale: identical(voiceLocale, _unset)
+        ? this.voiceLocale
+        : voiceLocale as String?,
+    rate: _clampDouble(rate ?? this.rate, 0.5, 2.5, 1),
+    pitch: _clampDouble(pitch ?? this.pitch, 0.5, 2.0, 1),
+    volume: _clampDouble(volume ?? this.volume, 0.0, 1.0, 1),
+    highlightSentence: highlightSentence ?? this.highlightSentence,
+    followSpeech: followSpeech ?? this.followSpeech,
+    skipNotes: skipNotes ?? this.skipNotes,
+    skipRuby: skipRuby ?? this.skipRuby,
+    readImageAlt: readImageAlt ?? this.readImageAlt,
+  );
+
+  Map<String, Object?> toJson() => {
+    'voiceId': voiceId,
+    'voiceName': voiceName,
+    'voiceLocale': voiceLocale,
+    'rate': rate,
+    'pitch': pitch,
+    'volume': volume,
+    'highlightSentence': highlightSentence,
+    'followSpeech': followSpeech,
+    'skipNotes': skipNotes,
+    'skipRuby': skipRuby,
+    'readImageAlt': readImageAlt,
+  };
+
+  static TtsSettings fromJson(Map<String, dynamic> json) {
+    String? text(Object? value) {
+      if (value is! String) return null;
+      final trimmed = value.trim();
+      return trimmed.isEmpty ? null : trimmed;
+    }
+
+    bool flag(Object? value, bool fallback) => value is bool ? value : fallback;
+
+    final voiceId = text(json['voiceId']);
+    final voiceName = text(json['voiceName']);
+    final voiceLocale = text(json['voiceLocale']);
+    return TtsSettings(
+      voiceId: voiceId,
+      voiceName: voiceName,
+      voiceLocale: voiceLocale,
+      rate: _clampDouble((json['rate'] as num?)?.toDouble(), 0.5, 2.5, 1),
+      pitch: _clampDouble((json['pitch'] as num?)?.toDouble(), 0.5, 2.0, 1),
+      volume: _clampDouble((json['volume'] as num?)?.toDouble(), 0.0, 1.0, 1),
+      highlightSentence: flag(json['highlightSentence'], true),
+      followSpeech: flag(json['followSpeech'], true),
+      skipNotes: flag(json['skipNotes'], true),
+      skipRuby: flag(json['skipRuby'], true),
+      readImageAlt: flag(json['readImageAlt'], false),
+    );
+  }
+
+  static double _clampDouble(
+    double? value,
+    double min,
+    double max,
+    double fallback,
+  ) {
+    if (value == null || !value.isFinite) return fallback;
+    return value.clamp(min, max).toDouble();
+  }
+}
+
 /// One daily goal in effect from a local-day start (UTC milliseconds).
 class DailyGoalEntry {
   const DailyGoalEntry({required this.startMs, required this.minutes});
@@ -456,6 +586,8 @@ class AppSettingsController extends ChangeNotifier {
   static const _kImportedFonts = 'reader.imported_fonts';
   static const _kLibraryPrefs = 'library.view';
   static const _kReadingPrefs = 'reader.reading';
+  static const _kStatusBar = 'reader.status_bar';
+  static const _kTts = 'reader.tts';
   static const _kReadingGoal = 'stats.reading_goal';
   static const _uuid = Uuid();
 
@@ -463,6 +595,12 @@ class AppSettingsController extends ChangeNotifier {
   String _appThemeMode = 'light';
   String _appColorScheme = 'neutral';
   ReadingPrefs _readingPrefs = const ReadingPrefs();
+  Set<ReaderStatusItem> _statusBarItems = const {
+    ReaderStatusItem.timeLeft,
+    ReaderStatusItem.remainingPages,
+    ReaderStatusItem.progress,
+  };
+  TtsSettings _tts = const TtsSettings();
   int _dailyGoalMinutes = 20;
   List<DailyGoalEntry> _goalHistory = [
     const DailyGoalEntry(startMs: 0, minutes: 20),
@@ -487,6 +625,8 @@ class AppSettingsController extends ChangeNotifier {
   };
   bool get usesDynamicColors => _appColorScheme == 'dynamic';
   ReadingPrefs get readingPrefs => _readingPrefs;
+  Set<ReaderStatusItem> get statusBarItems => _statusBarItems;
+  TtsSettings get tts => _tts;
   int get dailyGoalMinutes => _dailyGoalMinutes;
   List<DailyGoalEntry> get dailyGoalHistory => List.unmodifiable(_goalHistory);
 
@@ -543,7 +683,8 @@ class AppSettingsController extends ChangeNotifier {
   }
 
   /// Colors for the current app mode: light or dark variant.
-  ReaderColors get activeReaderColors => _colorsForThemeId(_selectedReaderThemeId);
+  ReaderColors get activeReaderColors =>
+      _colorsForThemeId(_selectedReaderThemeId);
 
   ReaderColors _colorsForThemeId(String themeId) {
     if (themeId == dynamicThemeId) {
@@ -623,7 +764,10 @@ class AppSettingsController extends ChangeNotifier {
     final current = bookOverrides(bookId);
     _storeBookOverrides(
       bookId,
-      BookOverrides(themeId: current.themeId, readingPrefs: current.readingPrefs),
+      BookOverrides(
+        themeId: current.themeId,
+        readingPrefs: current.readingPrefs,
+      ),
     );
   }
 
@@ -818,6 +962,23 @@ class AppSettingsController extends ChangeNotifier {
     }
     unawaited(applyReadingOrientation(_readingPrefs.orientation));
 
+    final statusBarRaw = _readSetting(_kStatusBar);
+    if (statusBarRaw is List) {
+      _statusBarItems = {
+        for (final item in ReaderStatusItem.values)
+          if (statusBarRaw.contains(item.name)) item,
+      };
+    }
+
+    final ttsRaw = _readSetting(_kTts);
+    if (ttsRaw is Map<String, dynamic>) {
+      try {
+        _tts = TtsSettings.fromJson(ttsRaw);
+      } on Object {
+        _tts = const TtsSettings();
+      }
+    }
+
     final goalRaw = _readSetting(_kReadingGoal);
     if (goalRaw is Map<String, dynamic>) {
       final parsed = <DailyGoalEntry>[];
@@ -865,6 +1026,12 @@ class AppSettingsController extends ChangeNotifier {
     _appThemeMode = 'light';
     _appColorScheme = 'neutral';
     _readingPrefs = const ReadingPrefs();
+    _statusBarItems = const {
+      ReaderStatusItem.timeLeft,
+      ReaderStatusItem.remainingPages,
+      ReaderStatusItem.progress,
+    };
+    _tts = const TtsSettings();
     _dailyGoalMinutes = 20;
     _goalHistory = [const DailyGoalEntry(startMs: 0, minutes: 20)];
     _readerThemes = defaultReaderThemes();
@@ -929,6 +1096,23 @@ class AppSettingsController extends ChangeNotifier {
     _setReadingPrefs(_readingPrefs.copyWith(orientation: orientation));
     unawaited(applyReadingOrientation(orientation));
   }
+
+  void setStatusBarItems(Set<ReaderStatusItem> items) {
+    _statusBarItems = Set.unmodifiable(items);
+    _writeSetting(_kStatusBar, [
+      for (final item in ReaderStatusItem.values)
+        if (_statusBarItems.contains(item)) item.name,
+    ]);
+    notifyListeners();
+  }
+
+  void setTtsSettings(TtsSettings value) {
+    _tts = value;
+    _writeSetting(_kTts, value.toJson());
+    notifyListeners();
+  }
+
+  void resetTts() => setTtsSettings(const TtsSettings());
 
   void _setReadingPrefs(ReadingPrefs prefs) {
     _readingPrefs = prefs;
@@ -1081,6 +1265,15 @@ class AppSettingsController extends ChangeNotifier {
         // Keep the current reading preferences on a corrupt snapshot.
       }
     }
+    final tts = snapshot['tts'];
+    if (tts is Map<String, dynamic>) {
+      try {
+        _tts = TtsSettings.fromJson(tts);
+        _writeSetting(_kTts, _tts.toJson());
+      } on Object {
+        // Keep the current speech settings on a corrupt snapshot.
+      }
+    }
     final goal = snapshot['dailyGoal'];
     if (goal is Map<String, dynamic>) {
       final minutes = (goal['minutes'] as num?)?.toInt();
@@ -1120,6 +1313,7 @@ class AppSettingsController extends ChangeNotifier {
     'typography': _typography.toJson(),
     'libraryView': _libraryPrefs.toJson(),
     'readingPrefs': _readingPrefs.toJson(),
+    'tts': _tts.toJson(),
     'dailyGoal': {
       'minutes': _dailyGoalMinutes,
       'history': [for (final entry in _goalHistory) entry.toJson()],
