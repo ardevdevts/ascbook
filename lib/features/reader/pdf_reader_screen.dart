@@ -14,6 +14,7 @@ import '../dictionary/dictionary_library.dart';
 import '../dictionary/dictionary_lookup_sheet.dart';
 import '../library/book_record.dart';
 import '../library/library_repository.dart';
+import '../library/pdf_password_dialog.dart';
 import '../settings/app_settings.dart';
 import '../stats/reading_tracker.dart';
 import 'reader_navigation_screen.dart';
@@ -68,6 +69,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   double _zoom = 1;
   bool _chromeVisible = false;
   bool _keepAwake = true;
+  String? _pdfPassword;
+  int _passwordAttempt = 0;
+  bool _promptingPassword = false;
 
   ReaderColors get _colors => widget.settings.activeReaderColors;
 
@@ -529,6 +533,23 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     _hideChrome();
   }
 
+  Future<void> _promptPassword() async {
+    if (_promptingPassword || !mounted) return;
+    _promptingPassword = true;
+    final password = await showPdfPasswordDialog(
+      context,
+      errorText: _passwordAttempt > 0
+          ? AppStrings.pdfPasswordIncorrect
+          : null,
+    );
+    _promptingPassword = false;
+    if (!mounted || password == null) return;
+    setState(() {
+      _pdfPassword = password;
+      _passwordAttempt++;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final path = p.join(
@@ -547,12 +568,43 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
               onTap: _toggleChrome,
               child: PdfViewer.file(
                 path,
+                key: ValueKey('pdf-viewer-$_passwordAttempt'),
                 controller: _controller,
                 initialPageNumber: _initialPage,
+                passwordProvider: _pdfPassword == null
+                    ? null
+                    : createSimplePasswordProvider(_pdfPassword),
                 params: PdfViewerParams(
                   backgroundColor: colors.backgroundColor,
                   onViewerReady: _onViewerReady,
                   onPageChanged: _onPageChanged,
+                  errorBannerBuilder: (context, error, stackTrace, documentRef) {
+                    if (error is PdfPasswordException) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        unawaited(_promptPassword());
+                      });
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            _passwordAttempt > 0
+                                ? AppStrings.pdfPasswordIncorrect
+                                : AppStrings.passwordProtectedPdf,
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      );
+                    }
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          AppStrings.readerFailed,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    );
+                  },
                   // pdfrx selects by default; show its Copy toolbar right
                   // after the selection on every platform, not only touch.
                   textSelectionParams: const PdfTextSelectionParams(

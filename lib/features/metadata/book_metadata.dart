@@ -89,9 +89,15 @@ class ProbedBook {
 
 /// Thrown by a probe with a message that can be shown to the user.
 class MetadataProbeException implements Exception {
-  const MetadataProbeException(this.message);
+  const MetadataProbeException(
+    this.message, {
+    this.needsPassword = false,
+    this.wrongPassword = false,
+  });
 
   final String message;
+  final bool needsPassword;
+  final bool wrongPassword;
 
   @override
   String toString() => message;

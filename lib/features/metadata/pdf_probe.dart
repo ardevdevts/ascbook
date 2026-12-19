@@ -16,16 +16,28 @@ class PdfProbe implements MetadataProbe {
   static const _coverWidth = 400;
 
   @override
-  Future<ProbedBook> probe(String filePath) async {
+  Future<ProbedBook> probe(String filePath, {String? password}) async {
     await pdfrxFlutterInitialize();
     final PdfDocument document;
     try {
       document = await PdfDocument.openFile(
         filePath,
         useProgressiveLoading: true,
+        passwordProvider: password == null
+            ? null
+            : createSimplePasswordProvider(password),
       );
     } on PdfPasswordException {
-      throw const MetadataProbeException(AppStrings.passwordProtectedPdf);
+      if (password == null) {
+        throw const MetadataProbeException(
+          AppStrings.passwordProtectedPdf,
+          needsPassword: true,
+        );
+      }
+      throw const MetadataProbeException(
+        AppStrings.pdfPasswordIncorrect,
+        wrongPassword: true,
+      );
     }
 
     try {

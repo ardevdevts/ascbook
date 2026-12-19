@@ -38,12 +38,16 @@ class ImportResult {
     this.errorMessage,
     this.isDuplicate = false,
     this.probed,
+    this.requiresPassword = false,
+    this.wrongPassword = false,
   });
 
   final BookRecord? book;
   final String? errorMessage;
   final bool isDuplicate;
   final ProbedBook? probed;
+  final bool requiresPassword;
+  final bool wrongPassword;
 
   bool get isSuccess => book != null;
 }
@@ -64,7 +68,7 @@ class BookImporter {
 
   static const _uuid = Uuid();
 
-  Future<ImportResult> importFile(String sourcePath) async {
+  Future<ImportResult> importFile(String sourcePath, {String? password}) async {
     final extension = p.extension(sourcePath).toLowerCase();
     final format = switch (extension) {
       '.epub' => BookFormat.epub,
@@ -101,7 +105,7 @@ class BookImporter {
         await destination.delete();
         return const ImportResult(errorMessage: AppStrings.unsupportedFile);
       }
-      final probed = await probe.probe(destination.path);
+      final probed = await probe.probe(destination.path, password: password);
 
       String? coverRelativePath;
       final cover = probed.cover;
@@ -142,11 +146,23 @@ class BookImporter {
       );
       return ImportResult(book: record, probed: probed);
     } on MetadataProbeException catch (error) {
-      await destination.delete();
-      return ImportResult(errorMessage: error.message);
+      await _deleteIfExists(destination);
+      return ImportResult(
+        errorMessage: error.message,
+        requiresPassword: error.needsPassword,
+        wrongPassword: error.wrongPassword,
+      );
     } on Object catch (error) {
-      await destination.delete();
+      await _deleteIfExists(destination);
       return ImportResult(errorMessage: '${AppStrings.importFailed}: $error');
+    }
+  }
+
+  Future<void> _deleteIfExists(File file) async {
+    try {
+      if (await file.exists()) await file.delete();
+    } on Object {
+      // Best effort cleanup; no book row is created from this file.
     }
   }
 

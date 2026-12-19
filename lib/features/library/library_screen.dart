@@ -23,6 +23,7 @@ import 'library_filter.dart';
 import 'library_store.dart';
 import 'management_dialogs.dart';
 import 'metadata_editor_screen.dart';
+import 'pdf_password_dialog.dart';
 
 const List<(String, String)> _sortOptions = [
   ('recent', AppStrings.sortRecent),
@@ -216,7 +217,18 @@ class _LibraryScreenState extends State<LibraryScreen> {
     var added = 0;
     BookRecord? firstAdded;
     for (final path in paths) {
-      final outcome = await importer.importFile(path);
+      var outcome = await importer.importFile(path);
+      while (outcome.requiresPassword || outcome.wrongPassword) {
+        if (!mounted) return;
+        final password = await showPdfPasswordDialog(
+          context,
+          errorText: outcome.wrongPassword
+              ? AppStrings.pdfPasswordIncorrect
+              : null,
+        );
+        if (password == null) break;
+        outcome = await importer.importFile(path, password: password);
+      }
       final book = outcome.book;
       if (book != null) {
         store.add(book, probed: outcome.probed);
@@ -224,6 +236,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
         firstAdded ??= book;
       } else if (outcome.isDuplicate) {
         messages.add(AppStrings.duplicateBook);
+      } else if (outcome.requiresPassword || outcome.wrongPassword) {
+        messages.add(AppStrings.passwordProtectedPdf);
       } else if (outcome.errorMessage != null) {
         messages.add(outcome.errorMessage!);
       }

@@ -37,6 +37,12 @@ abstract final class AppStrings {
   static const addBooks = 'Add books';
   static const addBooksTooltip = 'Add books';
   static const import = 'Import';
+  static const ok = 'OK';
+  static const pdfPasswordTitle = 'Password required';
+  static const pdfPasswordBody =
+      'This PDF is password-protected. Enter its password to continue. The password is not saved.';
+  static const pdfPasswordHint = 'Password';
+  static const pdfPasswordIncorrect = 'Incorrect password. Try again.';
   static const importFolder = 'Import folder';
   static const importFolderEmpty = 'No EPUB or PDF files found in that folder.';
   static const importFolderTitle = 'Import folder';

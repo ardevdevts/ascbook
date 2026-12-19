@@ -21,7 +21,7 @@ class EpubProbe implements MetadataProbe {
   const EpubProbe();
 
   @override
-  Future<ProbedBook> probe(String filePath) async {
+  Future<ProbedBook> probe(String filePath, {String? password}) async {
     final info = await EpubBook.readInfo(filePath, withCover: true);
     if (info.drmProtected) {
       throw const MetadataProbeException(AppStrings.drmProtected);
