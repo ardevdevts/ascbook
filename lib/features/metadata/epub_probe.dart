@@ -1,4 +1,8 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
 import 'package:galley/galley.dart';
+import 'package:image/image.dart' as img;
 
 import '../../l10n/strings.dart';
 import 'book_metadata.dart';
@@ -71,10 +75,7 @@ class EpubProbe implements MetadataProbe {
         ],
       ),
       cover: (cover != null && cover.isRaster)
-          ? BookCover(
-              bytes: cover.bytes,
-              extension: extensionForMediaType(cover.mediaType),
-            )
+          ? BookCover(bytes: _downscaleCover(cover.bytes), extension: '.jpg')
           : null,
     );
   }
@@ -90,7 +91,7 @@ class EpubProbe implements MetadataProbe {
         final item = spineItem.item;
         if (!item.mediaType.contains('html')) continue;
         final raw = await book.resourceText(item.path);
-        var text = raw
+        final text = raw
             .replaceAll(
               RegExp(
                 r'<(script|style|nav)\b[^>]*>[\s\S]*?</\1>',
@@ -99,13 +100,6 @@ class EpubProbe implements MetadataProbe {
               ' ',
             )
             .replaceAll(RegExp(r'<[^>]*>'), ' ');
-        text = text
-            .replaceAll('&nbsp;', ' ')
-            .replaceAll('&amp;', '&')
-            .replaceAll('&lt;', '<')
-            .replaceAll('&gt;', '>')
-            .replaceAll('&quot;', '"')
-            .replaceAll('&#39;', "'");
         words += RegExp(
           r'[\p{L}\p{N}]+',
           unicode: true,
@@ -117,6 +111,25 @@ class EpubProbe implements MetadataProbe {
     } finally {
       await book?.close();
     }
+  }
+
+  /// Longest side (px) a downscaled cover may have.
+  static const int _maxCoverSide = 1000;
+
+  /// Returns [bytes] downscaled so embedded covers do not cost megabytes of
+  /// memory when decoded for display.
+  Uint8List _downscaleCover(Uint8List bytes) {
+    final image = img.decodeImage(bytes);
+    if (image == null) return bytes;
+    final side = math.max(image.width, image.height).toDouble();
+    if (side <= _maxCoverSide) return bytes;
+    final scale = _maxCoverSide / side;
+    final resized = img.copyResize(
+      image,
+      width: (image.width * scale).round(),
+      height: (image.height * scale).round(),
+    );
+    return img.encodeJpg(resized, quality: 85);
   }
 
   bool? _isbnValid(String scheme, String normalized) {
