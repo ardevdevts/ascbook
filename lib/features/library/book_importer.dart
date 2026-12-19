@@ -12,6 +12,25 @@ import '../metadata/pdf_probe.dart';
 import 'book_record.dart';
 import 'library_store.dart';
 
+/// Finds supported book files inside [folderPath] recursively, sorted by path.
+Future<List<String>> findSupportedBookFiles(String folderPath) async {
+  final root = Directory(folderPath);
+  if (!await root.exists()) return const [];
+  final files = <String>[];
+  await for (final entity in root.list(
+    recursive: true,
+    followLinks: false,
+  )) {
+    if (entity is! File) continue;
+    final extension = p.extension(entity.path).toLowerCase();
+    if (extension == '.epub' || extension == '.pdf') {
+      files.add(entity.path);
+    }
+  }
+  files.sort();
+  return files;
+}
+
 /// Outcome of importing one picked file.
 class ImportResult {
   const ImportResult({

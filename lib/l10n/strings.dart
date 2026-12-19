@@ -36,6 +36,13 @@ abstract final class AppStrings {
   static const aboutOpenLinkFailed = 'Could not open this link.';
   static const addBooks = 'Add books';
   static const addBooksTooltip = 'Add books';
+  static const import = 'Import';
+  static const importFolder = 'Import folder';
+  static const importFolderEmpty = 'No EPUB or PDF files found in that folder.';
+  static const importFolderTitle = 'Import folder';
+  static String importFolderConfirm(int count) => count == 1
+      ? 'Found 1 supported file. Import it?'
+      : 'Found $count supported files. Import them all?';
   static const dropToImportTitle = 'Drop to import';
   static const dropToImportBody =
       'EPUB and PDF files will be added to your library.';

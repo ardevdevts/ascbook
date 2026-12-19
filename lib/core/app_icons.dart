@@ -54,6 +54,7 @@ abstract final class AppIcons {
   static const IconData viewSize = LucideIcons.layoutGrid;
   static const IconData filters = LucideIcons.listFilter;
   static const IconData upload = LucideIcons.fileUp;
+  static const IconData folder = LucideIcons.folderOpen;
 
   // Reader ribbon and settings.
   static const IconData layout = LucideIcons.rows3;

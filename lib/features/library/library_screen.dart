@@ -159,6 +159,46 @@ class _LibraryScreenState extends State<LibraryScreen> {
     ]);
   }
 
+  Future<void> _addFolder() async {
+    final store = _store;
+    if (store == null || _importing) return;
+    final folderUri = await FilePicker.pickDirectory();
+    if (folderUri == null || !mounted) return;
+    final String folder;
+    try {
+      folder = folderUri.toFilePath();
+    } on UnsupportedError {
+      return;
+    }
+    final files = await findSupportedBookFiles(folder);
+    if (!mounted) return;
+    if (files.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text(AppStrings.importFolderEmpty)));
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text(AppStrings.importFolderTitle),
+        content: Text(AppStrings.importFolderConfirm(files.length)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text(AppStrings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text(AppStrings.import),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await _importPaths(files);
+  }
+
   Future<void> _importPaths(
     List<String> paths, {
     bool openFirst = false,
@@ -866,6 +906,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
             tooltip: AppStrings.displayControls,
             icon: const Icon(AppIcons.tune),
             onPressed: _openDisplaySheet,
+          ),
+        if (_tabIndex == 0 && hasLibrary)
+          IconButton(
+            tooltip: AppStrings.importFolder,
+            icon: const Icon(AppIcons.folder),
+            onPressed: _store != null && !_importing ? _addFolder : null,
           ),
       ],
     );
