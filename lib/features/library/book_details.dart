@@ -71,6 +71,12 @@ class BookDetails {
     this.wordCount,
     this.totalActiveSeconds,
     this.sessionCount,
+    this.startedAt,
+    this.finishedAt,
+    this.pagesRead,
+    this.firstSessionAt,
+    this.lastSessionAt,
+    this.finishCount,
   });
 
   final String id;
@@ -112,6 +118,12 @@ class BookDetails {
   final int? wordCount;
   final int? totalActiveSeconds;
   final int? sessionCount;
+  final DateTime? startedAt;
+  final DateTime? finishedAt;
+  final int? pagesRead;
+  final DateTime? firstSessionAt;
+  final DateTime? lastSessionAt;
+  final int? finishCount;
 
   List<AuthorEntry> get displayAuthors =>
       authors.where((a) => a.role == 'author').toList(growable: false);

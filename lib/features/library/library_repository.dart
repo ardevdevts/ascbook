@@ -384,10 +384,56 @@ class LibraryRepository {
     }.contains(status)) {
       return;
     }
-    _db.raw.execute('UPDATE reading_state SET status = ? WHERE book_id = ?', [
-      status,
-      bookId,
-    ]);
+    final now = _now();
+    switch (status) {
+      case 'finished':
+        _db.raw.execute(
+          'UPDATE reading_state SET status = ?, '
+          'started_at = COALESCE(started_at, ?), '
+          'finished_at = COALESCE(finished_at, ?) WHERE book_id = ?',
+          [status, now, now, bookId],
+        );
+      case 'reading':
+        _db.raw.execute(
+          'UPDATE reading_state SET status = ?, '
+          'started_at = COALESCE(started_at, ?), finished_at = NULL '
+          'WHERE book_id = ?',
+          [status, now, bookId],
+        );
+      case 'unread':
+        _db.raw.execute(
+          'UPDATE reading_state SET status = ?, started_at = NULL, '
+          'finished_at = NULL WHERE book_id = ?',
+          [status, bookId],
+        );
+      case 'abandoned':
+        _db.raw.execute(
+          'UPDATE reading_state SET status = ?, '
+          'abandoned_at = COALESCE(abandoned_at, ?) WHERE book_id = ?',
+          [status, now, bookId],
+        );
+    }
+  }
+
+  /// Distinct active books marked finished within a Unix-second range.
+  int finishedBooksCount({int? startTime, int? endTime}) {
+    final clauses = ["r.status = 'finished'", 'r.finished_at IS NOT NULL'];
+    final parameters = <Object?>[];
+    if (startTime != null) {
+      clauses.add('r.finished_at >= ?');
+      parameters.add(startTime * 1000);
+    }
+    if (endTime != null) {
+      clauses.add('r.finished_at < ?');
+      parameters.add(endTime * 1000);
+    }
+    final rows = _db.raw.select(
+      'SELECT COUNT(*) AS count FROM reading_state r '
+      'JOIN books b ON b.id = r.book_id AND b.deleted_at IS NULL '
+      'WHERE ${clauses.join(' AND ')}',
+      parameters,
+    );
+    return (rows.first['count'] as num).toInt();
   }
 
   /// Adds one author to a book, keeping the other authors and their roles.
@@ -501,7 +547,8 @@ class LibraryRepository {
       'SELECT b.*, s.name AS series_name, '
       'r.position_json, r.progress AS state_progress, '
       'r.status AS reading_status, r.started_at, r.finished_at, '
-      'st.total_active_seconds, st.session_count '
+      'st.total_active_seconds, st.session_count, st.pages_read, '
+      'st.first_session_at, st.last_session_at, st.finish_count '
       'FROM books b '
       'LEFT JOIN series s ON s.id = b.series_id '
       'LEFT JOIN reading_state r ON r.book_id = b.id '
@@ -596,6 +643,12 @@ class LibraryRepository {
       wordCount: (row['word_count'] as num?)?.toInt(),
       totalActiveSeconds: (row['total_active_seconds'] as num?)?.toInt(),
       sessionCount: (row['session_count'] as num?)?.toInt(),
+      startedAt: _fromMs(row['started_at']),
+      finishedAt: _fromMs(row['finished_at']),
+      pagesRead: (row['pages_read'] as num?)?.toInt(),
+      firstSessionAt: _fromMs(row['first_session_at']),
+      lastSessionAt: _fromMs(row['last_session_at']),
+      finishCount: (row['finish_count'] as num?)?.toInt(),
     );
   }
 

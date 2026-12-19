@@ -346,6 +346,24 @@ class ReadingPrefs {
   }
 }
 
+/// One daily goal in effect from a local-day start (UTC milliseconds).
+class DailyGoalEntry {
+  const DailyGoalEntry({required this.startMs, required this.minutes});
+
+  final int startMs;
+  final int minutes;
+
+  Map<String, Object?> toJson() => {'startMs': startMs, 'minutes': minutes};
+
+  static DailyGoalEntry? fromJson(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    final startMs = (json['startMs'] as num?)?.toInt();
+    final minutes = (json['minutes'] as num?)?.toInt();
+    if (startMs == null || minutes == null || minutes <= 0) return null;
+    return DailyGoalEntry(startMs: startMs, minutes: minutes.clamp(1, 600));
+  }
+}
+
 /// Built-in reader themes used when no saved themes exist yet.
 List<ReaderThemePreset> defaultReaderThemes() => List.of(const [
   ReaderThemePreset(
@@ -381,12 +399,17 @@ class AppSettingsController extends ChangeNotifier {
   static const _kImportedFonts = 'reader.imported_fonts';
   static const _kLibraryPrefs = 'library.view';
   static const _kReadingPrefs = 'reader.reading';
+  static const _kReadingGoal = 'stats.reading_goal';
   static const _uuid = Uuid();
 
   LibraryRepository? _repository;
   String _appThemeMode = 'light';
   String _appColorScheme = 'neutral';
   ReadingPrefs _readingPrefs = const ReadingPrefs();
+  int _dailyGoalMinutes = 20;
+  List<DailyGoalEntry> _goalHistory = [
+    const DailyGoalEntry(startMs: 0, minutes: 20),
+  ];
   List<ReaderThemePreset> _readerThemes = defaultReaderThemes();
   String _selectedReaderThemeId = 'default';
   ReaderTypography _typography = const ReaderTypography();
@@ -405,6 +428,29 @@ class AppSettingsController extends ChangeNotifier {
   };
   bool get usesDynamicColors => _appColorScheme == 'dynamic';
   ReadingPrefs get readingPrefs => _readingPrefs;
+  int get dailyGoalMinutes => _dailyGoalMinutes;
+  List<DailyGoalEntry> get dailyGoalHistory => List.unmodifiable(_goalHistory);
+
+  /// Daily goal active on [day]'s local calendar date.
+  int goalMinutesForDay(DateTime day) {
+    final dayEnd = DateTime(
+      day.year,
+      day.month,
+      day.day + 1,
+    ).toUtc().millisecondsSinceEpoch;
+    var minutes = _goalHistory.isEmpty
+        ? _dailyGoalMinutes
+        : _goalHistory.first.minutes;
+    for (final entry in _goalHistory) {
+      if (entry.startMs < dayEnd) {
+        minutes = entry.minutes;
+      } else {
+        break;
+      }
+    }
+    return minutes;
+  }
+
   ReaderThemePreset get dynamicReaderTheme => const ReaderThemePreset(
     id: dynamicThemeId,
     name: 'Dynamic',
@@ -588,6 +634,29 @@ class AppSettingsController extends ChangeNotifier {
     }
     unawaited(applyReadingOrientation(_readingPrefs.orientation));
 
+    final goalRaw = _readSetting(_kReadingGoal);
+    if (goalRaw is Map<String, dynamic>) {
+      final parsed = <DailyGoalEntry>[];
+      final historyRaw = goalRaw['history'];
+      if (historyRaw is List) {
+        for (final entry in historyRaw) {
+          final parsedEntry = DailyGoalEntry.fromJson(entry);
+          if (parsedEntry != null) parsed.add(parsedEntry);
+        }
+      }
+      parsed.sort((a, b) => a.startMs.compareTo(b.startMs));
+      if (parsed.isNotEmpty) {
+        if (parsed.first.startMs > 0) {
+          parsed.insert(
+            0,
+            DailyGoalEntry(startMs: 0, minutes: parsed.first.minutes),
+          );
+        }
+        _goalHistory = parsed;
+        _dailyGoalMinutes = parsed.last.minutes;
+      }
+    }
+
     final fontsRaw = _readSetting(_kImportedFonts);
     if (fontsRaw is List) {
       _importedFonts = [
@@ -660,6 +729,29 @@ class AppSettingsController extends ChangeNotifier {
   void _setReadingPrefs(ReadingPrefs prefs) {
     _readingPrefs = prefs;
     _writeSetting(_kReadingPrefs, prefs.toJson());
+    notifyListeners();
+  }
+
+  void setDailyGoalMinutes(int minutes) {
+    final value = minutes.clamp(1, 600);
+    if (value == _dailyGoalMinutes) return;
+    final now = DateTime.now();
+    final todayStart = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).toUtc().millisecondsSinceEpoch;
+    _dailyGoalMinutes = value;
+    final next = [
+      for (final entry in _goalHistory)
+        if (entry.startMs != todayStart) entry,
+      DailyGoalEntry(startMs: todayStart, minutes: value),
+    ]..sort((a, b) => a.startMs.compareTo(b.startMs));
+    _goalHistory = next;
+    _writeSetting(_kReadingGoal, {
+      'minutes': _dailyGoalMinutes,
+      'history': [for (final entry in _goalHistory) entry.toJson()],
+    });
     notifyListeners();
   }
 
@@ -785,6 +877,33 @@ class AppSettingsController extends ChangeNotifier {
         // Keep the current reading preferences on a corrupt snapshot.
       }
     }
+    final goal = snapshot['dailyGoal'];
+    if (goal is Map<String, dynamic>) {
+      final minutes = (goal['minutes'] as num?)?.toInt();
+      final parsed = <DailyGoalEntry>[];
+      final historyRaw = goal['history'];
+      if (historyRaw is List) {
+        for (final entry in historyRaw) {
+          final parsedEntry = DailyGoalEntry.fromJson(entry);
+          if (parsedEntry != null) parsed.add(parsedEntry);
+        }
+      }
+      parsed.sort((a, b) => a.startMs.compareTo(b.startMs));
+      if (minutes != null && minutes > 0 && parsed.isNotEmpty) {
+        if (parsed.first.startMs > 0) {
+          parsed.insert(
+            0,
+            DailyGoalEntry(startMs: 0, minutes: parsed.first.minutes),
+          );
+        }
+        _dailyGoalMinutes = minutes.clamp(1, 600);
+        _goalHistory = parsed;
+        _writeSetting(_kReadingGoal, {
+          'minutes': _dailyGoalMinutes,
+          'history': [for (final entry in _goalHistory) entry.toJson()],
+        });
+      }
+    }
     notifyListeners();
   }
 
@@ -797,5 +916,9 @@ class AppSettingsController extends ChangeNotifier {
     'typography': _typography.toJson(),
     'libraryView': _libraryPrefs.toJson(),
     'readingPrefs': _readingPrefs.toJson(),
+    'dailyGoal': {
+      'minutes': _dailyGoalMinutes,
+      'history': [for (final entry in _goalHistory) entry.toJson()],
+    },
   };
 }

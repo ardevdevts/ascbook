@@ -4,46 +4,52 @@ import 'package:ascbook/features/settings/app_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('app theme and reader themes persist with light and dark variants', () async {
-    final db = AppDatabase.inMemory();
-    addTearDown(db.close);
-    final repo = LibraryRepository(db);
-    final settings = AppSettingsController();
-    await settings.load(repo);
-    expect(settings.isDark, isFalse);
-    expect(settings.activeReaderColors.background, '#FFFFFF');
+  test(
+    'app theme and reader themes persist with light and dark variants',
+    () async {
+      final db = AppDatabase.inMemory();
+      addTearDown(db.close);
+      final repo = LibraryRepository(db);
+      final settings = AppSettingsController();
+      await settings.load(repo);
+      expect(settings.isDark, isFalse);
+      expect(settings.activeReaderColors.background, '#FFFFFF');
 
-    settings.setAppThemeMode('dark');
-    expect(settings.isDark, isTrue);
-    expect(settings.activeReaderColors.background, '#121212');
+      settings.setAppThemeMode('dark');
+      expect(settings.isDark, isTrue);
+      expect(settings.activeReaderColors.background, '#121212');
 
-    const preset = ReaderThemePreset(
-      id: 'custom',
-      name: 'Mine',
-      light: ReaderColors(background: '#EEEEEE', foreground: '#111111'),
-      dark: ReaderColors(background: '#222222', foreground: '#DDDDDD'),
-    );
-    settings.saveReaderTheme(preset, select: true);
-    expect(settings.selectedReaderThemeId, 'custom');
-    expect(settings.activeReaderColors.background, '#222222');
-    settings.setAppThemeMode('light');
-    expect(settings.activeReaderColors.background, '#EEEEEE');
+      const preset = ReaderThemePreset(
+        id: 'custom',
+        name: 'Mine',
+        light: ReaderColors(background: '#EEEEEE', foreground: '#111111'),
+        dark: ReaderColors(background: '#222222', foreground: '#DDDDDD'),
+      );
+      settings.saveReaderTheme(preset, select: true);
+      expect(settings.selectedReaderThemeId, 'custom');
+      expect(settings.activeReaderColors.background, '#222222');
+      settings.setAppThemeMode('light');
+      expect(settings.activeReaderColors.background, '#EEEEEE');
 
-    // Reload from the same database.
-    final reloaded = AppSettingsController();
-    await reloaded.load(repo);
-    expect(reloaded.isDark, isFalse);
-    expect(reloaded.selectedReaderThemeId, 'custom');
-    expect(reloaded.readerThemes.any((t) => t.name == 'Mine'), isTrue);
-    expect(
-      reloaded.readerThemes.firstWhere((t) => t.id == 'custom').dark.foreground,
-      '#DDDDDD',
-    );
+      // Reload from the same database.
+      final reloaded = AppSettingsController();
+      await reloaded.load(repo);
+      expect(reloaded.isDark, isFalse);
+      expect(reloaded.selectedReaderThemeId, 'custom');
+      expect(reloaded.readerThemes.any((t) => t.name == 'Mine'), isTrue);
+      expect(
+        reloaded.readerThemes
+            .firstWhere((t) => t.id == 'custom')
+            .dark
+            .foreground,
+        '#DDDDDD',
+      );
 
-    reloaded.deleteReaderTheme('custom');
-    expect(reloaded.readerThemes.any((t) => t.id == 'custom'), isFalse);
-    expect(reloaded.readerThemes, isNotEmpty);
-  });
+      reloaded.deleteReaderTheme('custom');
+      expect(reloaded.readerThemes.any((t) => t.id == 'custom'), isFalse);
+      expect(reloaded.readerThemes, isNotEmpty);
+    },
+  );
 
   test('reader typography settings persist and reset', () async {
     final db = AppDatabase.inMemory();
@@ -147,6 +153,36 @@ void main() {
     expect(reloaded.readingPrefs.autoHideSeconds, 0);
     expect(reloaded.readingPrefs.orientation, 'landscape');
   });
+
+  test(
+    'reading goal persists and keeps the previous goal for past days',
+    () async {
+      final db = AppDatabase.inMemory();
+      addTearDown(db.close);
+      final repo = LibraryRepository(db);
+      final settings = AppSettingsController();
+      await settings.load(repo);
+      expect(settings.dailyGoalMinutes, 20);
+
+      settings.setDailyGoalMinutes(45);
+      expect(settings.dailyGoalMinutes, 45);
+      final today = DateTime.now();
+      expect(settings.goalMinutesForDay(today), 45);
+      expect(
+        settings.goalMinutesForDay(today.subtract(const Duration(days: 2))),
+        20,
+      );
+
+      final reloaded = AppSettingsController();
+      await reloaded.load(repo);
+      expect(reloaded.dailyGoalMinutes, 45);
+      expect(reloaded.goalMinutesForDay(today), 45);
+      expect(
+        reloaded.goalMinutesForDay(today.subtract(const Duration(days: 2))),
+        20,
+      );
+    },
+  );
 
   test('contrast ratio warns on unreadable color pairs', () {
     const good = ReaderColors(background: '#FFFFFF', foreground: '#000000');

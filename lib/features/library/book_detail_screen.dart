@@ -300,32 +300,48 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   }
 
   Widget _readingSection(BuildContext context, BookDetails details) {
+    final hasActivity =
+        ((details.totalActiveSeconds ?? 0) > 0 ||
+        (details.sessionCount ?? 0) > 0);
+    final started = details.startedAt ?? details.firstSessionAt;
+    final lastRead = details.lastReadAt ?? details.lastSessionAt;
     final children = <Widget>[
       _infoRow(
         context,
         AppStrings.statusLabel,
         AppStrings.statusLabelFor(details.status),
       ),
-      _infoRow(
-        context,
-        AppStrings.progressLabel,
-        '${(details.progress * 100).round()}%',
-      ),
+      if (hasActivity)
+        _infoRow(
+          context,
+          AppStrings.progressLabel,
+          '${(details.progress * 100).round()}%',
+        )
+      else
+        _infoRow(context, AppStrings.progressLabel, AppStrings.notStarted),
       _infoRow(
         context,
         AppStrings.lastReadLabel,
-        details.lastReadAt == null
-            ? AppStrings.never
-            : _formatDateTime(details.lastReadAt!),
+        lastRead == null ? AppStrings.never : _formatDateTime(lastRead),
       ),
-      if (details.totalActiveSeconds != null)
+      if ((details.totalActiveSeconds ?? 0) > 0)
         _infoRow(
           context,
           AppStrings.timeReadLabel,
           _formatDuration(details.totalActiveSeconds!),
         ),
-      if (details.sessionCount != null)
+      if ((details.sessionCount ?? 0) > 0)
         _infoRow(context, AppStrings.sessionsLabel, '${details.sessionCount}'),
+      if ((details.pagesRead ?? 0) > 0)
+        _infoRow(context, AppStrings.pagesReadLabel, '${details.pagesRead}'),
+      if (started != null)
+        _infoRow(context, AppStrings.startedLabel, _formatDateTime(started)),
+      if (details.finishedAt != null)
+        _infoRow(
+          context,
+          AppStrings.finishedLabel,
+          _formatDateTime(details.finishedAt!),
+        ),
     ];
     return _Section(title: AppStrings.readingSection, children: children);
   }

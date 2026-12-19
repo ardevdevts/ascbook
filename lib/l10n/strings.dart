@@ -77,6 +77,8 @@ abstract final class AppStrings {
   static const metadataSection = 'Metadata';
   static const fileSection = 'File';
   static const readingSection = 'Reading';
+  static const notStarted = 'Not started';
+  static const pagesReadLabel = 'Pages read';
   static const collectionsSection = 'Collections';
   static const noCollections = 'No collections yet.';
   static const newCollection = 'New collection';
@@ -212,6 +214,38 @@ abstract final class AppStrings {
   static const statsHoursShort = 'h';
   static const statsMinutesShort = 'm';
   static const statsLessThanMinute = '<1 min';
+
+  static const statsAverageSession = 'Average session';
+  static const statsBooksFinished = 'Books finished';
+  static const statsGoalDays = 'Goal days';
+  static const statsCurrentStreak = 'Current streak';
+  static const statsLongestStreak = 'Longest streak';
+  static const statsStreakRule =
+      'A day counts when you read for at least 1 minute.';
+  static const statsDailyGoal = 'Today\'s goal';
+  static const statsGoalMet = 'Goal met';
+  static const statsGoalNotMet = 'Not met yet';
+  static String statsGoalRemaining(String duration) => '$duration left';
+  static String statsGoalMinutes(int minutes) => '$minutes min';
+  static String statsStreakDays(int days) => days == 1 ? '1 day' : '$days days';
+  static const statsCalendarTitle = 'Reading calendar';
+  static const statsCalendarHint = 'Select a day to see its sessions.';
+  static const statsCalendarBefore = 'Before tracking';
+  static const statsCalendarNone = 'No reading';
+  static const statsCalendarLess = 'Less';
+  static const statsCalendarMore = 'More';
+  static const statsNoSessions = 'No sessions on this day.';
+  static const statsDayGoalMet = 'Goal met that day';
+  static const statsDayGoalNotMet = 'Goal not met that day';
+  static String statsDaySummary(String duration, String status) =>
+      '$duration · $status';
+  static const statsTodayLabel = 'Today';
+
+  static const dailyGoalSection = 'Daily goal';
+  static const dailyGoalDescription =
+      'Choose a daily reading target. Changing it applies from today; past days keep their goal.';
+  static const dailyGoalLabel = 'Minutes per day';
+  static String dailyGoalValue(int minutes) => '$minutes min';
 
   static String statsDayActivity(String day, String duration) =>
       '$day: $duration';

@@ -49,6 +49,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 24),
                 _readingSection(context),
                 const SizedBox(height: 24),
+                _dailyGoalSection(context),
+                const SizedBox(height: 24),
                 _readerThemesSection(context),
                 const SizedBox(height: 24),
                 _dictionarySection(context),
@@ -313,6 +315,56 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _dailyGoalSection(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final goal = settings.dailyGoalMinutes;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SectionHeader(
+          title: AppStrings.dailyGoalSection,
+          description: AppStrings.dailyGoalDescription,
+        ),
+        _Panel(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Row(
+                children: [
+                  const Icon(AppIcons.trending, size: 20),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(
+                      AppStrings.dailyGoalLabel,
+                      style: theme.textTheme.bodyLarge?.copyWith(fontSize: 15),
+                    ),
+                  ),
+                  Text(
+                    AppStrings.dailyGoalValue(goal),
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: scheme.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Slider(
+              value: goal.toDouble(),
+              min: 5,
+              max: 120,
+              divisions: 23,
+              label: AppStrings.dailyGoalValue(goal),
+              onChanged: (value) {
+                settings.setDailyGoalMinutes(value.round());
+              },
             ),
           ],
         ),

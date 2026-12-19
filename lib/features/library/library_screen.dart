@@ -983,6 +983,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     }
     return ReadingStatsScreen(
       repository: repository,
+      settings: widget.settings,
       embedded: true,
       onOpenBook: _openBookById,
     );
