@@ -1,0 +1,473 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+
+import '../../core/app_icons.dart';
+import '../../core/device_controls.dart';
+import '../../l10n/strings.dart';
+import '../library/book_record.dart';
+import '../library/library_repository.dart';
+import '../settings/app_settings.dart';
+import '../stats/reading_tracker.dart';
+import '../text/plain_text.dart';
+import 'markdown_view.dart';
+
+/// Opens a plain text or Markdown file with a rendered Markdown preview and
+/// simple in-place editing.
+///
+/// Position is saved as a scroll offset in [BookRecord.positionJson], and
+/// progress as the scrolled fraction of the document.
+class TextReaderScreen extends StatefulWidget {
+  const TextReaderScreen({
+    super.key,
+    required this.book,
+    required this.rootDirectory,
+    required this.settings,
+    this.repository,
+    required this.onPosition,
+  });
+
+  final BookRecord book;
+
+  /// Directory the book file is resolved from.
+  final Directory rootDirectory;
+
+  final AppSettingsController settings;
+
+  /// Database repository used to record reading statistics.
+  final LibraryRepository? repository;
+
+  final void Function(Map<String, Object?> positionJson, double progress)
+  onPosition;
+
+  @override
+  State<TextReaderScreen> createState() => _TextReaderScreenState();
+}
+
+class _TextReaderScreenState extends State<TextReaderScreen>
+    with WidgetsBindingObserver {
+  final ScrollController _scroll = ScrollController();
+  final TextEditingController _editor = TextEditingController();
+  final FocusNode _editorFocus = FocusNode();
+
+  String _text = '';
+  String _savedText = '';
+  bool _loading = true;
+  Object? _error;
+  bool _preview = false;
+  bool _editing = false;
+  bool _saving = false;
+  bool _allowPop = false;
+  bool _keepAwake = true;
+  ReadingTracker? _tracker;
+
+  File get _file =>
+      File(p.join(widget.rootDirectory.path, widget.book.fileRelativePath));
+
+  bool get _isMarkdown =>
+      isMarkdownPath(widget.book.fileRelativePath) ||
+      isMarkdownPath(widget.book.originalFileName);
+
+  bool get _dirty => _editing && _editor.text != _savedText;
+
+  ReaderColors get _colors =>
+      widget.settings.activeReaderColorsFor(widget.book.id);
+
+  ReadingPrefs get _readingPrefs =>
+      widget.settings.readingPrefsFor(widget.book.id);
+
+  int get _trackTotalPages =>
+      math.max(1, ((widget.book.wordCount ?? 0) / 300).ceil());
+
+  int _trackPage(double progress) =>
+      1 + (progress.clamp(0.0, 1.0) * (_trackTotalPages - 1)).round();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    widget.settings.addListener(_onSettingsChanged);
+    final reading = _readingPrefs;
+    _keepAwake = reading.keepAwake;
+    unawaited(setKeepAwake(_keepAwake));
+    unawaited(applyReadingOrientation(reading.orientation));
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _reportPosition();
+    widget.settings.removeListener(_onSettingsChanged);
+    unawaited(setKeepAwake(false));
+    WidgetsBinding.instance.removeObserver(this);
+    _tracker?.dispose();
+    _editor.dispose();
+    _editorFocus.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onSettingsChanged() {
+    if (!mounted) return;
+    final reading = _readingPrefs;
+    if (reading.keepAwake != _keepAwake) {
+      _keepAwake = reading.keepAwake;
+      unawaited(setKeepAwake(_keepAwake));
+    }
+    setState(() {});
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _tracker?.resume();
+      if (_keepAwake) unawaited(setKeepAwake(true));
+    } else {
+      _tracker?.pause();
+      unawaited(setKeepAwake(false));
+    }
+  }
+
+  Future<void> _load() async {
+    try {
+      final text = decodeTextBytes(await _file.readAsBytes());
+      if (!mounted) return;
+      setState(() {
+        _text = text;
+        _savedText = text;
+        _editor.text = text;
+        _preview = _isMarkdown;
+        _loading = false;
+      });
+      _restorePosition();
+      _startTracker();
+    } on Object catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error;
+        _loading = false;
+      });
+    }
+  }
+
+  void _restorePosition() {
+    final saved = widget.book.positionJson?['offset'];
+    if (saved is! num) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      final max = _scroll.position.maxScrollExtent;
+      _scroll.jumpTo(saved.toDouble().clamp(0.0, max));
+    });
+  }
+
+  void _startTracker() {
+    final repository = widget.repository;
+    if (repository == null || _tracker != null) return;
+    final tracker = ReadingTracker(
+      repository: repository,
+      bookId: widget.book.id,
+    );
+    _tracker = tracker;
+    tracker.start(
+      isForeground:
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
+      initialPage: _trackPage(widget.book.progress),
+      totalPages: _trackTotalPages,
+    );
+  }
+
+  void _reportPosition() {
+    if (!_scroll.hasClients) return;
+    final max = _scroll.position.maxScrollExtent;
+    final offset = _scroll.offset;
+    final progress = max <= 0 ? 0.0 : (offset / max).clamp(0.0, 1.0);
+    widget.onPosition({'offset': offset}, progress);
+    _tracker?.pageChanged(_trackPage(progress), _trackTotalPages);
+  }
+
+  void _startEditing() {
+    setState(() {
+      _editing = true;
+      _preview = false;
+      _editor.text = _text;
+      _savedText = _text;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _editorFocus.requestFocus();
+    });
+  }
+
+  Future<void> _cancelEditing() async {
+    if (_dirty && !await _confirmDiscard()) return;
+    if (!mounted) return;
+    setState(() {
+      _editing = false;
+      _editor.text = _text;
+    });
+  }
+
+  Future<bool> _confirmDiscard() async {
+    final action = await showDialog<_UnsavedAction>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text(AppStrings.textReaderUnsavedTitle),
+        content: const Text(AppStrings.textReaderUnsavedBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text(AppStrings.cancel),
+          ),
+          TextButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(_UnsavedAction.discard),
+            child: const Text(AppStrings.textReaderDiscard),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(_UnsavedAction.save),
+            child: const Text(AppStrings.save),
+          ),
+        ],
+      ),
+    );
+    if (action == _UnsavedAction.save) return _save();
+    return action == _UnsavedAction.discard;
+  }
+
+  Future<bool> _save() async {
+    if (_saving) return false;
+    setState(() => _saving = true);
+    try {
+      await _file.writeAsString(_editor.text, flush: true);
+      if (!mounted) return true;
+      setState(() {
+        _text = _editor.text;
+        _savedText = _text;
+        _saving = false;
+        _editing = false;
+      });
+      _showSnackBar(AppStrings.textReaderSaved);
+      return true;
+    } on Object {
+      if (!mounted) return false;
+      setState(() => _saving = false);
+      _showSnackBar(AppStrings.textReaderSaveFailed);
+      return false;
+    }
+  }
+
+  void _showSnackBar(String message) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _onPopInvoked(bool didPop, Object? result) async {
+    if (didPop) return;
+    final leave = await _confirmDiscard();
+    if (!mounted || !leave) return;
+    setState(() {
+      _allowPop = true;
+      _editing = false;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop();
+    });
+  }
+
+  void _onSaveShortcut() {
+    if (_editing && _dirty && !_saving) unawaited(_save());
+  }
+
+  void _onEscapeShortcut() {
+    if (_editing && !_saving) unawaited(_cancelEditing());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = _colors;
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true):
+            _onSaveShortcut,
+        const SingleActivator(LogicalKeyboardKey.keyS, meta: true):
+            _onSaveShortcut,
+        const SingleActivator(LogicalKeyboardKey.escape): _onEscapeShortcut,
+      },
+      child: PopScope(
+        canPop: !_dirty || _allowPop,
+        onPopInvokedWithResult: _onPopInvoked,
+        child: Scaffold(
+          backgroundColor: colors.backgroundColor,
+          appBar: AppBar(
+            backgroundColor: colors.backgroundColor,
+            foregroundColor: colors.foregroundColor,
+            surfaceTintColor: Colors.transparent,
+            title: Text(
+              widget.book.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            actions: _actions(),
+          ),
+          body: _body(colors),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _actions() {
+    if (_loading || _error != null) return const [];
+    if (_editing) {
+      return [
+        IconButton(
+          tooltip: AppStrings.save,
+          icon: _saving
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(AppIcons.check, size: 20),
+          onPressed: _dirty && !_saving ? _save : null,
+        ),
+        IconButton(
+          tooltip: AppStrings.cancel,
+          icon: const Icon(AppIcons.close, size: 20),
+          onPressed: _saving ? null : _cancelEditing,
+        ),
+      ];
+    }
+    return [
+      if (_isMarkdown)
+        IconButton(
+          tooltip: _preview
+              ? AppStrings.textReaderShowSource
+              : AppStrings.textReaderShowPreview,
+          icon: Icon(_preview ? AppIcons.code : AppIcons.preview, size: 20),
+          onPressed: () => setState(() => _preview = !_preview),
+        ),
+      IconButton(
+        tooltip: AppStrings.textReaderEdit,
+        icon: const Icon(AppIcons.edit, size: 20),
+        onPressed: _startEditing,
+      ),
+    ];
+  }
+
+  Widget _body(ReaderColors colors) {
+    if (_loading) {
+      return Center(
+        child: CircularProgressIndicator(color: colors.foregroundColor),
+      );
+    }
+    if (_error != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                AppIcons.warning,
+                size: 32,
+                color: colors.foregroundColor.withValues(alpha: 0.7),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                AppStrings.textReaderOpenFailed,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: colors.foregroundColor),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return _editing ? _editorBody(colors) : _readingBody(colors);
+  }
+
+  TextStyle _baseStyle(ReaderColors colors) {
+    final typography = widget.settings.typographyFor(widget.book.id);
+    return TextStyle(
+      color: colors.foregroundColor,
+      fontSize: 17 * typography.fontScale.clamp(0.7, 2.0),
+      height: typography.lineHeight ?? 1.55,
+      fontFamily: typography.fontFamily,
+      letterSpacing: typography.letterSpacing,
+      wordSpacing: typography.wordSpacing,
+      fontWeight: _fontWeight(typography.fontWeight),
+    );
+  }
+
+  Widget _readingBody(ReaderColors colors) {
+    final base = _baseStyle(colors);
+    return NotificationListener<ScrollEndNotification>(
+      onNotification: (_) {
+        _reportPosition();
+        return false;
+      },
+      child: Scrollbar(
+        controller: _scroll,
+        child: SingleChildScrollView(
+          controller: _scroll,
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 48),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: _preview && _isMarkdown
+                  ? SelectionArea(
+                      child: MarkdownView(
+                        data: _text,
+                        baseStyle: base,
+                        accentColor: colors.foregroundColor,
+                      ),
+                    )
+                  : SelectableText(_text, style: base),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _editorBody(ReaderColors colors) {
+    final base = _baseStyle(colors);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      child: TextField(
+        controller: _editor,
+        focusNode: _editorFocus,
+        maxLines: null,
+        expands: true,
+        textAlignVertical: TextAlignVertical.top,
+        cursorColor: colors.foregroundColor,
+        style: base.copyWith(
+          fontSize: math.min(base.fontSize ?? 17, 16),
+          height: 1.5,
+          fontFamily: monospaceFontFamily,
+          fontFamilyFallback: const ['Consolas', 'Menlo', 'DejaVu Sans Mono'],
+        ),
+        decoration: const InputDecoration(
+          hintText: AppStrings.textReaderEmptyHint,
+          filled: false,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          contentPadding: EdgeInsets.zero,
+        ),
+        onChanged: (_) => setState(() {}),
+      ),
+    );
+  }
+}
+
+enum _UnsavedAction { discard, save }
+
+FontWeight? _fontWeight(int? value) {
+  if (value == null) return null;
+  final index = ((value ~/ 100) - 1).clamp(0, FontWeight.values.length - 1);
+  return FontWeight.values[index];
+}

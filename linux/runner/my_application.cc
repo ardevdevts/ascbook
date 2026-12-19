@@ -17,11 +17,24 @@ G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 static FlMethodChannel* import_channel = nullptr;
 static GPtrArray* pending_imports = nullptr;
 
+static gboolean is_text_import(const gchar* lower) {
+  static const gchar* text_suffixes[] = {
+      ".txt",  ".text", ".md",   ".markdown", ".mdown", ".mkd",  ".mdx",
+      ".rst",  ".adoc", ".org",  ".log",      ".csv",   ".tsv",  ".json",
+      ".xml",  ".yaml", ".yml",  ".toml",     ".ini",   ".cfg",  ".conf",
+      ".properties", ".srt", ".vtt"};
+  for (guint i = 0; i < G_N_ELEMENTS(text_suffixes); i++) {
+    if (g_str_has_suffix(lower, text_suffixes[i])) return TRUE;
+  }
+  return FALSE;
+}
+
 static gboolean is_supported_import(const gchar* path) {
   if (path == nullptr) return FALSE;
   gchar* lower = g_ascii_strdown(path, -1);
-  gboolean supported =
-      g_str_has_suffix(lower, ".epub") || g_str_has_suffix(lower, ".pdf");
+  gboolean supported = g_str_has_suffix(lower, ".epub") ||
+                       g_str_has_suffix(lower, ".pdf") ||
+                       is_text_import(lower);
   g_free(lower);
   return supported;
 }

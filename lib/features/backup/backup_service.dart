@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../annotations/book_note.dart';
+import '../library/book_record.dart';
 import '../library/library_repository.dart';
 import '../settings/app_settings.dart';
 import 'backup_isolate.dart';
@@ -152,7 +153,7 @@ class BackupService {
 
   static const _uuid = Uuid();
   static const _json = JsonEncoder.withIndent('  ');
-  static const _bookExtensions = {'epub', 'pdf'};
+  static const _bookExtensions = {'epub', 'pdf', ...textFileExtensions};
 
   Directory get backupDirectory =>
       Directory(p.join(rootDirectory.path, 'backups'));
@@ -432,14 +433,18 @@ class BackupService {
   }
 
   String _archiveBookName(Map<String, Object?> snapshot) {
-    final format = snapshot['format']?.toString() == 'pdf' ? 'pdf' : 'epub';
+    final format = _normalizeFormat(snapshot['format']?.toString());
     var name = _safeName(snapshot['fileName']?.toString() ?? '');
     if (name.isEmpty) {
       name = _safeName(snapshot['title']?.toString() ?? 'book');
     }
     if (name.isEmpty) name = 'book';
-    final ext = p.extension(name).replaceFirst('.', '').toLowerCase();
-    if (ext != format) name = '$name.$format';
+    final ext = normalizeFileExtension(p.extension(name));
+    final expected = _extensionForFormat(
+      format,
+      snapshot['fileName']?.toString(),
+    ).substring(1);
+    if (ext != expected) name = '$name.$expected';
     return name;
   }
 
@@ -469,7 +474,11 @@ class BackupService {
     return {
       'hash': md5,
       'metaHash': metaHash,
-      'format': snapshot['format']?.toString() == 'pdf' ? 'PDF' : 'EPUB',
+      'format': switch (_normalizeFormat(snapshot['format']?.toString())) {
+        'pdf' => 'PDF',
+        'text' => 'TXT',
+        _ => 'EPUB',
+      },
       'title': snapshot['title'],
       'sourceTitle': snapshot['fileName'],
       'author': authors.join(', '),
@@ -641,8 +650,7 @@ class BackupService {
     final hasBookFiles = files.keys.any((name) {
       final slash = name.indexOf('/');
       if (slash <= 0) return false;
-      final ext = p.extension(name).replaceFirst('.', '').toLowerCase();
-      return _bookExtensions.contains(ext);
+      return _isBookCandidate(name);
     });
     return BackupPreview(
       books: books,
@@ -874,7 +882,7 @@ class BackupService {
       usedIds.add(targetId);
 
       final format = _normalizeFormat(snapshot['format']?.toString());
-      final ext = format == 'pdf' ? '.pdf' : '.epub';
+      final ext = _extensionForFormat(format, snapshot['fileName']?.toString());
       String? stagedCoverPath;
       String? targetFile;
       String? targetCover;
@@ -1210,16 +1218,27 @@ class BackupService {
   }
 
   String? _findBookEntry(List<String> dirEntries, String? format) {
-    final preferred = format?.toLowerCase() == 'pdf' ? 'pdf' : 'epub';
+    final normalized = _normalizeFormat(format);
     for (final name in dirEntries) {
-      final ext = p.extension(name).replaceFirst('.', '').toLowerCase();
-      if (ext == preferred) return name;
+      if (!_isBookCandidate(name)) continue;
+      final ext = normalizeFileExtension(p.extension(name));
+      if (normalized == 'text'
+          ? textFileExtensions.contains(ext)
+          : ext == normalized) {
+        return name;
+      }
     }
     for (final name in dirEntries) {
-      final ext = p.extension(name).replaceFirst('.', '').toLowerCase();
-      if (_bookExtensions.contains(ext)) return name;
+      if (_isBookCandidate(name)) return name;
     }
     return null;
+  }
+
+  static bool _isBookCandidate(String name) {
+    final base = p.basename(name).toLowerCase();
+    if (base == 'config.json' || base.startsWith('cover.')) return false;
+    final ext = normalizeFileExtension(p.extension(name));
+    return _bookExtensions.contains(ext);
   }
 
   String? _findCoverEntry(List<String> dirEntries) {
@@ -1231,7 +1250,20 @@ class BackupService {
   }
 
   String _normalizeFormat(String? value) {
-    return value?.trim().toLowerCase() == 'pdf' ? 'pdf' : 'epub';
+    return switch (value?.trim().toLowerCase()) {
+      'pdf' => 'pdf',
+      'text' || 'txt' || 'md' || 'markdown' => 'text',
+      _ => 'epub',
+    };
+  }
+
+  String _extensionForFormat(String format, String? originalName) {
+    if (format == 'pdf') return '.pdf';
+    if (format == 'epub') return '.epub';
+    final ext = originalName == null
+        ? ''
+        : normalizeFileExtension(p.extension(originalName));
+    return textFileExtensions.contains(ext) ? '.$ext' : '.txt';
   }
 
   double _fractionFromReadestProgress(Object? raw) {

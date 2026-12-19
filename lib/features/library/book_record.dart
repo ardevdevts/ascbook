@@ -1,16 +1,81 @@
-enum BookFormat { epub, pdf }
+enum BookFormat { epub, pdf, text }
 
 extension BookFormatX on BookFormat {
   String get label => switch (this) {
     BookFormat.epub => 'EPUB',
     BookFormat.pdf => 'PDF',
+    BookFormat.text => 'Text',
   };
 
   static BookFormat fromName(String name) => switch (name) {
     'pdf' => BookFormat.pdf,
+    'text' => BookFormat.text,
     _ => BookFormat.epub,
   };
 }
+
+/// Plain text extensions the app can open, stored without the leading dot.
+///
+/// Markdown is included: it is plain text with an alternate rendered view.
+const Set<String> textFileExtensions = {
+  'txt',
+  'text',
+  'md',
+  'markdown',
+  'mdown',
+  'mkd',
+  'mdx',
+  'rst',
+  'adoc',
+  'org',
+  'log',
+  'csv',
+  'tsv',
+  'json',
+  'xml',
+  'yaml',
+  'yml',
+  'toml',
+  'ini',
+  'cfg',
+  'conf',
+  'properties',
+  'srt',
+  'vtt',
+};
+
+/// Extensions offered by the file picker, without the leading dot.
+const List<String> supportedBookExtensions = [
+  'epub',
+  'pdf',
+  ...textFileExtensions,
+];
+
+/// Normalizes `.MD`, `md`, and ` Md ` to `md`.
+String normalizeFileExtension(String extension) =>
+    extension.trim().toLowerCase().replaceFirst(RegExp(r'^\.'), '');
+
+/// Format for [extension] (with or without a dot), or null when unsupported.
+BookFormat? bookFormatForExtension(String extension) {
+  return switch (normalizeFileExtension(extension)) {
+    'epub' => BookFormat.epub,
+    'pdf' => BookFormat.pdf,
+    final ext when textFileExtensions.contains(ext) => BookFormat.text,
+    _ => null,
+  };
+}
+
+bool isSupportedBookExtension(String extension) =>
+    bookFormatForExtension(extension) != null;
+
+/// Markdown extensions get the rendered preview in the text reader.
+bool isMarkdownExtension(String extension) => const {
+  'md',
+  'markdown',
+  'mdown',
+  'mkd',
+  'mdx',
+}.contains(normalizeFileExtension(extension));
 
 /// One book in the local library.
 ///

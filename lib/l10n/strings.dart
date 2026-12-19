@@ -14,7 +14,7 @@ abstract final class AppStrings {
   static const aboutBio = '“Trying stuff.”';
   static const aboutProjectsSection = 'What I build';
   static const aboutProjectsDescription =
-      'Building AscBook, a personal library for reading EPUB and PDF books, keeping reading history, notes, and dictionaries together.';
+      'Building AscBook, a personal library for reading EPUB, PDF, and text files, keeping reading history, notes, and dictionaries together.';
   static const aboutContributionsSection = 'Contributions';
   static const aboutContributionsSummary =
       '32 commits attributed to you in AscBook.';
@@ -49,24 +49,25 @@ abstract final class AppStrings {
   static const pdfPasswordHint = 'Password';
   static const pdfPasswordIncorrect = 'Incorrect password. Try again.';
   static const importFolder = 'Import folder';
-  static const importFolderEmpty = 'No EPUB or PDF files found in that folder.';
+  static const importFolderEmpty = 'No supported files found in that folder.';
   static const importFolderTitle = 'Import folder';
   static String importFolderConfirm(int count) => count == 1
       ? 'Found 1 supported file. Import it?'
       : 'Found $count supported files. Import them all?';
   static const dropToImportTitle = 'Drop to import';
   static const dropToImportBody =
-      'EPUB and PDF files will be added to your library.';
+      'EPUB, PDF, and text files will be added to your library.';
   static const emptyLibraryTitle = 'No books yet';
   static const emptyLibraryBody =
-      'Add an EPUB or PDF and it will show up here.';
+      'Add an EPUB, PDF, or text file and it will show up here.';
   static const removeBook = 'Remove book';
   static const removeBookBody = 'Remove this book from your library?';
   static const cancel = 'Cancel';
   static const remove = 'Remove';
   static const importFailed = 'Could not import';
   static const duplicateBook = 'That book is already in your library.';
-  static const unsupportedFile = 'Only EPUB and PDF files can be imported.';
+  static const unsupportedFile =
+      'Only EPUB, PDF, and text files can be imported.';
   static const drmProtected =
       'This book is DRM-protected and cannot be opened.';
   static const passwordProtectedPdf =
@@ -74,6 +75,17 @@ abstract final class AppStrings {
   static const readerLoading = 'Opening book…';
   static const loadingLibrary = 'Preparing your library…';
   static const readerFailed = 'Could not open this book.';
+  static const textReaderOpenFailed = 'Could not open this document.';
+  static const textReaderShowPreview = 'Show preview';
+  static const textReaderShowSource = 'Show source';
+  static const textReaderEdit = 'Edit';
+  static const textReaderSaved = 'Changes saved.';
+  static const textReaderSaveFailed = 'Could not save the file.';
+  static const textReaderUnsavedTitle = 'Unsaved changes';
+  static const textReaderUnsavedBody = 'Save your changes before leaving?';
+  static const textReaderDiscard = 'Discard';
+  static const textReaderEmptyHint = 'Empty file';
+  static const externalOpenUnsupported = 'That file type cannot be opened.';
   static const close = 'Close';
   static const decreaseFont = 'Decrease text size';
   static const increaseFont = 'Increase text size';

@@ -38,6 +38,7 @@ abstract final class AppIcons {
   static const IconData statusAbandoned = LucideIcons.circleX;
   static const IconData formatEpub = LucideIcons.bookOpen;
   static const IconData formatPdf = LucideIcons.fileText;
+  static const IconData formatText = LucideIcons.notebookText;
   static const IconData tags = LucideIcons.tag;
   static const IconData authors = LucideIcons.users;
   static const IconData book = LucideIcons.bookOpen;
@@ -78,6 +79,8 @@ abstract final class AppIcons {
   static const IconData brightness = LucideIcons.sunMedium;
   static const IconData keepAwake = LucideIcons.eye;
   static const IconData timer = LucideIcons.timer;
+  static const IconData preview = LucideIcons.eye;
+  static const IconData code = LucideIcons.code;
 
   // Stats, metadata, and backup.
   static const IconData trending = LucideIcons.trendingUp;

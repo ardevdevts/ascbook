@@ -8,6 +8,7 @@
 #include <atomic>
 #include <functional>
 #include <optional>
+#include <set>
 
 #include "flutter/generated_plugin_registrant.h"
 #include "utils.h"
@@ -100,13 +101,23 @@ class ImportDropTarget : public IDropTarget {
 
 namespace {
 
+bool IsTextImportExtension(const std::string& extension) {
+  static const std::set<std::string> kTextExtensions = {
+      ".txt",  ".text", ".md",   ".markdown", ".mdown", ".mkd",  ".mdx",
+      ".rst",  ".adoc", ".org",  ".log",      ".csv",   ".tsv",  ".json",
+      ".xml",  ".yaml", ".yml",  ".toml",     ".ini",   ".cfg",  ".conf",
+      ".properties", ".srt", ".vtt"};
+  return kTextExtensions.count(extension) > 0;
+}
+
 bool IsSupportedImportPath(const std::string& path) {
   const size_t dot = path.find_last_of('.');
   if (dot == std::string::npos) return false;
   std::string extension = path.substr(dot);
   std::transform(extension.begin(), extension.end(), extension.begin(),
                  [](unsigned char c) { return static_cast<char>(tolower(c)); });
-  return extension == ".epub" || extension == ".pdf";
+  return extension == ".epub" || extension == ".pdf" ||
+         IsTextImportExtension(extension);
 }
 
 std::vector<std::string> CommandLineImports() {

@@ -9,24 +9,31 @@ import '../metadata/book_metadata.dart';
 import '../metadata/epub_probe.dart';
 import '../metadata/metadata_probe.dart';
 import '../metadata/pdf_probe.dart';
+import '../metadata/text_probe.dart';
 import 'book_record.dart';
 import 'library_store.dart';
 
 /// Finds supported book files inside [folderPath] recursively, sorted by path.
+///
+/// Hidden folders (`.ascbook`, `.git`, and similar) are skipped so importing a
+/// library or project folder does not pull in its data files.
 Future<List<String>> findSupportedBookFiles(String folderPath) async {
   final root = Directory(folderPath);
   if (!await root.exists()) return const [];
   final files = <String>[];
-  await for (final entity in root.list(
-    recursive: true,
-    followLinks: false,
-  )) {
-    if (entity is! File) continue;
-    final extension = p.extension(entity.path).toLowerCase();
-    if (extension == '.epub' || extension == '.pdf') {
-      files.add(entity.path);
+  Future<void> walk(Directory directory) async {
+    await for (final entity in directory.list(followLinks: false)) {
+      if (entity is Directory) {
+        if (p.basename(entity.path).startsWith('.')) continue;
+        await walk(entity);
+      } else if (entity is File &&
+          isSupportedBookExtension(p.extension(entity.path))) {
+        files.add(entity.path);
+      }
     }
   }
+
+  await walk(root);
   files.sort();
   return files;
 }
@@ -61,6 +68,7 @@ class BookImporter {
   static const Map<BookFormat, MetadataProbe> defaultProbes = {
     BookFormat.epub: EpubProbe(),
     BookFormat.pdf: PdfProbe(),
+    BookFormat.text: TextProbe(),
   };
 
   final LibraryStore _store;
@@ -70,11 +78,7 @@ class BookImporter {
 
   Future<ImportResult> importFile(String sourcePath, {String? password}) async {
     final extension = p.extension(sourcePath).toLowerCase();
-    final format = switch (extension) {
-      '.epub' => BookFormat.epub,
-      '.pdf' => BookFormat.pdf,
-      _ => null,
-    };
+    final format = bookFormatForExtension(extension);
     if (format == null) {
       return const ImportResult(errorMessage: AppStrings.unsupportedFile);
     }

@@ -11,6 +11,7 @@ import '../../l10n/strings.dart';
 import '../about/about_screen.dart';
 import '../reader/epub_reader_screen.dart';
 import '../reader/pdf_reader_screen.dart';
+import '../reader/text_reader_screen.dart';
 import '../settings/app_settings.dart';
 import '../settings/settings_screen.dart';
 import '../stats/reading_stats_screen.dart';
@@ -18,6 +19,7 @@ import 'book_actions.dart';
 import 'book_detail_screen.dart';
 import 'book_importer.dart';
 import 'book_record.dart';
+import 'external_document.dart';
 import 'library_filter.dart';
 import 'library_location.dart';
 import 'library_store.dart';
@@ -206,11 +208,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (_store == null || _loading || _queuedExternalImports.isEmpty) return;
     if (_importing) return;
     final request = _queuedExternalImports.removeAt(0);
-    unawaited(
-      _importPaths(request.paths, openFirst: request.openFirst).whenComplete(
-        _drainExternalImports,
-      ),
-    );
+    final work = request.openFirst
+        ? _openExternalPaths(request.paths)
+        : _importPaths(request.paths);
+    unawaited(work.whenComplete(_drainExternalImports));
   }
 
   Future<void> _addBooks() async {
@@ -218,7 +219,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (store == null || _importing) return;
     final files = await FilePicker.pickFiles(
       type: FileType.custom,
-      allowedExtensions: const ['epub', 'pdf'],
+      allowedExtensions: supportedBookExtensions,
     );
     if (files.isEmpty || !mounted) return;
     await _importPaths([
@@ -267,10 +268,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     await _importPaths(files);
   }
 
-  Future<void> _importPaths(
-    List<String> paths, {
-    bool openFirst = false,
-  }) async {
+  Future<void> _importPaths(List<String> paths) async {
     final store = _store;
     if (store == null || _importing || paths.isEmpty) return;
 
@@ -282,7 +280,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final importer = BookImporter(store);
     final messages = <String>[];
     var added = 0;
-    BookRecord? firstAdded;
     for (final path in paths) {
       var outcome = await importer.importFile(path);
       while (outcome.requiresPassword || outcome.wrongPassword) {
@@ -300,7 +297,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
       if (book != null) {
         store.add(book, probed: outcome.probed);
         added++;
-        firstAdded ??= book;
       } else if (outcome.isDuplicate) {
         messages.add(AppStrings.duplicateBook);
       } else if (outcome.requiresPassword || outcome.wrongPassword) {
@@ -324,9 +320,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
     } else if (added > 0) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(AppStrings.booksAdded(added))));
-    }
-    if (openFirst && firstAdded != null) {
-      _openBook(firstAdded);
     }
   }
 
@@ -423,34 +416,59 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (mounted) setState(() {});
   }
 
-  void _openBook(BookRecord book) {
+  Future<void> _openBook(BookRecord book, {bool external = false}) async {
     final store = _store;
     if (store == null) return;
+    final root = store.rootDirectory;
+    final repository = external ? null : store.repository;
+    void onPosition(Map<String, Object?> positionJson, double progress) {
+      if (!external) _saveProgress(book, positionJson, progress);
+    }
+
     final page = switch (book.format) {
       BookFormat.epub => EpubReaderScreen(
         book: book,
-        rootDirectory: store.rootDirectory,
+        rootDirectory: root,
         settings: widget.settings,
-        repository: store.repository,
-        onPosition: (positionJson, progress) =>
-            _saveProgress(book, positionJson, progress),
+        repository: repository,
+        onPosition: onPosition,
       ),
       BookFormat.pdf => PdfReaderScreen(
         book: book,
-        rootDirectory: store.rootDirectory,
+        rootDirectory: root,
         settings: widget.settings,
-        repository: store.repository,
-        onPosition: (positionJson, progress) =>
-            _saveProgress(book, positionJson, progress),
+        repository: repository,
+        onPosition: onPosition,
+      ),
+      BookFormat.text => TextReaderScreen(
+        book: book,
+        rootDirectory: root,
+        settings: widget.settings,
+        repository: repository,
+        onPosition: onPosition,
       ),
     };
-    unawaited(
-      Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => page))
-          .then((_) {
-            if (mounted) setState(() {});
-          }),
-    );
+    await Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => page));
+    if (mounted) setState(() {});
+  }
+
+  /// Opens files handed over by the OS directly, without adding them to the
+  /// library. Multiple files open one after another, each after the previous
+  /// reader is closed.
+  Future<void> _openExternalPaths(List<String> paths) async {
+    for (final path in paths) {
+      final record = await externalDocumentRecord(path);
+      if (record == null) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text(AppStrings.externalOpenUnsupported)),
+        );
+        continue;
+      }
+      if (!mounted) return;
+      await _openBook(record, external: true);
+    }
   }
 
   void _saveProgress(
@@ -721,9 +739,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
           if (searching || _expandedSections.contains('format'))
             for (final format in visibleFormats)
               row(
-                icon: format == BookFormat.epub
-                    ? AppIcons.formatEpub
-                    : AppIcons.formatPdf,
+                icon: switch (format) {
+                  BookFormat.epub => AppIcons.formatEpub,
+                  BookFormat.pdf => AppIcons.formatPdf,
+                  BookFormat.text => AppIcons.formatText,
+                },
                 label: format.label,
                 count: countFor(LibraryFilter(format: format)),
                 selected: _formatFilter == format,
