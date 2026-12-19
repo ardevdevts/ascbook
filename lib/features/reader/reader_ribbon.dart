@@ -1267,6 +1267,15 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
       for (final family in _system)
         if (query.isEmpty || family.toLowerCase().contains(query)) family,
     ];
+    final rows = <({int kind, String? text})>[
+      (kind: 0, text: null),
+      if (imported.isNotEmpty) (kind: 1, text: AppStrings.importedFontsLabel),
+      for (final family in imported) (kind: 2, text: family),
+      if (system.isNotEmpty) (kind: 3, text: AppStrings.systemFontsLabel),
+      for (final family in system) (kind: 4, text: family),
+      if (system.isEmpty && imported.isEmpty && query.isNotEmpty)
+        (kind: 5, text: AppStrings.noFontsFound),
+    ];
     return Dialog(
       child: SizedBox(
         width: 440,
@@ -1313,70 +1322,66 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
-                  : ListView(
+                  : ListView.builder(
                       padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
-                      children: [
-                        ListTile(
-                          leading: const Icon(AppIcons.book, size: 20),
-                          title: const Text(AppStrings.publisherDefault),
-                          trailing: widget.current == null
-                              ? Icon(
-                                  AppIcons.check,
-                                  size: 20,
-                                  color: theme.colorScheme.primary,
-                                )
-                              : null,
-                          onTap: () => Navigator.of(context).pop(''),
-                        ),
-                        if (imported.isNotEmpty) ...[
-                          _SettingLabel(AppStrings.importedFontsLabel),
-                          for (final family in imported)
-                            ListTile(
-                              leading: const Icon(
-                                AppIcons.fontDownload,
-                                size: 20,
-                              ),
-                              title: Text(family),
-                              trailing: widget.current == family
-                                  ? Icon(
-                                      AppIcons.check,
-                                      size: 20,
-                                      color: theme.colorScheme.primary,
-                                    )
-                                  : null,
-                              onTap: () => Navigator.of(context).pop(family),
+                      itemCount: rows.length,
+                      itemBuilder: (context, index) {
+                        final row = rows[index];
+                        final family = row.text;
+                        return switch (row.kind) {
+                          0 => ListTile(
+                            leading: const Icon(AppIcons.book, size: 20),
+                            title: const Text(AppStrings.publisherDefault),
+                            trailing: widget.current == null
+                                ? Icon(
+                                    AppIcons.check,
+                                    size: 20,
+                                    color: theme.colorScheme.primary,
+                                  )
+                                : null,
+                            onTap: () => Navigator.of(context).pop(''),
+                          ),
+                          1 => _SettingLabel(family!),
+                          2 => ListTile(
+                            leading: const Icon(
+                              AppIcons.fontDownload,
+                              size: 20,
                             ),
-                        ],
-                        if (system.isNotEmpty) ...[
-                          _SettingLabel(AppStrings.systemFontsLabel),
-                          for (final family in system)
-                            ListTile(
-                              title: Text(family),
-                              trailing: widget.current == family
-                                  ? Icon(
-                                      AppIcons.check,
-                                      size: 20,
-                                      color: theme.colorScheme.primary,
-                                    )
-                                  : null,
-                              onTap: () => Navigator.of(context).pop(family),
-                            ),
-                        ],
-                        if (system.isEmpty &&
-                            imported.isEmpty &&
-                            query.isNotEmpty)
-                          Padding(
+                            title: Text(family!),
+                            trailing: widget.current == family
+                                ? Icon(
+                                    AppIcons.check,
+                                    size: 20,
+                                    color: theme.colorScheme.primary,
+                                  )
+                                : null,
+                            onTap: () => Navigator.of(context).pop(family),
+                          ),
+                          3 => _SettingLabel(family!),
+                          4 => ListTile(
+                            title: Text(family!),
+                            trailing: widget.current == family
+                                ? Icon(
+                                    AppIcons.check,
+                                    size: 20,
+                                    color: theme.colorScheme.primary,
+                                  )
+                                : null,
+                            onTap: () => Navigator.of(context).pop(family),
+                          ),
+                          _ => Padding(
                             padding: const EdgeInsets.all(24),
                             child: Center(
                               child: Text(
-                                AppStrings.noFontsFound,
+                                family!,
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
                               ),
                             ),
                           ),
-                      ],
+                        };
+                      },
                     ),
             ),
           ],
