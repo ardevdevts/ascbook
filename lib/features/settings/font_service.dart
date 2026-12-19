@@ -114,7 +114,7 @@ int _u32(Uint8List bytes, int offset) =>
 Future<void> registerFontFile(String family, String path) async {
   final bytes = await File(path).readAsBytes();
   final loader = FontLoader(family)
-    ..addFont(Future.value(ByteData.sublistView(Uint8List.fromList(bytes))));
+    ..addFont(Future.value(ByteData.sublistView(bytes)));
   await loader.load();
 }
 
@@ -148,7 +148,10 @@ Future<List<String>> loadSystemFontFamilies() async {
   for (final dir in _systemFontDirs()) {
     if (!await dir.exists()) continue;
     try {
-      await for (final entity in dir.list(recursive: true, followLinks: false)) {
+      await for (final entity in dir.list(
+        recursive: true,
+        followLinks: false,
+      )) {
         if (entity is! File) continue;
         final ext = p.extension(entity.path).toLowerCase();
         if (ext != '.ttf' && ext != '.otf') continue;
@@ -183,7 +186,8 @@ Future<List<ImportedFont>> pickAndImportFonts() async {
     final extension = p.extension(sourcePath).toLowerCase();
     if (extension != '.ttf' && extension != '.otf') continue;
     final family =
-        readFontFamilyName(sourcePath) ?? p.basenameWithoutExtension(sourcePath);
+        readFontFamilyName(sourcePath) ??
+        p.basenameWithoutExtension(sourcePath);
     final destination = File(p.join(dir.path, '${uuid.v4()}$extension'));
     await File(sourcePath).copy(destination.path);
     try {
