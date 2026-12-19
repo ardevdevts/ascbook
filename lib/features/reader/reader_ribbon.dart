@@ -25,6 +25,8 @@ class ReaderBottomBar extends StatelessWidget {
     this.onFitWidth,
     this.onFitPage,
     this.onPageJump,
+    this.onTogglePaging,
+    this.pagedMode = false,
     this.onPrevious,
     this.onNext,
     this.progress,
@@ -43,6 +45,8 @@ class ReaderBottomBar extends StatelessWidget {
   final VoidCallback? onFitWidth;
   final VoidCallback? onFitPage;
   final VoidCallback? onPageJump;
+  final VoidCallback? onTogglePaging;
+  final bool pagedMode;
   final VoidCallback? onPrevious;
   final VoidCallback? onNext;
   final double? progress;
@@ -176,6 +180,12 @@ class ReaderBottomBar extends StatelessWidget {
         button(AppIcons.zoomOut, AppStrings.zoomOut, onZoomOut),
       if (onZoomIn != null)
         button(AppIcons.zoomIn, AppStrings.zoomIn, onZoomIn),
+      if (onTogglePaging != null)
+        button(
+          pagedMode ? AppIcons.formatPdf : AppIcons.viewGrid,
+          pagedMode ? AppStrings.pdfPagedMode : AppStrings.pdfContinuousMode,
+          onTogglePaging,
+        ),
     ];
     return Material(
       color: colors.backgroundColor,

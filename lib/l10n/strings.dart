@@ -39,6 +39,9 @@ abstract final class AppStrings {
   static const import = 'Import';
   static const ok = 'OK';
   static const pdfPasswordTitle = 'Password required';
+  static const pdfPagedMode = 'Paged';
+  static const pdfContinuousMode = 'Scroll';
+  static const pdfTogglePaging = 'Switch page layout';
   static const pdfPasswordBody =
       'This PDF is password-protected. Enter its password to continue. The password is not saved.';
   static const pdfPasswordHint = 'Password';

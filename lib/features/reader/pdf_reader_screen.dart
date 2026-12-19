@@ -72,6 +72,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   String? _pdfPassword;
   int _passwordAttempt = 0;
   bool _promptingPassword = false;
+  bool _pagedMode = false;
 
   ReaderColors get _colors => widget.settings.activeReaderColors;
 
@@ -85,6 +86,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     _dictionaryLibrary = DictionaryLibrary(rootDirectory: widget.rootDirectory);
     final reading = widget.settings.readingPrefs;
     _keepAwake = reading.keepAwake;
+    _pagedMode = widget.book.positionJson?['paging'] == 'paged';
     widget.settings.addListener(_onSettingsChanged);
     unawaited(setKeepAwake(_keepAwake));
     unawaited(applyReadingOrientation(reading.orientation));
@@ -156,7 +158,15 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
       'page': clampedPage,
       'pageCount': pages,
       'zoom': zoom,
+      'paging': _pagedMode ? 'paged' : 'continuous',
     }, progress);
+  }
+
+  void _togglePaging() {
+    _tracker?.activity();
+    setState(() => _pagedMode = !_pagedMode);
+    _report(_pageNumber, _pageCount, _zoom);
+    _scheduleAutoHide();
   }
 
   void _onViewerReady(PdfDocument document, PdfViewerController controller) {
@@ -558,6 +568,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     );
     final pageCount = _pageCount;
     final colors = _colors;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Scaffold(
       backgroundColor: colors.backgroundColor,
       body: Stack(
@@ -576,6 +587,16 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                     : createSimplePasswordProvider(_pdfPassword),
                 params: PdfViewerParams(
                   backgroundColor: colors.backgroundColor,
+                  paging: _pagedMode
+                      ? PdfPaging(
+                          duration: reduceMotion
+                              ? Duration.zero
+                              : const Duration(milliseconds: 250),
+                        )
+                      : null,
+                  layoutStrategy: _pagedMode
+                      ? const SequentialPagesLayout(fitMode: PdfFitMode.fit)
+                      : const SequentialPagesLayout(),
                   onViewerReady: _onViewerReady,
                   onPageChanged: _onPageChanged,
                   errorBannerBuilder: (context, error, stackTrace, documentRef) {
@@ -716,6 +737,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                     onPageJump: pageCount == null
                         ? null
                         : () => unawaited(_promptPageJump()),
+                    onTogglePaging: _togglePaging,
+                    pagedMode: _pagedMode,
                   ),
                 ),
               ),
