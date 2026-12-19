@@ -59,21 +59,24 @@ class TextTtsSource implements TtsSource {
     required String text,
     required int fromOffset,
     required this.onShow,
-  }) {
-    _sentences = splitTextSentences(text);
+  }) : _sentences = TextSentenceIterator(text) {
     final offset = fromOffset < 0 ? 0 : fromOffset;
-    _index = _sentences.indexWhere((sentence) => sentence.end > offset);
-    if (_index < 0) _index = _sentences.length;
+    var next = _sentences.next();
+    while (next != null && next.end <= offset) {
+      next = _sentences.next();
+    }
+    _next = next;
   }
 
   final Future<void> Function(TextSentence? sentence, bool follow) onShow;
-  late final List<TextSentence> _sentences;
-  late int _index;
+  final TextSentenceIterator _sentences;
+  TextSentence? _next;
 
   @override
   Future<TtsUtterance?> next() async {
-    if (_index >= _sentences.length) return null;
-    final sentence = _sentences[_index++];
+    final sentence = _next ?? _sentences.next();
+    if (sentence == null) return null;
+    _next = null;
     return TtsUtterance(text: sentence.text, token: sentence);
   }
 
@@ -117,6 +120,7 @@ class PdfTtsSource implements TtsSource {
   final void Function()? onEmptyPage;
 
   final List<TextSentence> _queue = [];
+  int _queueIndex = 0;
   int _page;
   int? _shownPage;
   bool _noticedEmptyPage = false;
@@ -125,7 +129,9 @@ class PdfTtsSource implements TtsSource {
   Future<TtsUtterance?> next() async {
     final pageCount = _document.pages.length;
     while (_page <= pageCount) {
-      if (_queue.isEmpty) {
+      if (_queueIndex >= _queue.length) {
+        _queue.clear();
+        _queueIndex = 0;
         final text = await _pageText(_page);
         final sentences = splitTextSentences(text ?? '');
         if (sentences.isEmpty) {
@@ -138,11 +144,7 @@ class PdfTtsSource implements TtsSource {
         }
         _queue.addAll(sentences);
       }
-      if (_queue.isEmpty) {
-        _page++;
-        continue;
-      }
-      final sentence = _queue.removeAt(0);
+      final sentence = _queue[_queueIndex++];
       return TtsUtterance(
         text: sentence.text,
         chapter: _page,
