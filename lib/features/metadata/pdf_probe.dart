@@ -132,7 +132,9 @@ class PdfProbe implements MetadataProbe {
     final value = normalizeText(raw);
     if (value == null) return const [];
     return [
-      for (final part in value.split(RegExp(r';|\n|\band\b', caseSensitive: false)))
+      for (final part in value.split(
+        RegExp(r';|\n|\band\b', caseSensitive: false),
+      ))
         if (normalizeText(part) != null) part.trim(),
     ];
   }
@@ -144,6 +146,8 @@ class PdfProbe implements MetadataProbe {
     final rendered = await page.render(
       width: width,
       height: height,
+      fullWidth: page.width,
+      fullHeight: page.height,
       backgroundColor: 0xFFFFFFFF,
     );
     if (rendered == null) return null;
