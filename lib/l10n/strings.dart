@@ -237,6 +237,14 @@ abstract final class AppStrings {
       'Choose another period or keep reading to build your history.';
   static const statsHoursShort = 'h';
   static const statsMinutesShort = 'm';
+  static const statsPace = 'Pace';
+  static const statsTimeLeft = 'Time left';
+  static String statsPaceWordsPerHour(int value) => '$value words/hour';
+  static String statsPacePagesPerHour(int value) => '$value pages/hour';
+  static const statsPaceFallback =
+      'Using the default pace until there is enough data.';
+  static const statsPaceMeasured =
+      'Based on your last 30 days of reading.';
   static const statsLessThanMinute = '<1 min';
 
   static const statsAverageSession = 'Average session';

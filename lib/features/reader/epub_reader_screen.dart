@@ -17,6 +17,7 @@ import '../dictionary/dictionary_lookup_sheet.dart';
 import '../library/book_record.dart';
 import '../library/library_repository.dart';
 import '../settings/app_settings.dart';
+import '../stats/reading_pace.dart';
 import '../stats/reading_tracker.dart';
 import 'reader_navigation_screen.dart';
 import 'reader_ribbon.dart';
@@ -72,6 +73,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   Timer? _chromeTimer;
   bool _keepAwake = true;
   List<BookNote> _annotations = const [];
+  BookReadingPace? _pace;
 
   /// Total pages shown in the ribbon. Kept steady while the layout is
   /// incomplete: it changes only when the whole-book estimate first arrives,
@@ -95,7 +97,29 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     widget.settings.addListener(_onSettingsChanged);
     unawaited(setKeepAwake(_keepAwake));
     unawaited(applyReadingOrientation(reading.orientation));
+    _refreshPace();
     unawaited(_open());
+  }
+
+  void _refreshPace() {
+    final repository = widget.repository;
+    if (repository == null) return;
+    _pace = estimateBookPace(
+      events: repository.readingEvents(bookId: widget.book.id),
+      format: 'epub',
+    );
+  }
+
+  String? _timeLeftLabel(double progress) {
+    final pace = _pace;
+    if (pace == null) return null;
+    final minutes = estimatedTimeLeftMinutes(
+      format: 'epub',
+      progress: progress,
+      wordCount: widget.book.wordCount,
+      pace: pace,
+    );
+    return minutes == null ? null : formatTimeLeftMinutes(minutes);
   }
 
   bool get _isForeground {
@@ -849,7 +873,23 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                 child: AnimatedOpacity(
                   opacity: showTopBar ? 1 : 0,
                   duration: const Duration(milliseconds: 150),
-                  child: ReaderTopBar(colors: colors, title: widget.book.title),
+                  child: ReaderTopBar(
+                    colors: colors,
+                    title: widget.book.title,
+                    trailing: controller == null
+                        ? null
+                        : AnimatedBuilder(
+                            animation: controller,
+                            builder: (context, _) {
+                              final label = _timeLeftLabel(
+                                controller.value.progress,
+                              );
+                              return label == null
+                                  ? const SizedBox.shrink()
+                                  : Text(label);
+                            },
+                          ),
+                  ),
                 ),
               ),
             ),

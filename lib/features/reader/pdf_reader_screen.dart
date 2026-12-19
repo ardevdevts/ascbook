@@ -16,6 +16,7 @@ import '../library/book_record.dart';
 import '../library/library_repository.dart';
 import '../library/pdf_password_dialog.dart';
 import '../settings/app_settings.dart';
+import '../stats/reading_pace.dart';
 import '../stats/reading_tracker.dart';
 import 'reader_navigation_screen.dart';
 import 'reader_ribbon.dart';
@@ -73,6 +74,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   int _passwordAttempt = 0;
   bool _promptingPassword = false;
   bool _pagedMode = false;
+  BookReadingPace? _pace;
 
   ReaderColors get _colors =>
       widget.settings.activeReaderColorsFor(widget.book.id);
@@ -183,6 +185,13 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     if (!_listeningToController) {
       _controller.addListener(_onControllerChanged);
       _listeningToController = true;
+    }
+    final repository = widget.repository;
+    if (repository != null) {
+      _pace = estimateBookPace(
+        events: repository.readingEvents(bookId: widget.book.id),
+        format: 'pdf',
+      );
     }
     _report(page, pageCount, _zoom);
     _startTracker(page, pageCount);
@@ -690,7 +699,34 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                     title: widget.book.title,
                     trailing: pageCount == null
                         ? null
-                        : Text(AppStrings.pdfPageOf(_pageNumber, pageCount)),
+                        : Builder(
+                            builder: (context) {
+                              final progress = pageCount <= 1
+                                  ? 0.0
+                                  : ((_pageNumber - 1) / (pageCount - 1))
+                                        .clamp(0.0, 1.0)
+                                        .toDouble();
+                              final pace = _pace;
+                              final minutes = pace == null
+                                  ? null
+                                  : estimatedTimeLeftMinutes(
+                                      format: 'pdf',
+                                      progress: progress,
+                                      pageCount: pageCount,
+                                      pace: pace,
+                                    );
+                              final pageText = AppStrings.pdfPageOf(
+                                _pageNumber,
+                                pageCount,
+                              );
+                              return Text(
+                                minutes == null
+                                    ? pageText
+                                    : '$pageText · '
+                                          '${formatTimeLeftMinutes(minutes)}',
+                              );
+                            },
+                          ),
                   ),
                 ),
               ),

@@ -1049,9 +1049,17 @@ class LibraryRepository {
 
   // ---- Reading statistics ----
 
-  List<ReadingStatsEvent> readingEvents({int? startTime, int? endTime}) {
+  List<ReadingStatsEvent> readingEvents({
+    String? bookId,
+    int? startTime,
+    int? endTime,
+  }) {
     final clauses = <String>[];
     final parameters = <Object?>[];
+    if (bookId != null) {
+      clauses.add('e.book_id = ?');
+      parameters.add(bookId);
+    }
     if (endTime != null) {
       clauses.add('e.start_time < ?');
       parameters.add(endTime);
@@ -1062,7 +1070,8 @@ class LibraryRepository {
     }
     final where = clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}';
     final rows = _db.raw.select(
-      'SELECT e.book_id, b.title, e.start_time, e.duration, e.session_id '
+      'SELECT e.book_id, b.title, e.start_time, e.duration, e.session_id, '
+      'e.page, e.total_pages, b.format '
       'FROM reading_events e JOIN books b ON b.id = e.book_id '
       '$where ORDER BY e.start_time ASC',
       parameters,
@@ -1075,6 +1084,9 @@ class LibraryRepository {
           startTime: (row['start_time'] as num).toInt(),
           duration: (row['duration'] as num).toInt(),
           sessionId: row['session_id'] as String?,
+          page: (row['page'] as num?)?.toInt() ?? 1,
+          totalPages: (row['total_pages'] as num?)?.toInt() ?? 0,
+          format: row['format'] as String? ?? 'epub',
         ),
     ];
   }

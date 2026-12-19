@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
+import '../stats/reading_pace.dart';
 import 'book_actions.dart';
 import 'book_details.dart';
 import 'book_record.dart';
@@ -314,6 +315,18 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         (details.sessionCount ?? 0) > 0);
     final started = details.startedAt ?? details.firstSessionAt;
     final lastRead = details.lastReadAt ?? details.lastSessionAt;
+    final pace = estimateBookPace(
+      events:
+          widget.store.repository?.readingEvents(bookId: details.id) ?? const [],
+      format: details.format,
+    );
+    final timeLeft = estimatedTimeLeftMinutes(
+      format: details.format,
+      progress: details.progress,
+      wordCount: details.wordCount,
+      pageCount: details.pageCount,
+      pace: pace,
+    );
     final children = <Widget>[
       _infoRow(
         context,
@@ -343,6 +356,26 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         _infoRow(context, AppStrings.sessionsLabel, '${details.sessionCount}'),
       if ((details.pagesRead ?? 0) > 0)
         _infoRow(context, AppStrings.pagesReadLabel, '${details.pagesRead}'),
+      if (hasActivity) ...[
+        _infoRow(context, AppStrings.statsPace, formatPaceValue(pace)),
+        if (details.progress < 1 && timeLeft != null)
+          _infoRow(
+            context,
+            AppStrings.statsTimeLeft,
+            formatTimeLeftMinutes(timeLeft),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 4),
+          child: Text(
+            pace.isFallback
+                ? AppStrings.statsPaceFallback
+                : AppStrings.statsPaceMeasured,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ],
       if (started != null)
         _infoRow(context, AppStrings.startedLabel, _formatDateTime(started)),
       if (details.finishedAt != null)
