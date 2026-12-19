@@ -374,9 +374,49 @@ class ReaderTopBar extends StatelessWidget {
 }
 
 /// Lets the reader pick a saved reader theme.
+class _BookOverrideBar extends StatelessWidget {
+  const _BookOverrideBar({required this.onReset});
+
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+      decoration: BoxDecoration(
+        color: scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Icon(AppIcons.book, size: 18, color: scheme.onSecondaryContainer),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              AppStrings.usingBookSettings,
+              style: TextStyle(
+                color: scheme.onSecondaryContainer,
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: onReset,
+            child: const Text(AppStrings.resetToGlobal),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 Future<void> showReaderThemeDrawer(
   BuildContext context, {
   required AppSettingsController settings,
+  String? bookId,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -385,6 +425,14 @@ Future<void> showReaderThemeDrawer(
       builder: (context, _) {
         final theme = Theme.of(context);
         final scheme = theme.colorScheme;
+        final readingPrefs = bookId == null
+            ? settings.readingPrefs
+            : settings.readingPrefsFor(bookId);
+        final selectedThemeId = bookId == null
+            ? settings.selectedReaderThemeId
+            : settings.selectedReaderThemeIdFor(bookId);
+        final hasOverride =
+            bookId != null && settings.hasBookOverrides(bookId);
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
@@ -393,6 +441,10 @@ Future<void> showReaderThemeDrawer(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const _SheetHeader(title: AppStrings.readerThemesSection),
+                if (hasOverride)
+                  _BookOverrideBar(
+                    onReset: () => settings.resetBookOverrides(bookId),
+                  ),
                 Flexible(
                   child: SingleChildScrollView(
                     child: Column(
@@ -409,19 +461,23 @@ Future<void> showReaderThemeDrawer(
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Slider(
-                                    value: settings.readingPrefs.dimLevel,
+                                    value: readingPrefs.dimLevel,
                                     min: 0,
                                     max: 0.7,
                                     divisions: 14,
-                                    onChanged: settings.setReaderDim,
+                                    onChanged: bookId == null
+                                        ? settings.setReaderDim
+                                        : (value) => settings.setBookReaderDim(
+                                            bookId,
+                                            value,
+                                          ),
                                   ),
                                 ),
                                 SizedBox(
                                   width: 40,
                                   child: Text(
                                     AppStrings.readingDimPercent(
-                                      (settings.readingPrefs.dimLevel * 100)
-                                          .round(),
+                                      (readingPrefs.dimLevel * 100).round(),
                                     ),
                                     textAlign: TextAlign.end,
                                     style: theme.textTheme.labelMedium
@@ -445,8 +501,11 @@ Future<void> showReaderThemeDrawer(
                               title: const Text(
                                 AppStrings.readingKeepAwakeLabel,
                               ),
-                              value: settings.readingPrefs.keepAwake,
-                              onChanged: settings.setKeepAwake,
+                              value: readingPrefs.keepAwake,
+                              onChanged: bookId == null
+                                  ? settings.setKeepAwake
+                                  : (value) =>
+                                        settings.setBookKeepAwake(bookId, value),
                             ),
                           ],
                         ),
@@ -463,10 +522,8 @@ Future<void> showReaderThemeDrawer(
                               ListTile(
                                 leading: _ThemeSwatch(preset: preset),
                                 title: Text(preset.name),
-                                selected:
-                                    settings.selectedReaderThemeId == preset.id,
-                                trailing:
-                                    settings.selectedReaderThemeId == preset.id
+                                selected: selectedThemeId == preset.id,
+                                trailing: selectedThemeId == preset.id
                                     ? Icon(
                                         AppIcons.check,
                                         size: 20,
@@ -474,7 +531,14 @@ Future<void> showReaderThemeDrawer(
                                       )
                                     : null,
                                 onTap: () {
-                                  settings.selectReaderTheme(preset.id);
+                                  if (bookId == null) {
+                                    settings.selectReaderTheme(preset.id);
+                                  } else {
+                                    settings.selectBookReaderTheme(
+                                      bookId,
+                                      preset.id,
+                                    );
+                                  }
                                   Navigator.of(sheetContext).pop();
                                 },
                               ),
@@ -577,6 +641,7 @@ Future<void> showReaderFontDrawer(
   required bool isEpub,
   required AppSettingsController settings,
   required VoidCallback onChanged,
+  String? bookId,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -585,9 +650,17 @@ Future<void> showReaderFontDrawer(
       listenable: settings,
       builder: (context, _) {
         final theme = Theme.of(context);
-        final t = settings.typography;
+        final t = bookId == null
+            ? settings.typography
+            : settings.typographyFor(bookId);
+        final hasOverride =
+            bookId != null && settings.hasBookTypographyOverride(bookId);
         void update(ReaderTypography next) {
-          settings.updateTypography(next);
+          if (bookId == null) {
+            settings.updateTypography(next);
+          } else {
+            settings.updateBookTypography(bookId, next);
+          }
           onChanged();
         }
 
@@ -615,10 +688,18 @@ Future<void> showReaderFontDrawer(
                       if (isEpub)
                         TextButton(
                           onPressed: () {
-                            settings.resetTypography();
+                            if (bookId == null) {
+                              settings.resetTypography();
+                            } else {
+                              settings.resetBookTypography(bookId);
+                            }
                             onChanged();
                           },
-                          child: const Text(AppStrings.resetDefaults),
+                          child: Text(
+                            bookId == null
+                                ? AppStrings.resetDefaults
+                                : AppStrings.resetToGlobal,
+                          ),
                         ),
                       IconButton(
                         tooltip: AppStrings.close,
@@ -646,6 +727,13 @@ Future<void> showReaderFontDrawer(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              if (hasOverride)
+                                _BookOverrideBar(
+                                  onReset: () {
+                                    settings.resetBookTypography(bookId);
+                                    onChanged();
+                                  },
+                                ),
                               const _SettingLabel(AppStrings.fontFamilyLabel),
                               _Panel(
                                 children: [
@@ -670,7 +758,7 @@ Future<void> showReaderFontDrawer(
                                         return;
                                       }
                                       update(
-                                        settings.typography.copyWith(
+                                        t.copyWith(
                                           fontFamily: family.isEmpty
                                               ? null
                                               : family,

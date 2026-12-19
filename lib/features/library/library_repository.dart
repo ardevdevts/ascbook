@@ -1043,6 +1043,10 @@ class LibraryRepository {
     );
   }
 
+  void clearBookSettings(String bookId) {
+    _db.raw.execute('DELETE FROM book_settings WHERE book_id = ?', [bookId]);
+  }
+
   // ---- Reading statistics ----
 
   List<ReadingStatsEvent> readingEvents({int? startTime, int? endTime}) {

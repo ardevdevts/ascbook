@@ -74,7 +74,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   bool _promptingPassword = false;
   bool _pagedMode = false;
 
-  ReaderColors get _colors => widget.settings.activeReaderColors;
+  ReaderColors get _colors =>
+      widget.settings.activeReaderColorsFor(widget.book.id);
+
+  ReadingPrefs get _readingPrefs =>
+      widget.settings.readingPrefsFor(widget.book.id);
 
   int get _initialPage => resumePageForPdf(widget.book);
 
@@ -84,7 +88,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_onHardwareKey);
     _dictionaryLibrary = DictionaryLibrary(rootDirectory: widget.rootDirectory);
-    final reading = widget.settings.readingPrefs;
+    final reading = _readingPrefs;
     _keepAwake = reading.keepAwake;
     _pagedMode = widget.book.positionJson?['paging'] == 'paged';
     widget.settings.addListener(_onSettingsChanged);
@@ -99,7 +103,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
 
   void _onSettingsChanged() {
     if (!mounted) return;
-    final reading = widget.settings.readingPrefs;
+    final reading = _readingPrefs;
     if (reading.keepAwake != _keepAwake) {
       _keepAwake = reading.keepAwake;
       unawaited(setKeepAwake(_keepAwake && _isForeground));
@@ -308,7 +312,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     _chromeTimer?.cancel();
     _chromeTimer = null;
     if (!_chromeVisible) return;
-    final seconds = widget.settings.readingPrefs.autoHideSeconds;
+    final seconds = _readingPrefs.autoHideSeconds;
     if (seconds <= 0) return;
     _chromeTimer = Timer(Duration(seconds: seconds), () {
       _chromeTimer = null;
@@ -539,7 +543,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   }
 
   Future<void> _openThemeDrawer() async {
-    await showReaderThemeDrawer(context, settings: widget.settings);
+    await showReaderThemeDrawer(
+      context,
+      settings: widget.settings,
+      bookId: widget.book.id,
+    );
     _hideChrome();
   }
 
@@ -654,12 +662,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
               ),
             ),
           ),
-          if (pageCount != null && widget.settings.readingPrefs.dimLevel > 0)
+          if (pageCount != null && _readingPrefs.dimLevel > 0)
             Positioned.fill(
               child: IgnorePointer(
                 child: ColoredBox(
                   color: Colors.black.withValues(
-                    alpha: widget.settings.readingPrefs.dimLevel,
+                    alpha: _readingPrefs.dimLevel,
                   ),
                 ),
               ),

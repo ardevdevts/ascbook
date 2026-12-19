@@ -39,6 +39,8 @@ abstract final class AppStrings {
   static const import = 'Import';
   static const ok = 'OK';
   static const pdfPasswordTitle = 'Password required';
+  static const usingBookSettings = 'Using book settings';
+  static const resetToGlobal = 'Reset to global';
   static const pdfPagedMode = 'Paged';
   static const pdfContinuousMode = 'Scroll';
   static const pdfTogglePaging = 'Switch page layout';

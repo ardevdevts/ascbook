@@ -78,7 +78,11 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   /// when it drifts by more than 15%, or when the layout finishes.
   int? _displayTotal;
 
-  ReaderColors get _colors => widget.settings.activeReaderColors;
+  ReaderColors get _colors =>
+      widget.settings.activeReaderColorsFor(widget.book.id);
+
+  ReadingPrefs get _readingPrefs =>
+      widget.settings.readingPrefsFor(widget.book.id);
 
   @override
   void initState() {
@@ -86,7 +90,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_onHardwareKey);
     _dictionaryLibrary = DictionaryLibrary(rootDirectory: widget.rootDirectory);
-    final reading = widget.settings.readingPrefs;
+    final reading = _readingPrefs;
     _keepAwake = reading.keepAwake;
     widget.settings.addListener(_onSettingsChanged);
     unawaited(setKeepAwake(_keepAwake));
@@ -101,7 +105,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
 
   void _onSettingsChanged() {
     if (!mounted) return;
-    final reading = widget.settings.readingPrefs;
+    final reading = _readingPrefs;
     if (reading.keepAwake != _keepAwake) {
       _keepAwake = reading.keepAwake;
       unawaited(setKeepAwake(_keepAwake && _isForeground));
@@ -434,7 +438,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   ReaderPreferences _preferences() {
     final colors = _colors;
     final text = colors.foregroundColor.toARGB32();
-    final t = widget.settings.typography;
+    final t = widget.settings.typographyFor(widget.book.id);
     final align = switch (t.textAlign) {
       'start' => ReaderTextAlign.start,
       'left' => ReaderTextAlign.left,
@@ -559,7 +563,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     _chromeTimer?.cancel();
     _chromeTimer = null;
     if (!_chromeVisible) return;
-    final seconds = widget.settings.readingPrefs.autoHideSeconds;
+    final seconds = _readingPrefs.autoHideSeconds;
     if (seconds <= 0) return;
     _chromeTimer = Timer(Duration(seconds: seconds), () {
       _chromeTimer = null;
@@ -730,7 +734,11 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   }
 
   Future<void> _openThemeDrawer() async {
-    await showReaderThemeDrawer(context, settings: widget.settings);
+    await showReaderThemeDrawer(
+      context,
+      settings: widget.settings,
+      bookId: widget.book.id,
+    );
     if (!mounted) return;
     _hideChrome();
     _applyPreferences();
@@ -754,6 +762,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
       isEpub: true,
       settings: widget.settings,
       onChanged: _onTypographyChanged,
+      bookId: widget.book.id,
     );
     _hideChrome();
   }
@@ -817,12 +826,12 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                     ),
                   ),
           ),
-          if (controller != null && widget.settings.readingPrefs.dimLevel > 0)
+          if (controller != null && _readingPrefs.dimLevel > 0)
             Positioned.fill(
               child: IgnorePointer(
                 child: ColoredBox(
                   color: Colors.black.withValues(
-                    alpha: widget.settings.readingPrefs.dimLevel,
+                    alpha: _readingPrefs.dimLevel,
                   ),
                 ),
               ),

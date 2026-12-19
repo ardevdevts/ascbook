@@ -364,6 +364,50 @@ class DailyGoalEntry {
   }
 }
 
+/// Per-book appearance and reading overrides (FR-TYP-09, FR-SET-02).
+class BookOverrides {
+  const BookOverrides({this.typography, this.themeId, this.readingPrefs});
+
+  final ReaderTypography? typography;
+  final String? themeId;
+  final ReadingPrefs? readingPrefs;
+
+  bool get isEmpty =>
+      typography == null && themeId == null && readingPrefs == null;
+
+  Map<String, Object?> toJson() => {
+    if (typography != null) 'typography': typography!.toJson(),
+    if (themeId != null) 'themeId': themeId,
+    if (readingPrefs != null) 'readingPrefs': readingPrefs!.toJson(),
+  };
+
+  static BookOverrides fromJson(Map<String, dynamic> json) {
+    ReaderTypography? typography;
+    final rawTypography = json['typography'];
+    if (rawTypography is Map<String, dynamic>) {
+      try {
+        typography = ReaderTypography.fromJson(rawTypography);
+      } on Object {
+        typography = null;
+      }
+    }
+    ReadingPrefs? readingPrefs;
+    final rawReading = json['readingPrefs'];
+    if (rawReading is Map<String, dynamic>) {
+      try {
+        readingPrefs = ReadingPrefs.fromJson(rawReading);
+      } on Object {
+        readingPrefs = null;
+      }
+    }
+    return BookOverrides(
+      typography: typography,
+      themeId: json['themeId'] as String?,
+      readingPrefs: readingPrefs,
+    );
+  }
+}
+
 /// Built-in reader themes used when no saved themes exist yet.
 List<ReaderThemePreset> defaultReaderThemes() => List.of(const [
   ReaderThemePreset(
@@ -415,6 +459,8 @@ class AppSettingsController extends ChangeNotifier {
   ReaderTypography _typography = const ReaderTypography();
   List<ImportedFont> _importedFonts = [];
   List<String>? _systemFonts;
+  final Map<String, BookOverrides> _bookOverrides = {};
+  final Set<String> _loadedBookOverrides = {};
   LibraryPrefs _libraryPrefs = const LibraryPrefs();
   ReaderColors? _dynamicLight;
   ReaderColors? _dynamicDark;
@@ -484,16 +530,135 @@ class AppSettingsController extends ChangeNotifier {
   }
 
   /// Colors for the current app mode: light or dark variant.
-  ReaderColors get activeReaderColors {
-    if (_selectedReaderThemeId == dynamicThemeId) {
+  ReaderColors get activeReaderColors => _colorsForThemeId(_selectedReaderThemeId);
+
+  ReaderColors _colorsForThemeId(String themeId) {
+    if (themeId == dynamicThemeId) {
       final dynamic = isDark ? _dynamicDark : _dynamicLight;
       if (dynamic != null) return dynamic;
       return isDark
           ? const ReaderColors(background: '#121212', foreground: '#E6E6E6')
           : const ReaderColors(background: '#FFFFFF', foreground: '#1A1A1A');
     }
-    return selectedReaderTheme.forDarkMode(isDark);
+    final theme = _readerThemes.firstWhere(
+      (theme) => theme.id == themeId,
+      orElse: () => _readerThemes.first,
+    );
+    return theme.forDarkMode(isDark);
   }
+
+  /// Overrides for one book, loaded from `book_settings` on first use.
+  BookOverrides bookOverrides(String bookId) {
+    if (_loadedBookOverrides.add(bookId)) {
+      final raw = _repository?.getBookSettings(bookId);
+      if (raw != null) {
+        try {
+          final decoded = jsonDecode(raw);
+          if (decoded is Map<String, dynamic>) {
+            _bookOverrides[bookId] = BookOverrides.fromJson(decoded);
+          }
+        } on Object {
+          // Ignore corrupt overrides and keep global defaults.
+        }
+      }
+    }
+    return _bookOverrides[bookId] ?? const BookOverrides();
+  }
+
+  bool hasBookOverrides(String bookId) => !bookOverrides(bookId).isEmpty;
+
+  bool hasBookTypographyOverride(String bookId) =>
+      bookOverrides(bookId).typography != null;
+
+  ReaderTypography typographyFor(String bookId) =>
+      bookOverrides(bookId).typography ?? _typography;
+
+  String selectedReaderThemeIdFor(String bookId) =>
+      bookOverrides(bookId).themeId ?? _selectedReaderThemeId;
+
+  ReaderColors activeReaderColorsFor(String bookId) =>
+      _colorsForThemeId(selectedReaderThemeIdFor(bookId));
+
+  ReadingPrefs readingPrefsFor(String bookId) =>
+      bookOverrides(bookId).readingPrefs ?? _readingPrefs;
+
+  void _storeBookOverrides(String bookId, BookOverrides overrides) {
+    _loadedBookOverrides.add(bookId);
+    if (overrides.isEmpty) {
+      _bookOverrides.remove(bookId);
+      _repository?.clearBookSettings(bookId);
+    } else {
+      _bookOverrides[bookId] = overrides;
+      _repository?.setBookSettings(bookId, overrides.toJson());
+    }
+    notifyListeners();
+  }
+
+  void updateBookTypography(String bookId, ReaderTypography typography) {
+    final current = bookOverrides(bookId);
+    _storeBookOverrides(
+      bookId,
+      BookOverrides(
+        typography: typography,
+        themeId: current.themeId,
+        readingPrefs: current.readingPrefs,
+      ),
+    );
+  }
+
+  void resetBookTypography(String bookId) {
+    final current = bookOverrides(bookId);
+    _storeBookOverrides(
+      bookId,
+      BookOverrides(themeId: current.themeId, readingPrefs: current.readingPrefs),
+    );
+  }
+
+  void selectBookReaderTheme(String bookId, String id) {
+    if (id != dynamicThemeId && !_readerThemes.any((theme) => theme.id == id)) {
+      return;
+    }
+    final current = bookOverrides(bookId);
+    _storeBookOverrides(
+      bookId,
+      BookOverrides(
+        typography: current.typography,
+        themeId: id,
+        readingPrefs: current.readingPrefs,
+      ),
+    );
+  }
+
+  void updateBookReadingPrefs(String bookId, ReadingPrefs prefs) {
+    final current = bookOverrides(bookId);
+    _storeBookOverrides(
+      bookId,
+      BookOverrides(
+        typography: current.typography,
+        themeId: current.themeId,
+        readingPrefs: prefs,
+      ),
+    );
+  }
+
+  void setBookReaderDim(String bookId, double value) {
+    if (!value.isFinite) return;
+    final dim = value.clamp(0, 0.7).toDouble();
+    updateBookReadingPrefs(
+      bookId,
+      readingPrefsFor(bookId).copyWith(dimLevel: dim),
+    );
+  }
+
+  void setBookKeepAwake(String bookId, bool value) {
+    updateBookReadingPrefs(
+      bookId,
+      readingPrefsFor(bookId).copyWith(keepAwake: value),
+    );
+  }
+
+  void resetBookOverrides(String bookId) =>
+      _storeBookOverrides(bookId, const BookOverrides());
 
   ReaderTypography get typography => _typography;
   List<ImportedFont> get importedFonts => List.unmodifiable(_importedFonts);
