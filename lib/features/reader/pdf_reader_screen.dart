@@ -586,6 +586,12 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     final pageCount = _pageCount;
     final colors = _colors;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final chromeDuration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
+    final fadeDuration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 150);
     return Scaffold(
       backgroundColor: colors.backgroundColor,
       body: Stack(
@@ -689,11 +695,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
               ignoring: !_chromeVisible,
               child: AnimatedSlide(
                 offset: _chromeVisible ? Offset.zero : const Offset(0, -1.2),
-                duration: const Duration(milliseconds: 200),
+                duration: chromeDuration,
                 curve: Curves.easeOut,
                 child: AnimatedOpacity(
                   opacity: _chromeVisible ? 1 : 0,
-                  duration: const Duration(milliseconds: 150),
+                  duration: fadeDuration,
                   child: ReaderTopBar(
                     colors: colors,
                     title: widget.book.title,
@@ -740,11 +746,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
               ignoring: !_chromeVisible,
               child: AnimatedSlide(
                 offset: _chromeVisible ? Offset.zero : const Offset(0, 1.2),
-                duration: const Duration(milliseconds: 200),
+                duration: chromeDuration,
                 curve: Curves.easeOut,
                 child: AnimatedOpacity(
                   opacity: _chromeVisible ? 1 : 0,
-                  duration: const Duration(milliseconds: 150),
+                  duration: fadeDuration,
                   child: ReaderBottomBar(
                     colors: colors,
                     progress: pageCount == null

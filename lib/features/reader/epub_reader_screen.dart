@@ -815,6 +815,13 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     final controller = _controller;
     final colors = _colors;
     final showTopBar = _chromeVisible || _error != null;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final chromeDuration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 200);
+    final fadeDuration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 150);
     return Scaffold(
       backgroundColor: colors.backgroundColor,
       body: Stack(
@@ -844,7 +851,9 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                 : SafeArea(
                     child: GalleyReader(
                       controller: controller,
-                      transition: PageTransitions.slide,
+                      transition: reduceMotion
+                          ? PageTransitions.none
+                          : PageTransitions.slide,
                       edgeTaps: const EdgeTapZones(fraction: 0.28),
                       onTap: (_) => _toggleChrome(),
                     ),
@@ -868,11 +877,11 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
               ignoring: !showTopBar,
               child: AnimatedSlide(
                 offset: showTopBar ? Offset.zero : const Offset(0, -1.2),
-                duration: const Duration(milliseconds: 200),
+                duration: chromeDuration,
                 curve: Curves.easeOut,
                 child: AnimatedOpacity(
                   opacity: showTopBar ? 1 : 0,
-                  duration: const Duration(milliseconds: 150),
+                  duration: fadeDuration,
                   child: ReaderTopBar(
                     colors: colors,
                     title: widget.book.title,
@@ -903,11 +912,11 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                 ignoring: !_chromeVisible,
                 child: AnimatedSlide(
                   offset: _chromeVisible ? Offset.zero : const Offset(0, 1.2),
-                  duration: const Duration(milliseconds: 200),
+                  duration: chromeDuration,
                   curve: Curves.easeOut,
                   child: AnimatedOpacity(
                     opacity: _chromeVisible ? 1 : 0,
-                    duration: const Duration(milliseconds: 150),
+                    duration: fadeDuration,
                     child: AnimatedBuilder(
                       animation: controller,
                       builder: (context, _) {
