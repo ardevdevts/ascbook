@@ -1308,31 +1308,31 @@ class LibraryRepository {
     );
   }
 
-  /// Every active book's page events for a Readest backup, newest last.
-  List<Map<String, Object?>> eventsForExport() {
-    final rows = _db.raw.select(
-      'SELECT e.book_id, e.page, e.start_time, e.duration, '
-      'e.total_pages, e.speed_json, b.title, '
-      'GROUP_CONCAT(a.name, \', \') AS authors '
+  /// Calls [onEvent] for every active book's page events, newest last.
+  void forEachEventForExport(
+    void Function(Map<String, Object?> event) onEvent,
+  ) {
+    final statement = _db.raw.prepare(
+      'SELECT e.book_id, e.page, e.start_time, e.duration, e.total_pages '
       'FROM reading_events e '
       'JOIN books b ON b.id = e.book_id AND b.deleted_at IS NULL '
-      'LEFT JOIN book_authors ba ON ba.book_id = b.id AND ba.role = \'author\' '
-      'LEFT JOIN authors a ON a.id = ba.author_id '
-      'GROUP BY e.id ORDER BY e.start_time ASC',
+      'ORDER BY e.start_time ASC',
     );
-    return [
-      for (final row in rows)
-        {
+    try {
+      final cursor = statement.selectCursor();
+      while (cursor.moveNext()) {
+        final row = cursor.current;
+        onEvent({
           'bookId': row['book_id'] as String,
           'page': (row['page'] as num).toInt(),
           'startTime': (row['start_time'] as num).toInt(),
           'duration': (row['duration'] as num).toInt(),
           'totalPages': (row['total_pages'] as num).toInt(),
-          'speedJson': row['speed_json'] as String?,
-          'title': row['title'] as String,
-          'authors': row['authors'] as String? ?? '',
-        },
-    ];
+        });
+      }
+    } finally {
+      statement.close();
+    }
   }
 
   /// Applies Readest's `statistics.json` data onto local books.

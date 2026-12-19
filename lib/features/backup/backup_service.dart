@@ -286,25 +286,6 @@ class BackupService {
       ),
     );
 
-    final statEvents = <Map<String, Object?>>[];
-    for (final event in repository.eventsForExport()) {
-      final md5 = md5ByBook[event['bookId']];
-      if (md5 == null) continue;
-      statEvents.add({
-        'bookMd5': md5,
-        'page': event['page'],
-        'startTime': event['startTime'],
-        'duration': event['duration'],
-        'totalPages': event['totalPages'],
-      });
-    }
-    archive.add(
-      ArchiveFile.string(
-        BackupFiles.statistics,
-        _json.convert({'books': statBooks, 'events': statEvents}),
-      ),
-    );
-
     final target = File(
       destinationPath ??
           p.join(
@@ -314,10 +295,55 @@ class BackupService {
     );
     await target.parent.create(recursive: true);
     final temporary = File('${target.path}.tmp');
+    final statisticsTemporary = File('${target.path}.statistics.tmp');
     final output = OutputFileStream(temporary.path);
-    final totalEntries = archive.files.length;
+    var exportedEvents = 0;
     var completedEntries = 0;
     try {
+      var statisticsCompleted = false;
+      final statisticsFile = await statisticsTemporary.open(
+        mode: FileMode.write,
+      );
+      try {
+        final buffer = StringBuffer()
+          ..write('{"books":')
+          ..write(_json.convert(statBooks))
+          ..write(',"events":[');
+        repository.forEachEventForExport((event) {
+          final md5 = md5ByBook[event['bookId']];
+          if (md5 == null) return;
+          if (exportedEvents > 0) buffer.write(',');
+          buffer
+            ..write('{"bookMd5":')
+            ..write(jsonEncode(md5))
+            ..write(',"page":')
+            ..write(event['page'])
+            ..write(',"startTime":')
+            ..write(event['startTime'])
+            ..write(',"duration":')
+            ..write(event['duration'])
+            ..write(',"totalPages":')
+            ..write(event['totalPages'])
+            ..write('}');
+          exportedEvents++;
+          if (buffer.length >= 64 * 1024) {
+            statisticsFile.writeStringSync(buffer.toString());
+            buffer.clear();
+          }
+        });
+        buffer.write(']}');
+        statisticsFile.writeStringSync(buffer.toString());
+        statisticsCompleted = true;
+      } finally {
+        await statisticsFile.close();
+        if (!statisticsCompleted && await statisticsTemporary.exists()) {
+          await statisticsTemporary.delete();
+        }
+      }
+      final statisticsStream = InputFileStream(statisticsTemporary.path);
+      sourceStreams.add(statisticsStream);
+      archive.add(ArchiveFile.stream(BackupFiles.statistics, statisticsStream));
+      final totalEntries = archive.files.length;
       ZipEncoder(streamed: true).encodeStream(
         archive,
         output,
@@ -345,11 +371,14 @@ class BackupService {
         stream.closeSync();
       }
       if (await temporary.exists()) await temporary.delete();
+      if (await statisticsTemporary.exists()) {
+        await statisticsTemporary.delete();
+      }
     }
     return BackupSummary(
       path: target.path,
       books: libraryEntries.length,
-      events: statEvents.length,
+      events: exportedEvents,
       files: filesAdded,
       includesBooks: options.includeBooks,
       bytes: await target.length(),
