@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -117,6 +118,7 @@ class DictionaryLibrary {
   static const _catalogVersion = 1;
   static const _maxExpandedBytes = 1 << 30;
   static const _maxPackageEntries = 10000;
+  static const _maxCachedReaders = 2;
   static const _uuid = Uuid();
 
   final Directory rootDirectory;
@@ -319,21 +321,44 @@ class DictionaryLibrary {
   }
 
   Future<StarDictReader> _readerFor(InstalledDictionary dictionary) {
-    return _readers.putIfAbsent(dictionary.id, () async {
-      final reader = StarDictReader(
-        _resolveBasePath(
-          Directory(p.join(_storageDirectory.path, dictionary.id)),
-          dictionary.relativeBasePath,
-        ),
-      );
+    final cached = _readers.remove(dictionary.id);
+    if (cached != null) {
+      _readers[dictionary.id] = cached;
+      return cached;
+    }
+    late final Future<StarDictReader> future;
+    future = () async {
       try {
-        await reader.init();
-        return reader;
+        return await _openReader(dictionary);
       } on Object {
-        await reader.close();
+        if (identical(_readers[dictionary.id], future)) {
+          _readers.remove(dictionary.id);
+        }
         rethrow;
       }
-    });
+    }();
+    _readers[dictionary.id] = future;
+    while (_readers.length > _maxCachedReaders) {
+      final evicted = _readers.remove(_readers.keys.first)!;
+      unawaited(evicted.then((reader) => reader.close(), onError: (_) {}));
+    }
+    return future;
+  }
+
+  Future<StarDictReader> _openReader(InstalledDictionary dictionary) async {
+    final reader = StarDictReader(
+      _resolveBasePath(
+        Directory(p.join(_storageDirectory.path, dictionary.id)),
+        dictionary.relativeBasePath,
+      ),
+    );
+    try {
+      await reader.init();
+      return reader;
+    } on Object {
+      await reader.close();
+      rethrow;
+    }
   }
 
   Future<InstalledDictionary?> pickAndImport() async {
