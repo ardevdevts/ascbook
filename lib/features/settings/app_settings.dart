@@ -297,6 +297,7 @@ class ReadingPrefs {
     this.dimLevel = 0,
     this.autoHideSeconds = 3,
     this.orientation = 'system',
+    this.margin = 24,
   });
 
   final bool keepAwake;
@@ -310,16 +311,21 @@ class ReadingPrefs {
   /// `system`, `portrait`, or `landscape`.
   final String orientation;
 
+  /// Page margin applied on each side, in logical pixels.
+  final double margin;
+
   ReadingPrefs copyWith({
     bool? keepAwake,
     double? dimLevel,
     int? autoHideSeconds,
     String? orientation,
+    double? margin,
   }) => ReadingPrefs(
     keepAwake: keepAwake ?? this.keepAwake,
     dimLevel: dimLevel ?? this.dimLevel,
     autoHideSeconds: autoHideSeconds ?? this.autoHideSeconds,
     orientation: orientation ?? this.orientation,
+    margin: margin ?? this.margin,
   );
 
   Map<String, Object?> toJson() => {
@@ -327,6 +333,7 @@ class ReadingPrefs {
     'dimLevel': dimLevel,
     'autoHideSeconds': autoHideSeconds,
     'orientation': orientation,
+    'margin': margin,
   };
 
   static ReadingPrefs fromJson(Map<String, dynamic> json) {
@@ -342,7 +349,13 @@ class ReadingPrefs {
       orientation: orientation == 'portrait' || orientation == 'landscape'
           ? orientation as String
           : 'system',
+      margin: _clampMargin((json['margin'] as num?)?.toDouble()),
     );
+  }
+
+  static double _clampMargin(double? value) {
+    final m = value ?? 24;
+    return m.isFinite ? m.clamp(0, 1000).toDouble() : 24;
   }
 }
 
@@ -655,6 +668,12 @@ class AppSettingsController extends ChangeNotifier {
       bookId,
       readingPrefsFor(bookId).copyWith(keepAwake: value),
     );
+  }
+
+  void setBookReaderMargin(String bookId, double value) {
+    if (!value.isFinite) return;
+    final m = value.clamp(0, 1000).toDouble();
+    updateBookReadingPrefs(bookId, readingPrefsFor(bookId).copyWith(margin: m));
   }
 
   void resetBookOverrides(String bookId) =>

@@ -94,6 +94,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     _dictionaryLibrary = DictionaryLibrary(rootDirectory: widget.rootDirectory);
     final reading = _readingPrefs;
     _keepAwake = reading.keepAwake;
+    _layout = _layout.copyWith(margins: PageInsets.all(reading.margin));
     widget.settings.addListener(_onSettingsChanged);
     unawaited(setKeepAwake(_keepAwake));
     unawaited(applyReadingOrientation(reading.orientation));
@@ -561,6 +562,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     _displayTotal = null;
     setState(() => _layout = _layout.copyWith(margins: PageInsets.all(margin)));
     controller.layout = _layout;
+    widget.settings.setBookReaderMargin(widget.book.id, margin);
   }
 
   String get _modeKey => switch (_layout.mode) {
