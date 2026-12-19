@@ -123,7 +123,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1000),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

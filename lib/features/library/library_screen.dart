@@ -1217,7 +1217,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
             Card(
               child: Column(
@@ -1346,42 +1346,29 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   : const Icon(AppIcons.add),
             )
           : null,
-      extendBody: true,
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        child: Material(
-          elevation: 8,
-          borderRadius: BorderRadius.circular(28),
-          color: scheme.surfaceContainerHigh,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(28),
-            child: BottomNavigationBar(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              type: BottomNavigationBarType.fixed,
-              currentIndex: _tabIndex,
-              onTap: (index) => setState(() => _tabIndex = index),
-              items: const [
-                BottomNavigationBarItem(
-                  icon: Icon(AppIcons.library),
-                  label: AppStrings.libraryTitle,
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(AppIcons.search),
-                  label: AppStrings.searchTab,
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(AppIcons.graph),
-                  label: AppStrings.statistics,
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(AppIcons.more),
-                  label: AppStrings.moreSection,
-                ),
-              ],
-            ),
+      bottomNavigationBar: BottomNavigationBar(
+        backgroundColor: scheme.surfaceContainer,
+        type: BottomNavigationBarType.fixed,
+        currentIndex: _tabIndex,
+        onTap: (index) => setState(() => _tabIndex = index),
+        items: const [
+          BottomNavigationBarItem(
+            icon: Icon(AppIcons.library),
+            label: AppStrings.libraryTitle,
           ),
-        ),
+          BottomNavigationBarItem(
+            icon: Icon(AppIcons.search),
+            label: AppStrings.searchTab,
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(AppIcons.graph),
+            label: AppStrings.statistics,
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(AppIcons.more),
+            label: AppStrings.moreSection,
+          ),
+        ],
       ),
     );
   }
@@ -1773,7 +1760,7 @@ class _BookGrid extends StatelessWidget {
         final actualWidth = (width - 32 - (count - 1) * 16) / count;
         final coverHeight = actualWidth * 1.45;
         return GridView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: count,
             crossAxisSpacing: 16,
@@ -1827,7 +1814,7 @@ class _BookList extends StatelessWidget {
     final theme = Theme.of(context);
     final height = rowSize.clamp(48.0, 140.0);
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 96),
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 24),
       itemCount: books.length,
       itemBuilder: (context, index) {
         final book = books[index];
