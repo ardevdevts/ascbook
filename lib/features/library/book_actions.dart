@@ -202,24 +202,25 @@ Future<bool> showBookCollectionsDialog(
                   child: Text(AppStrings.noCollections),
                 ),
               Flexible(
-                child: ListView(
+                child: ListView.builder(
                   shrinkWrap: true,
-                  children: [
-                    for (final collection in collections)
-                      CheckboxListTile(
-                        value: selected.contains(collection.id),
-                        contentPadding: EdgeInsets.zero,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        title: Text(collection.name),
-                        onChanged: (value) => setDialogState(() {
-                          if (value == true) {
-                            selected.add(collection.id);
-                          } else {
-                            selected.remove(collection.id);
-                          }
-                        }),
-                      ),
-                  ],
+                  itemCount: collections.length,
+                  itemBuilder: (context, index) {
+                    final collection = collections[index];
+                    return CheckboxListTile(
+                      value: selected.contains(collection.id),
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(collection.name),
+                      onChanged: (value) => setDialogState(() {
+                        if (value == true) {
+                          selected.add(collection.id);
+                        } else {
+                          selected.remove(collection.id);
+                        }
+                      }),
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 8),
@@ -417,30 +418,32 @@ Future<bool> showBookAuthorsDialog(
                   const SizedBox(height: 8),
                 ],
                 Flexible(
-                  child: ListView(
+                  child: ListView.builder(
                     shrinkWrap: true,
-                    children: [
-                      for (final name in visible)
-                        CheckboxListTile(
-                          value: selected.contains(name.toLowerCase()),
-                          contentPadding: EdgeInsets.zero,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          title: Text(name),
-                          onChanged: (value) => setDialogState(() {
-                            final key = name.toLowerCase();
-                            if (value == true) {
-                              selected.add(key);
-                            } else {
-                              selected.remove(key);
-                            }
-                          }),
-                        ),
-                      if (visible.isEmpty)
-                        const Padding(
+                    itemCount: visible.isEmpty ? 1 : visible.length,
+                    itemBuilder: (context, index) {
+                      if (visible.isEmpty) {
+                        return const Padding(
                           padding: EdgeInsets.symmetric(vertical: 12),
                           child: Text(AppStrings.noAuthors),
-                        ),
-                    ],
+                        );
+                      }
+                      final name = visible[index];
+                      return CheckboxListTile(
+                        value: selected.contains(name.toLowerCase()),
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text(name),
+                        onChanged: (value) => setDialogState(() {
+                          final key = name.toLowerCase();
+                          if (value == true) {
+                            selected.add(key);
+                          } else {
+                            selected.remove(key);
+                          }
+                        }),
+                      );
+                    },
                   ),
                 ),
                 const SizedBox(height: 8),

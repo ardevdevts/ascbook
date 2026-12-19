@@ -52,13 +52,22 @@ Future<String?> _pickTarget(
           padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
           child: Text(AppStrings.mergeBody),
         ),
-        for (final candidate in candidates)
-          SimpleDialogOption(
-            onPressed: () => Navigator.of(dialogContext).pop(candidate.id),
-            child: Text(
-              '${candidate.name} (${AppStrings.bookCount(candidate.count)})',
-            ),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 360),
+          child: ListView.builder(
+            shrinkWrap: true,
+            itemCount: candidates.length,
+            itemBuilder: (context, index) {
+              final candidate = candidates[index];
+              return SimpleDialogOption(
+                onPressed: () => Navigator.of(dialogContext).pop(candidate.id),
+                child: Text(
+                  '${candidate.name} (${AppStrings.bookCount(candidate.count)})',
+                ),
+              );
+            },
           ),
+        ),
       ],
     ),
   );
