@@ -36,6 +36,7 @@ class BookDetailScreen extends StatefulWidget {
 class _BookDetailScreenState extends State<BookDetailScreen> {
   BookDetails? _details;
   BookRecord? _book;
+  BookReadingPace? _pace;
   List<BookNote> _bookmarks = const [];
 
   @override
@@ -51,6 +52,14 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     _bookmarks = (widget.store.repository?.bookNotes(widget.bookId) ?? const [])
         .where((note) => note.isBookmark)
         .toList();
+    _pace = _details == null
+        ? null
+        : estimateBookPace(
+            events:
+                widget.store.repository?.readingEvents(bookId: _details!.id) ??
+                const [],
+            format: _details!.format,
+          );
   }
 
   void _reload() {
@@ -317,12 +326,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         (details.sessionCount ?? 0) > 0);
     final started = details.startedAt ?? details.firstSessionAt;
     final lastRead = details.lastReadAt ?? details.lastSessionAt;
-    final pace = estimateBookPace(
-      events:
-          widget.store.repository?.readingEvents(bookId: details.id) ??
-          const [],
-      format: details.format,
-    );
+    final pace =
+        _pace ?? estimateBookPace(events: const [], format: details.format);
     final timeLeft = estimatedTimeLeftMinutes(
       format: details.format,
       progress: details.progress,
