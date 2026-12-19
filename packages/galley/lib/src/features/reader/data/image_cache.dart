@@ -13,12 +13,11 @@ import 'package:galley/src/core/diagnostics/diagnostic_sink.dart';
 import 'package:galley/src/features/layout/domain/image_size.dart';
 import 'package:meta/meta.dart';
 
-/// Teto do cache de imagens decodificadas (bytes de `w × h × 4`); valor
-/// inicial, a medir.
-const int kImageCacheMaxBytes = 64 * 1024 * 1024;
+/// Default cache ceiling for decoded images (`w × h × 4` bytes).
+const int kImageCacheMaxBytes = 32 * 1024 * 1024;
 
-/// Maior lado (px físicos) decodificado.
-const int kMaxDecodeSide = 4096;
+/// Default largest decoded side, in physical pixels.
+const int kMaxDecodeSide = 2048;
 
 /// Tempo máximo que o gancho do app tem para decodificar; depois disso o
 /// Flutter tenta e o resultado tardio do gancho é descartado.
@@ -78,7 +77,8 @@ final class DecodedImageCache {
     this._decoder,
     this._mediaTypeOf,
     DiagnosticSink? sink,
-    this._maxBytes = kImageCacheMaxBytes,
+    this.maxBytes = kImageCacheMaxBytes,
+    this.maxDecodeSide = kMaxDecodeSide,
     this._decoderTimeout = kImageDecoderTimeout,
     @visibleForTesting this.instantiateCodec = ui.instantiateImageCodec,
   }) : _sink = sink ?? const NullDiagnosticSink();
@@ -87,7 +87,12 @@ final class DecodedImageCache {
   final GalleyImageDecoder? _decoder;
   final String? Function(String path)? _mediaTypeOf;
   final DiagnosticSink _sink;
-  final int _maxBytes;
+
+  /// Cache ceiling in bytes (`w × h × 4` per stored image).
+  final int maxBytes;
+
+  /// Largest decoded side, in physical pixels.
+  final int maxDecodeSide;
   final Duration _decoderTimeout;
 
   /// Criação do codec do Flutter; só os testes a trocam.
@@ -119,11 +124,11 @@ final class DecodedImageCache {
   _Key _key(String path, int width, int height) {
     final w = math.max(1, width);
     final h = math.max(1, height);
-    // Lado ≤ kMaxDecodeSide e área dentro do teto, mantendo a proporção.
-    var scale = math.max(w, h) > kMaxDecodeSide
-        ? kMaxDecodeSide / math.max(w, h)
+    // Lado ≤ maxDecodeSide e área dentro do teto, mantendo a proporção.
+    var scale = math.max(w, h) > maxDecodeSide
+        ? maxDecodeSide / math.max(w, h)
         : 1.0;
-    final maxPixels = math.max(1, _maxBytes ~/ 4);
+    final maxPixels = math.max(1, maxBytes ~/ 4);
     final area = w * h * scale * scale;
     if (area > maxPixels) scale *= math.sqrt(maxPixels / area);
     if (scale >= 1.0) return _Key(path, w, h);
@@ -212,7 +217,7 @@ final class DecodedImageCache {
       }
       image ??= await _viaFlutter(bytes, key);
       if (image == null) return _fail(path, 'decodificação falhou');
-      if (_sizeOf(image) > _maxBytes) {
+      if (_sizeOf(image) > maxBytes) {
         // Gancho que ignorou o tamanho pedido: não cabe no teto.
         image.dispose();
         return _fail(path, 'imagem maior que o teto do cache');
@@ -361,7 +366,7 @@ final class DecodedImageCache {
     _images[key] = image;
     _bytes += _sizeOf(image);
     // A recém-chegada (a última) nunca é despejada: a chave já cabe no teto.
-    while (_bytes > _maxBytes && _images.length > 1) {
+    while (_bytes > maxBytes && _images.length > 1) {
       final oldest = _images.remove(_images.keys.first)!;
       _bytes -= _sizeOf(oldest);
       oldest.dispose();

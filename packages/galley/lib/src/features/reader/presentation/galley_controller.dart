@@ -302,11 +302,15 @@ class GalleyController extends ChangeNotifier
     ReaderPreferences preferences = ReaderPreferences.none,
     DiagnosticSink? diagnostics,
     GalleyImageDecoder? imageDecoder,
+    int imageCacheMaxBytes = kImageCacheMaxBytes,
+    int imageDecodeMaxSide = kMaxDecodeSide,
   }) : this._(
          layout: layout,
          preferences: preferences,
          diagnostics: diagnostics,
          imageDecoder: imageDecoder,
+         imageCacheMaxBytes: imageCacheMaxBytes,
+         imageDecodeMaxSide: imageDecodeMaxSide,
          deps: const _Deps(),
        );
 
@@ -315,6 +319,8 @@ class GalleyController extends ChangeNotifier
     required ReaderPreferences preferences,
     required DiagnosticSink? diagnostics,
     required this._imageDecoder,
+    required this._imageCacheMaxBytes,
+    required this._imageDecodeMaxSide,
     required this._deps,
   }) : _sink = LimitedDiagnosticSink(
          _SafeSink(diagnostics ?? const NullDiagnosticSink()),
@@ -333,6 +339,8 @@ class GalleyController extends ChangeNotifier
   late ReaderPreferences _preferences;
   final LimitedDiagnosticSink _sink;
   final GalleyImageDecoder? _imageDecoder;
+  final int _imageCacheMaxBytes;
+  final int _imageDecodeMaxSide;
   final _Deps _deps;
   late final ReaderEngine _engine;
 
@@ -539,6 +547,8 @@ class GalleyController extends ChangeNotifier
       decoder: _imageDecoder,
       mediaTypeOf: (path) => book.manifestItemByPath(path)?.mediaType,
       sink: _sink,
+      maxBytes: _imageCacheMaxBytes,
+      maxDecodeSide: _imageDecodeMaxSide,
     );
     ChapterProvider provider() => chapterProviderOver(
       source,
@@ -1808,6 +1818,8 @@ GalleyController debugGalleyController({
   ReaderPreferences preferences = ReaderPreferences.none,
   DiagnosticSink? diagnostics,
   GalleyImageDecoder? imageDecoder,
+  int imageCacheMaxBytes = kImageCacheMaxBytes,
+  int imageDecodeMaxSide = kMaxDecodeSide,
   TextMeasurer? measurer,
   FrameDriver? driver,
   PaintParagraphFactory? paintFactory,
@@ -1822,6 +1834,8 @@ GalleyController debugGalleyController({
   preferences: preferences,
   diagnostics: diagnostics,
   imageDecoder: imageDecoder,
+  imageCacheMaxBytes: imageCacheMaxBytes,
+  imageDecodeMaxSide: imageDecodeMaxSide,
   deps: _Deps(
     measurer: measurer,
     driver: driver,
