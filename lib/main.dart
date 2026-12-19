@@ -3,12 +3,14 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import 'core/performance_monitor.dart';
 import 'features/library/library_screen.dart';
 import 'features/settings/app_settings.dart';
 import 'l10n/strings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  PerformanceMonitor.instance.markAppStart();
   LucideIcons.forceCompileTimeTreeShaking();
   await pdfrxFlutterInitialize();
   runApp(AscBookApp(settings: AppSettingsController()));

@@ -11,6 +11,7 @@ import '../library/library_location.dart';
 import '../reader/reader_tts_bar.dart';
 import '../library/library_store.dart';
 import 'app_settings.dart';
+import 'debug_screen.dart';
 import 'reader_theme_editor_screen.dart';
 import '../../core/app_icons.dart';
 
@@ -79,6 +80,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 _storageSection(context),
                 const SizedBox(height: 24),
                 _backupSection(context),
+                const SizedBox(height: 24),
+                _debugSection(context),
                 const SizedBox(height: 24),
                 _deleteAllSection(context),
               ],
@@ -536,6 +539,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     rootDirectory: widget.store.rootDirectory,
                   ),
                 ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _debugSection(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const _SectionHeader(
+          title: AppStrings.debugSection,
+          description: AppStrings.debugSectionDescription,
+        ),
+        _Panel(
+          children: [
+            ListTile(
+              leading: const Icon(AppIcons.debug, size: 20),
+              title: const Text(AppStrings.debugScreenTitle),
+              subtitle: const Text(AppStrings.debugDescription),
+              trailing: Icon(
+                AppIcons.chevronRight,
+                size: 18,
+                color: theme.colorScheme.outline,
+              ),
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(builder: (_) => const DebugScreen()),
               ),
             ),
           ],

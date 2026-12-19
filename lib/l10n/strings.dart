@@ -414,6 +414,29 @@ abstract final class AppStrings {
   static const themeSelected = 'Selected';
   static const dynamicThemeNote = 'Follows the system accent color.';
   static const lastThemeError = 'Keep at least one reader theme.';
+
+  static const debugSection = 'Debug';
+  static const debugSectionDescription =
+      'Inspect live resource usage and performance counters.';
+  static const debugScreenTitle = 'Debug and performance';
+  static const debugDescription =
+      'Resource usage and performance counters for the running app, updated every second.';
+  static const debugMemoryLabel = 'Memory';
+  static String debugPeakMemory(String value) => 'Peak: $value';
+  static const debugCpuLabel = 'CPU';
+  static const debugCpuDescription =
+      'Share of total processor time used by the app.';
+  static const debugUptimeLabel = 'Uptime';
+  static const debugUptimeDescription = 'How long the app has been running.';
+  static const debugFrameRateLabel = 'Frame rate';
+  static const debugFrameRateWaiting = 'Waiting for rendered frames.';
+  static String debugFrameTimes(String average, String slowest) =>
+      'Average $average ms per frame, slowest $slowest ms.';
+  static const debugJankLabel = 'Slow frames';
+  static const debugJankDescription =
+      'Frames slower than one frame at 60 fps (~16.7 ms).';
+  static const debugResetButton = 'Reset counters';
+
   static const dictionarySettingsSection = 'Dictionaries';
   static const dictionarySettingsDescription =
       'Import a StarDict ZIP or download an open dictionary from the catalog. Installed dictionaries are not included in library backups.';

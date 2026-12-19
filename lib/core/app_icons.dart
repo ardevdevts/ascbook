@@ -84,6 +84,11 @@ abstract final class AppIcons {
   static const IconData preview = LucideIcons.eye;
   static const IconData code = LucideIcons.code;
 
+  // Debugging.
+  static const IconData debug = LucideIcons.bug;
+  static const IconData memory = LucideIcons.memoryStick;
+  static const IconData processor = LucideIcons.cpu;
+
   // Stats, metadata, and backup.
   static const IconData trending = LucideIcons.trendingUp;
   static const IconData graph = LucideIcons.chartLine;
