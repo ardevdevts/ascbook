@@ -499,6 +499,46 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
     final selected = _selectedDay;
     final selectedTotal = selected == null ? 0 : dailyTotals[selected] ?? 0;
 
+    Widget dayCell(int offset) {
+      final day = gridStart.add(Duration(days: offset));
+      if (day.isAfter(today)) {
+        return const SizedBox(width: 16, height: 16);
+      }
+      final seconds = dailyTotals[day] ?? 0;
+      final beforeTracking = firstDay != null && day.isBefore(firstDay);
+      final level = readingHeatLevel(seconds);
+      final color = beforeTracking
+          ? scheme.surfaceContainerLow
+          : level == 0
+          ? scheme.surfaceContainerHighest.withValues(alpha: 0.55)
+          : scheme.primary.withValues(
+              alpha: const [0.0, 0.28, 0.48, 0.72, 1.0][level],
+            );
+      final activity = seconds == 0
+          ? AppStrings.statsCalendarNone
+          : _formatDuration(seconds);
+      final tooltip = '${localizations.formatFullDate(day)}: $activity';
+      return Tooltip(
+        message: tooltip,
+        waitDuration: const Duration(milliseconds: 400),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _selectDay(day),
+          child: SizedBox(
+            width: 16,
+            height: 16,
+            child: Center(
+              child: swatch(
+                color,
+                bordered: beforeTracking,
+                selected: selected == day,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -517,8 +557,8 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
+            SizedBox(
+              height: 112,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -539,75 +579,18 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                         ),
                     ],
                   ),
-                  Row(
-                    children: [
-                      for (var week = 0; week < weeks; week++)
-                        Column(
-                          children: [
-                            for (var row = 0; row < 7; row++) ...[
-                              Builder(
-                                builder: (context) {
-                                  final day = gridStart.add(
-                                    Duration(days: week * 7 + row),
-                                  );
-                                  if (day.isAfter(today)) {
-                                    return const SizedBox(
-                                      width: 16,
-                                      height: 16,
-                                    );
-                                  }
-                                  final seconds = dailyTotals[day] ?? 0;
-                                  final beforeTracking =
-                                      firstDay != null &&
-                                      day.isBefore(firstDay);
-                                  final level = readingHeatLevel(seconds);
-                                  final color = beforeTracking
-                                      ? scheme.surfaceContainerLow
-                                      : level == 0
-                                      ? scheme.surfaceContainerHighest
-                                            .withValues(alpha: 0.55)
-                                      : scheme.primary.withValues(
-                                          alpha: const [
-                                            0.0,
-                                            0.28,
-                                            0.48,
-                                            0.72,
-                                            1.0,
-                                          ][level],
-                                        );
-                                  final activity = seconds == 0
-                                      ? AppStrings.statsCalendarNone
-                                      : _formatDuration(seconds);
-                                  final tooltip =
-                                      '${localizations.formatFullDate(day)}: '
-                                      '$activity';
-                                  return Tooltip(
-                                    message: tooltip,
-                                    waitDuration: const Duration(
-                                      milliseconds: 400,
-                                    ),
-                                    child: GestureDetector(
-                                      behavior: HitTestBehavior.opaque,
-                                      onTap: () => _selectDay(day),
-                                      child: SizedBox(
-                                        width: 16,
-                                        height: 16,
-                                        child: Center(
-                                          child: swatch(
-                                            color,
-                                            bordered: beforeTracking,
-                                            selected: selected == day,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ],
-                          ],
-                        ),
-                    ],
+                  Expanded(
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemExtent: 16,
+                      itemCount: weeks,
+                      itemBuilder: (context, week) => Column(
+                        children: [
+                          for (var row = 0; row < 7; row++)
+                            dayCell(week * 7 + row),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
