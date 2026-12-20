@@ -364,6 +364,8 @@ abstract final class AppStrings {
 
   // Settings and themes
   static const settings = 'Settings';
+  static const settingsDescription =
+      'Configure the app, reader, library, and backup options.';
   static const appThemeSection = 'App theme';
   static const appThemeDescription =
       'Choose light, dark, or match the system. The reader colors are separate.';
