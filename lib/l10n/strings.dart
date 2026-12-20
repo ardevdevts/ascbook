@@ -654,6 +654,40 @@ abstract final class AppStrings {
   static String restoreError(String reason) =>
       'Could not restore the backup: $reason';
 
+  // Google Drive sync
+  static const googleDriveSection = 'Google Drive sync';
+  static const googleDriveDescription =
+      'Sync books, reading progress, notes, and statistics through a folder in your own Google Drive. No AscBook server is needed.';
+  static const googleDriveSetupHelp =
+      'Create a Desktop app OAuth client in Google Cloud with the Google Drive API enabled, then paste its client ID here. The app only touches files it creates.';
+  static const googleDriveClientIdLabel = 'OAuth client ID';
+  static const googleDriveClientSecretLabel = 'OAuth client secret (optional)';
+  static const googleDriveClientIdMissing = 'Enter a Google OAuth client ID first.';
+  static const googleDriveConnect = 'Connect Google Drive';
+  static const googleDriveDisconnect = 'Disconnect';
+  static const googleDriveConnected = 'Google Drive connected';
+  static String googleDriveConnectedAs(String account) =>
+      'Connected as $account';
+  static const googleDriveOpeningBrowser =
+      'Opening Google sign-in in your browser…';
+  static String googleDriveConnectDone(String account) =>
+      'Google Drive connected as $account.';
+  static String googleDriveConnectFailed(String reason) =>
+      'Could not connect Google Drive: $reason';
+  static const googleDriveDisconnected = 'Google Drive disconnected.';
+  static const googleDriveSyncNow = 'Sync now';
+  static const googleDriveSyncing = 'Syncing…';
+  static const googleDriveIncludeBooks = 'Sync book files';
+  static const googleDriveIncludeBooksHint =
+      'Upload EPUB, PDF, and text files to Google Drive. Covers, progress, and notes sync either way.';
+  static const googleDriveNeverSynced = 'Not synced yet';
+  static String googleDriveLastSync(String time) => 'Last synced $time';
+  static String googleDriveSyncDone(int books, int files) =>
+      'Sync finished: $books book${books == 1 ? '' : 's'} received, '
+      '$files file${files == 1 ? '' : 's'} uploaded.';
+  static String googleDriveSyncFailed(String reason) =>
+      'Google Drive sync failed: $reason';
+
   // Reader ribbon and quick drawers
   static const readerDrawerContents = 'Contents';
   static const readerDrawerTheme = 'Theme';

@@ -96,6 +96,8 @@ abstract final class AppIcons {
   static const IconData clock = LucideIcons.clock;
   static const IconData archive = LucideIcons.archive;
   static const IconData restore = LucideIcons.archiveRestore;
+  static const IconData cloud = LucideIcons.cloud;
+  static const IconData sync = LucideIcons.refreshCw;
 
   // Read aloud.
   static const IconData headphones = LucideIcons.headphones;

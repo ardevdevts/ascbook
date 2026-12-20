@@ -78,6 +78,11 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- Lets the app open the system browser for Google sign-in. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
+        </intent>
         <!-- Lets the app find the device text-to-speech engine on Android 11+. -->
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE"/>

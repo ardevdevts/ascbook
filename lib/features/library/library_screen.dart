@@ -1038,7 +1038,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  PreferredSizeWidget _appBar(BuildContext context) {
+  PreferredSizeWidget _appBar(
+    BuildContext context, {
+    required bool showSidebar,
+    required bool hasLibrary,
+  }) {
+    final narrow = MediaQuery.sizeOf(context).width < 900;
     final surfaces = AppSurfaces.of(context);
     final title = switch (_tabIndex) {
       0 => AppStrings.libraryTitle,
@@ -1048,6 +1053,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
     };
     return AppBar(
       automaticallyImplyLeading: false,
+      leading: showSidebar && narrow
+          ? IconButton(
+              tooltip: AppStrings.openSidebar,
+              icon: const Icon(AppIcons.sidebar),
+              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+            )
+          : null,
       backgroundColor: surfaces.surface1,
       title: Text(title),
       actions: [
@@ -1061,6 +1073,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
             ),
+          ),
+        if (_tabIndex == 0 && hasLibrary)
+          IconButton(
+            tooltip: AppStrings.displayControls,
+            icon: const Icon(AppIcons.tune),
+            onPressed: _openDisplaySheet,
           ),
       ],
       bottom: PreferredSize(
@@ -1090,7 +1108,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     book.status == 'reading' ||
                     (book.progress > 0 && book.progress < 1),
               )
-              .take(8)
+              .take(3)
               .toList()
         : const <BookRecord>[];
 
@@ -1155,7 +1173,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
           SliverToBoxAdapter(
             child: _ContinueReadingRow(
               books: continueReading,
+              rootDirectory: store!.rootDirectory,
+              coverOnly: prefs.gridCoverOnly,
               onOpen: _openBook,
+              onMenu: _showBookMenu,
             ),
           ),
         _loading
@@ -1391,7 +1412,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
     return Scaffold(
       key: _scaffoldKey,
-      appBar: _appBar(context),
+      appBar: _appBar(
+        context,
+        showSidebar: showSidebar,
+        hasLibrary: hasLibrary,
+      ),
       drawer: showSidebar && !isWide
           ? Drawer(
               width: 300,
@@ -1440,30 +1465,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ? const Positioned.fill(child: _DropTargetOverlay())
                 : const SizedBox.shrink(),
           ),
-          if ((!isWide && showSidebar) || (_tabIndex == 0 && hasLibrary))
-            Positioned(
-              left: 16,
-              bottom: fabBottom,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (!isWide && showSidebar)
-                    _TonalFab(
-                      tooltip: AppStrings.openSidebar,
-                      icon: AppIcons.sidebar,
-                      onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-                    ),
-                  if (!isWide && showSidebar && _tabIndex == 0 && hasLibrary)
-                    const SizedBox(width: 12),
-                  if (_tabIndex == 0 && hasLibrary)
-                    _TonalFab(
-                      tooltip: AppStrings.displayControls,
-                      icon: AppIcons.tune,
-                      onPressed: _openDisplaySheet,
-                    ),
-                ],
-              ),
-            ),
           if (_fabMenuOpen)
             Positioned.fill(
               child: GestureDetector(
@@ -1725,121 +1726,97 @@ class _SearchMessage extends StatelessWidget {
 }
 
 class _ContinueReadingRow extends StatelessWidget {
-  const _ContinueReadingRow({required this.books, required this.onOpen});
+  const _ContinueReadingRow({
+    required this.books,
+    required this.rootDirectory,
+    required this.coverOnly,
+    required this.onOpen,
+    required this.onMenu,
+  });
 
   final List<BookRecord> books;
+  final Directory rootDirectory;
+  final bool coverOnly;
   final ValueChanged<BookRecord> onOpen;
+  final Future<void> Function(BuildContext, Offset, BookRecord) onMenu;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final surfaces = AppSurfaces.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
-          child: Text(
-            AppStrings.continueReading,
-            style: theme.textTheme.titleSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cardWidth =
+            ((constraints.maxWidth -
+                        _gridHorizontalPadding * 2 -
+                        _gridSpacing * 2) /
+                    3)
+                .clamp(88.0, 140.0)
+                .toDouble();
+        final coverHeight = cardWidth * 1.45;
+        final cardHeight = coverHeight + (coverOnly ? 20 : 114);
+        final coverCacheHeight =
+            (coverHeight * MediaQuery.devicePixelRatioOf(context)).ceil();
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: surfaces.surface1,
+            border: Border(
+              bottom: BorderSide(color: surfaces.hairline, width: 1),
             ),
           ),
-        ),
-        SizedBox(
-          height: 104,
-          child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            scrollDirection: Axis.horizontal,
-            itemCount: books.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final book = books[index];
-              final progress = book.progress.clamp(0.0, 1.0);
-              final author = book.authors.isEmpty
-                  ? AppStrings.unknownAuthor
-                  : book.displayAuthor;
-              return SizedBox(
-                width: 220,
-                child: Material(
-                  color: surfaces.surface2,
-                  clipBehavior: Clip.antiAlias,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(color: surfaces.hairline, width: 1),
-                  ),
-                  child: InkWell(
-                    onTap: () => onOpen(book),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                AppIcons.book,
-                                size: 18,
-                                color: scheme.primary,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  book.title,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.titleSmall,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            author,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const Spacer(),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: LinearProgressIndicator(
-                                  value: progress,
-                                  minHeight: 3,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                '${(progress * 100).round()}%',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: scheme.onSurface.withValues(
-                                    alpha: 0.40,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
+          child: Padding(
+            padding: const EdgeInsets.only(top: 10, bottom: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Row(
+                    children: [
+                      Icon(AppIcons.book, size: 18, color: scheme.primary),
+                      const SizedBox(width: 8),
+                      Text(
+                        AppStrings.continueReading,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: scheme.onSurface,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
-              );
-            },
+                SizedBox(
+                  height: cardHeight,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: _gridHorizontalPadding,
+                    ),
+                    scrollDirection: Axis.horizontal,
+                    itemCount: books.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(width: _gridSpacing),
+                    itemBuilder: (context, index) {
+                      final book = books[index];
+                      return SizedBox(
+                        width: cardWidth,
+                        child: _BookCard(
+                          book: book,
+                          rootDirectory: rootDirectory,
+                          coverOnly: coverOnly,
+                          coverCacheHeight: coverCacheHeight,
+                          onTap: () => onOpen(book),
+                          onMenu: onMenu,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Divider(
-          height: 1,
-          thickness: 0.6,
-          color: scheme.outlineVariant.withValues(alpha: 0.6),
-        ),
-      ],
+        );
+      },
     );
   }
 }
@@ -2206,6 +2183,13 @@ class _BookCard extends StatelessWidget {
         : p.join(rootDirectory.path, book.coverRelativePath!);
     final author = _authorLabel(book);
     final progress = book.progress.clamp(0.0, 1.0);
+    final statusColors = AppStatusColors.of(context);
+    final progressColor = switch (book.status) {
+      'reading' => statusColors.readingForeground,
+      'finished' => statusColors.finishedForeground,
+      'abandoned' => statusColors.abandonedForeground,
+      _ => statusColors.unreadForeground,
+    };
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -2295,22 +2279,14 @@ class _BookCard extends StatelessWidget {
             const SizedBox(height: 6),
             SizedBox(
               width: double.infinity,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Flexible(
-                    child: Text(
-                      progress > 0 ? '${(progress * 100).round()}%' : '0%',
-                      maxLines: 1,
-                      overflow: TextOverflow.clip,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  _StatusPill(status: book.status),
-                ],
+              child: Text(
+                progress > 0 ? '${(progress * 100).round()}%' : '0%',
+                maxLines: 1,
+                overflow: TextOverflow.clip,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: progressColor,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ],
@@ -2335,8 +2311,6 @@ class _BookCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 6),
-                _StatusPill(status: book.status),
               ],
             ),
             const SizedBox(height: 6),
@@ -2346,9 +2320,8 @@ class _BookCard extends StatelessWidget {
                   ? Text(
                       '${(progress * 100).round()}%',
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurface.withValues(
-                          alpha: 0.40,
-                        ),
+                        color: progressColor,
+                        fontWeight: FontWeight.w600,
                       ),
                     )
                   : const SizedBox(height: 12),
@@ -2359,6 +2332,7 @@ class _BookCard extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: progress,
                 minHeight: 3,
+                color: progressColor,
                 backgroundColor: theme.colorScheme.surfaceContainerHighest,
               ),
             ),
@@ -2628,71 +2602,6 @@ class _FabMenuItem extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// Gray tonal FAB-style circular button used for secondary actions pinned
-/// above the bottom nav (sidebar toggle, display controls).
-class _TonalFab extends StatefulWidget {
-  const _TonalFab({
-    required this.icon,
-    required this.tooltip,
-    required this.onPressed,
-  });
-
-  final IconData icon;
-  final String? tooltip;
-  final VoidCallback onPressed;
-
-  @override
-  State<_TonalFab> createState() => _TonalFabState();
-}
-
-class _TonalFabState extends State<_TonalFab> {
-  bool _hovered = false;
-  bool _pressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final surfaces = AppSurfaces.of(context);
-    final active = _hovered || _pressed;
-
-    final fill = active ? surfaces.surface4 : surfaces.surface3;
-    final iconColor = active ? scheme.onSurface : scheme.onSurfaceVariant;
-
-    final child = MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onTapDown: (_) => setState(() => _pressed = true),
-        onTapUp: (_) => setState(() => _pressed = false),
-        onTapCancel: () => setState(() => _pressed = false),
-        onTap: widget.onPressed,
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: fill,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.25),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          alignment: Alignment.center,
-          child: Icon(widget.icon, color: iconColor, size: 20),
-        ),
-      ),
-    );
-
-    return widget.tooltip == null
-        ? child
-        : Tooltip(message: widget.tooltip!, child: child);
   }
 }
 

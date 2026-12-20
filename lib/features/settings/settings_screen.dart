@@ -10,6 +10,7 @@ import 'daily_goal_settings_screen.dart';
 import 'delete_all_data_settings_screen.dart';
 import '../dictionary/dictionary_settings_screen.dart';
 import 'debug_screen.dart';
+import 'google_drive_settings_screen.dart';
 import 'library_storage_settings_screen.dart';
 import 'reading_settings_screen.dart';
 import 'reader_themes_settings_screen.dart';
@@ -145,6 +146,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onTap: () => Navigator.of(context).push<void>(
                       MaterialPageRoute<void>(
                         builder: (_) => BackupSettingsScreen(
+                          settings: settings,
+                          store: store,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Divider(height: 0.6, thickness: 0.6, indent: 14),
+                  SettingsCategoryTile(
+                    icon: AppIcons.cloud,
+                    title: AppStrings.googleDriveSection,
+                    description: AppStrings.googleDriveDescription,
+                    onTap: () => Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) => GoogleDriveSettingsScreen(
                           settings: settings,
                           store: store,
                         ),
