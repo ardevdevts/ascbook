@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1037,6 +1036,38 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
+  PreferredSizeWidget _appBar(BuildContext context) {
+    final surfaces = AppSurfaces.of(context);
+    final title = switch (_tabIndex) {
+      0 => AppStrings.libraryTitle,
+      1 => AppStrings.searchTab,
+      2 => AppStrings.statistics,
+      _ => AppStrings.moreSection,
+    };
+    return AppBar(
+      automaticallyImplyLeading: false,
+      backgroundColor: surfaces.surface1,
+      title: Text(title),
+      actions: [
+        if (_importing && _tabIndex == 0)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 12),
+            child: Center(
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            ),
+          ),
+      ],
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(0.6),
+        child: Container(height: 0.6, color: surfaces.hairline),
+      ),
+    );
+  }
+
   Widget _libraryTab(BuildContext context) {
     final theme = Theme.of(context);
     final store = _store;
@@ -1188,40 +1219,35 @@ class _LibraryScreenState extends State<LibraryScreen> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(10),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-              child: Container(
-                color: scheme.surface.withValues(alpha: 0.45),
-                child: TextField(
-                  controller: _searchController,
-                  focusNode: _searchFocusNode,
-                  onTapOutside: (_) => _searchFocusNode.unfocus(),
-                  textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    hintText: AppStrings.searchLibraryHint,
-                    prefixIcon: const Icon(AppIcons.search),
-                    suffixIcon: _searchController.text.isEmpty
-                        ? null
-                        : IconButton(
-                            tooltip: AppStrings.clearSearch,
-                            icon: const Icon(AppIcons.clear),
-                            onPressed: _clearSearch,
-                          ),
-                    filled: true,
-                    fillColor: scheme.surfaceContainerHighest.withValues(
-                      alpha: 0.35,
-                    ),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 12,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(10),
-                      borderSide: BorderSide.none,
-                    ),
+            child: Container(
+              color: scheme.surface,
+              child: TextField(
+                controller: _searchController,
+                focusNode: _searchFocusNode,
+                onTapOutside: (_) => _searchFocusNode.unfocus(),
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: AppStrings.searchLibraryHint,
+                  prefixIcon: const Icon(AppIcons.search),
+                  suffixIcon: _searchController.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: AppStrings.clearSearch,
+                          icon: const Icon(AppIcons.clear),
+                          onPressed: _clearSearch,
+                        ),
+                  filled: true,
+                  fillColor: scheme.surfaceContainerHighest,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 12,
                   ),
-                  onChanged: (_) => setState(() {}),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide.none,
+                  ),
                 ),
+                onChanged: (_) => setState(() {}),
               ),
             ),
           ),
@@ -1366,6 +1392,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     return Scaffold(
       key: _scaffoldKey,
       extendBody: true,
+      appBar: _appBar(context),
       drawer: showSidebar && !isWide
           ? Drawer(
               width: 300,
@@ -1486,45 +1513,42 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ),
               ],
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(22),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: surfaces.surface1.withValues(alpha: 0.72),
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: surfaces.hairline, width: 1),
-                  ),
-                  child: BottomNavigationBar(
-                    backgroundColor: Colors.transparent,
-                    elevation: 0,
-                    type: BottomNavigationBarType.fixed,
-                    currentIndex: _tabIndex,
-                    onTap: (index) => setState(() {
-                      _tabIndex = index;
-                      _fabMenuOpen = false;
-                      _chromeVisible = true;
-                    }),
-                    items: const [
-                      BottomNavigationBarItem(
-                        icon: Icon(AppIcons.library),
-                        label: AppStrings.libraryTitle,
-                      ),
-                      BottomNavigationBarItem(
-                        icon: Icon(AppIcons.search),
-                        label: AppStrings.searchTab,
-                      ),
-                      BottomNavigationBarItem(
-                        icon: Icon(AppIcons.graph),
-                        label: AppStrings.statistics,
-                      ),
-                      BottomNavigationBarItem(
-                        icon: Icon(AppIcons.more),
-                        label: AppStrings.moreSection,
-                      ),
-                    ],
-                  ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: surfaces.surface1,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: surfaces.hairline, width: 1),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(22),
+                child: BottomNavigationBar(
+                  backgroundColor: Colors.transparent,
+                  elevation: 0,
+                  type: BottomNavigationBarType.fixed,
+                  currentIndex: _tabIndex,
+                  onTap: (index) => setState(() {
+                    _tabIndex = index;
+                    _fabMenuOpen = false;
+                    _chromeVisible = true;
+                  }),
+                  items: const [
+                    BottomNavigationBarItem(
+                      icon: Icon(AppIcons.library),
+                      label: AppStrings.libraryTitle,
+                    ),
+                    BottomNavigationBarItem(
+                      icon: Icon(AppIcons.search),
+                      label: AppStrings.searchTab,
+                    ),
+                    BottomNavigationBarItem(
+                      icon: Icon(AppIcons.graph),
+                      label: AppStrings.statistics,
+                    ),
+                    BottomNavigationBarItem(
+                      icon: Icon(AppIcons.more),
+                      label: AppStrings.moreSection,
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -2248,24 +2272,23 @@ class _BookCard extends StatelessWidget {
                   top: 4,
                   right: 4,
                   child: Builder(
-                    builder: (buttonContext) => ClipOval(
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-                        child: Container(
-                          width: 34,
-                          height: 34,
-                          color: surfaces.surface2.withValues(alpha: 0.6),
-                          alignment: Alignment.center,
-                          child: IconButton(
-                            tooltip: AppStrings.bookMenuTooltip,
-                            icon: const Icon(AppIcons.more, size: 18),
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () => onMenu(
-                              buttonContext,
-                              _menuButtonOffset(buttonContext),
-                              book,
-                            ),
-                          ),
+                    builder: (buttonContext) => Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: surfaces.surface2,
+                        shape: BoxShape.circle,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      alignment: Alignment.center,
+                      child: IconButton(
+                        tooltip: AppStrings.bookMenuTooltip,
+                        icon: const Icon(AppIcons.more, size: 18),
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => onMenu(
+                          buttonContext,
+                          _menuButtonOffset(buttonContext),
+                          book,
                         ),
                       ),
                     ),
