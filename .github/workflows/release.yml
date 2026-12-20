@@ -8,10 +8,16 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  tag-check:
+  meta:
     runs-on: ubuntu-latest
     outputs:
+      version: ${{ steps.version.outputs.version }}
+      build_number: ${{ steps.version.outputs.build_number }}
       on_master: ${{ steps.check.outputs.on_master }}
     steps:
       - uses: actions/checkout@v6
@@ -26,17 +32,43 @@ jobs:
           else
             echo "on_master=false" >> "$GITHUB_OUTPUT"
           fi
+      - id: version
+        shell: bash
+        run: |
+          version=$(sed -nE 's/^version: *([0-9]+\.[0-9]+\.[0-9]+)(\+([0-9]+))?.*/\1/p' pubspec.yaml | head -n1)
+          build_number=$(sed -nE 's/^version: *[0-9]+\.[0-9]+\.[0-9]+\+([0-9]+).*/\1/p' pubspec.yaml | head -n1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "build_number=${build_number:-1}" >> "$GITHUB_OUTPUT"
+
+  verify:
+    needs: meta
+    if: needs.meta.outputs.on_master == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+      - name: Test
+        run: flutter test
 
   android:
-    needs: tag-check
-    if: needs.tag-check.outputs.on_master == 'true'
+    needs: [meta, verify]
+    if: needs.meta.outputs.on_master == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -55,34 +87,29 @@ jobs:
           echo "ANDROID_KEYSTORE_PASSWORD=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS }}" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_PASSWORD=${{ secrets.ANDROID_KEY_PASSWORD }}" >> "$GITHUB_ENV"
-      - name: Build APK
+      - name: Build APKs
         env:
           GOOGLE_DRIVE_CLIENT_ID: ${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}
           GOOGLE_DRIVE_CLIENT_SECRET: ${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}
+          VERSION: ${{ needs.meta.outputs.version }}
+          BUILD_NUMBER: ${{ needs.meta.outputs.build_number }}
         run: >-
-          flutter build apk --release --split-per-abi --build-name=0.0.9 --build-number=9
-          --dart-define=GOOGLE_DRIVE_CLIENT_ID=$GOOGLE_DRIVE_CLIENT_ID
-          --dart-define=GOOGLE_DRIVE_CLIENT_SECRET=$GOOGLE_DRIVE_CLIENT_SECRET
-      - name: Build App Bundle
-        env:
-          GOOGLE_DRIVE_CLIENT_ID: ${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}
-          GOOGLE_DRIVE_CLIENT_SECRET: ${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}
-        run: >-
-          flutter build appbundle --release --build-name=0.0.9 --build-number=9
+          flutter build apk --release --split-per-abi
+          --target-platform android-arm,android-arm64
+          --build-name=$VERSION --build-number=$BUILD_NUMBER
           --dart-define=GOOGLE_DRIVE_CLIENT_ID=$GOOGLE_DRIVE_CLIENT_ID
           --dart-define=GOOGLE_DRIVE_CLIENT_SECRET=$GOOGLE_DRIVE_CLIENT_SECRET
       - uses: actions/upload-artifact@v4
         with:
           name: mestiora-android
-          path: |
-            build/app/outputs/flutter-apk/*.apk
-            build/app/outputs/bundle/release/*.aab
+          path: build/app/outputs/flutter-apk/*.apk
           if-no-files-found: error
 
   windows:
-    needs: tag-check
-    if: needs.tag-check.outputs.on_master == 'true'
+    needs: [meta, verify]
+    if: needs.meta.outputs.on_master == 'true'
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
       - uses: subosito/flutter-action@v2
@@ -108,8 +135,7 @@ jobs:
       - name: Build installer
         shell: pwsh
         run: |
-          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9]+\.[0-9]+\.[0-9]+)' -List).Matches[0].Groups[1].Value
-          & ISCC.exe "/DAppVersion=$version" windows\installer\mestiora.iss
+          & ISCC.exe "/DAppVersion=${{ needs.meta.outputs.version }}" windows\installer\mestiora.iss
       - uses: actions/upload-artifact@v4
         with:
           name: mestiora-windows
@@ -117,8 +143,8 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [tag-check, android, windows]
-    if: needs.tag-check.outputs.on_master == 'true'
+    needs: [meta, verify, android, windows]
+    if: needs.meta.outputs.on_master == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -133,9 +159,27 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.meta.outputs.version }}
         run: |
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --verify-tag --generate-notes
           fi
-          mapfile -t assets < <(find dist -type f)
+          shopt -s globstar nullglob
+          mkdir -p release
+          for f in dist/**/*; do
+            [ -f "$f" ] || continue
+            name=$(basename "$f")
+            case "$name" in
+              app-*-release.apk)
+                abi=${name#app-}
+                abi=${abi%-release.apk}
+                out="mestiora-${VERSION}-android-${abi}.apk"
+                ;;
+              *)
+                out="$name"
+                ;;
+            esac
+            cp "$f" "release/$out"
+          done
+          mapfile -t assets < <(find release -type f)
           gh release upload "$TAG" "${assets[@]}" --clobber
