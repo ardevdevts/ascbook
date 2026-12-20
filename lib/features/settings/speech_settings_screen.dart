@@ -1,0 +1,48 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../core/app_icons.dart';
+import '../../l10n/strings.dart';
+import '../reader/reader_tts_bar.dart';
+import 'app_settings.dart';
+import 'settings_widgets.dart';
+
+/// Speech settings: opens the read-aloud configuration sheet.
+class SpeechSettingsScreen extends StatelessWidget {
+  const SpeechSettingsScreen({super.key, required this.settings});
+
+  final AppSettingsController settings;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text(AppStrings.speechSection)),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            children: [
+              const SettingsSectionHeader(
+                title: AppStrings.speechSection,
+                description: AppStrings.speechSectionDescription,
+              ),
+              SettingsPanel(
+                children: [
+                  ListTile(
+                    leading: const Icon(AppIcons.headphones, size: 20),
+                    title: const Text(AppStrings.speechSettingsAction),
+                    trailing: const Icon(AppIcons.chevronRight, size: 18),
+                    onTap: () =>
+                        unawaited(showTtsSheet(context, settings: settings)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

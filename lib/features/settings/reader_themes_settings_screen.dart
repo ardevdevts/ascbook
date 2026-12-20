@@ -1,0 +1,189 @@
+import 'package:flutter/material.dart';
+
+import '../../core/app_icons.dart';
+import '../../l10n/strings.dart';
+import 'app_settings.dart';
+import 'reader_theme_editor_screen.dart';
+import 'settings_widgets.dart';
+
+/// Reader theme presets: select, edit, or add reader themes.
+class ReaderThemesSettingsScreen extends StatefulWidget {
+  const ReaderThemesSettingsScreen({super.key, required this.settings});
+
+  final AppSettingsController settings;
+
+  @override
+  State<ReaderThemesSettingsScreen> createState() =>
+      _ReaderThemesSettingsScreenState();
+}
+
+class _ReaderThemesSettingsScreenState
+    extends State<ReaderThemesSettingsScreen> {
+  AppSettingsController get settings => widget.settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final themes = settings.readerThemes;
+    final rows = <Widget>[];
+    for (final preset in themes) {
+      if (rows.isNotEmpty) {
+        rows.add(
+          Divider(
+            height: 0.6,
+            thickness: 0.6,
+            indent: 14,
+            color: theme.colorScheme.outlineVariant,
+          ),
+        );
+      }
+      final selected = settings.selectedReaderThemeId == preset.id;
+      rows.add(
+        ListTile(
+          selected: selected,
+          leading: _ThemeSwatch(preset: preset),
+          title: Text(preset.name),
+          subtitle: preset.id == AppSettingsController.dynamicThemeId
+              ? const Text(AppStrings.dynamicThemeNote)
+              : selected
+              ? const Text(AppStrings.themeSelected)
+              : null,
+          onTap: () => settings.selectReaderTheme(preset.id),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selected)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Icon(
+                    AppIcons.check,
+                    size: 20,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              if (preset.id != AppSettingsController.dynamicThemeId)
+                IconButton(
+                  tooltip: AppStrings.editReaderTheme,
+                  icon: const Icon(AppIcons.edit, size: 18),
+                  onPressed: () => _openEditor(context, preset),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+    rows.add(
+      Divider(
+        height: 0.6,
+        thickness: 0.6,
+        indent: 14,
+        color: theme.colorScheme.outlineVariant,
+      ),
+    );
+    rows.add(
+      ListTile(
+        leading: Icon(AppIcons.add, size: 20, color: theme.colorScheme.primary),
+        title: Text(
+          AppStrings.newReaderTheme,
+          style: TextStyle(
+            color: theme.colorScheme.primary,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        onTap: () => _openEditor(context, null),
+      ),
+    );
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) => Scaffold(
+        appBar: AppBar(title: const Text(AppStrings.readerThemesSection)),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              children: [
+                const SettingsSectionHeader(
+                  title: AppStrings.readerThemesSection,
+                  description: AppStrings.readerThemesDescription,
+                ),
+                SettingsPanel(children: rows),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openEditor(BuildContext context, ReaderThemePreset? preset) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ReaderThemeEditorScreen(settings: settings, theme: preset),
+      ),
+    );
+  }
+}
+
+class _ThemeSwatch extends StatelessWidget {
+  const _ThemeSwatch({required this.preset});
+
+  final ReaderThemePreset preset;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final light = preset.id == AppSettingsController.dynamicThemeId
+        ? ReaderColors(
+            background: colorToHex(scheme.surface),
+            foreground: colorToHex(scheme.onSurface),
+          )
+        : preset.light;
+    final dark = preset.id == AppSettingsController.dynamicThemeId
+        ? ReaderColors(
+            background: colorToHex(scheme.inverseSurface),
+            foreground: colorToHex(scheme.onInverseSurface),
+          )
+        : preset.dark;
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          Expanded(child: _Half(colors: light)),
+          Expanded(child: _Half(colors: dark)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Half extends StatelessWidget {
+  const _Half({required this.colors});
+
+  final ReaderColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: colors.backgroundColor,
+      child: Center(
+        child: Text(
+          'A',
+          style: TextStyle(
+            color: colors.foregroundColor,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+}
