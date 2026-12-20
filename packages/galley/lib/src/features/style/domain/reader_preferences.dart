@@ -159,6 +159,7 @@ final class ReaderPreferences {
     this.fontWeight,
     this.theme,
     this.genericFamilies = const {},
+    this.overridePublisherLayout = false,
   });
 
   /// No preferences: the book's own styling applies.
@@ -206,6 +207,10 @@ final class ReaderPreferences {
   /// registered in the app.
   final Map<String, String> genericFamilies;
 
+  /// Whether converted books' inline-only `blockquote` paragraphs lose their
+  /// horizontal margins, like `p`.
+  final bool overridePublisherLayout;
+
   /// A copy with the given fields replaced.
   ///
   /// The fields in [clear] go back to `null` (the book's value applies); a
@@ -224,6 +229,7 @@ final class ReaderPreferences {
     Preference<int>? fontWeight,
     Preference<ReaderTheme>? theme,
     Map<String, String>? genericFamilies,
+    bool? overridePublisherLayout,
     Set<ReaderPreferenceField> clear = const {},
   }) {
     bool c(ReaderPreferenceField f) => clear.contains(f);
@@ -261,6 +267,8 @@ final class ReaderPreferences {
           : fontWeight ?? this.fontWeight,
       theme: c(ReaderPreferenceField.theme) ? null : theme ?? this.theme,
       genericFamilies: genericFamilies ?? this.genericFamilies,
+      overridePublisherLayout:
+          overridePublisherLayout ?? this.overridePublisherLayout,
     );
   }
 
@@ -286,6 +294,7 @@ final class ReaderPreferences {
       other.letterSpacing == letterSpacing &&
       other.fontWeight == fontWeight &&
       other.theme == theme &&
+      other.overridePublisherLayout == overridePublisherLayout &&
       _mapEquals(other.genericFamilies, genericFamilies);
 
   @override
@@ -302,6 +311,7 @@ final class ReaderPreferences {
     letterSpacing,
     fontWeight,
     theme,
+    overridePublisherLayout,
     // Independe da ordem de inserção: soma dos hashes das entradas.
     genericFamilies.entries.fold<int>(
       0,

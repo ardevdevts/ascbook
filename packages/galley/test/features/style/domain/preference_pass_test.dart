@@ -651,6 +651,39 @@ void main() {
     });
   });
 
+  group('layout da editora', () {
+    const body =
+        '<p class="p">parágrafo</p>'
+        '<blockquote class="q">parágrafo de conversor</blockquote>'
+        '<blockquote class="c"><p>citação</p></blockquote>';
+    const css =
+        'body{font-size:16px} p.p{margin:0 5pt} '
+        'blockquote.q{margin-left:2em;margin-right:0} '
+        'blockquote.c{margin-left:2em;margin-right:0}';
+
+    test('sem override, o blockquote mantém as margens da editora', () {
+      final d = _doc(ReaderPreferences.none, body: body, css: css);
+      expect(d.px('blockquote', PropertyId.marginLeft, cls: 'q'), 32);
+      expect(d.px('blockquote', PropertyId.marginRight, cls: 'q'), 0);
+    });
+
+    test('override zera as margens laterais só do blockquote em linha', () {
+      final d = _doc(
+        const ReaderPreferences(overridePublisherLayout: true),
+        body: body,
+        css: css,
+      );
+      expect(d.px('blockquote', PropertyId.marginLeft, cls: 'q'), 0);
+      expect(d.px('blockquote', PropertyId.marginRight, cls: 'q'), 0);
+      expect(d.px('blockquote', PropertyId.marginLeft, cls: 'c'), 32);
+      expect(d.px('blockquote', PropertyId.marginRight, cls: 'c'), 0);
+      expect(
+        d.px('p', PropertyId.marginLeft, cls: 'p'),
+        closeTo(5 * 4 / 3, 1e-9),
+      );
+    });
+  });
+
   group('Revisão 5: documentos sem body XHTML', () {
     for (final policy in [_adjust, _force]) {
       test('SVG do spine com todas ($policy)', () {

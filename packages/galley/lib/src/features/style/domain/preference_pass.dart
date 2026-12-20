@@ -70,6 +70,7 @@ final class PreferencePass {
       fontWeight: active(preferences.fontWeight),
       theme: active(preferences.theme)?.value,
       genericFamilies: preferences.genericFamilies,
+      overridePublisherLayout: preferences.overridePublisherLayout,
     );
   }
 
@@ -84,11 +85,11 @@ final class PreferencePass {
     required this._hyphenation,
     required this._wordSpacing,
     required this._letterSpacing,
-    required Preference<int>? fontWeight,
+    required this._fontWeight,
     required this.theme,
     required this._genericFamilies,
-  }) :        _fontWeight = fontWeight,
-       _family = family,
+    required this._overridePublisherLayout,
+  }) : _family = family,
        _familyValue = family == null
            ? null
            : CssFontFamilies(List.unmodifiable([FontFamilyName(family.value)]));
@@ -112,6 +113,7 @@ final class PreferencePass {
   final Preference<double>? _letterSpacing;
   final Preference<int>? _fontWeight;
   final Map<String, String> _genericFamilies;
+  final bool _overridePublisherLayout;
 
   /// Se alguma preferência age (sem nenhuma, o resultado é o do livro).
   bool get isActive =>
@@ -126,7 +128,8 @@ final class PreferencePass {
       _letterSpacing != null ||
       _fontWeight != null ||
       theme != null ||
-      _genericFamilies.isNotEmpty;
+      _genericFamilies.isNotEmpty ||
+      _overridePublisherLayout;
 
   /// Se o resultado depende de o elemento ser o `body` (o tema pinta o
   /// fundo da raiz e do `body`; o espaçamento entre parágrafos em "forçar"
@@ -246,6 +249,15 @@ final class PreferencePass {
         !isPseudo &&
         (display == CssKeywords.block || display == CssKeywords.listItem);
     final isRunRoot = !isPseudo && flags & ElementFlags.textRunRoot != 0;
+
+    if (_overridePublisherLayout &&
+        !isPseudo &&
+        flags & ElementFlags.inlineBlockquote != 0) {
+      // Parágrafos de conversores em `<blockquote>`: as margens laterais da
+      // citação deslocam o texto para um lado só.
+      values[PropertyId.marginLeft] = const CssLength();
+      values[PropertyId.marginRight] = const CssLength();
+    }
 
     final spacing = _paragraphSpacing;
     if (spacing != null &&

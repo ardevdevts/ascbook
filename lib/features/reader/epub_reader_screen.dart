@@ -588,6 +588,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
         ),
         policy: PreferencePolicy.force,
       ),
+      overridePublisherLayout: true,
     );
   }
 

@@ -34,8 +34,11 @@ abstract final class ElementFlags {
   /// demais ajustes).
   static const int listItem = 32;
 
+  /// `blockquote` XHTML cujos descendentes são todos em linha.
+  static const int inlineBlockquote = 64;
+
   /// Maior valor possível das marcas somadas, mais um.
-  static const int limit = 64;
+  static const int limit = 128;
 }
 
 /// Classificação do documento: marcas por nó, tamanho do corpo e família
@@ -129,8 +132,24 @@ TextRunMarks classifyTextRuns({
   // em pré-ordem os filhos vêm depois do pai, então cada elemento já tem o
   // valor final quando é visitado e o repassa ao pai.
   final hasText = Uint8List(nodeCount);
+  // Por nó: 1 se todos os filhos elementos são XHTML em linha (e os netos
+  // também) — um `blockquote` assim é um parágrafo de conversor, não citação.
+  final onlyInline = Uint8List(nodeCount);
   for (var n = nodeCount - 1; n >= 0; n--) {
     if (tree.kindOf(n) != NodeKind.element) continue;
+    var inline = 1;
+    for (var c = tree.firstChildOf(n); c != -1; c = tree.nextSiblingOf(c)) {
+      if (tree.kindOf(c) != NodeKind.element) continue;
+      if (tree.namespaceOf(c) != Namespaces.xhtml ||
+          onlyInline[c] == 0 ||
+          !_inlineLevel.contains(
+            (styles[styleOf[c]][PropertyId.display] as CssKeyword).id,
+          )) {
+        inline = 0;
+        break;
+      }
+    }
+    onlyInline[n] = inline;
     if (hasText[n] == 0 && _hasDirectText(tree, n)) hasText[n] = 1;
     // SVG/MathML embutidos são conteúdo substituído: o texto deles não
     // sobe para o bloco XHTML.
@@ -166,6 +185,9 @@ TextRunMarks classifyTextRuns({
     if (xhtml) {
       if (name == 'pre' || name == 'table') inBlocked = true;
       if (_headings.contains(name)) f |= ElementFlags.heading;
+      if (name == 'blockquote' && onlyInline[n] != 0) {
+        f |= ElementFlags.inlineBlockquote;
+      }
       if ((name == 'a' || name == 'area') &&
           hrefName != null &&
           tree.attributeById(n, hrefName) != null) {

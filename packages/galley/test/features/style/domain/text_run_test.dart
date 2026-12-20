@@ -106,6 +106,25 @@ void main() {
       expect(_isRoot('<p>x</p>', 'p', css: 'p{display:flow-root}'), isTrue);
       expect(_isRoot('<p>x</p>', 'p', css: 'p{display:inline}'), isFalse);
     });
+
+    test('blockquote só com conteúdo em linha ganha a marca', () {
+      for (final body in [
+        '<blockquote>texto</blockquote>',
+        '<blockquote>texto <em>ênfase</em></blockquote>',
+      ]) {
+        final q = _flagsOf(_match(body), 'blockquote');
+        expect(_has(q, ElementFlags.inlineBlockquote), isTrue, reason: body);
+      }
+      for (final body in [
+        '<blockquote><p>x</p></blockquote>',
+        '<blockquote>texto<div>x</div></blockquote>',
+        '<blockquote><span><div>x</div></span></blockquote>',
+        '<blockquote><p>x</p>texto</blockquote>',
+      ]) {
+        final q = _flagsOf(_match(body), 'blockquote');
+        expect(_has(q, ElementFlags.inlineBlockquote), isFalse, reason: body);
+      }
+    });
   });
 
   group('não é texto corrido', () {

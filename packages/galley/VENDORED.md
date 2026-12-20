@@ -54,6 +54,11 @@ files were removed and two patched (both listed below).
    of chapters loaded by `stats()` and not yet requested by layout (cleared on
    `restyle` and `close`), so the first pagination does not read, parse, match
    and style the same chapters again.
+8. `lib/src/features/style/domain/text_run.dart`, `reader_preferences.dart`,
+   `preference_pass.dart`: new `overridePublisherLayout` preference; when set,
+   inline-only `blockquote` paragraphs lose their horizontal margins, so
+   Calibre-converted books that wrap every paragraph in a `<blockquote>` do not
+   shift the text column right. The app enables it for reflowable books.
 
 The packaging and test patches (1–4) fix Windows portability and provenance;
 patches 6 and 7 are small engine performance fixes, candidates to offer
