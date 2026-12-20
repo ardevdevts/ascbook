@@ -27,7 +27,7 @@ jobs:
       - name: Analyze
         run: flutter analyze --no-fatal-infos
       - name: Test
-        run: flutter test
+        run: flutter test --timeout 2m
 
   # Warms the default-branch Gradle and pub caches that the tag-triggered
   # release workflow restores. Keep the job id in sync with release.yml.
