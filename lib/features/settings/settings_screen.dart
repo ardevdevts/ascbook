@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 import '../library/library_store.dart';
+import '../sync/drive_sync_controller.dart';
 import 'app_theme_settings_screen.dart';
 import 'app_settings.dart';
 import 'backup_settings_screen.dart';
@@ -23,10 +24,12 @@ class SettingsScreen extends StatefulWidget {
     super.key,
     required this.settings,
     required this.store,
+    required this.sync,
   });
 
   final AppSettingsController settings;
   final LibraryStore store;
+  final DriveSyncController sync;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -162,6 +165,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         builder: (_) => GoogleDriveSettingsScreen(
                           settings: settings,
                           store: store,
+                          sync: widget.sync,
                         ),
                       ),
                     ),

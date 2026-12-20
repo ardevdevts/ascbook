@@ -28,9 +28,13 @@ abstract final class BackupFiles {
 
 /// Options controlling what a backup archive includes.
 class BackupOptions {
-  const BackupOptions({this.includeBooks = true});
+  const BackupOptions({this.includeBooks = true, this.bookHashes});
 
   final bool includeBooks;
+
+  /// Readest MD5 hashes of the only books to include. Null includes every
+  /// book in the library.
+  final Set<String>? bookHashes;
 }
 
 /// Summary of a newly written backup archive.
@@ -202,11 +206,13 @@ class BackupService {
     final sourceStreams = <InputFileStream>[];
     var filesAdded = 0;
 
+    final selectedHashes = options.bookHashes;
     for (final snapshot in snapshots) {
       final bookId = snapshot['id'] as String;
       final md5 =
           md5ByBook[bookId] ??
           readestFallbackMd5('${snapshot['fingerprint'] ?? ''}');
+      if (selectedHashes != null && !selectedHashes.contains(md5)) continue;
       final enriched = {...snapshot, 'readestMd5': md5};
       final authors = _authorNames(enriched);
       final metaHash = _metaHash(enriched, authors);
@@ -312,6 +318,7 @@ class BackupService {
         repository.forEachEventForExport((event) {
           final md5 = md5ByBook[event['bookId']];
           if (md5 == null) return;
+          if (selectedHashes != null && !selectedHashes.contains(md5)) return;
           if (exportedEvents > 0) buffer.write(',');
           buffer
             ..write('{"bookMd5":')

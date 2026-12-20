@@ -1221,6 +1221,69 @@ class LibraryRepository {
     };
   }
 
+  /// Summarizes local sync data for [bookIds]: metadata, reading position,
+  /// page events, statistics, notes, and tags. A different value means the
+  /// selected books need a sync pass.
+  String localSyncFingerprint(Set<String> bookIds) {
+    if (bookIds.isEmpty) return '';
+    final ids = bookIds.toList();
+    final marks = List.filled(ids.length, '?').join(',');
+    String value(String sql) {
+      final rows = _db.raw.select(sql, ids);
+      if (rows.isEmpty) return '';
+      return '${rows.first.values.first}';
+    }
+
+    return [
+      value(
+        'SELECT COUNT(*) FROM books WHERE deleted_at IS NULL '
+        'AND id IN ($marks)',
+      ),
+      value(
+        'SELECT COALESCE(MAX(metadata_updated_at),0) FROM books '
+        'WHERE deleted_at IS NULL AND id IN ($marks)',
+      ),
+      value(
+        'SELECT COALESCE(MAX(last_read_at),0) FROM books '
+        'WHERE deleted_at IS NULL AND id IN ($marks)',
+      ),
+      value('SELECT COALESCE(SUM(progress),0) FROM reading_state '
+          'WHERE book_id IN ($marks)'),
+      value('SELECT COALESCE(MAX(last_read_at),0) FROM reading_state '
+          'WHERE book_id IN ($marks)'),
+      value('SELECT COALESCE(MAX(last_session_at),0) FROM book_stats '
+          'WHERE book_id IN ($marks)'),
+      value('SELECT COALESCE(SUM(total_active_seconds),0) FROM book_stats '
+          'WHERE book_id IN ($marks)'),
+      value('SELECT COALESCE(SUM(pages_read),0) FROM book_stats '
+          'WHERE book_id IN ($marks)'),
+      value('SELECT COALESCE(SUM(duration),0) FROM reading_events '
+          'WHERE book_id IN ($marks)'),
+      value('SELECT COALESCE(MAX(start_time + duration),0) FROM reading_events '
+          'WHERE book_id IN ($marks)'),
+      value(
+        'SELECT COUNT(*) FROM book_notes WHERE deleted_at IS NULL '
+        'AND book_id IN ($marks)',
+      ),
+      value(
+        'SELECT COALESCE(MAX(updated_at),0) FROM book_notes '
+        'WHERE deleted_at IS NULL AND book_id IN ($marks)',
+      ),
+      value('SELECT COUNT(*) FROM book_tags WHERE book_id IN ($marks)'),
+      value(
+        'SELECT COUNT(*) FROM collection_books WHERE book_id IN ($marks)',
+      ),
+      value('SELECT COUNT(*) FROM book_authors WHERE book_id IN ($marks)'),
+      value('SELECT COUNT(*) FROM identifiers WHERE book_id IN ($marks)'),
+      value('SELECT COUNT(*) FROM book_subjects WHERE book_id IN ($marks)'),
+      value(
+        'SELECT COALESCE(MAX(updated_at),0) FROM metadata_provenance '
+        'WHERE book_id IN ($marks)',
+      ),
+      value('SELECT COUNT(*) FROM metadata_locks WHERE book_id IN ($marks)'),
+    ].join(':');
+  }
+
   /// Stores one Readest-compatible page event (times in Unix seconds).
   ///
   /// A repeated key keeps the longer duration, matching Readest's merge rule.

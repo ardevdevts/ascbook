@@ -3,21 +3,23 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 import '../library/library_store.dart';
-import '../sync/google_drive_auth.dart';
-import '../sync/google_drive_sync.dart';
+import '../sync/drive_sync_controller.dart';
 import 'app_settings.dart';
 import 'settings_widgets.dart';
 
-/// Connect a Google account and sync the library through the user's Drive.
+/// Connect a Google account and sync the selected books through the user's
+/// Drive.
 class GoogleDriveSettingsScreen extends StatefulWidget {
   const GoogleDriveSettingsScreen({
     super.key,
     required this.settings,
     required this.store,
+    required this.sync,
   });
 
   final AppSettingsController settings;
   final LibraryStore store;
+  final DriveSyncController sync;
 
   @override
   State<GoogleDriveSettingsScreen> createState() =>
@@ -25,158 +27,70 @@ class GoogleDriveSettingsScreen extends StatefulWidget {
 }
 
 class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
-  final GoogleDriveAuth _auth = GoogleDriveAuth();
-  final TextEditingController _clientId = TextEditingController();
-  final TextEditingController _clientSecret = TextEditingController();
-
-  late DriveSyncConfig _config = DriveSyncConfig();
-  bool _loading = true;
-  bool _busy = false;
-  bool _connected = false;
-  String _status = '';
+  DriveSyncController get _sync => widget.sync;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _sync.addListener(_onSyncChanged);
   }
 
   @override
   void dispose() {
-    _clientId.dispose();
-    _clientSecret.dispose();
+    _sync.removeListener(_onSyncChanged);
     super.dispose();
   }
 
-  Future<void> _load() async {
-    final repository = widget.store.repository;
-    if (repository == null) return;
-    final config = DriveSyncConfig.load(repository);
-    final tokens = await _auth.loadTokens();
-    if (!mounted) return;
-    setState(() {
-      _config = config;
-      _connected = tokens != null;
-      _clientId.text = config.clientId.isNotEmpty
-          ? config.clientId
-          : _auth.defaultClientId;
-      _clientSecret.text = config.clientSecret.isNotEmpty
-          ? config.clientSecret
-          : _auth.defaultClientSecret;
-      _loading = false;
-    });
+  void _onSyncChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _connect() async {
-    final repository = widget.store.repository;
-    if (repository == null || _busy) return;
-    final clientId = _clientId.text.trim();
-    if (clientId.isEmpty) {
-      _showMessage(AppStrings.googleDriveClientIdMissing);
-      return;
-    }
-    final clientSecret = _clientSecret.text.trim();
-    setState(() {
-      _busy = true;
-      _status = AppStrings.googleDriveOpeningBrowser;
-    });
+    if (_sync.connecting || _sync.syncing || !_sync.hasClientId) return;
     try {
-      final label = await _auth.connect(
-        clientId: clientId,
-        clientSecret: clientSecret,
-      );
-      _config
-        ..clientId = clientId
-        ..clientSecret = clientSecret
-        ..account = label ?? ''
-        ..save(repository);
+      final label = await _sync.connect();
       if (!mounted) return;
-      setState(() => _connected = true);
       _showMessage(
         AppStrings.googleDriveConnectDone(
-          _config.account.isEmpty ? 'Google Drive' : _config.account,
+          (label ?? '').isEmpty ? 'Google Drive' : label!,
         ),
       );
     } on Object catch (error) {
       if (mounted) {
         _showMessage(AppStrings.googleDriveConnectFailed('$error'));
       }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _status = '';
-        });
-      }
     }
   }
 
   Future<void> _disconnect() async {
-    final repository = widget.store.repository;
-    if (repository == null || _busy) return;
-    await _auth.disconnect();
-    _config
-      ..account = ''
-      ..save(repository);
+    if (_sync.connecting || _sync.syncing) return;
+    await _sync.disconnect();
     if (!mounted) return;
-    setState(() => _connected = false);
     _showMessage(AppStrings.googleDriveDisconnected);
   }
 
   Future<void> _syncNow() async {
-    final repository = widget.store.repository;
-    if (repository == null || _busy || !_connected) return;
-    setState(() {
-      _busy = true;
-      _status = AppStrings.googleDriveSyncing;
-    });
-    try {
-      final service = GoogleDriveSyncService(
-        rootDirectory: widget.store.rootDirectory,
-        repository: repository,
-        settings: widget.settings,
-        auth: _auth,
-      );
-      final result = await service.sync(
-        config: _config,
-        onProgress: (message) {
-          if (mounted) setState(() => _status = message);
-        },
-      );
-      widget.store.reload();
-      if (!mounted) return;
-      setState(() {});
+    if (_sync.connecting || _sync.syncing || !_sync.connected) return;
+    if (!_sync.hasSelection) {
+      _showMessage(AppStrings.googleDriveNoBooksSelected);
+      return;
+    }
+    final result = await _sync.syncNow();
+    if (!mounted) return;
+    if (result != null) {
       _showMessage(
         AppStrings.googleDriveSyncDone(
           result.pulledBooks,
           result.uploadedFiles,
         ),
       );
-    } on Object catch (error) {
-      if (mounted) {
-        _showMessage(AppStrings.googleDriveSyncFailed('$error'));
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _status = '';
-        });
-      }
+    } else if (_sync.lastError != null) {
+      _showMessage(AppStrings.googleDriveSyncFailed(_sync.lastError!));
     }
   }
 
-  void _setIncludeBooks(bool value) {
-    final repository = widget.store.repository;
-    if (repository == null) return;
-    setState(() {
-      _config.includeBooks = value;
-      _config.save(repository);
-    });
-  }
-
-  String _lastSyncText(ThemeData theme) {
-    final time = _config.lastSyncAt;
+  String _lastSyncText() {
+    final time = _sync.config.lastSyncAt;
     if (time == null) return AppStrings.googleDriveNeverSynced;
     final local = DateTime.fromMillisecondsSinceEpoch(time).toLocal();
     String two(int value) => value.toString().padLeft(2, '0');
@@ -190,6 +104,12 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final busy = _sync.connecting || _sync.syncing;
+    final statusText = _sync.connecting
+        ? AppStrings.googleDriveOpeningBrowser
+        : _sync.progress.isEmpty
+        ? AppStrings.googleDriveSyncing
+        : _sync.progress;
     final divider = Divider(
       height: 0.6,
       thickness: 0.6,
@@ -197,7 +117,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
       color: scheme.outlineVariant,
     );
     final rows = <Widget>[
-      if (_busy)
+      if (busy)
         Padding(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Column(
@@ -209,7 +129,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                _status.isEmpty ? AppStrings.googleDriveSyncing : _status,
+                statusText,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(
@@ -219,73 +139,73 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
             ],
           ),
         ),
-      if (_busy) divider,
-      if (_loading)
-        const Padding(
-          padding: EdgeInsets.all(20),
-          child: Center(child: CircularProgressIndicator()),
-        )
-      else if (_connected) ...[
+      if (busy) divider,
+      if (_sync.connected) ...[
         ListTile(
           leading: const Icon(AppIcons.cloud, size: 20),
           title: Text(
-            _config.account.isEmpty
+            _sync.config.account.isEmpty
                 ? AppStrings.googleDriveConnected
-                : AppStrings.googleDriveConnectedAs(_config.account),
+                : AppStrings.googleDriveConnectedAs(_sync.config.account),
           ),
-          subtitle: Text(_lastSyncText(theme)),
+          subtitle: Text(_lastSyncText()),
         ),
         divider,
         ListTile(
           leading: const Icon(AppIcons.sync, size: 20),
           title: const Text(AppStrings.googleDriveSyncNow),
-          enabled: !_busy,
+          enabled: !busy && _sync.hasSelection,
           onTap: _syncNow,
         ),
         divider,
-        SwitchListTile(
-          secondary: const Icon(AppIcons.upload, size: 20),
-          title: const Text(AppStrings.googleDriveIncludeBooks),
-          subtitle: const Text(AppStrings.googleDriveIncludeBooksHint),
-          value: _config.includeBooks,
-          onChanged: _busy ? null : _setIncludeBooks,
+        ListTile(
+          leading: const Icon(AppIcons.book, size: 20),
+          title: Text(
+            AppStrings.googleDriveSyncSelectedCount(
+              _sync.selectedHashes.length,
+            ),
+          ),
+          subtitle: const Text(AppStrings.googleDriveSelectBooksHint),
         ),
         divider,
         ListTile(
           leading: const Icon(AppIcons.delete, size: 20),
           title: const Text(AppStrings.googleDriveDisconnect),
-          enabled: !_busy,
+          enabled: !busy,
           onTap: _disconnect,
         ),
       ] else ...[
+        if (_sync.connectError != null) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(AppIcons.warning, size: 20, color: scheme.error),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    AppStrings.googleDriveConnectFailed(_sync.connectError!),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.error,
+                      height: 1.35,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          divider,
+        ],
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Text(
-            AppStrings.googleDriveSetupHelp,
+            _sync.hasClientId
+                ? AppStrings.googleDriveSetupHelp
+                : AppStrings.googleDriveBuildMissingClientId,
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
               height: 1.35,
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
-          child: TextField(
-            controller: _clientId,
-            enabled: !_busy,
-            decoration: const InputDecoration(
-              labelText: AppStrings.googleDriveClientIdLabel,
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
-          child: TextField(
-            controller: _clientSecret,
-            enabled: !_busy,
-            obscureText: true,
-            decoration: const InputDecoration(
-              labelText: AppStrings.googleDriveClientSecretLabel,
             ),
           ),
         ),
@@ -295,7 +215,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
           child: Align(
             alignment: Alignment.centerRight,
             child: FilledButton(
-              onPressed: _busy ? null : _connect,
+              onPressed: busy || !_sync.hasClientId ? null : _connect,
               child: const Text(AppStrings.googleDriveConnect),
             ),
           ),

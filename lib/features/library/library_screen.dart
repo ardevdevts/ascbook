@@ -17,6 +17,9 @@ import '../reader/text_reader_screen.dart';
 import '../settings/app_settings.dart';
 import '../settings/settings_screen.dart';
 import '../stats/reading_stats_screen.dart';
+import '../sync/drive_sync_controller.dart';
+import '../sync/drive_sync_status_button.dart';
+import '../settings/google_drive_settings_screen.dart';
 import 'book_actions.dart';
 import 'book_detail_screen.dart';
 import 'book_importer.dart';
@@ -60,6 +63,7 @@ class LibraryScreen extends StatefulWidget {
 
 class _LibraryScreenState extends State<LibraryScreen> {
   LibraryStore? _store;
+  DriveSyncController? _sync;
   bool _loading = true;
   bool _importing = false;
   bool _fabMenuOpen = false;
@@ -124,6 +128,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   @override
   void dispose() {
+    _sync?.removeListener(_onSyncChanged);
+    _sync?.dispose();
     _externalImportsSub?.cancel();
     _libraryScrollController.dispose();
     _searchController.dispose();
@@ -139,9 +145,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
       final store = LibraryStore(root);
       await store.load();
       await widget.settings.load(store.repository!);
+      final sync = DriveSyncController(store: store, settings: widget.settings);
+      sync.addListener(_onSyncChanged);
+      await sync.init();
       if (!mounted) return;
       setState(() {
         _store = store;
+        _sync = sync;
         _loading = false;
       });
       _drainExternalImports();
@@ -156,6 +166,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
       if (!mounted) return;
       setState(() => _loading = false);
     }
+  }
+
+  void _onSyncChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _askFirstRunLocation() async {
@@ -209,6 +223,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     try {
       await store.switchTo(Directory(path));
       await widget.settings.load(store.repository!);
+      await _sync?.reloadAfterStoreChange();
       if (mounted) setState(() {});
     } on Object {
       if (mounted) {
@@ -328,6 +343,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       setState(() => _importDone++);
     }
     await store.save();
+    _sync?.onLocalChange();
     if (!mounted) return;
     setState(() {
       _importing = false;
@@ -354,6 +370,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         if (mounted) setState(() {});
       },
     );
+    _sync?.onLocalChange();
   }
 
   void _openDetails(BookRecord book) {
@@ -366,6 +383,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               builder: (_) => BookDetailScreen(
                 store: store,
                 bookId: book.id,
+                sync: _sync,
                 onOpen: _openBook,
                 onChanged: () {
                   if (mounted) setState(() {});
@@ -374,6 +392,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             ),
           )
           .then((_) {
+            _sync?.onLocalChange();
             if (mounted) setState(() {});
           }),
     );
@@ -387,15 +406,34 @@ class _LibraryScreenState extends State<LibraryScreen> {
         builder: (_) => MetadataEditorScreen(store: store, bookId: book.id),
       ),
     );
+    _sync?.onLocalChange();
     if (mounted) setState(() {});
   }
 
   Future<void> _openSettings() async {
     final store = _store;
-    if (store == null) return;
+    final sync = _sync;
+    if (store == null || sync == null) return;
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => SettingsScreen(settings: widget.settings, store: store),
+        builder: (_) =>
+            SettingsScreen(settings: widget.settings, store: store, sync: sync),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _openSyncSettings() async {
+    final store = _store;
+    final sync = _sync;
+    if (store == null || sync == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => GoogleDriveSettingsScreen(
+          settings: widget.settings,
+          store: store,
+          sync: sync,
+        ),
       ),
     );
     if (mounted) setState(() {});
@@ -470,6 +508,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     };
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => page));
+    _sync?.onLocalChange();
     if (mounted) setState(() {});
   }
 
@@ -505,6 +544,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
     store.replace(updated);
     unawaited(store.save());
+    _sync?.onLocalChange();
   }
 
   void _openBookById(String bookId) {
@@ -1074,6 +1114,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
             ),
           ),
+        if (_sync != null)
+          DriveSyncStatusButton(
+            controller: _sync!,
+            onManage: _openSyncSettings,
+          ),
         if (_tabIndex == 0 && hasLibrary)
           IconButton(
             tooltip: AppStrings.displayControls,
@@ -1137,33 +1182,25 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
             ),
           ),
-        if (hasLibrary)
+        if (hasLibrary && scopeLabel != null)
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: scopeLabel == null
-                            ? const SizedBox.shrink()
-                            : Text(
-                                scopeLabel,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                  Expanded(
+                    child: Text(
+                      scopeLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
                       ),
-                      if (scopeLabel != null)
-                        TextButton(
-                          onPressed: _clearScope,
-                          child: const Text(AppStrings.clear),
-                        ),
-                    ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _clearScope,
+                    child: const Text(AppStrings.clear),
                   ),
                 ],
               ),
@@ -1177,6 +1214,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               coverOnly: prefs.gridCoverOnly,
               onOpen: _openBook,
               onMenu: _showBookMenu,
+              bookSyncStatus: _bookSyncStatus,
             ),
           ),
         _loading
@@ -1213,6 +1251,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 coverOnly: prefs.gridCoverOnly,
                 onOpen: _openBook,
                 onMenu: _showBookMenu,
+                bookSyncStatus: _bookSyncStatus,
               ),
       ],
     );
@@ -1533,6 +1572,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
+  BookSyncStatus _bookSyncStatus(BookRecord book) =>
+      _sync?.bookStatus(book.id) ?? BookSyncStatus.notSelected;
+
   Future<void> _showBookMenu(
     BuildContext context,
     Offset globalPosition,
@@ -1549,7 +1591,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         overlay.size.width - local.dx,
         overlay.size.height - local.dy,
       ),
-      items: _bookMenuEntries(),
+      items: _bookMenuEntries(synced: _sync?.isBookSelected(book.id) ?? false),
     );
     if (!mounted || selected == null) return;
     await _runBookAction(selected, book);
@@ -1588,6 +1630,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
         if (!changed || !mounted) return;
         store.reload();
         setState(() {});
+      case 'sync':
+        await _sync?.toggleBook(book.id);
+        if (mounted) setState(() {});
       case 'remove':
         await _removeBook(book);
     }
@@ -1732,6 +1777,7 @@ class _ContinueReadingRow extends StatelessWidget {
     required this.coverOnly,
     required this.onOpen,
     required this.onMenu,
+    required this.bookSyncStatus,
   });
 
   final List<BookRecord> books;
@@ -1739,6 +1785,7 @@ class _ContinueReadingRow extends StatelessWidget {
   final bool coverOnly;
   final ValueChanged<BookRecord> onOpen;
   final Future<void> Function(BuildContext, Offset, BookRecord) onMenu;
+  final BookSyncStatus Function(BookRecord) bookSyncStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -1766,7 +1813,7 @@ class _ContinueReadingRow extends StatelessWidget {
             ),
           ),
           child: Padding(
-            padding: const EdgeInsets.only(top: 10, bottom: 16),
+            padding: const EdgeInsets.only(bottom: 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1804,6 +1851,7 @@ class _ContinueReadingRow extends StatelessWidget {
                           book: book,
                           rootDirectory: rootDirectory,
                           coverOnly: coverOnly,
+                          syncStatus: bookSyncStatus(book),
                           coverCacheHeight: coverCacheHeight,
                           onTap: () => onOpen(book),
                           onMenu: onMenu,
@@ -1893,6 +1941,7 @@ class _BookGrid extends StatelessWidget {
     required this.coverOnly,
     required this.onOpen,
     required this.onMenu,
+    required this.bookSyncStatus,
   });
 
   final List<BookRecord> books;
@@ -1901,6 +1950,7 @@ class _BookGrid extends StatelessWidget {
   final bool coverOnly;
   final ValueChanged<BookRecord> onOpen;
   final Future<void> Function(BuildContext, Offset, BookRecord) onMenu;
+  final BookSyncStatus Function(BookRecord) bookSyncStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -1939,6 +1989,7 @@ class _BookGrid extends StatelessWidget {
             book: book,
             rootDirectory: rootDirectory,
             coverOnly: coverOnly,
+            syncStatus: bookSyncStatus(book),
             coverCacheHeight: coverCacheHeight,
             onTap: () => onOpen(book),
             onMenu: onMenu,
@@ -2091,8 +2142,8 @@ class _BookList extends StatelessWidget {
   }
 }
 
-List<PopupMenuEntry<String>> _bookMenuEntries() => const [
-  PopupMenuItem(
+List<PopupMenuEntry<String>> _bookMenuEntries({required bool synced}) => [
+  const PopupMenuItem(
     value: 'details',
     child: ListTile(
       dense: true,
@@ -2137,7 +2188,7 @@ List<PopupMenuEntry<String>> _bookMenuEntries() => const [
       title: Text(AppStrings.addTagAction),
     ),
   ),
-  PopupMenuItem(
+  const PopupMenuItem(
     value: 'author',
     child: ListTile(
       dense: true,
@@ -2147,6 +2198,19 @@ List<PopupMenuEntry<String>> _bookMenuEntries() => const [
     ),
   ),
   PopupMenuItem(
+    value: 'sync',
+    child: ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(synced ? AppIcons.checkCircle : AppIcons.cloud),
+      title: Text(
+        synced
+            ? AppStrings.googleDriveSyncBookActionOff
+            : AppStrings.googleDriveSyncBookActionOn,
+      ),
+    ),
+  ),
+  const PopupMenuItem(
     value: 'remove',
     child: ListTile(
       dense: true,
@@ -2164,12 +2228,14 @@ class _BookCard extends StatelessWidget {
     required this.coverOnly,
     required this.onTap,
     required this.onMenu,
+    this.syncStatus = BookSyncStatus.notSelected,
     this.coverCacheHeight,
   });
 
   final BookRecord book;
   final Directory rootDirectory;
   final bool coverOnly;
+  final BookSyncStatus syncStatus;
   final VoidCallback onTap;
   final Future<void> Function(BuildContext, Offset, BookRecord) onMenu;
   final int? coverCacheHeight;
@@ -2245,6 +2311,11 @@ class _BookCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                ),
+                Positioned(
+                  top: 6,
+                  left: 6,
+                  child: _SyncBadge(status: syncStatus),
                 ),
                 Positioned(
                   top: 4,
@@ -2338,6 +2409,61 @@ class _BookCard extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Small permanent sync mark on the cover: a check circle when synced,
+/// otherwise a muted cloud.
+class _SyncBadge extends StatelessWidget {
+  const _SyncBadge({required this.status});
+
+  final BookSyncStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final synced = status == BookSyncStatus.synced;
+    final syncing = status == BookSyncStatus.syncing;
+    final icon = synced
+        ? AppIcons.checkCircle
+        : syncing
+        ? AppIcons.sync
+        : AppIcons.cloud;
+    final label = switch (status) {
+      BookSyncStatus.synced => AppStrings.googleDriveSyncBookOn,
+      BookSyncStatus.syncing => AppStrings.googleDriveSyncBookSyncing,
+      BookSyncStatus.waiting => AppStrings.googleDriveSyncBookWaiting,
+      BookSyncStatus.failed => AppStrings.googleDriveSyncBookFailed,
+      BookSyncStatus.notConnected => AppStrings.googleDriveSyncBookNotConnected,
+      BookSyncStatus.notSelected => AppStrings.googleDriveSyncBookOff,
+    };
+    return Tooltip(
+      message: label,
+      child: Semantics(
+        label: label,
+        child: Container(
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            color: synced || syncing
+                ? scheme.primary
+                : scheme.surfaceContainerHighest.withValues(alpha: 0.92),
+            shape: BoxShape.circle,
+            border: synced || syncing
+                ? null
+                : Border.all(color: scheme.outlineVariant, width: 0.6),
+          ),
+          alignment: Alignment.center,
+          child: Icon(
+            icon,
+            size: 13,
+            color: synced || syncing
+                ? scheme.onPrimary
+                : scheme.onSurfaceVariant,
+          ),
+        ),
       ),
     );
   }

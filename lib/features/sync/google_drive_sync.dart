@@ -15,29 +15,38 @@ import 'google_drive_client.dart';
 /// Device-local settings for the Google Drive connection.
 ///
 /// The refresh token is not stored here; it lives in the app support folder.
+/// [selectedHashes] holds the Readest MD5 hash of each book the user chose to
+/// sync, so the choice follows the same book on every device.
 class DriveSyncConfig {
   DriveSyncConfig({
-    this.includeBooks = true,
-    this.clientId = '',
-    this.clientSecret = '',
     this.account = '',
     this.lastSyncAt,
-  });
+    this.lastSyncFingerprint,
+    Set<String>? selectedHashes,
+    Map<String, int>? bookSyncedAt,
+  }) : selectedHashes = selectedHashes ?? <String>{},
+       bookSyncedAt = bookSyncedAt ?? <String, int>{};
 
   static const storageKey = 'sync.google_drive';
 
-  bool includeBooks;
-  String clientId;
-  String clientSecret;
   String account;
   int? lastSyncAt;
 
+  /// Fingerprint of the selected books right after the last sync pass.
+  String? lastSyncFingerprint;
+
+  /// Readest MD5 hashes of the books the user chose to sync.
+  final Set<String> selectedHashes;
+
+  /// Last successful sync time of each book, keyed by its Readest MD5.
+  final Map<String, int> bookSyncedAt;
+
   Map<String, Object?> toJson() => {
-    'includeBooks': includeBooks,
-    'clientId': clientId,
-    'clientSecret': clientSecret,
     'account': account,
     'lastSyncAt': lastSyncAt,
+    'lastSyncFingerprint': lastSyncFingerprint,
+    'selectedHashes': selectedHashes.toList()..sort(),
+    'bookSyncedAt': bookSyncedAt,
   };
 
   static DriveSyncConfig load(LibraryRepository repository) {
@@ -46,22 +55,36 @@ class DriveSyncConfig {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! Map) return DriveSyncConfig();
+      final hashes = <String>{};
+      final rawHashes = decoded['selectedHashes'];
+      if (rawHashes is List) {
+        for (final value in rawHashes) {
+          if (value is String && value.isNotEmpty) hashes.add(value);
+        }
+      }
+      final syncedAt = <String, int>{};
+      final rawSyncedAt = decoded['bookSyncedAt'];
+      if (rawSyncedAt is Map) {
+        for (final entry in rawSyncedAt.entries) {
+          final key = entry.key;
+          final value = entry.value;
+          if (key is String && key.isNotEmpty && value is num) {
+            syncedAt[key] = value.toInt();
+          }
+        }
+      }
       return DriveSyncConfig(
-        includeBooks: decoded['includeBooks'] is bool
-            ? decoded['includeBooks'] as bool
-            : true,
-        clientId: decoded['clientId'] is String
-            ? decoded['clientId'] as String
-            : '',
-        clientSecret: decoded['clientSecret'] is String
-            ? decoded['clientSecret'] as String
-            : '',
         account: decoded['account'] is String
             ? decoded['account'] as String
             : '',
         lastSyncAt: decoded['lastSyncAt'] is num
             ? (decoded['lastSyncAt'] as num).toInt()
             : null,
+        lastSyncFingerprint: decoded['lastSyncFingerprint'] is String
+            ? decoded['lastSyncFingerprint'] as String
+            : null,
+        selectedHashes: hashes,
+        bookSyncedAt: syncedAt,
       );
     } on Object {
       return DriveSyncConfig();
@@ -73,6 +96,17 @@ class DriveSyncConfig {
   }
 }
 
+/// Progress message for a sync pass.
+///
+/// [bookHash] is set when the message belongs to one book, so per-book UI can
+/// show the current step of that book.
+class DriveSyncProgress {
+  const DriveSyncProgress(this.message, {this.bookHash});
+
+  final String message;
+  final String? bookHash;
+}
+
 /// What one sync pass did.
 class DriveSyncResult {
   const DriveSyncResult({
@@ -80,19 +114,23 @@ class DriveSyncResult {
     required this.restoredEvents,
     required this.uploadedFiles,
     required this.skippedBookFiles,
+    required this.syncedHashes,
   });
 
   final int pulledBooks;
   final int restoredEvents;
   final int uploadedFiles;
   final int skippedBookFiles;
+
+  /// Readest MD5 hashes of the books that finished this sync pass.
+  final Set<String> syncedHashes;
 }
 
-/// Syncs the library through a folder on the user's own Google Drive.
+/// Syncs selected books through a folder on the user's own Google Drive.
 ///
 /// Remote layout under [rootPath] matches the Readest-compatible backup
 /// archive: `library.json`, `statistics.json`, `settings.json`, and one folder
-/// per book keyed by its Readest MD5. No AscBook server is involved.
+/// per selected book keyed by its Readest MD5. No AscBook server is involved.
 class GoogleDriveSyncService {
   GoogleDriveSyncService({
     required this.rootDirectory,
@@ -110,12 +148,24 @@ class GoogleDriveSyncService {
 
   Future<DriveSyncResult> sync({
     required DriveSyncConfig config,
-    void Function(String message)? onProgress,
+    void Function(DriveSyncProgress progress)? onProgress,
   }) async {
+    final empty = DriveSyncResult(
+      pulledBooks: 0,
+      restoredEvents: 0,
+      uploadedFiles: 0,
+      skippedBookFiles: 0,
+      syncedHashes: const <String>{},
+    );
+    if (config.selectedHashes.isEmpty) return empty;
     final api = GoogleDriveApi(auth);
     final temp = await Directory.systemTemp.createTemp('ascbook-drive-');
+    void report(String message, {String? bookHash}) {
+      onProgress?.call(DriveSyncProgress(message, bookHash: bookHash));
+    }
+
     try {
-      onProgress?.call('Listing files on Google Drive…');
+      report('Listing files on Google Drive…');
       await api.ensureFolder(rootPath);
       final remoteTree = await api.listTree(rootPath);
       final backup = BackupService(
@@ -134,19 +184,23 @@ class GoogleDriveSyncService {
         onProgress: onProgress,
       );
 
-      onProgress?.call('Preparing local backup…');
+      report('Preparing local backup…');
       final pushZip = File(p.join(temp.path, 'push.zip'));
       await backup.createBackupArchive(
-        options: BackupOptions(includeBooks: config.includeBooks),
+        options: BackupOptions(
+          includeBooks: true,
+          bookHashes: config.selectedHashes,
+        ),
         destinationPath: pushZip.path,
       );
       final pushDir = Directory(p.join(temp.path, 'push'));
       await _extractZip(pushZip, pushDir);
+      report('Merging remote catalog…');
+      await _mergeRemoteManifests(api, remoteTree, pushDir);
       final uploaded = await _push(
         api: api,
         localDir: pushDir,
         remoteTree: remoteTree,
-        includeBooks: config.includeBooks,
         onProgress: onProgress,
       );
 
@@ -157,6 +211,7 @@ class GoogleDriveSyncService {
         restoredEvents: pulled.events,
         uploadedFiles: uploaded.$1,
         skippedBookFiles: uploaded.$2,
+        syncedHashes: {...pulled.hashes, ...uploaded.$3},
       );
     } finally {
       api.close();
@@ -168,27 +223,28 @@ class GoogleDriveSyncService {
     }
   }
 
-  Future<({int books, int events})> _pull({
+  Future<({int books, int events, Set<String> hashes})> _pull({
     required GoogleDriveApi api,
     required BackupService backup,
     required Map<String, DriveRemoteFile> remoteTree,
     required DriveSyncConfig config,
     required Directory temp,
-    void Function(String message)? onProgress,
+    void Function(DriveSyncProgress progress)? onProgress,
   }) async {
     final remoteLibrary = remoteTree['library.json'];
-    if (remoteLibrary == null) return (books: 0, events: 0);
+    if (remoteLibrary == null) return (books: 0, events: 0, hashes: <String>{});
     final decoded = jsonDecode(await api.downloadTextById(remoteLibrary.id));
-    if (decoded is! List) return (books: 0, events: 0);
+    if (decoded is! List) return (books: 0, events: 0, hashes: <String>{});
     final entries = <String, Map<String, dynamic>>{};
     for (final raw in decoded) {
       if (raw is! Map) continue;
       final entry = raw.cast<String, dynamic>();
       final hash = (entry['hash'] as String? ?? '').trim();
       if (hash.isEmpty) continue;
+      if (!config.selectedHashes.contains(hash)) continue;
       entries[hash] = entry;
     }
-    if (entries.isEmpty) return (books: 0, events: 0);
+    if (entries.isEmpty) return (books: 0, events: 0, hashes: <String>{});
 
     final localByMd5 = await _localSnapshotsByMd5();
     final toPull = <String>[];
@@ -206,9 +262,13 @@ class GoogleDriveSyncService {
       );
       if (remoteUpdated > localUpdated) toPull.add(hash);
     }
-    if (toPull.isEmpty) return (books: 0, events: 0);
+    if (toPull.isEmpty) return (books: 0, events: 0, hashes: <String>{});
 
-    onProgress?.call('Downloading ${toPull.length} book(s) from Google Drive…');
+    onProgress?.call(
+      DriveSyncProgress(
+        'Downloading ${toPull.length} book(s) from Google Drive…',
+      ),
+    );
     final pullDir = Directory(p.join(temp.path, 'pull'));
     await pullDir.create(recursive: true);
     final archive = Archive();
@@ -225,6 +285,12 @@ class GoogleDriveSyncService {
         final hash = relative.substring(0, slash);
         if (!pullSet.contains(hash)) continue;
         if (relative.contains('..')) continue;
+        onProgress?.call(
+          DriveSyncProgress(
+            'Downloading book from Google Drive…',
+            bookHash: hash,
+          ),
+        );
         final destination = File(p.join(pullDir.path, relative));
         await api.downloadFileById(file.value.id, destination);
         final input = InputFileStream(destination.path);
@@ -237,7 +303,7 @@ class GoogleDriveSyncService {
       }
       if (pulledBookFiles == 0) {
         // No remote book bytes were found for any candidate.
-        return (books: 0, events: 0);
+        return (books: 0, events: 0, hashes: <String>{});
       }
       final libraryEntries = [for (final hash in toPull) entries[hash]!];
       archive.add(
@@ -245,11 +311,41 @@ class GoogleDriveSyncService {
       );
       final statistics = remoteTree['statistics.json'];
       if (statistics != null) {
-        final destination = File(p.join(pullDir.path, 'statistics.json'));
-        await api.downloadFileById(statistics.id, destination);
-        final input = InputFileStream(destination.path);
-        openStreams.add(input);
-        archive.add(ArchiveFile.stream('statistics.json', input));
+        try {
+          final decodedStats = jsonDecode(
+            await api.downloadTextById(statistics.id),
+          );
+          if (decodedStats is Map) {
+            final books = <Object?>[];
+            final rawBooks = decodedStats['books'];
+            if (rawBooks is List) {
+              for (final book in rawBooks) {
+                if (book is Map &&
+                    pullSet.contains((book['bookMd5'] as String?) ?? '')) {
+                  books.add(book);
+                }
+              }
+            }
+            final events = <Object?>[];
+            final rawEvents = decodedStats['events'];
+            if (rawEvents is List) {
+              for (final event in rawEvents) {
+                if (event is Map &&
+                    pullSet.contains((event['bookMd5'] as String?) ?? '')) {
+                  events.add(event);
+                }
+              }
+            }
+            archive.add(
+              ArchiveFile.string(
+                'statistics.json',
+                jsonEncode({'books': books, 'events': events}),
+              ),
+            );
+          }
+        } on Object {
+          // Ignore malformed remote statistics.
+        }
       }
       final settingsFile = remoteTree['settings.json'];
       if (config.lastSyncAt == null && settingsFile != null) {
@@ -267,7 +363,9 @@ class GoogleDriveSyncService {
       } finally {
         output.closeSync();
       }
-      onProgress?.call('Restoring remote changes…');
+      onProgress?.call(
+        const DriveSyncProgress('Restoring remote changes…'),
+      );
       final result = await backup.restoreBackup(
         zipFile,
         mode: RestoreMode.merge,
@@ -275,6 +373,7 @@ class GoogleDriveSyncService {
       return (
         books: result.booksAdded + result.booksUpdated,
         events: result.eventsImported,
+        hashes: toPull.toSet(),
       );
     } finally {
       for (final stream in openStreams) {
@@ -283,12 +382,122 @@ class GoogleDriveSyncService {
     }
   }
 
-  Future<(int uploaded, int skipped)> _push({
+  /// Keeps remote catalog entries and statistics for books this device did
+  /// not select, so another device's selection stays visible on Drive.
+  Future<void> _mergeRemoteManifests(
+    GoogleDriveApi api,
+    Map<String, DriveRemoteFile> remoteTree,
+    Directory pushDir,
+  ) async {
+    final libraryFile = File(p.join(pushDir.path, 'library.json'));
+    final mergedLibrary = <String, Map<String, dynamic>>{};
+    final remoteLibrary = remoteTree['library.json'];
+    if (remoteLibrary != null) {
+      try {
+        final decoded = jsonDecode(
+          await api.downloadTextById(remoteLibrary.id),
+        );
+        if (decoded is List) {
+          for (final raw in decoded) {
+            if (raw is! Map) continue;
+            final entry = raw.cast<String, dynamic>();
+            final hash = (entry['hash'] as String? ?? '').trim();
+            if (hash.isNotEmpty) mergedLibrary[hash] = entry;
+          }
+        }
+      } on Object {
+        // Start from local entries when the remote catalog is unreadable.
+      }
+    }
+    final localEntries = <Map<String, dynamic>>[];
+    if (await libraryFile.exists()) {
+      try {
+        final decoded = jsonDecode(await libraryFile.readAsString());
+        if (decoded is List) {
+          for (final raw in decoded) {
+            if (raw is! Map) continue;
+            final entry = raw.cast<String, dynamic>();
+            localEntries.add(entry);
+            final hash = (entry['hash'] as String? ?? '').trim();
+            if (hash.isNotEmpty) mergedLibrary[hash] = entry;
+          }
+        }
+      } on Object {
+        // Keep only remote entries if local data is unreadable.
+      }
+    }
+    if (mergedLibrary.isNotEmpty || localEntries.isNotEmpty) {
+      final keys = mergedLibrary.keys.toList()..sort();
+      await libraryFile.writeAsString(
+        jsonEncode([for (final key in keys) mergedLibrary[key]!]),
+      );
+    }
+
+    final statsFile = File(p.join(pushDir.path, 'statistics.json'));
+    final statsBooks = <String, Object?>{};
+    final statsEvents = <String, Object?>{};
+    void collectStats(Object? decoded, {required bool overwrite}) {
+      if (decoded is! Map) return;
+      final books = decoded['books'];
+      if (books is List) {
+        for (final book in books) {
+          if (book is! Map) continue;
+          final key = (book['bookMd5'] as String?) ?? '';
+          if (key.isEmpty) continue;
+          if (overwrite || !statsBooks.containsKey(key)) {
+            statsBooks[key] = book;
+          }
+        }
+      }
+      final events = decoded['events'];
+      if (events is List) {
+        for (final event in events) {
+          if (event is! Map) continue;
+          final key =
+              '${event['bookMd5']}|${event['startTime']}|${event['page']}';
+          if (overwrite || !statsEvents.containsKey(key)) {
+            statsEvents[key] = event;
+          }
+        }
+      }
+    }
+
+    final remoteStats = remoteTree['statistics.json'];
+    if (remoteStats != null) {
+      try {
+        collectStats(
+          jsonDecode(await api.downloadTextById(remoteStats.id)),
+          overwrite: false,
+        );
+      } on Object {
+        // Start from local statistics when the remote file is unreadable.
+      }
+    }
+    if (await statsFile.exists()) {
+      try {
+        collectStats(
+          jsonDecode(await statsFile.readAsString()),
+          overwrite: true,
+        );
+      } on Object {
+        // Keep remote statistics only.
+      }
+    }
+    if (statsBooks.isNotEmpty || statsEvents.isNotEmpty) {
+      await statsFile.writeAsString(
+        jsonEncode({
+          'books': statsBooks.values.toList(),
+          'events': statsEvents.values.toList(),
+        }),
+      );
+    }
+  }
+
+  Future<(int uploaded, int skipped, Set<String> hashes)> _push({
     required GoogleDriveApi api,
     required Directory localDir,
     required Map<String, DriveRemoteFile> remoteTree,
-    required bool includeBooks,
-    void Function(String message)? onProgress,
+    void Function(DriveSyncProgress progress)? onProgress,
   }) async {
     final files = <String>[];
     await for (final entity in localDir.list(recursive: true)) {
@@ -307,6 +516,7 @@ class GoogleDriveSyncService {
     ];
     var uploaded = 0;
     var skipped = 0;
+    final syncedHashes = <String>{};
     for (final relative in ordered) {
       final isBook = _isBookFile(relative);
       final hash = relative.contains('/')
@@ -314,12 +524,15 @@ class GoogleDriveSyncService {
           : '';
       final remote = remoteTree[relative];
       if (isBook) {
-        if (!includeBooks) {
-          skipped++;
-          continue;
-        }
         if (hash.isNotEmpty && _remoteHasBookFile(remoteTree, hash)) {
           skipped++;
+          syncedHashes.add(hash);
+          onProgress?.call(
+            DriveSyncProgress(
+              'Already uploaded to Google Drive.',
+              bookHash: hash,
+            ),
+          );
           continue;
         }
       }
@@ -328,15 +541,21 @@ class GoogleDriveSyncService {
         final localMd5 = await md5.bind(file.openRead()).first;
         if (remote.md5Checksum == localMd5.toString()) continue;
       }
-      onProgress?.call('Uploading $relative…');
+      onProgress?.call(
+        DriveSyncProgress(
+          'Uploading $relative…',
+          bookHash: isBook && hash.isNotEmpty ? hash : null,
+        ),
+      );
       await api.uploadFile(
         file: file,
         remotePath: '$rootPath/$relative',
         existingId: remote?.id,
       );
       uploaded++;
+      if (isBook && hash.isNotEmpty) syncedHashes.add(hash);
     }
-    return (uploaded, skipped);
+    return (uploaded, skipped, syncedHashes);
   }
 
   Future<Map<String, Map<String, Object?>>> _localSnapshotsByMd5() async {

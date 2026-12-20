@@ -657,12 +657,11 @@ abstract final class AppStrings {
   // Google Drive sync
   static const googleDriveSection = 'Google Drive sync';
   static const googleDriveDescription =
-      'Sync books, reading progress, notes, and statistics through a folder in your own Google Drive. No AscBook server is needed.';
+      'Sync only the books you choose through a folder in your own Google Drive. No AscBook server is needed.';
   static const googleDriveSetupHelp =
-      'Create a Desktop app OAuth client in Google Cloud with the Google Drive API enabled, then paste its client ID here. The app only touches files it creates.';
-  static const googleDriveClientIdLabel = 'OAuth client ID';
-  static const googleDriveClientSecretLabel = 'OAuth client secret (optional)';
-  static const googleDriveClientIdMissing = 'Enter a Google OAuth client ID first.';
+      'Google Drive sync uses the Desktop app OAuth client set when this app was built. The app only touches files it creates.';
+  static const googleDriveBuildMissingClientId =
+      'This build has no Google Drive client ID. Build the app with GOOGLE_DRIVE_CLIENT_ID to turn on sync.';
   static const googleDriveConnect = 'Connect Google Drive';
   static const googleDriveDisconnect = 'Disconnect';
   static const googleDriveConnected = 'Google Drive connected';
@@ -670,6 +669,7 @@ abstract final class AppStrings {
       'Connected as $account';
   static const googleDriveOpeningBrowser =
       'Opening Google sign-in in your browser…';
+  static const googleDriveConnecting = 'Connecting…';
   static String googleDriveConnectDone(String account) =>
       'Google Drive connected as $account.';
   static String googleDriveConnectFailed(String reason) =>
@@ -677,9 +677,33 @@ abstract final class AppStrings {
   static const googleDriveDisconnected = 'Google Drive disconnected.';
   static const googleDriveSyncNow = 'Sync now';
   static const googleDriveSyncing = 'Syncing…';
-  static const googleDriveIncludeBooks = 'Sync book files';
-  static const googleDriveIncludeBooksHint =
-      'Upload EPUB, PDF, and text files to Google Drive. Covers, progress, and notes sync either way.';
+  static const googleDriveManage = 'Manage sync';
+  static const googleDriveNotConnected = 'Not connected';
+  static const googleDriveSyncBook = 'Google Drive sync';
+  static const googleDriveSyncBookOn = 'Synced';
+  static const googleDriveSyncBookOff = 'Not synced';
+  static const googleDriveSyncBookActionOn = 'Sync with Google Drive';
+  static const googleDriveSyncBookActionOff = 'Stop syncing this book';
+  static const googleDriveSyncBookSyncing = 'Syncing…';
+  static const googleDriveSyncBookWaiting = 'Waiting to sync';
+  static const googleDriveSyncBookFailed = 'Sync failed';
+  static const googleDriveSyncBookNotConnected = 'Connect Google Drive to sync';
+  static const googleDriveSyncBookAdded =
+      'This book now syncs with Google Drive.';
+  static const googleDriveSyncBookAddedNotConnected =
+      'This book is selected. Connect Google Drive to sync it.';
+  static const googleDriveSyncBookRemoved =
+      'This book no longer syncs with Google Drive.';
+  static const googleDriveSyncBookPrepareFailed =
+      'Could not prepare this book for sync.';
+  static String googleDriveBookLastSync(String time) =>
+      'Book last synced $time';
+  static String googleDriveSyncSelectedCount(int count) =>
+      '$count book${count == 1 ? '' : 's'} selected for sync';
+  static const googleDriveNoBooksSelected =
+      'Select books to sync from the book menu or book details.';
+  static const googleDriveSelectBooksHint =
+      'Use the book menu or book details to choose which books sync. Selected books sync automatically when they change. Reading progress and statistics are checked every minute and sync only when they changed.';
   static const googleDriveNeverSynced = 'Not synced yet';
   static String googleDriveLastSync(String time) => 'Last synced $time';
   static String googleDriveSyncDone(int books, int files) =>

@@ -55,8 +55,22 @@ jobs:
           echo "ANDROID_KEYSTORE_PASSWORD=${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_ALIAS=${{ secrets.ANDROID_KEY_ALIAS }}" >> "$GITHUB_ENV"
           echo "ANDROID_KEY_PASSWORD=${{ secrets.ANDROID_KEY_PASSWORD }}" >> "$GITHUB_ENV"
-      - run: flutter build apk --release --split-per-abi --build-name=0.0.9 --build-number=9
-      - run: flutter build appbundle --release --build-name=0.0.9 --build-number=9
+      - name: Build APK
+        env:
+          GOOGLE_DRIVE_CLIENT_ID: ${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}
+          GOOGLE_DRIVE_CLIENT_SECRET: ${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}
+        run: >-
+          flutter build apk --release --split-per-abi --build-name=0.0.9 --build-number=9
+          --dart-define=GOOGLE_DRIVE_CLIENT_ID=$GOOGLE_DRIVE_CLIENT_ID
+          --dart-define=GOOGLE_DRIVE_CLIENT_SECRET=$GOOGLE_DRIVE_CLIENT_SECRET
+      - name: Build App Bundle
+        env:
+          GOOGLE_DRIVE_CLIENT_ID: ${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}
+          GOOGLE_DRIVE_CLIENT_SECRET: ${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}
+        run: >-
+          flutter build appbundle --release --build-name=0.0.9 --build-number=9
+          --dart-define=GOOGLE_DRIVE_CLIENT_ID=$GOOGLE_DRIVE_CLIENT_ID
+          --dart-define=GOOGLE_DRIVE_CLIENT_SECRET=$GOOGLE_DRIVE_CLIENT_SECRET
       - uses: actions/upload-artifact@v4
         with:
           name: mestiora-android
@@ -76,7 +90,14 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter build windows --release
+      - name: Build Windows
+        env:
+          GOOGLE_DRIVE_CLIENT_ID: ${{ secrets.GOOGLE_DRIVE_CLIENT_ID }}
+          GOOGLE_DRIVE_CLIENT_SECRET: ${{ secrets.GOOGLE_DRIVE_CLIENT_SECRET }}
+        run: >-
+          flutter build windows --release
+          --dart-define=GOOGLE_DRIVE_CLIENT_ID=$env:GOOGLE_DRIVE_CLIENT_ID
+          --dart-define=GOOGLE_DRIVE_CLIENT_SECRET=$env:GOOGLE_DRIVE_CLIENT_SECRET
       - shell: pwsh
         run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath mestiora-windows-x64.zip
       - uses: actions/upload-artifact@v4

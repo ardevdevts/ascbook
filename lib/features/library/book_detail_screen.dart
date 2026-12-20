@@ -7,6 +7,7 @@ import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
 import '../stats/reading_pace.dart';
+import '../sync/drive_sync_controller.dart';
 import 'book_actions.dart';
 import 'book_details.dart';
 import 'book_record.dart';
@@ -22,12 +23,14 @@ class BookDetailScreen extends StatefulWidget {
     required this.bookId,
     required this.onOpen,
     required this.onChanged,
+    this.sync,
   });
 
   final LibraryStore store;
   final String bookId;
   final ValueChanged<BookRecord> onOpen;
   final VoidCallback onChanged;
+  final DriveSyncController? sync;
 
   @override
   State<BookDetailScreen> createState() => _BookDetailScreenState();
@@ -43,6 +46,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   void initState() {
     super.initState();
     _read();
+    widget.sync?.prepareBook(widget.bookId);
   }
 
   void _read() {
@@ -69,6 +73,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
 
   void _afterChange() {
     widget.store.reload();
+    widget.sync?.onLocalChange();
     _reload();
     widget.onChanged();
   }
@@ -81,6 +86,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       ),
     );
     widget.store.reload();
+    widget.sync?.onLocalChange();
     _reload();
     widget.onChanged();
   }
@@ -136,6 +142,44 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     _afterChange();
   }
 
+  Future<void> _toggleSync() async {
+    final sync = widget.sync;
+    if (sync == null) return;
+    final added = await sync.toggleBook(widget.bookId);
+    if (!mounted) return;
+    if (added == null) {
+      _showMessage(AppStrings.googleDriveSyncBookPrepareFailed);
+    } else if (added) {
+      _showMessage(
+        sync.connected
+            ? AppStrings.googleDriveSyncBookAdded
+            : AppStrings.googleDriveSyncBookAddedNotConnected,
+      );
+    } else {
+      _showMessage(AppStrings.googleDriveSyncBookRemoved);
+    }
+  }
+
+  Future<void> _syncNow() async {
+    final sync = widget.sync;
+    if (sync == null) return;
+    final result = await sync.syncNow();
+    if (!mounted) return;
+    if (result != null) {
+      _showMessage(
+        AppStrings.googleDriveSyncDone(result.pulledBooks, result.uploadedFiles),
+      );
+    } else if (sync.lastError != null) {
+      _showMessage(AppStrings.googleDriveSyncFailed(sync.lastError!));
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
     final details = _details;
@@ -172,6 +216,10 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                     _header(context, details, book),
                     const SizedBox(height: 20),
                     _actionsSection(context, details),
+                    if (widget.sync != null) ...[
+                      const SizedBox(height: 20),
+                      _syncSection(context),
+                    ],
                     const SizedBox(height: 20),
                     _readingSection(context, details),
                     const SizedBox(height: 20),
@@ -317,6 +365,145 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           onTap: _delete,
         ),
       ],
+    );
+  }
+
+  Widget _syncSection(BuildContext context) {
+    final sync = widget.sync!;
+    return ListenableBuilder(
+      listenable: sync,
+      builder: (context, _) {
+        final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
+        final status = sync.bookStatus(widget.bookId);
+        final selected = status != BookSyncStatus.notSelected;
+        final (IconData icon, String label, Color color) = switch (status) {
+          BookSyncStatus.synced => (
+            AppIcons.checkCircle,
+            AppStrings.googleDriveSyncBookOn,
+            scheme.primary,
+          ),
+          BookSyncStatus.syncing => (
+            AppIcons.sync,
+            AppStrings.googleDriveSyncBookSyncing,
+            scheme.primary,
+          ),
+          BookSyncStatus.waiting => (
+            AppIcons.sync,
+            AppStrings.googleDriveSyncBookWaiting,
+            scheme.onSurfaceVariant,
+          ),
+          BookSyncStatus.failed => (
+            AppIcons.warning,
+            AppStrings.googleDriveSyncBookFailed,
+            scheme.error,
+          ),
+          BookSyncStatus.notConnected => (
+            AppIcons.cloud,
+            AppStrings.googleDriveSyncBookNotConnected,
+            scheme.onSurfaceVariant,
+          ),
+          BookSyncStatus.notSelected => (
+            AppIcons.cloud,
+            AppStrings.googleDriveSyncBookOff,
+            scheme.onSurfaceVariant,
+          ),
+        };
+        final progress = sync.bookProgress(widget.bookId);
+        final syncedAt = sync.bookLastSyncedAt(widget.bookId);
+        final muted = theme.textTheme.bodySmall?.copyWith(
+          color: scheme.onSurfaceVariant,
+          height: 1.3,
+        );
+        final actionLabel = selected
+            ? AppStrings.googleDriveSyncBookActionOff
+            : AppStrings.googleDriveSyncBookActionOn;
+        return _Section(
+          title: AppStrings.googleDriveSyncBook,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(icon, size: 20, color: color),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          label,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: status == BookSyncStatus.failed
+                                ? scheme.error
+                                : null,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (status == BookSyncStatus.syncing) ...[
+                    const SizedBox(height: 10),
+                    const ClipRRect(
+                      borderRadius: BorderRadius.all(Radius.circular(2)),
+                      child: LinearProgressIndicator(),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      progress ?? AppStrings.googleDriveSyncing,
+                      style: muted,
+                    ),
+                  ],
+                  if (status == BookSyncStatus.failed &&
+                      sync.lastError != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      AppStrings.googleDriveSyncFailed(sync.lastError!),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.error,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                  if (syncedAt != null) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      AppStrings.googleDriveBookLastSync(
+                        _formatDateTime(
+                          DateTime.fromMillisecondsSinceEpoch(syncedAt),
+                        ),
+                      ),
+                      style: muted,
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: _toggleSync,
+                        icon: Icon(
+                          selected ? AppIcons.close : AppIcons.cloud,
+                          size: 18,
+                        ),
+                        label: Text(actionLabel),
+                      ),
+                      if (selected && sync.connected)
+                        FilledButton.tonalIcon(
+                          onPressed: sync.syncing ? null : _syncNow,
+                          icon: const Icon(AppIcons.sync, size: 18),
+                          label: const Text(AppStrings.googleDriveSyncNow),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
