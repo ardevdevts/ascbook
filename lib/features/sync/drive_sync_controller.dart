@@ -4,11 +4,13 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 
+import '../../l10n/strings.dart';
 import '../backup/readest_hash.dart';
 import '../library/library_store.dart';
 import '../settings/app_settings.dart';
 import 'google_drive_auth.dart';
 import 'google_drive_sync.dart';
+import 'sync_local_store.dart';
 
 /// Sync state of one book, shown on the book detail screen.
 enum BookSyncStatus {
@@ -34,10 +36,9 @@ enum BookSyncStatus {
 /// Holds the Google Drive connection and runs automatic syncs for the books
 /// the user selected.
 ///
-/// Sync is manual only in the sense that the user picks the books. After that
-/// it runs only when a selected book changed: right after local edits, and at
-/// each [changeCheckInterval] check for new reading progress and statistics.
-/// It also runs on start or resume when changes are pending.
+/// Local writes are captured in the repository's sync trigger tables. A pass
+/// materializes them into clocked operations, pushes them to this device's
+/// Drive stream, then merges other devices' operations.
 class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
   DriveSyncController({
     required this.store,
@@ -124,30 +125,23 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
     _periodicTimer = Timer.periodic(changeCheckInterval, (_) {
       _syncIfChanged();
     });
-    if (connected && hasSelection && _hasLocalChanges()) {
+    if (connected && hasSelection && _hasPendingChanges()) {
       scheduleAutoSync(delay: const Duration(seconds: 2));
+    } else if (connected && !hasSelection) {
+      unawaited(syncNow());
     }
   }
 
-  Set<String> get _selectedBookIds => {
-    for (final entry in _hashByBookId.entries)
-      if (selectedHashes.contains(entry.value)) entry.key,
-  };
-
-  String _currentFingerprint() =>
-      store.repository?.localSyncFingerprint(_selectedBookIds) ?? '';
-
-  /// True when local data of the selected books differs from the last sync.
-  bool _hasLocalChanges() {
+  bool _hasPendingChanges() {
     if (selectedHashes.isEmpty) return false;
-    final saved = config.lastSyncFingerprint;
-    if (saved == null) return true;
-    return _currentFingerprint() != saved;
+    final repository = store.repository;
+    if (repository == null) return false;
+    return repository.hasPendingSyncChanges();
   }
 
   void _syncIfChanged() {
-    if (!connected || !hasSelection || syncing) return;
-    if (!_hasLocalChanges() && _dirtyHashes.isEmpty) return;
+    if (!connected || !hasSelection || syncing || _disposed) return;
+    if (!_hasPendingChanges() && _dirtyHashes.isEmpty) return;
     _dirtyHashes.addAll(selectedHashes);
     _notify();
     unawaited(syncNow());
@@ -158,7 +152,18 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
     if (repository == null) return;
     config = DriveSyncConfig.load(repository);
     selectedHashes = {...config.selectedHashes};
-    config.bookSyncedAt.removeWhere((hash, _) => !selectedHashes.contains(hash));
+    if (selectedHashes.isEmpty) {
+      final remoteSelection = SyncLocalStore(repository).localSelection();
+      if (remoteSelection != null && remoteSelection.isNotEmpty) {
+        selectedHashes = {...remoteSelection};
+        config.selectedHashes
+          ..clear()
+          ..addAll(remoteSelection);
+      }
+    }
+    config.bookSyncedAt.removeWhere(
+      (hash, _) => !selectedHashes.contains(hash),
+    );
     connected = await auth.loadTokens() != null;
     await refreshHashes();
     _notify();
@@ -166,6 +171,7 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Reloads config and tokens after the library folder changed.
   Future<void> reloadAfterStoreChange() async {
+    _hashByBookId.clear();
     await _loadState();
   }
 
@@ -240,15 +246,22 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
       _dirtyHashes.add(hash);
       _failedHashes.remove(hash);
       if (lastError != null) lastError = null;
+      final repository = store.repository;
+      if (repository != null &&
+          SyncLocalStore(repository).clockFor('book', bookId) == null) {
+        repository.markSyncPendingForBook(bookId);
+      }
     }
     final repository = store.repository;
-    config.selectedHashes
-      ..clear()
-      ..addAll(selectedHashes);
-    assert(config.selectedHashes.length == selectedHashes.length);
-    if (repository != null) config.save(repository);
+    if (repository != null) {
+      SyncLocalStore(repository).enqueueSelection(selectedHashes);
+      config.selectedHashes
+        ..clear()
+        ..addAll(selectedHashes);
+      config.save(repository);
+    }
     _notify();
-    if (added && connected) {
+    if (connected) {
       if (syncing) {
         _pendingSync = true;
       } else {
@@ -259,15 +272,14 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Call after local reading or metadata changes so the selected books sync
-  /// soon, but only when the data really changed.
+  /// soon. The database triggers already recorded the exact changes.
   void onLocalChange() {
     if (!_initialized) return;
     unawaited(_checkLocalChange());
   }
 
   Future<void> _checkLocalChange() async {
-    await refreshHashes();
-    if (!_hasLocalChanges()) return;
+    if (!_hasPendingChanges()) return;
     if (selectedHashes.isNotEmpty) {
       _dirtyHashes.addAll(selectedHashes);
       _notify();
@@ -276,7 +288,7 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void scheduleAutoSync({Duration? delay}) {
-    if (!connected || !hasSelection) return;
+    if (!connected || !hasSelection || _disposed) return;
     _debounceTimer?.cancel();
     _debounceTimer = Timer(delay ?? changeDebounce, _syncIfChanged);
   }
@@ -301,7 +313,7 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
       lastError = null;
       connectError = null;
       _failedHashes.clear();
-      if (hasSelection) unawaited(syncNow());
+      unawaited(syncNow());
       return label;
     } on Object catch (error) {
       connected = false;
@@ -317,11 +329,19 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
     await auth.disconnect();
     final repository = store.repository;
     config.account = '';
-    if (repository != null) config.save(repository);
+    config.bookSyncedAt.clear();
+    config.lastSyncAt = null;
+    selectedHashes = <String>{};
+    config.selectedHashes.clear();
+    if (repository != null) {
+      SyncLocalStore(repository).enqueueSelection(selectedHashes);
+      config.save(repository);
+    }
     connected = false;
     lastError = null;
     connectError = null;
     _failedHashes.clear();
+    _dirtyHashes.clear();
     _debounceTimer?.cancel();
     _notify();
   }
@@ -334,17 +354,24 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
     }
     final repository = store.repository;
     if (!connected || repository == null) {
-      lastError = 'Google Drive is not connected.';
+      lastError = AppStrings.googleDriveNotConnected;
       _notify();
       return null;
     }
-    if (selectedHashes.isEmpty) return null;
     syncing = true;
     lastError = null;
     _bookProgress.clear();
     _failedHashes.clear();
-    progress = 'Syncing…';
+    progress = AppStrings.googleDriveSyncing;
     _notify();
+    final passSelection = {...config.selectedHashes};
+    if (passSelection.isEmpty) passSelection.addAll(selectedHashes);
+    final passConfig = DriveSyncConfig(
+      account: config.account,
+      lastSyncAt: config.lastSyncAt,
+      selectedHashes: passSelection,
+      bookSyncedAt: {...config.bookSyncedAt},
+    );
     try {
       final service = GoogleDriveSyncService(
         rootDirectory: store.rootDirectory,
@@ -353,7 +380,7 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
         auth: auth,
       );
       final result = await service.sync(
-        config: config,
+        config: passConfig,
         onProgress: (update) {
           progress = update.message;
           final hash = update.bookHash;
@@ -363,18 +390,26 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
       );
       lastResult = result;
       final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+      if (service.selectionChanged && service.remoteSelection != null) {
+        selectedHashes = {...service.remoteSelection!};
+        config.selectedHashes
+          ..clear()
+          ..addAll(selectedHashes);
+      }
       for (final hash in result.syncedHashes) {
+        if (!selectedHashes.contains(hash)) continue;
         config.bookSyncedAt[hash] = now;
         _dirtyHashes.remove(hash);
         _failedHashes.remove(hash);
         _bookProgress.remove(hash);
       }
-      if (result.pulledBooks > 0) {
+      if (result.pulledBooks > 0 ||
+          result.restoredEvents > 0 ||
+          service.selectionChanged) {
         store.reload();
         await refreshHashes();
       }
-      config.lastSyncAt = now;
-      config.lastSyncFingerprint = _currentFingerprint();
+      config.lastSyncAt = passConfig.lastSyncAt ?? now;
       config.save(repository);
       _notify();
       return result;

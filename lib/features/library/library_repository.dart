@@ -20,6 +20,8 @@ class LibraryRepository {
   final AppDatabase _db;
   final MetadataService metadata;
 
+  AppDatabase get database => _db;
+
   static const _uuid = Uuid();
 
   int _now() => DateTime.now().toUtc().millisecondsSinceEpoch;
@@ -1221,69 +1223,6 @@ class LibraryRepository {
     };
   }
 
-  /// Summarizes local sync data for [bookIds]: metadata, reading position,
-  /// page events, statistics, notes, and tags. A different value means the
-  /// selected books need a sync pass.
-  String localSyncFingerprint(Set<String> bookIds) {
-    if (bookIds.isEmpty) return '';
-    final ids = bookIds.toList();
-    final marks = List.filled(ids.length, '?').join(',');
-    String value(String sql) {
-      final rows = _db.raw.select(sql, ids);
-      if (rows.isEmpty) return '';
-      return '${rows.first.values.first}';
-    }
-
-    return [
-      value(
-        'SELECT COUNT(*) FROM books WHERE deleted_at IS NULL '
-        'AND id IN ($marks)',
-      ),
-      value(
-        'SELECT COALESCE(MAX(metadata_updated_at),0) FROM books '
-        'WHERE deleted_at IS NULL AND id IN ($marks)',
-      ),
-      value(
-        'SELECT COALESCE(MAX(last_read_at),0) FROM books '
-        'WHERE deleted_at IS NULL AND id IN ($marks)',
-      ),
-      value('SELECT COALESCE(SUM(progress),0) FROM reading_state '
-          'WHERE book_id IN ($marks)'),
-      value('SELECT COALESCE(MAX(last_read_at),0) FROM reading_state '
-          'WHERE book_id IN ($marks)'),
-      value('SELECT COALESCE(MAX(last_session_at),0) FROM book_stats '
-          'WHERE book_id IN ($marks)'),
-      value('SELECT COALESCE(SUM(total_active_seconds),0) FROM book_stats '
-          'WHERE book_id IN ($marks)'),
-      value('SELECT COALESCE(SUM(pages_read),0) FROM book_stats '
-          'WHERE book_id IN ($marks)'),
-      value('SELECT COALESCE(SUM(duration),0) FROM reading_events '
-          'WHERE book_id IN ($marks)'),
-      value('SELECT COALESCE(MAX(start_time + duration),0) FROM reading_events '
-          'WHERE book_id IN ($marks)'),
-      value(
-        'SELECT COUNT(*) FROM book_notes WHERE deleted_at IS NULL '
-        'AND book_id IN ($marks)',
-      ),
-      value(
-        'SELECT COALESCE(MAX(updated_at),0) FROM book_notes '
-        'WHERE deleted_at IS NULL AND book_id IN ($marks)',
-      ),
-      value('SELECT COUNT(*) FROM book_tags WHERE book_id IN ($marks)'),
-      value(
-        'SELECT COUNT(*) FROM collection_books WHERE book_id IN ($marks)',
-      ),
-      value('SELECT COUNT(*) FROM book_authors WHERE book_id IN ($marks)'),
-      value('SELECT COUNT(*) FROM identifiers WHERE book_id IN ($marks)'),
-      value('SELECT COUNT(*) FROM book_subjects WHERE book_id IN ($marks)'),
-      value(
-        'SELECT COALESCE(MAX(updated_at),0) FROM metadata_provenance '
-        'WHERE book_id IN ($marks)',
-      ),
-      value('SELECT COUNT(*) FROM metadata_locks WHERE book_id IN ($marks)'),
-    ].join(':');
-  }
-
   /// Stores one Readest-compatible page event (times in Unix seconds).
   ///
   /// A repeated key keeps the longer duration, matching Readest's merge rule.
@@ -1838,6 +1777,8 @@ class LibraryRepository {
     required String filePath,
     String? coverPath,
     required bool replaceMetadata,
+    bool? replaceNotes,
+    bool preferNewerReading = false,
   }) {
     return _db.transaction(() {
       final now = _now();
@@ -2063,46 +2004,59 @@ class LibraryRepository {
         }
       }
 
-      // Reading state and progress always follow the backup.
-      final position = snapshot['positionJson'];
-      final positionText = position == null ? null : jsonEncode(position);
-      final status = _stringOr(snapshot['status'], 'unread');
-      final startedAt = snapshot['startedAt'] is num
-          ? (snapshot['startedAt'] as num).toInt()
-          : null;
-      final finishedAt = snapshot['finishedAt'] is num
-          ? (snapshot['finishedAt'] as num).toInt()
-          : null;
-      final abandonedAt = snapshot['abandonedAt'] is num
-          ? (snapshot['abandonedAt'] as num).toInt()
-          : null;
-      _db.raw.execute(
-        'INSERT INTO reading_state(book_id, position_json, resume_json, '
-        'progress, status, started_at, finished_at, abandoned_at, '
-        'last_read_at) VALUES (?,?,?,?,?,?,?,?,?) '
-        'ON CONFLICT(book_id) DO UPDATE SET '
-        'position_json = excluded.position_json, '
-        'resume_json = excluded.resume_json, progress = excluded.progress, '
-        'status = excluded.status, started_at = excluded.started_at, '
-        'finished_at = excluded.finished_at, '
-        'abandoned_at = excluded.abandoned_at, '
-        'last_read_at = excluded.last_read_at',
-        [
-          bookId,
-          positionText,
-          positionText,
-          progress,
-          status,
-          startedAt,
-          finishedAt,
-          abandonedAt,
-          lastReadAt,
-        ],
-      );
-      _db.raw.execute(
-        'UPDATE books SET progress_percent = ?, last_read_at = ? WHERE id = ?',
-        [progress, lastReadAt, bookId],
-      );
+      var applyReading = true;
+      if (preferNewerReading && exists) {
+        final localRows = _db.raw.select(
+          'SELECT COALESCE(last_read_at, 0) AS at FROM reading_state '
+          'WHERE book_id = ?',
+          [bookId],
+        );
+        final localAt = localRows.isEmpty
+            ? 0
+            : (localRows.first['at'] as num).toInt();
+        applyReading = (lastReadAt ?? 0) >= localAt;
+      }
+      if (applyReading) {
+        final position = snapshot['positionJson'];
+        final positionText = position == null ? null : jsonEncode(position);
+        final status = _stringOr(snapshot['status'], 'unread');
+        final startedAt = snapshot['startedAt'] is num
+            ? (snapshot['startedAt'] as num).toInt()
+            : null;
+        final finishedAt = snapshot['finishedAt'] is num
+            ? (snapshot['finishedAt'] as num).toInt()
+            : null;
+        final abandonedAt = snapshot['abandonedAt'] is num
+            ? (snapshot['abandonedAt'] as num).toInt()
+            : null;
+        _db.raw.execute(
+          'INSERT INTO reading_state(book_id, position_json, resume_json, '
+          'progress, status, started_at, finished_at, abandoned_at, '
+          'last_read_at) VALUES (?,?,?,?,?,?,?,?,?) '
+          'ON CONFLICT(book_id) DO UPDATE SET '
+          'position_json = excluded.position_json, '
+          'resume_json = excluded.resume_json, progress = excluded.progress, '
+          'status = excluded.status, started_at = excluded.started_at, '
+          'finished_at = excluded.finished_at, '
+          'abandoned_at = excluded.abandoned_at, '
+          'last_read_at = excluded.last_read_at',
+          [
+            bookId,
+            positionText,
+            positionText,
+            progress,
+            status,
+            startedAt,
+            finishedAt,
+            abandonedAt,
+            lastReadAt,
+          ],
+        );
+        _db.raw.execute(
+          'UPDATE books SET progress_percent = ?, last_read_at = ? WHERE id = ?',
+          [progress, lastReadAt, bookId],
+        );
+      }
 
       final bookSettings = _asMap(snapshot['bookSettings']);
       if (bookSettings != null) {
@@ -2149,7 +2103,7 @@ class LibraryRepository {
         }
       }
       if (notes.isNotEmpty || replaceMetadata) {
-        saveBookNotes(bookId, notes, replace: replaceMetadata);
+        saveBookNotes(bookId, notes, replace: replaceNotes ?? replaceMetadata);
       }
 
       metadata.rebuildSearchRow(bookId);
@@ -2298,6 +2252,130 @@ class LibraryRepository {
     if (value is num) return value.toInt();
     if (value is String) return int.tryParse(value) ?? fallback;
     return fallback;
+  }
+
+  // ---- Sync ----
+
+  Map<String, Object?>? syncBookSnapshot(String bookId) {
+    final snapshots = backupBookSnapshots();
+    for (final snapshot in snapshots) {
+      if (snapshot['id'] == bookId) return snapshot;
+    }
+    return null;
+  }
+
+  void clearSyncPendingForBook(String bookId) {
+    _db.raw.execute(
+      "DELETE FROM sync_pending WHERE kind = 'book' AND entity_id = ?",
+      [bookId],
+    );
+  }
+
+  void markSyncPendingForBook(String bookId) {
+    _db.raw.execute(
+      "INSERT INTO sync_pending(kind, entity_id, changed_at) "
+      "VALUES ('book', ?, ?) "
+      'ON CONFLICT(kind, entity_id) DO UPDATE '
+      'SET changed_at = excluded.changed_at',
+      [bookId, _now()],
+    );
+  }
+
+  void applySyncBookSnapshot({
+    required Map<String, Object?> snapshot,
+    required String filePath,
+    String? coverPath,
+  }) {
+    final bookId = snapshot['id'] as String;
+    _db.transaction(() {
+      _db.raw.execute('DELETE FROM collection_books WHERE book_id = ?', [
+        bookId,
+      ]);
+      restoreBackupSnapshot(
+        bookId: bookId,
+        snapshot: snapshot,
+        filePath: filePath,
+        coverPath: coverPath,
+        replaceMetadata: true,
+        replaceNotes: false,
+        preferNewerReading: true,
+      );
+      clearSyncPendingForBook(bookId);
+    });
+  }
+
+  void mergeSyncBookNotes(String bookId, Map<String, Object?> snapshot) {
+    final rawNotes = snapshot['bookNotes'];
+    if (rawNotes is! List || rawNotes.isEmpty) return;
+    final active = _db.raw.select(
+      'SELECT 1 FROM books WHERE id = ? AND deleted_at IS NULL',
+      [bookId],
+    );
+    if (active.isEmpty) return;
+    final now = _now();
+    final notes = [
+      for (final entry in rawNotes) BookNote.fromJson(entry, fallbackTime: now),
+    ];
+    _db.transaction(() {
+      saveBookNotes(bookId, notes, replace: false);
+      clearSyncPendingForBook(bookId);
+    });
+  }
+
+  void applySyncBookDeleted(String bookId, int deletedAt) {
+    _db.transaction(() {
+      final rows = _db.raw.select('SELECT id FROM books WHERE id = ?', [
+        bookId,
+      ]);
+      if (rows.isEmpty) return;
+      _db.raw.execute('UPDATE books SET deleted_at = ? WHERE id = ?', [
+        deletedAt,
+        bookId,
+      ]);
+      _db.raw.execute('DELETE FROM book_search WHERE book_id = ?', [bookId]);
+      clearSyncPendingForBook(bookId);
+    });
+  }
+
+  bool mergeSyncStatEvent({
+    required String bookId,
+    required int page,
+    required int startTime,
+    required int duration,
+    required int totalPages,
+    String? sessionId,
+    String? speedJson,
+  }) {
+    if (duration <= 0) return false;
+    final rows = _db.raw.select('SELECT id FROM books WHERE id = ?', [bookId]);
+    if (rows.isEmpty) return false;
+    _db.transaction(() {
+      _insertPageEvent(
+        bookId: bookId,
+        page: page,
+        startTime: startTime,
+        duration: duration,
+        totalPages: totalPages < 0 ? 0 : totalPages,
+        sessionId: sessionId,
+        speedJson: speedJson,
+      );
+      recomputeBookStats(bookId);
+      clearSyncPendingForBook(bookId);
+    });
+    return true;
+  }
+
+  bool hasPendingSyncChanges() {
+    final pending = _db.raw.select('SELECT COUNT(*) AS c FROM sync_pending');
+    if (((pending.first['c'] as num?)?.toInt() ?? 0) > 0) return true;
+    final outbox = _db.raw.select(
+      'SELECT COUNT(*) AS c FROM sync_outbox WHERE uploaded = 0',
+    );
+    if (((outbox.first['c'] as num?)?.toInt() ?? 0) > 0) return true;
+    final selection = _db.raw.select(
+      "SELECT value FROM sync_meta WHERE key = 'pending_selection'",
+    );
+    return selection.isNotEmpty && selection.first['value'] == '1';
   }
 
   // ---- Search (FR-LIB-04) ----

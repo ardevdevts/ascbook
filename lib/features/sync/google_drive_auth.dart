@@ -106,17 +106,47 @@ class GoogleDriveAuth {
 
   Future<void> _saveTokens(GoogleDriveTokens tokens) async {
     final file = await _tokenFile();
-    await file.writeAsString(jsonEncode(tokens.toJson()), flush: true);
+    final temp = File('${file.path}.tmp');
+    await temp.writeAsString(jsonEncode(tokens.toJson()), flush: true);
     if (!Platform.isWindows) {
       try {
-        await Process.run('chmod', ['600', file.path]);
+        await Process.run('chmod', ['600', temp.path]);
       } on Object {
         // Best effort only; the file still lives in the app support folder.
       }
     }
+    if (await file.exists()) await file.delete();
+    await temp.rename(file.path);
   }
 
   Future<void> disconnect() async {
+    final tokens = await loadTokens();
+    if (tokens != null && tokens.refreshToken.isNotEmpty) {
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 20);
+      try {
+        final request = await client
+            .postUrl(Uri.parse('https://oauth2.googleapis.com/revoke'))
+            .timeout(const Duration(seconds: 30));
+        request.headers.contentType = ContentType(
+          'application',
+          'x-www-form-urlencoded',
+        );
+        final body = utf8.encode(
+          'token=${Uri.encodeQueryComponent(tokens.refreshToken)}',
+        );
+        request.contentLength = body.length;
+        request.add(body);
+        final response = await request.close().timeout(
+          const Duration(seconds: 30),
+        );
+        await response.drain<void>();
+      } on Object {
+        // Local sign-out still succeeds when Google cannot be reached.
+      } finally {
+        client.close(force: true);
+      }
+    }
     final file = await _tokenFile();
     if (await file.exists()) await file.delete();
   }
@@ -216,11 +246,12 @@ class GoogleDriveAuth {
   }
 
   Future<void> _respond(HttpRequest request, String message) async {
+    final safe = const HtmlEscape().convert(message);
     request.response.headers.contentType = ContentType.html;
     request.response.write(
       '<!doctype html><html><head><meta charset="utf-8">'
       '<title>Mestiora</title></head><body style="font-family:sans-serif;'
-      'padding:32px"><p>$message</p></body></html>',
+      'padding:32px"><p>$safe</p></body></html>',
     );
     await request.response.close();
   }
@@ -301,9 +332,12 @@ class GoogleDriveAuth {
   }
 
   Future<Map<String, dynamic>> _tokenRequest(Map<String, String> fields) async {
-    final client = HttpClient();
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 20);
     try {
-      final request = await client.postUrl(Uri.parse(_tokenEndpoint));
+      final request = await client
+          .postUrl(Uri.parse(_tokenEndpoint))
+          .timeout(const Duration(seconds: 30));
       request.headers.contentType = ContentType(
         'application',
         'x-www-form-urlencoded',
@@ -319,8 +353,13 @@ class GoogleDriveAuth {
       );
       request.contentLength = body.length;
       request.add(body);
-      final response = await request.close();
-      final text = await utf8.decoder.bind(response).join();
+      final response = await request.close().timeout(
+        const Duration(seconds: 30),
+      );
+      final text = await utf8.decoder
+          .bind(response)
+          .join()
+          .timeout(const Duration(seconds: 30));
       final decoded = text.isEmpty ? null : jsonDecode(text);
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final error = decoded is Map
@@ -340,15 +379,23 @@ class GoogleDriveAuth {
   }
 
   Future<String?> _fetchAccountLabel(String accessToken) async {
-    final client = HttpClient();
+    final client = HttpClient()
+      ..connectionTimeout = const Duration(seconds: 20);
     try {
-      final request = await client.getUrl(Uri.parse(_aboutEndpoint));
+      final request = await client
+          .getUrl(Uri.parse(_aboutEndpoint))
+          .timeout(const Duration(seconds: 30));
       request.headers.set(
         HttpHeaders.authorizationHeader,
         'Bearer $accessToken',
       );
-      final response = await request.close();
-      final text = await utf8.decoder.bind(response).join();
+      final response = await request.close().timeout(
+        const Duration(seconds: 30),
+      );
+      final text = await utf8.decoder
+          .bind(response)
+          .join()
+          .timeout(const Duration(seconds: 30));
       if (response.statusCode < 200 || response.statusCode >= 300) return null;
       final decoded = jsonDecode(text);
       if (decoded is! Map) return null;

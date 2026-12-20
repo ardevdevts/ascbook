@@ -37,13 +37,32 @@ void main() {
         jsonEncode({'cfi': 'epubcfi(/6/4)'}),
       ],
     );
+    for (final statement in const [
+      'CREATE TABLE reading_events (id INTEGER PRIMARY KEY, book_id TEXT NOT NULL, start_time INTEGER NOT NULL)',
+      'CREATE TABLE reading_state (book_id TEXT NOT NULL)',
+      'CREATE TABLE book_tags (book_id TEXT NOT NULL, tag_id TEXT NOT NULL)',
+      'CREATE TABLE collection_books (collection_id TEXT NOT NULL, book_id TEXT NOT NULL)',
+      'CREATE TABLE book_authors (book_id TEXT NOT NULL)',
+      'CREATE TABLE identifiers (book_id TEXT NOT NULL)',
+      'CREATE TABLE book_subjects (book_id TEXT NOT NULL)',
+      'CREATE TABLE metadata_provenance (book_id TEXT NOT NULL)',
+      'CREATE TABLE metadata_locks (book_id TEXT NOT NULL)',
+      'CREATE TABLE book_settings (book_id TEXT NOT NULL)',
+      'CREATE TABLE tags (id TEXT PRIMARY KEY, name TEXT)',
+      'CREATE TABLE collections (id TEXT PRIMARY KEY, name TEXT)',
+    ]) {
+      old.execute(statement);
+    }
     old.execute('PRAGMA user_version = 2');
     old.close();
 
     final db = AppDatabase.open(root);
     addTearDown(db.close);
 
-    expect(db.raw.select('PRAGMA user_version').first.values.first, 3);
+    expect(
+      db.raw.select('PRAGMA user_version').first.values.first,
+      AppDatabase.schemaVersion,
+    );
     final notes = db.raw.select('SELECT * FROM book_notes');
     expect(notes, hasLength(1));
     expect(notes.first['id'], 'bm-1');

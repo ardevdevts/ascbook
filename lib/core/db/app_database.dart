@@ -17,7 +17,7 @@ class AppDatabase {
 
   int _transactionDepth = 0;
 
-  static const int schemaVersion = 4;
+  static const int schemaVersion = 5;
 
   /// Opens (or creates) `<root>/.ascbook/library.db`.
   static AppDatabase open(Directory rootDirectory) {
@@ -113,6 +113,9 @@ class AppDatabase {
           );
         }
       }
+      if (current < 5) {
+        _applySyncSchema();
+      }
       // Future versions add numbered steps above schemaVersion here.
       raw.execute('PRAGMA user_version = $schemaVersion');
       raw.execute('COMMIT');
@@ -120,6 +123,95 @@ class AppDatabase {
       raw.execute('ROLLBACK');
       rethrow;
     }
+  }
+
+  static const _nowMs =
+      "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)";
+
+  void _applySyncSchema() {
+    for (final statement in _syncSchema) {
+      raw.execute(statement);
+    }
+    raw.execute('DROP TRIGGER IF EXISTS books_sync_insert');
+    raw.execute('''
+      CREATE TRIGGER books_sync_insert AFTER INSERT ON books BEGIN
+        INSERT INTO sync_pending(kind, entity_id, changed_at)
+        VALUES ('book', NEW.id, $_nowMs)
+        ON CONFLICT(kind, entity_id) DO UPDATE
+        SET changed_at = excluded.changed_at;
+      END
+    ''');
+    raw.execute('DROP TRIGGER IF EXISTS books_sync_update');
+    raw.execute('''
+      CREATE TRIGGER books_sync_update AFTER UPDATE ON books BEGIN
+        INSERT INTO sync_pending(kind, entity_id, changed_at)
+        VALUES ('book', NEW.id, $_nowMs)
+        ON CONFLICT(kind, entity_id) DO UPDATE
+        SET changed_at = excluded.changed_at;
+      END
+    ''');
+    raw.execute('DROP TRIGGER IF EXISTS books_sync_delete');
+    raw.execute('''
+      CREATE TRIGGER books_sync_delete AFTER DELETE ON books BEGIN
+        INSERT INTO sync_pending(kind, entity_id, changed_at)
+        VALUES ('book', OLD.id, $_nowMs)
+        ON CONFLICT(kind, entity_id) DO UPDATE
+        SET changed_at = excluded.changed_at;
+      END
+    ''');
+    for (final table in _syncBookTables) {
+      for (final event in const ['INSERT', 'UPDATE', 'DELETE']) {
+        final ref = event == 'DELETE' ? 'OLD.book_id' : 'NEW.book_id';
+        final name = '${table}_sync_${event.toLowerCase()}';
+        raw.execute('DROP TRIGGER IF EXISTS $name');
+        raw.execute('''
+          CREATE TRIGGER $name AFTER $event ON $table BEGIN
+            INSERT INTO sync_pending(kind, entity_id, changed_at)
+            VALUES ('book', $ref, $_nowMs)
+            ON CONFLICT(kind, entity_id) DO UPDATE
+            SET changed_at = excluded.changed_at;
+          END
+        ''');
+      }
+    }
+    raw.execute('DROP TRIGGER IF EXISTS tags_sync_update');
+    raw.execute('''
+      CREATE TRIGGER tags_sync_update AFTER UPDATE OF name ON tags BEGIN
+        INSERT INTO sync_pending(kind, entity_id, changed_at)
+        SELECT 'book', book_id, $_nowMs FROM book_tags WHERE tag_id = NEW.id
+        ON CONFLICT(kind, entity_id) DO UPDATE
+        SET changed_at = excluded.changed_at;
+      END
+    ''');
+    raw.execute('DROP TRIGGER IF EXISTS tags_sync_delete');
+    raw.execute('''
+      CREATE TRIGGER tags_sync_delete BEFORE DELETE ON tags BEGIN
+        INSERT INTO sync_pending(kind, entity_id, changed_at)
+        SELECT 'book', book_id, $_nowMs FROM book_tags WHERE tag_id = OLD.id
+        ON CONFLICT(kind, entity_id) DO UPDATE
+        SET changed_at = excluded.changed_at;
+      END
+    ''');
+    raw.execute('DROP TRIGGER IF EXISTS collections_sync_update');
+    raw.execute('''
+      CREATE TRIGGER collections_sync_update AFTER UPDATE OF name ON collections BEGIN
+        INSERT INTO sync_pending(kind, entity_id, changed_at)
+        SELECT 'book', book_id, $_nowMs FROM collection_books
+        WHERE collection_id = NEW.id
+        ON CONFLICT(kind, entity_id) DO UPDATE
+        SET changed_at = excluded.changed_at;
+      END
+    ''');
+    raw.execute('DROP TRIGGER IF EXISTS collections_sync_delete');
+    raw.execute('''
+      CREATE TRIGGER collections_sync_delete BEFORE DELETE ON collections BEGIN
+        INSERT INTO sync_pending(kind, entity_id, changed_at)
+        SELECT 'book', book_id, $_nowMs FROM collection_books
+        WHERE collection_id = OLD.id
+        ON CONFLICT(kind, entity_id) DO UPDATE
+        SET changed_at = excluded.changed_at;
+      END
+    ''');
   }
 
   /// Moves v1 bookmarks into the unified Readest-style note table.
@@ -184,6 +276,73 @@ class AppDatabase {
     }
   }
 }
+
+const List<String> _syncBookTables = [
+  'reading_state',
+  'book_notes',
+  'book_tags',
+  'collection_books',
+  'book_authors',
+  'identifiers',
+  'book_subjects',
+  'metadata_provenance',
+  'metadata_locks',
+  'book_settings',
+  'reading_events',
+];
+
+const List<String> _syncSchema = [
+  '''
+  CREATE TABLE IF NOT EXISTS sync_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  )
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS sync_pending (
+    kind TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    changed_at INTEGER NOT NULL,
+    PRIMARY KEY (kind, entity_id)
+  )
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS sync_clocks (
+    kind TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    clock_ms INTEGER NOT NULL,
+    clock_counter INTEGER NOT NULL,
+    device_id TEXT NOT NULL,
+    PRIMARY KEY (kind, entity_id)
+  )
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS sync_outbox (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    entity_kind TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    clock_ms INTEGER NOT NULL,
+    clock_counter INTEGER NOT NULL,
+    device_id TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    uploaded INTEGER NOT NULL DEFAULT 0
+  )
+  ''',
+  'CREATE INDEX IF NOT EXISTS sync_outbox_uploaded '
+      'ON sync_outbox(uploaded, seq)',
+  '''
+  CREATE TABLE IF NOT EXISTS sync_peers (
+    peer_id TEXT PRIMARY KEY,
+    snapshot_seq INTEGER NOT NULL DEFAULT 0,
+    applied_seq INTEGER NOT NULL DEFAULT 0
+  )
+  ''',
+  '''
+  CREATE TABLE IF NOT EXISTS sync_emitted_events (
+    event_key TEXT PRIMARY KEY
+  )
+  ''',
+];
 
 const List<String> _schema = [
   '''

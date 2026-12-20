@@ -48,12 +48,35 @@ class DriveRemoteFile {
   }
 }
 
+/// Drive operations used by the sync engine, so tests can substitute a fake.
+abstract class DriveApi {
+  Future<String> ensureFolder(String path);
+
+  Future<Map<String, DriveRemoteFile>> listTree(String rootPath);
+
+  Future<String> downloadTextById(String id);
+
+  Future<void> downloadFileById(String id, File destination);
+
+  Future<void> deleteFile(String id);
+
+  Future<DriveRemoteFile> uploadFile({
+    required File file,
+    required String remotePath,
+    String? existingId,
+  });
+
+  void close();
+}
+
 /// Minimal Google Drive v3 client for the `drive.file` scope.
 ///
 /// Drive addresses files by id. This client keeps a path-to-id cache for the
 /// current session and talks to the REST API directly from the device.
-class GoogleDriveApi {
-  GoogleDriveApi(this.auth);
+class GoogleDriveApi implements DriveApi {
+  GoogleDriveApi(this.auth) {
+    _http.connectionTimeout = const Duration(seconds: 20);
+  }
 
   static const folderMime = 'application/vnd.google-apps.folder';
   static const _apiBase = 'https://www.googleapis.com/drive/v3';
@@ -65,6 +88,7 @@ class GoogleDriveApi {
   final HttpClient _http = HttpClient();
   final Map<String, String> _idCache = {};
 
+  @override
   void close() {
     _http.close(force: true);
   }
@@ -86,6 +110,7 @@ class GoogleDriveApi {
       final request = await _http.openUrl(method, target);
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       headers?.forEach(request.headers.set);
+      request.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
       if (bytes != null) {
         request.contentLength = bytes.length;
         request.add(bytes);
@@ -99,7 +124,9 @@ class GoogleDriveApi {
         await response.drain<void>();
         continue;
       }
-      if ((response.statusCode == HttpStatus.tooManyRequests ||
+      final retryableMethod = method != 'POST';
+      if (retryableMethod &&
+          (response.statusCode == HttpStatus.tooManyRequests ||
               response.statusCode >= 500) &&
           attempt < 4) {
         await response.drain<void>();
@@ -213,6 +240,7 @@ class GoogleDriveApi {
   }
 
   /// Creates missing folders along [path] and returns the deepest folder id.
+  @override
   Future<String> ensureFolder(String path) async {
     final segments = path.split('/').where((s) => s.isNotEmpty).toList();
     var parent = 'root';
@@ -250,6 +278,7 @@ class GoogleDriveApi {
   /// Lists every file below [rootPath] keyed by its path relative to the root.
   ///
   /// Returns an empty map when the root folder does not exist yet.
+  @override
   Future<Map<String, DriveRemoteFile>> listTree(String rootPath) async {
     final folderId = await resolveFolder(rootPath);
     if (folderId == null) return {};
@@ -269,6 +298,7 @@ class GoogleDriveApi {
     return result;
   }
 
+  @override
   Future<String> downloadTextById(String id) async {
     final response = await _send(
       'GET',
@@ -278,6 +308,7 @@ class GoogleDriveApi {
     return utf8.decoder.bind(response).join();
   }
 
+  @override
   Future<void> downloadFileById(String id, File destination) async {
     await destination.parent.create(recursive: true);
     final response = await _send(
@@ -293,7 +324,13 @@ class GoogleDriveApi {
     }
   }
 
+  @override
+  Future<void> deleteFile(String id) async {
+    await _sendText('DELETE', Uri.parse('$_apiBase/files/$id'));
+  }
+
   /// Uploads a file to [remotePath], overwriting [existingId] when known.
+  @override
   Future<DriveRemoteFile> uploadFile({
     required File file,
     required String remotePath,
