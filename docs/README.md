@@ -1,6 +1,6 @@
-# AscBook documentation
+# Mestiora documentation
 
-These documents describe AscBook as it is implemented, not as it was once
+These documents describe Mestiora as it is implemented, not as it was once
 planned. They are written for someone working on the code or trying to
 understand a behavior: what the app does, where the behavior lives, and what it
 deliberately does not do.

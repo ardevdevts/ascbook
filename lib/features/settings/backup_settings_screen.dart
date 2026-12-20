@@ -235,7 +235,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                     Text(
                       preview.isReadest
                           ? AppStrings.readestBackupNote
-                          : AppStrings.ascbookBackupNote,
+                          : AppStrings.mestioraBackupNote,
                       style: theme.textTheme.labelLarge,
                     ),
                     const SizedBox(height: 8),

@@ -1,6 +1,6 @@
 # 06 — Dictionary
 
-AscBook reads StarDict dictionaries installed by the reader. Lookup is local;
+Mestiora reads StarDict dictionaries installed by the reader. Lookup is local;
 only browsing and downloading a dictionary package uses the network.
 
 ## Installed dictionaries

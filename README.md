@@ -1,6 +1,6 @@
-# AscBook
+# Mestiora
 
-AscBook is a local-first library and reader for EPUB and PDF books. It brings both formats, reading progress, organization, and reading statistics together in one app.
+Mestiora is a local-first library and reader for EPUB and PDF books. It brings both formats, reading progress, organization, and reading statistics together in one app.
 
 ## Features
 
@@ -50,6 +50,6 @@ is built. Future candidates, known gaps, and open questions are in
 
 ## License
 
-Original AscBook source code is licensed under the [GNU General Public License v3.0 or later](LICENSE.md). You may use, modify, and redistribute it, including commercially. If you distribute a modified version or a compiled binary, you must provide the corresponding source under the same terms; see the license text for the exact obligations and the warranty disclaimer.
+Original Mestiora source code is licensed under the [GNU General Public License v3.0 or later](LICENSE.md). You may use, modify, and redistribute it, including commercially. If you distribute a modified version or a compiled binary, you must provide the corresponding source under the same terms; see the license text for the exact obligations and the warranty disclaimer.
 
-This license applies to original AscBook code only. Third-party dependencies and vendored components, including [`packages/galley`](packages/galley), the bundled PDF stack, and [`assets/fonts/GoogleSans.ttf`](assets/fonts/GoogleSans.ttf) (SIL OFL 1.1), remain under their own licenses. Review their notices and the in-app third-party license list before redistributing them.
+This license applies to original Mestiora code only. Third-party dependencies and vendored components, including [`packages/galley`](packages/galley), the bundled PDF stack, and [`assets/fonts/GoogleSans.ttf`](assets/fonts/GoogleSans.ttf) (SIL OFL 1.1), remain under their own licenses. Review their notices and the in-app third-party license list before redistributing them.

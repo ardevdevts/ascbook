@@ -28,6 +28,98 @@ class AscBookApp extends StatelessWidget {
 
   static const _readerSeed = Color(0xFF5B4A8A);
 
+  static const _neutralLightScheme = ColorScheme(
+    brightness: Brightness.light,
+    primary: Color(0xFF111111),
+    onPrimary: Color(0xFFFFFFFF),
+    primaryContainer: Color(0xFFE8E8E8),
+    onPrimaryContainer: Color(0xFF111111),
+    secondary: Color(0xFF525252),
+    onSecondary: Color(0xFFFFFFFF),
+    secondaryContainer: Color(0xFFE8E8E8),
+    onSecondaryContainer: Color(0xFF171717),
+    tertiary: Color(0xFF404040),
+    onTertiary: Color(0xFFFFFFFF),
+    tertiaryContainer: Color(0xFFEBEBEB),
+    onTertiaryContainer: Color(0xFF171717),
+    error: Color(0xFFD93025),
+    onError: Color(0xFFFFFFFF),
+    errorContainer: Color(0xFFFCE3E0),
+    onErrorContainer: Color(0xFF6B120E),
+    surface: Color(0xFFFFFFFF),
+    onSurface: Color(0xFF111111),
+    surfaceContainerLowest: Color(0xFFFFFFFF),
+    surfaceContainerLow: Color(0xFFFAFAFA),
+    surfaceContainer: Color(0xFFF7F7F7),
+    surfaceContainerHigh: Color(0xFFFFFFFF),
+    surfaceContainerHighest: Color(0xFFECECEC),
+    onSurfaceVariant: Color(0xFF6B6B6B),
+    outline: Color(0xFFC7C7C7),
+    outlineVariant: Color(0xFFDEDEDE),
+    shadow: Color(0xFF000000),
+    scrim: Color(0xFF000000),
+    inverseSurface: Color(0xFF2E2E2E),
+    onInverseSurface: Color(0xFFF5F5F5),
+    inversePrimary: Color(0xFFFFFFFF),
+    surfaceTint: Colors.transparent,
+  );
+
+  static const _neutralDarkScheme = ColorScheme(
+    brightness: Brightness.dark,
+    primary: Color(0xFFFFFFFF),
+    onPrimary: Color(0xFF0A0A0A),
+    primaryContainer: Color(0xFF2A2A2A),
+    onPrimaryContainer: Color(0xFFFFFFFF),
+    secondary: Color(0xFFA3A3A3),
+    onSecondary: Color(0xFF0A0A0A),
+    secondaryContainer: Color(0xFF262626),
+    onSecondaryContainer: Color(0xFFF5F5F5),
+    tertiary: Color(0xFFE5E5E5),
+    onTertiary: Color(0xFF0A0A0A),
+    tertiaryContainer: Color(0xFF303030),
+    onTertiaryContainer: Color(0xFFF5F5F5),
+    error: Color(0xFFFF453A),
+    onError: Color(0xFF2B0000),
+    errorContainer: Color(0xFF3A1D1B),
+    onErrorContainer: Color(0xFFFFDAD6),
+    surface: Color(0xFF0D0D0D),
+    onSurface: Color(0xFFF5F5F5),
+    surfaceContainerLowest: Color(0xFF080808),
+    surfaceContainerLow: Color(0xFF0D0D0D),
+    surfaceContainer: Color(0xFF151515),
+    surfaceContainerHigh: Color(0xFF1F1F1F),
+    surfaceContainerHighest: Color(0xFF262626),
+    onSurfaceVariant: Color(0xFFA3A3A3),
+    outline: Color(0xFF525252),
+    outlineVariant: Color(0xFF2E2E2E),
+    shadow: Color(0xFF000000),
+    scrim: Color(0xFF000000),
+    inverseSurface: Color(0xFF2E2E2E),
+    onInverseSurface: Color(0xFFF5F5F5),
+    inversePrimary: Color(0xFFFFFFFF),
+    surfaceTint: Colors.transparent,
+  );
+
+  static const _neutralLightSurfaces = AppSurfaces(
+    bg: Color(0xFFF5F5F5),
+    surface1: Color(0xFFFFFFFF),
+    surface2: Color(0xFFFFFFFF),
+    surface3: Color(0xFFFFFFFF),
+    surface4: Color(0xFFF0F0F0),
+    hairline: Color(0x14000000),
+    coverOutline: Color(0x1A000000),
+  );
+
+  static const _neutralDarkSurfaces = AppSurfaces(
+    bg: Color(0xFF171717),
+    surface1: Color(0xFF0D0D0D),
+    surface2: Color(0xFF1F1F1F),
+    surface3: Color(0xFF262626),
+    surface4: Color(0xFF303030),
+    hairline: Color(0x14FFFFFF),
+    coverOutline: Color(0x17FFFFFF),
+  );
+
   ColorScheme _appScheme(Brightness brightness, ColorScheme? dynamicScheme) {
     final base = settings.usesDynamicColors && dynamicScheme != null
         ? dynamicScheme
@@ -68,21 +160,34 @@ class AscBookApp extends StatelessWidget {
     Brightness brightness, {
     required ColorScheme dynamicScheme,
   }) {
-    final scheme = _appScheme(brightness, dynamicScheme);
+    final neutral = !settings.usesDynamicColors;
     final isDark = brightness == Brightness.dark;
-    final surfaces = AppSurfaces(
-      bg: isDark ? const Color(0xFF0E0E12) : const Color(0xFFF2F2F7),
-      surface1: isDark ? const Color(0xFF17171D) : const Color(0xFFFFFFFF),
-      surface2: isDark ? const Color(0xFF1F1F28) : const Color(0xFFF2F2F7),
-      surface3: isDark ? const Color(0xFF282832) : const Color(0xFFFFFFFF),
-      surface4: isDark ? const Color(0xFF30303C) : const Color(0xFFFFFFFF),
-      hairline: isDark
-          ? Colors.white.withValues(alpha: 0.07)
-          : Colors.black.withValues(alpha: 0.07),
-      coverOutline: isDark
-          ? Colors.white.withValues(alpha: 0.08)
-          : Colors.black.withValues(alpha: 0.10),
-    );
+    final scheme = neutral
+        ? (isDark ? _neutralDarkScheme : _neutralLightScheme)
+        : _appScheme(brightness, dynamicScheme);
+    final surfaces = neutral
+        ? (isDark ? _neutralDarkSurfaces : _neutralLightSurfaces)
+        : AppSurfaces(
+            bg: isDark ? const Color(0xFF0E0E12) : const Color(0xFFF2F2F7),
+            surface1: isDark
+                ? const Color(0xFF17171D)
+                : const Color(0xFFFFFFFF),
+            surface2: isDark
+                ? const Color(0xFF1F1F28)
+                : const Color(0xFFF2F2F7),
+            surface3: isDark
+                ? const Color(0xFF282832)
+                : const Color(0xFFFFFFFF),
+            surface4: isDark
+                ? const Color(0xFF30303C)
+                : const Color(0xFFFFFFFF),
+            hairline: isDark
+                ? Colors.white.withValues(alpha: 0.07)
+                : Colors.black.withValues(alpha: 0.07),
+            coverOutline: isDark
+                ? Colors.white.withValues(alpha: 0.08)
+                : Colors.black.withValues(alpha: 0.10),
+          );
     final base = ThemeData(
       colorScheme: scheme,
       useMaterial3: true,

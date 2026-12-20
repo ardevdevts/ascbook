@@ -326,7 +326,7 @@ class DictionaryCatalogClient {
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
     request.headers.set(
       HttpHeaders.userAgentHeader,
-      'AscBook dictionary catalog',
+      'Mestiora dictionary catalog',
     );
     final response = await request.close().timeout(_requestTimeout);
     if (response.statusCode != HttpStatus.ok) {

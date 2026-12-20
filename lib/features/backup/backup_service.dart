@@ -290,7 +290,7 @@ class BackupService {
       destinationPath ??
           p.join(
             backupDirectory.path,
-            'ascbook-backup-${_timestamp(DateTime.now().toUtc())}.zip',
+            'mestiora-backup-${_timestamp(DateTime.now().toUtc())}.zip',
           ),
     );
     await target.parent.create(recursive: true);
@@ -639,7 +639,7 @@ class BackupService {
     final hasStatistics = files.containsKey(BackupFiles.statistics);
     if (!hasLibrary && !hasSettings && !hasStatistics) {
       throw const BackupFormatException(
-        'Not an AscBook or Readest backup archive.',
+        'Not a Mestiora or Readest backup archive.',
       );
     }
     var books = 0;
@@ -773,7 +773,7 @@ class BackupService {
     final hasStatistics = files.containsKey(BackupFiles.statistics);
     if (!hasLibrary && !hasSettings && !hasStatistics) {
       throw const BackupFormatException(
-        'Not an AscBook or Readest backup archive.',
+        'Not a Mestiora or Readest backup archive.',
       );
     }
 

@@ -1,17 +1,17 @@
 # 07 — Backup and restore
 
 Backups are user-initiated local zip archives. The layout mirrors Readest's
-backup format, so AscBook can restore a Readest backup and Readest can read
-the files AscBook writes.
+backup format, so Mestiora can restore a Readest backup and Readest can read
+the files Mestiora writes.
 
 Archives are written to `<library root>/backups/` with the name
-`ascbook-backup-<UTC timestamp>.zip`.
+`mestiora-backup-<UTC timestamp>.zip`.
 
 ## Archive layout
 
 | Entry | Contents |
 |-------|----------|
-| `library.json` | One object per book in Readest's shape, plus a full AscBook snapshot under `ascbook` |
+| `library.json` | One object per book in Readest's shape, plus a full Mestiora snapshot under `ascbook` |
 | `statistics.json` | Books and their reading events, keyed by Readest MD5 |
 | `settings.json` | Theme mode, palette, reader themes, typography, library view, reading preferences, speech settings, daily goal and its history |
 | `<md5>/<file>` | The book file (optional) |
@@ -25,9 +25,9 @@ recompression.
 ### Readest identifiers
 
 Readest keys books by a partial MD5 of the file, not by the full content hash.
-AscBook computes the same value: the first 1 KiB plus 1 KiB blocks at offsets
+Mestiora computes the same value: the first 1 KiB plus 1 KiB blocks at offsets
 `1024 << (2 × i)` for `i = −1…10`. This MD5 is stored on the book row so later
-backups do not recompute it, with a fallback derived from the AscBook
+backups do not recompute it, with a fallback derived from the Mestiora
 fingerprint when the file is unavailable.
 
 A meta hash is also written from title, authors, and identifiers, as Readest
@@ -51,7 +51,7 @@ saved path.
 
 Before restoring, the app opens the archive and shows a preview:
 
-- Whether it is an AscBook or Readest backup.
+- Whether it is a Mestiora or Readest backup.
 - Book and event counts.
 - Whether settings and book files are included.
 
@@ -81,7 +81,7 @@ replace rather than merge.
 Statistics are re-imported from `statistics.json`; derived aggregates are
 recomputed.
 
-Restoring an AscBook backup reports books added, books updated, events
+Restoring a Mestiora backup reports books added, books updated, events
 imported, and whether settings were restored.
 
 ### Readest backups
@@ -91,7 +91,7 @@ Readest book:
 
 - Title, author(s), tags, publisher, description, series, index, subjects,
   language, and publication date are converted.
-- Progress comes from the AscBook extras when present, otherwise from
+- Progress comes from the Mestiora extras when present, otherwise from
   Readest's progress pair or fraction.
 - `booknotes` in `config.json` become notes and bookmarks.
 - Entries without a hash are skipped.

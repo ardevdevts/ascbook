@@ -1,6 +1,6 @@
 # 01 — Overview
 
-AscBook is a local-first library and reader for books. One Flutter code base
+Mestiora is a local-first library and reader for books. One Flutter code base
 runs on phones, tablets, and desktop, keeps books and reading history in a
 folder the reader owns, and opens EPUB, PDF, and plain-text/Markdown documents
 in readers built for each format.

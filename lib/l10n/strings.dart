@@ -1,11 +1,11 @@
-/// User-visible strings for AscBook.
+/// User-visible strings for Mestiora.
 ///
 /// English only for now (see the localization item in docs/09-roadmap.md).
 /// These constants are the single
 /// place to swap for `gen_l10n` ARB-backed localizations later; do not scatter
 /// literals through widgets.
 abstract final class AppStrings {
-  static const appTitle = 'AscBook';
+  static const appTitle = 'Mestiora';
   static const libraryTitle = 'Library';
   static const searchTab = 'Search';
   static const about = 'About me';
@@ -15,12 +15,12 @@ abstract final class AppStrings {
   static const aboutBio = '“Trying stuff.”';
   static const aboutProjectsSection = 'What I build';
   static const aboutProjectsDescription =
-      'Building AscBook, a personal library for reading EPUB, PDF, and text files, keeping reading history, notes, and dictionaries together.';
+      'Building Mestiora, a personal library for reading EPUB, PDF, and text files, keeping reading history, notes, and dictionaries together.';
   static const aboutContributionsSection = 'Contributions';
   static const aboutContributionsSummary =
-      '32 commits attributed to you in AscBook.';
+      '32 commits attributed to you in Mestiora.';
   static const aboutGitHubProfile = 'GitHub profile';
-  static const aboutAscBookSource = 'AscBook source';
+  static const aboutMestioraSource = 'Mestiora source';
   static const aboutContributionGraph = 'View contribution graph';
   static const aboutStackSection = 'Built with';
   static const aboutStackFlutter = 'Flutter and Dart';
@@ -29,7 +29,7 @@ abstract final class AppStrings {
   static const aboutStackStorage = 'SQLite for local library data';
   static const aboutLicenseSection = 'Licenses';
   static const aboutProjectLicense =
-      'Original AscBook code is licensed under GPL-3.0-or-later. Third-party dependencies and vendored components remain under their own licenses.';
+      'Original Mestiora code is licensed under GPL-3.0-or-later. Third-party dependencies and vendored components remain under their own licenses.';
   static const aboutLicenseLink = 'GNU GPL v3 or later license';
   static const aboutThirdPartyLicenses = 'Third-party package licenses';
   static const aboutThirdPartyLicensesDescription =
@@ -635,7 +635,7 @@ abstract final class AppStrings {
       'Restoring books: $completed of $total';
   static String progressCurrentItem(String item) => 'Current: $item';
   static const readestBackupNote = 'Readest backup';
-  static const ascbookBackupNote = 'AscBook backup';
+  static const mestioraBackupNote = 'Mestiora backup';
 
   static String backupCreated(int books, String path) =>
       'Backed up $books book${books == 1 ? '' : 's'} to $path';

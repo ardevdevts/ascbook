@@ -1,6 +1,6 @@
 # 02 — Architecture
 
-AscBook is a Flutter application. It uses a small set of direct dependencies
+Mestiora is a Flutter application. It uses a small set of direct dependencies
 rather than a framework stack: plain `ChangeNotifier` state, imperative
 navigation, raw SQLite through `sqlite3`, and a vendored EPUB engine.
 
@@ -165,5 +165,5 @@ checker in the code.
 
 Backup and restore live in `BackupService`, with archive work optionally run in
 a background isolate. Archives use a Readest-compatible layout and can restore
-either AscBook or Readest backups, in merge or replace mode. See
+either Mestiora or Readest backups, in merge or replace mode. See
 [07](07-backup-and-restore.md).

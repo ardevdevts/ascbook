@@ -125,7 +125,7 @@ class AboutScreen extends StatelessWidget {
                     _linkTile(
                       context,
                       icon: AppIcons.library,
-                      title: AppStrings.aboutAscBookSource,
+                      title: AppStrings.aboutMestioraSource,
                       url: _repositoryUrl,
                     ),
                   ],

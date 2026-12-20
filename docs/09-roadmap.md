@@ -5,7 +5,7 @@ enough to use, and each release is tagged from `main`.
 
 Current version: **0.0.7**.
 
-The two things AscBook should be known for are a reading surface that gets out
+The two things Mestiora should be known for are a reading surface that gets out
 of the way and statistics the reader can trust. Work that weakens either one is
 not worth doing.
 

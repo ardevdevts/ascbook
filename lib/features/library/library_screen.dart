@@ -1,7 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -74,8 +72,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   int _tabIndex = 0;
-  bool _chromeVisible = true;
-  double _lastScrollOffset = 0;
   final ScrollController _libraryScrollController = ScrollController();
   final TextEditingController _sidebarFilterController =
       TextEditingController();
@@ -119,7 +115,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   void initState() {
     super.initState();
-    _libraryScrollController.addListener(_onLibraryScroll);
     _externalImportsSub = ExternalImports.requests.listen(
       _onExternalImportRequest,
     );
@@ -136,22 +131,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
     _sidebarFilterController.dispose();
     _sidebarFilterFocusNode.dispose();
     super.dispose();
-  }
-
-  void _onLibraryScroll() {
-    if (!_libraryScrollController.hasClients) return;
-    final offset = _libraryScrollController.offset;
-    final delta = offset - _lastScrollOffset;
-    _lastScrollOffset = offset;
-    if (offset <= 0) {
-      if (!_chromeVisible) setState(() => _chromeVisible = true);
-      return;
-    }
-    if (delta > 2 && _chromeVisible) {
-      setState(() => _chromeVisible = false);
-    } else if (delta < -2 && !_chromeVisible) {
-      setState(() => _chromeVisible = true);
-    }
   }
 
   Future<void> _load() async {
@@ -1408,14 +1387,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final showSidebar = hasLibrary && _tabIndex == 0;
 
     final surfaces = AppSurfaces.of(context);
-    final fabBottom =
-        math.max(12.0, MediaQuery.viewPaddingOf(context).bottom) +
-        kBottomNavigationBarHeight +
-        16;
+    const fabBottom = 16.0;
 
     return Scaffold(
       key: _scaffoldKey,
-      extendBody: true,
       appBar: _appBar(context),
       drawer: showSidebar && !isWide
           ? Drawer(
@@ -1469,28 +1444,24 @@ class _LibraryScreenState extends State<LibraryScreen> {
             Positioned(
               left: 16,
               bottom: fabBottom,
-              child: _ChromeReveal(
-                visible: _chromeVisible,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (!isWide && showSidebar)
-                      _TonalFab(
-                        tooltip: AppStrings.openSidebar,
-                        icon: AppIcons.sidebar,
-                        onPressed: () =>
-                            _scaffoldKey.currentState?.openDrawer(),
-                      ),
-                    if (!isWide && showSidebar && _tabIndex == 0 && hasLibrary)
-                      const SizedBox(width: 12),
-                    if (_tabIndex == 0 && hasLibrary)
-                      _TonalFab(
-                        tooltip: AppStrings.displayControls,
-                        icon: AppIcons.tune,
-                        onPressed: _openDisplaySheet,
-                      ),
-                  ],
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!isWide && showSidebar)
+                    _TonalFab(
+                      tooltip: AppStrings.openSidebar,
+                      icon: AppIcons.sidebar,
+                      onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                    ),
+                  if (!isWide && showSidebar && _tabIndex == 0 && hasLibrary)
+                    const SizedBox(width: 12),
+                  if (_tabIndex == 0 && hasLibrary)
+                    _TonalFab(
+                      tooltip: AppStrings.displayControls,
+                      icon: AppIcons.tune,
+                      onPressed: _openDisplaySheet,
+                    ),
+                ],
               ),
             ),
           if (_fabMenuOpen)
@@ -1504,84 +1475,56 @@ class _LibraryScreenState extends State<LibraryScreen> {
             Positioned(
               right: 16,
               bottom: fabBottom,
-              child: _ChromeReveal(
-                visible: _chromeVisible,
-                child: _LibraryFabMenu(
-                  open: _fabMenuOpen,
-                  onToggle: () {
-                    FocusScope.of(context).unfocus();
-                    setState(() => _fabMenuOpen = !_fabMenuOpen);
-                  },
-                  onClose: () => setState(() => _fabMenuOpen = false),
-                  enabled: canImport && !_importing,
-                  importing: _importing,
-                  onAddBooks: _addBooks,
-                  onImportFolder: _addFolder,
-                ),
+              child: _LibraryFabMenu(
+                open: _fabMenuOpen,
+                onToggle: () {
+                  FocusScope.of(context).unfocus();
+                  setState(() => _fabMenuOpen = !_fabMenuOpen);
+                },
+                onClose: () => setState(() => _fabMenuOpen = false),
+                enabled: canImport && !_importing,
+                importing: _importing,
+                onAddBooks: _addBooks,
+                onImportFolder: _addFolder,
               ),
             ),
         ],
       ),
-      bottomNavigationBar: _ChromeReveal(
-        visible: _chromeVisible,
-        slideOffset: 0.6,
-        child: RepaintBoundary(
+      bottomNavigationBar: RepaintBoundary(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: surfaces.surface1,
+            border: Border(top: BorderSide(color: surfaces.hairline, width: 1)),
+          ),
           child: SafeArea(
             top: false,
-            minimum: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(22),
-                boxShadow: [
-                  BoxShadow(
-                    color: scheme.shadow.withValues(alpha: 0.30),
-                    blurRadius: 20,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(22),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: surfaces.surface1.withValues(alpha: 0.72),
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: surfaces.hairline, width: 1),
-                    ),
-                    child: BottomNavigationBar(
-                      backgroundColor: Colors.transparent,
-                      elevation: 0,
-                      type: BottomNavigationBarType.fixed,
-                      currentIndex: _tabIndex,
-                      onTap: (index) => setState(() {
-                        _tabIndex = index;
-                        _fabMenuOpen = false;
-                        _chromeVisible = true;
-                      }),
-                      items: const [
-                        BottomNavigationBarItem(
-                          icon: Icon(AppIcons.library),
-                          label: AppStrings.libraryTitle,
-                        ),
-                        BottomNavigationBarItem(
-                          icon: Icon(AppIcons.search),
-                          label: AppStrings.searchTab,
-                        ),
-                        BottomNavigationBarItem(
-                          icon: Icon(AppIcons.graph),
-                          label: AppStrings.statistics,
-                        ),
-                        BottomNavigationBarItem(
-                          icon: Icon(AppIcons.more),
-                          label: AppStrings.moreSection,
-                        ),
-                      ],
-                    ),
-                  ),
+            child: BottomNavigationBar(
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              type: BottomNavigationBarType.fixed,
+              currentIndex: _tabIndex,
+              onTap: (index) => setState(() {
+                _tabIndex = index;
+                _fabMenuOpen = false;
+              }),
+              items: const [
+                BottomNavigationBarItem(
+                  icon: Icon(AppIcons.library),
+                  label: AppStrings.libraryTitle,
                 ),
-              ),
+                BottomNavigationBarItem(
+                  icon: Icon(AppIcons.search),
+                  label: AppStrings.searchTab,
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(AppIcons.graph),
+                  label: AppStrings.statistics,
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(AppIcons.more),
+                  label: AppStrings.moreSection,
+                ),
+              ],
             ),
           ),
         ),
@@ -2682,37 +2625,6 @@ class _FabMenuItem extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Slides a piece of bottom chrome out of view when the library is scrolled
-/// down, and brings it back when scrolling up.
-class _ChromeReveal extends StatelessWidget {
-  const _ChromeReveal({
-    required this.visible,
-    required this.child,
-    this.slideOffset = 0.5,
-  });
-
-  final bool visible;
-  final Widget child;
-  final double slideOffset;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      ignoring: !visible,
-      child: AnimatedSlide(
-        offset: visible ? Offset.zero : Offset(0, slideOffset),
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
-        child: AnimatedOpacity(
-          opacity: visible ? 1 : 0,
-          duration: const Duration(milliseconds: 160),
-          child: child,
         ),
       ),
     );
