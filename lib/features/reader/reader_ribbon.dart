@@ -21,7 +21,6 @@ class ReaderBottomBar extends StatelessWidget {
     required this.onTheme,
     this.onLayout,
     this.onFont,
-    this.onBookmark,
     this.onListen,
     this.onSearch,
     this.onZoomOut,
@@ -42,7 +41,6 @@ class ReaderBottomBar extends StatelessWidget {
   final VoidCallback onTheme;
   final VoidCallback? onLayout;
   final VoidCallback? onFont;
-  final VoidCallback? onBookmark;
   final VoidCallback? onListen;
   final VoidCallback? onSearch;
   final VoidCallback? onZoomOut;
@@ -171,28 +169,92 @@ class ReaderBottomBar extends StatelessWidget {
               ),
             );
     }
-    final actions = <Widget>[
-      button(AppIcons.bookmarkAdd, AppStrings.bookmarkAction, onBookmark),
+    final overflow = <({IconData icon, String label, VoidCallback onTap})>[
+      (
+        icon: AppIcons.theme,
+        label: AppStrings.readerDrawerTheme,
+        onTap: onTheme,
+      ),
+      if (onLayout != null)
+        (
+          icon: AppIcons.layout,
+          label: AppStrings.readerDrawerLayout,
+          onTap: onLayout!,
+        ),
       if (onListen != null)
-        button(AppIcons.headphones, AppStrings.listenAction, onListen),
+        (
+          icon: AppIcons.headphones,
+          label: AppStrings.listenAction,
+          onTap: onListen!,
+        ),
+      if (onZoomOut != null)
+        (icon: AppIcons.zoomOut, label: AppStrings.zoomOut, onTap: onZoomOut!),
+      if (onZoomIn != null)
+        (icon: AppIcons.zoomIn, label: AppStrings.zoomIn, onTap: onZoomIn!),
+      if (onTogglePaging != null)
+        (
+          icon: pagedMode ? AppIcons.formatPdf : AppIcons.viewGrid,
+          label: pagedMode
+              ? AppStrings.pdfPagedMode
+              : AppStrings.pdfContinuousMode,
+          onTap: onTogglePaging!,
+        ),
+    ];
+
+    // The fourth slot is a menu for everything that is not one of the three
+    // primary actions, keeping the bar from growing with every feature.
+    Widget moreButton(
+      List<({IconData icon, String label, VoidCallback onTap})> items,
+    ) {
+      return Expanded(
+        child: PopupMenuButton<int>(
+          tooltip: AppStrings.moreOptions,
+          position: PopupMenuPosition.over,
+          onSelected: (index) => items[index].onTap(),
+          itemBuilder: (context) => [
+            for (var i = 0; i < items.length; i++)
+              PopupMenuItem<int>(
+                value: i,
+                child: Row(
+                  children: [
+                    Icon(items[i].icon, size: 18),
+                    const SizedBox(width: 12),
+                    Text(items[i].label),
+                  ],
+                ),
+              ),
+          ],
+          child: SizedBox(
+            height: 56,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(AppIcons.more, size: 20, color: fg),
+                const SizedBox(height: 3),
+                Text(
+                  AppStrings.moreSection,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: fg,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final actions = <Widget>[
       button(AppIcons.contents, AppStrings.readerDrawerContents, onContents),
-      button(AppIcons.theme, AppStrings.readerDrawerTheme, onTheme),
       if (onSearch != null)
         button(AppIcons.search, AppStrings.searchTab, onSearch),
-      if (onLayout != null)
-        button(AppIcons.layout, AppStrings.readerDrawerLayout, onLayout),
       if (onFont != null)
         button(AppIcons.font, AppStrings.readerDrawerFont, onFont),
-      if (onZoomOut != null)
-        button(AppIcons.zoomOut, AppStrings.zoomOut, onZoomOut),
-      if (onZoomIn != null)
-        button(AppIcons.zoomIn, AppStrings.zoomIn, onZoomIn),
-      if (onTogglePaging != null)
-        button(
-          pagedMode ? AppIcons.formatPdf : AppIcons.viewGrid,
-          pagedMode ? AppStrings.pdfPagedMode : AppStrings.pdfContinuousMode,
-          onTogglePaging,
-        ),
+      moreButton(overflow),
     ];
     return Material(
       color: colors.backgroundColor,
@@ -294,7 +356,8 @@ class ReaderBottomBar extends StatelessWidget {
   }
 }
 
-/// Full-width top bar with a back button and the centered book title.
+/// Full-width top bar with a back button, the centered book title, and an
+/// optional bookmark action on the right.
 /// Uses the reader theme colors, not the app theme colors.
 class ReaderTopBar extends StatelessWidget {
   const ReaderTopBar({
@@ -302,16 +365,19 @@ class ReaderTopBar extends StatelessWidget {
     required this.colors,
     required this.title,
     this.trailing,
+    this.onBookmark,
   });
 
   final ReaderColors colors;
   final String title;
   final Widget? trailing;
+  final VoidCallback? onBookmark;
 
   @override
   Widget build(BuildContext context) {
     final fg = colors.foregroundColor;
     final hairline = fg.withValues(alpha: 0.12);
+    final hasRightSide = trailing != null || onBookmark != null;
     return Material(
       color: colors.backgroundColor,
       elevation: 0,
@@ -327,7 +393,9 @@ class ReaderTopBar extends StatelessWidget {
               alignment: Alignment.center,
               children: [
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 56),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: hasRightSide ? 96 : 56,
+                  ),
                   child: Text(
                     title,
                     maxLines: 1,
@@ -356,18 +424,39 @@ class ReaderTopBar extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (trailing != null)
+                if (hasRightSide)
                   Align(
                     alignment: Alignment.centerRight,
                     child: Padding(
-                      padding: const EdgeInsets.only(right: 16),
-                      child: DefaultTextStyle(
-                        style: TextStyle(
-                          color: fg.withValues(alpha: 0.65),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        child: trailing!,
+                      padding: const EdgeInsets.only(right: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (trailing != null)
+                            Padding(
+                              padding: EdgeInsets.only(
+                                right: onBookmark == null ? 12 : 4,
+                              ),
+                              child: DefaultTextStyle(
+                                style: TextStyle(
+                                  color: fg.withValues(alpha: 0.65),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                child: trailing!,
+                              ),
+                            ),
+                          if (onBookmark != null)
+                            IconButton(
+                              tooltip: AppStrings.bookmarkAction,
+                              onPressed: onBookmark,
+                              style: IconButton.styleFrom(
+                                shape: const CircleBorder(),
+                                foregroundColor: fg,
+                              ),
+                              icon: Icon(AppIcons.bookmarkAdd, color: fg),
+                            ),
+                        ],
                       ),
                     ),
                   ),

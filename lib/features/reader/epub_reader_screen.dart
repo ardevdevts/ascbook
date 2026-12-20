@@ -972,6 +972,9 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                   child: ReaderTopBar(
                     colors: colors,
                     title: widget.book.title,
+                    onBookmark: widget.repository == null
+                        ? null
+                        : _bookmarkCurrentPosition,
                     trailing: controller == null
                         ? null
                         : AnimatedBuilder(
@@ -1030,9 +1033,6 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                                   _scheduleAutoHide();
                                 },
                           onContents: _openContents,
-                          onBookmark: widget.repository == null
-                              ? null
-                              : _bookmarkCurrentPosition,
                           onListen: _tts?.isActive == true
                               ? null
                               : () => unawaited(_startListening()),

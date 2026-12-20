@@ -45,11 +45,14 @@ Future<void> _openScreen(
 }
 
 void main() {
-  testWidgets('bottom bar exposes contents and page navigation', (
+  testWidgets('bottom bar shows three primary actions and a more menu', (
     tester,
   ) async {
     var contents = 0;
-    var bookmarks = 0;
+    var search = 0;
+    var font = 0;
+    var theme = 0;
+    var layout = 0;
     var previous = 0;
     var next = 0;
 
@@ -63,28 +66,65 @@ void main() {
             onPrevious: () => previous++,
             onNext: () => next++,
             onContents: () => contents++,
-            onBookmark: () => bookmarks++,
-            onTheme: () {},
-            onLayout: () {},
-            onFont: () {},
+            onSearch: () => search++,
+            onFont: () => font++,
+            onTheme: () => theme++,
+            onLayout: () => layout++,
           ),
         ),
       ),
     );
 
     expect(find.text(AppStrings.readerDrawerContents), findsOneWidget);
-    expect(find.text(AppStrings.bookmarkAction), findsOneWidget);
+    expect(find.text(AppStrings.searchTab), findsOneWidget);
+    expect(find.text(AppStrings.readerDrawerFont), findsOneWidget);
+    expect(find.text(AppStrings.moreSection), findsOneWidget);
+    expect(find.text(AppStrings.readerDrawerTheme), findsNothing);
+    expect(find.text(AppStrings.readerDrawerLayout), findsNothing);
     expect(find.text('Page 3 of 12'), findsOneWidget);
     expect(find.text('25%'), findsOneWidget);
 
     await tester.tap(find.text(AppStrings.readerDrawerContents));
-    await tester.tap(find.text(AppStrings.bookmarkAction));
+    await tester.tap(find.text(AppStrings.searchTab));
+    await tester.tap(find.text(AppStrings.readerDrawerFont));
     await tester.tap(find.widgetWithIcon(IconButton, AppIcons.chevronLeft));
     await tester.tap(find.widgetWithIcon(IconButton, AppIcons.chevronRight));
     expect(contents, 1);
-    expect(bookmarks, 1);
+    expect(search, 1);
+    expect(font, 1);
     expect(previous, 1);
     expect(next, 1);
+
+    await tester.tap(find.text(AppStrings.moreSection));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppStrings.readerDrawerTheme));
+    await tester.pumpAndSettle();
+    expect(theme, 1);
+
+    await tester.tap(find.text(AppStrings.moreSection));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(AppStrings.readerDrawerLayout));
+    await tester.pumpAndSettle();
+    expect(layout, 1);
+  });
+
+  testWidgets('top bar shows the bookmark action on the right', (tester) async {
+    var bookmarks = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ReaderTopBar(
+            colors: _colors,
+            title: 'A Book',
+            onBookmark: () => bookmarks++,
+          ),
+        ),
+      ),
+    );
+
+    expect(find.byTooltip(AppStrings.bookmarkAction), findsOneWidget);
+    await tester.tap(find.byTooltip(AppStrings.bookmarkAction));
+    expect(bookmarks, 1);
   });
 
   testWidgets('bottom bar disables page navigation when callbacks are null', (
@@ -303,10 +343,10 @@ void main() {
     expect(find.text(AppStrings.readerBookmarksEmpty), findsOneWidget);
   });
 
-  testWidgets('bottom bar hides unavailable drawers and shows pdf controls', (
-    tester,
-  ) async {
+  testWidgets('bottom bar hides unavailable drawers and keeps pdf controls '
+      'in the more menu', (tester) async {
     var jumps = 0;
+    var zooms = 0;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -316,7 +356,7 @@ void main() {
             onContents: () {},
             onTheme: () {},
             onZoomOut: () {},
-            onZoomIn: () {},
+            onZoomIn: () => zooms++,
             onFitWidth: () {},
             onFitPage: () {},
             onPageJump: () => jumps++,
@@ -327,11 +367,21 @@ void main() {
 
     expect(find.text(AppStrings.readerDrawerLayout), findsNothing);
     expect(find.text(AppStrings.readerDrawerFont), findsNothing);
-    expect(find.text(AppStrings.zoomIn), findsOneWidget);
-    expect(find.text(AppStrings.zoomOut), findsOneWidget);
+    expect(find.text(AppStrings.zoomIn), findsNothing);
+    expect(find.text(AppStrings.zoomOut), findsNothing);
     expect(find.byTooltip(AppStrings.fitWidth), findsOneWidget);
     expect(find.byTooltip(AppStrings.fitPage), findsOneWidget);
     await tester.tap(find.text('Page 2 of 5'));
     expect(jumps, 1);
+
+    await tester.tap(find.text(AppStrings.moreSection));
+    await tester.pumpAndSettle();
+    expect(find.text(AppStrings.zoomIn), findsOneWidget);
+    expect(find.text(AppStrings.zoomOut), findsOneWidget);
+    expect(find.text(AppStrings.readerDrawerLayout), findsNothing);
+    expect(find.text(AppStrings.readerDrawerFont), findsNothing);
+    await tester.tap(find.text(AppStrings.zoomIn));
+    await tester.pumpAndSettle();
+    expect(zooms, 1);
   });
 }

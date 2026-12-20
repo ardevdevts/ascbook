@@ -848,6 +848,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                   child: ReaderTopBar(
                     colors: colors,
                     title: widget.book.title,
+                    onBookmark: widget.repository == null
+                        ? null
+                        : _bookmarkCurrentPage,
                     trailing: pageCount == null
                         ? null
                         : Builder(
@@ -919,9 +922,6 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                           ? null
                           : () => _goToPage(_pageNumber + 1),
                       onContents: _openContents,
-                      onBookmark: widget.repository == null
-                          ? null
-                          : _bookmarkCurrentPage,
                       onListen: ttsActive
                           ? null
                           : () => unawaited(_startListening()),
