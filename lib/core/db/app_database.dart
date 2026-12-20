@@ -17,7 +17,7 @@ class AppDatabase {
 
   int _transactionDepth = 0;
 
-  static const int schemaVersion = 3;
+  static const int schemaVersion = 4;
 
   /// Opens (or creates) `<root>/.ascbook/library.db`.
   static AppDatabase open(Directory rootDirectory) {
@@ -105,6 +105,12 @@ class AppDatabase {
             'ON book_notes(book_id, type)',
           );
           _migrateLegacyBookmarks();
+        }
+        if (current < 4) {
+          raw.execute(
+            'CREATE INDEX IF NOT EXISTS reading_events_start_time '
+            'ON reading_events(start_time)',
+          );
         }
       }
       // Future versions add numbered steps above schemaVersion here.

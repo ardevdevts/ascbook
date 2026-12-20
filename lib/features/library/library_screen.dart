@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1319,6 +1320,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     }
     return ReadingStatsScreen(
       repository: repository,
+      rootDirectory: _store!.rootDirectory,
       settings: widget.settings,
       embedded: true,
       onOpenBook: _openBookById,
@@ -1521,56 +1523,61 @@ class _LibraryScreenState extends State<LibraryScreen> {
       bottomNavigationBar: _ChromeReveal(
         visible: _chromeVisible,
         slideOffset: 0.6,
-        child: SafeArea(
-          top: false,
-          minimum: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              boxShadow: [
-                BoxShadow(
-                  color: scheme.shadow.withValues(alpha: 0.30),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
+        child: RepaintBoundary(
+          child: SafeArea(
+            top: false,
+            minimum: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: surfaces.surface1,
                 borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: surfaces.hairline, width: 1),
+                boxShadow: [
+                  BoxShadow(
+                    color: scheme.shadow.withValues(alpha: 0.30),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(22),
-                child: BottomNavigationBar(
-                  backgroundColor: Colors.transparent,
-                  elevation: 0,
-                  type: BottomNavigationBarType.fixed,
-                  currentIndex: _tabIndex,
-                  onTap: (index) => setState(() {
-                    _tabIndex = index;
-                    _fabMenuOpen = false;
-                    _chromeVisible = true;
-                  }),
-                  items: const [
-                    BottomNavigationBarItem(
-                      icon: Icon(AppIcons.library),
-                      label: AppStrings.libraryTitle,
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: surfaces.surface1.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: surfaces.hairline, width: 1),
                     ),
-                    BottomNavigationBarItem(
-                      icon: Icon(AppIcons.search),
-                      label: AppStrings.searchTab,
+                    child: BottomNavigationBar(
+                      backgroundColor: Colors.transparent,
+                      elevation: 0,
+                      type: BottomNavigationBarType.fixed,
+                      currentIndex: _tabIndex,
+                      onTap: (index) => setState(() {
+                        _tabIndex = index;
+                        _fabMenuOpen = false;
+                        _chromeVisible = true;
+                      }),
+                      items: const [
+                        BottomNavigationBarItem(
+                          icon: Icon(AppIcons.library),
+                          label: AppStrings.libraryTitle,
+                        ),
+                        BottomNavigationBarItem(
+                          icon: Icon(AppIcons.search),
+                          label: AppStrings.searchTab,
+                        ),
+                        BottomNavigationBarItem(
+                          icon: Icon(AppIcons.graph),
+                          label: AppStrings.statistics,
+                        ),
+                        BottomNavigationBarItem(
+                          icon: Icon(AppIcons.more),
+                          label: AppStrings.moreSection,
+                        ),
+                      ],
                     ),
-                    BottomNavigationBarItem(
-                      icon: Icon(AppIcons.graph),
-                      label: AppStrings.statistics,
-                    ),
-                    BottomNavigationBarItem(
-                      icon: Icon(AppIcons.more),
-                      label: AppStrings.moreSection,
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
