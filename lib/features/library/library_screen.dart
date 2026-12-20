@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/app_icons.dart';
+import '../../core/app_status_colors.dart';
 import '../../core/app_surfaces.dart';
 import '../../core/external_imports.dart';
 import '../../l10n/strings.dart';
@@ -2383,29 +2384,29 @@ class _StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
+    final statusColors = AppStatusColors.of(context);
 
-    // Status pills use theme containers so reading matches the purple accent.
+    // Status keeps its semantic color regardless of dynamic color.
     final (label, background, foreground) = switch (status) {
       'reading' => (
         AppStrings.statusReading,
-        scheme.primaryContainer,
-        scheme.onPrimaryContainer,
+        statusColors.readingBackground,
+        statusColors.readingForeground,
       ),
       'finished' => (
         AppStrings.statusFinished,
-        scheme.secondaryContainer,
-        scheme.onSecondaryContainer,
+        statusColors.finishedBackground,
+        statusColors.finishedForeground,
       ),
       'abandoned' => (
         AppStrings.statusAbandoned,
-        scheme.errorContainer,
-        scheme.onErrorContainer,
+        statusColors.abandonedBackground,
+        statusColors.abandonedForeground,
       ),
       _ => (
         AppStrings.statusUnread,
-        scheme.surfaceContainerHighest,
-        scheme.onSurfaceVariant,
+        statusColors.unreadBackground,
+        statusColors.unreadForeground,
       ),
     };
 

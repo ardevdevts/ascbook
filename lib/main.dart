@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import 'core/app_status_colors.dart';
 import 'core/app_surfaces.dart';
 import 'core/performance_monitor.dart';
 import 'features/library/library_screen.dart';
@@ -107,7 +108,10 @@ class AscBookApp extends StatelessWidget {
 
     return base.copyWith(
       scaffoldBackgroundColor: surfaces.bg,
-      extensions: [surfaces],
+      extensions: [
+        surfaces,
+        isDark ? AppStatusColors.dark : AppStatusColors.light,
+      ],
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
         backgroundColor: scheme.surface,

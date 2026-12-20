@@ -46,7 +46,7 @@ Dark UI depth comes from tonal steps, not shadows. `AppSurfaces` in `lib/core/ap
 - Shadows only on floating elements (FAB, menus, dialogs, floating bottom nav). Never on cards in the page flow.
 - Sidebar and header sit on `surface1`; content stays on `bg`, so the regions read as different planes.
 - The bottom nav floats: translucent `surface1`, a single modest blur, rounded corners, hairline, and a soft shadow.
-- Status pills use theme containers: reading = `primaryContainer`, finished = `secondaryContainer`, abandoned = `errorContainer`, unread = `surfaceContainerHighest`.
+- Status pills use fixed semantic colors from `AppStatusColors`: reading = muted blue, finished = green, abandoned = red, unread = neutral gray. They never derive from dynamic color.
 
 ### Text and state
 
@@ -115,7 +115,7 @@ Dark UI depth comes from tonal steps, not shadows. `AppSurfaces` in `lib/core/ap
 - Bottom sheets use `showModalBottomSheet` and inherit the rounded top, drag handle, and panel color.
 - Reader surfaces (`reader_ribbon.dart` top/bottom bars) use the reader theme colors, not the app theme colors. Keep them separate.
 - Library navigation and filtering live in the sidebar (`_sidebar` in `library_screen.dart`). On screens 900px wide or more, the sidebar is shown beside the Library tab content. Below that, it opens as a left drawer from the sidebar icon in the app bar. Sidebar rows use `ListTile` with a count, and one scope is active at a time: all books, status, format, collection, tag, or author. Search combines with the active scope. The active scope shows its name and a Clear button above the books. A filter field at the top of the sidebar filters sidebar sections and rows by name. While filtering, matching sections open and show only matching rows, and empty sections are hidden. Sidebar filter sections (Status, Format, Collections, Tags, Authors) are collapsible and start expanded; the section header toggles them and shows a chevron. The bottom navigation has four real tabs: Library, Search, Statistics, and More. Search is a dedicated tab with a search field and results list. Statistics is embedded in its tab without a nested Scaffold, and its most-read books open the book. More holds Manage authors, Manage tags, Manage collections, Settings, and About me. The Library app bar shows the Library title and a Display action for list/grid view and size. Book cards and rows expose a visible three-dot actions button with the Book actions tooltip; long-press and secondary-click open the same menu: details, edit metadata, change status, add to collection, add tag, add author, and remove. The add-books FAB appears only on the Library tab.
-- Status pills use theme containers only: reading = `primaryContainer`, finished = `secondaryContainer`, abandoned = `errorContainer`, unread = `surfaceContainerHighest`, each with its matching `on*` text color. Do not hardcode pill colors.
+- Status pills use fixed semantic colors only (`AppStatusColors`): reading = muted blue, finished = green, abandoned = red, unread = neutral gray. These stay stable under dynamic color. Do not derive pill colors from the color scheme.
 - Custom dialogs (`Dialog` used directly, not `AlertDialog`) must use `theme.dialogTheme.titleTextStyle` for their header title, not `textTheme.titleLarge`.
 
 ## Verification
