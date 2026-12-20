@@ -732,6 +732,8 @@ abstract final class AppStrings {
   static const dictionaryAction = 'Dictionary';
   static const copyAction = 'Copy';
   static const clearSelection = 'Clear selection';
+  static String selectedBooksCount(int count) =>
+      '$count book${count == 1 ? '' : 's'} selected';
   static const chooseHighlightColor = 'Highlight color';
   static const bookmarkAction = 'Bookmark';
   static const bookmarked = 'Bookmark saved.';

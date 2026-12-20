@@ -87,6 +87,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
     'tags',
     'authors',
   };
+  final Set<String> _selectedBookIds = {};
+
+  bool get _selectionMode => _selectedBookIds.isNotEmpty;
   String? _statusFilter;
   BookFormat? _formatFilter;
   String? _collectionFilter;
@@ -567,6 +570,421 @@ class _LibraryScreenState extends State<LibraryScreen> {
       _tagFilter = null;
       _authorFilter = null;
     });
+  }
+
+  void _toggleBookSelection(BookRecord book) {
+    setState(() {
+      if (_selectedBookIds.contains(book.id)) {
+        _selectedBookIds.remove(book.id);
+      } else {
+        _selectedBookIds.add(book.id);
+      }
+    });
+  }
+
+  void _clearSelection() {
+    setState(_selectedBookIds.clear);
+  }
+
+  void _handleLongPressBook(BookRecord book) {
+    if (!_selectionMode) {
+      _toggleBookSelection(book);
+    } else {
+      _toggleBookSelection(book);
+    }
+  }
+
+  Future<void> _deleteSelectedBooks() async {
+    final store = _store;
+    if (store == null || _selectedBookIds.isEmpty) return;
+    final count = _selectedBookIds.length;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text(AppStrings.deleteTitle),
+        content: Text(
+          AppStrings.selectedBooksCount(count),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text(AppStrings.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text(AppStrings.delete),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final ids = [..._selectedBookIds];
+    for (final id in ids) {
+      await store.deleteBook(id, keepStats: false, deleteFile: true);
+    }
+    _sync?.onLocalChange();
+    _clearSelection();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _runSelectionAction(String action) async {
+    switch (action) {
+      case 'status':
+        await _changeSelectedStatus();
+      case 'collection':
+        await _addSelectedToCollections();
+      case 'tag':
+        await _addSelectedTags();
+      case 'author':
+        await _addSelectedAuthors();
+      case 'sync':
+        await _syncSelected();
+      case 'unsync':
+        await _unsyncSelected();
+      case 'remove':
+        await _deleteSelectedBooks();
+    }
+  }
+
+  Future<void> _changeSelectedStatus() async {
+    final store = _store;
+    if (store == null || _selectedBookIds.isEmpty) return;
+    final next = await showBookStatusDialog(context, '');
+    if (next == null || !mounted) return;
+    for (final id in _selectedBookIds) {
+      store.repository?.setReadingStatus(id, next);
+    }
+    store.reload();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _addSelectedToCollections() async {
+    final store = _store;
+    if (store == null || _selectedBookIds.isEmpty) return;
+    final repository = store.repository;
+    if (repository == null) return;
+    final collections = repository.listCollections();
+    final selectedCollections = <String>{};
+    final newName = TextEditingController();
+    final changed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text(AppStrings.addToCollection),
+          content: SizedBox(
+            width: 380,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (collections.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: Text(AppStrings.noCollections),
+                  ),
+                Flexible(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: collections.length,
+                    itemBuilder: (context, index) {
+                      final collection = collections[index];
+                      return CheckboxListTile(
+                        value: selectedCollections.contains(collection.id),
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text(collection.name),
+                        onChanged: (value) => setDialogState(() {
+                          if (value == true) {
+                            selectedCollections.add(collection.id);
+                          } else {
+                            selectedCollections.remove(collection.id);
+                          }
+                        }),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: newName,
+                        decoration: const InputDecoration(
+                          labelText: AppStrings.newCollection,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text(AppStrings.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text(AppStrings.save),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (changed != true || !mounted) {
+      newName.dispose();
+      return;
+    }
+    final name = newName.text.trim();
+    if (name.isNotEmpty) {
+      final id = repository.createCollection(name);
+      if (!collections.any((c) => c.id == id)) {
+        collections.add((id: id, name: name, position: collections.length));
+      }
+      selectedCollections.add(id);
+    }
+    for (final collectionId in selectedCollections) {
+      for (final bookId in _selectedBookIds) {
+        repository.addBookToCollection(collectionId, bookId);
+      }
+    }
+    newName.dispose();
+    store.reload();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _addSelectedTags() async {
+    final store = _store;
+    if (store == null || _selectedBookIds.isEmpty) return;
+    final repository = store.repository;
+    if (repository == null) return;
+    final tags = <String>[];
+    final input = TextEditingController();
+    final changed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text(AppStrings.addTagAction),
+          content: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (tags.isNotEmpty) ...[
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final tag in tags)
+                        InputChip(
+                          label: Text(tag),
+                          onDeleted: () => setDialogState(() {
+                            tags.remove(tag);
+                          }),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: input,
+                        decoration: const InputDecoration(
+                          labelText: AppStrings.tagHint,
+                        ),
+                        onSubmitted: (_) {
+                          final cleaned = input.text.trim();
+                          if (cleaned.isNotEmpty &&
+                              !tags.any(
+                                (t) => t.toLowerCase() == cleaned.toLowerCase(),
+                              )) {
+                            tags.add(cleaned);
+                            input.clear();
+                            setDialogState(() {});
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: () {
+                        final cleaned = input.text.trim();
+                        if (cleaned.isNotEmpty &&
+                            !tags.any(
+                              (t) => t.toLowerCase() == cleaned.toLowerCase(),
+                            )) {
+                          tags.add(cleaned);
+                          input.clear();
+                          setDialogState(() {});
+                        }
+                      },
+                      child: const Text(AppStrings.addTag),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text(AppStrings.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text(AppStrings.save),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (changed != true || !mounted) {
+      input.dispose();
+      return;
+    }
+    for (final bookId in _selectedBookIds) {
+      if (!store.books.any((b) => b.id == bookId)) continue;
+      final book = store.books.firstWhere((b) => b.id == bookId);
+      final merged = [...book.tags];
+      for (final t in tags) {
+        if (!merged.any((x) => x.toLowerCase() == t.toLowerCase())) {
+          merged.add(t);
+        }
+      }
+      repository.setBookTags(bookId, merged);
+    }
+    input.dispose();
+    store.reload();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _addSelectedAuthors() async {
+    final store = _store;
+    if (store == null || _selectedBookIds.isEmpty) return;
+    final repository = store.repository;
+    if (repository == null) return;
+    final authors = <String>[];
+    final input = TextEditingController();
+    final changed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text(AppStrings.authorsLabel),
+          content: SizedBox(
+            width: 360,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (authors.isNotEmpty) ...[
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final author in authors)
+                        InputChip(
+                          label: Text(author),
+                          onDeleted: () => setDialogState(() {
+                            authors.remove(author);
+                          }),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: input,
+                        decoration: const InputDecoration(
+                          labelText: AppStrings.newAuthor,
+                        ),
+                        onSubmitted: (_) {
+                          final cleaned = input.text.trim();
+                          if (cleaned.isNotEmpty &&
+                              !authors.any(
+                                (a) => a.toLowerCase() == cleaned.toLowerCase(),
+                              )) {
+                            authors.add(cleaned);
+                            input.clear();
+                            setDialogState(() {});
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: () {
+                        final cleaned = input.text.trim();
+                        if (cleaned.isNotEmpty &&
+                            !authors.any(
+                              (a) => a.toLowerCase() == cleaned.toLowerCase(),
+                            )) {
+                          authors.add(cleaned);
+                          input.clear();
+                          setDialogState(() {});
+                        }
+                      },
+                      child: const Text(AppStrings.create),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text(AppStrings.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text(AppStrings.save),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (changed != true || !mounted) {
+      input.dispose();
+      return;
+    }
+    for (final author in authors) {
+      for (final bookId in _selectedBookIds) {
+        repository.addAuthorToBook(bookId, author);
+      }
+    }
+    input.dispose();
+    store.reload();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _syncSelected() async {
+    final sync = _sync;
+    if (sync == null || _selectedBookIds.isEmpty) return;
+    for (final id in [..._selectedBookIds]) {
+      if (!sync.isBookSelected(id)) {
+        await sync.toggleBook(id);
+      }
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _unsyncSelected() async {
+    final sync = _sync;
+    if (sync == null || _selectedBookIds.isEmpty) return;
+    for (final id in [..._selectedBookIds]) {
+      if (sync.isBookSelected(id)) {
+        await sync.toggleBook(id);
+      }
+    }
+    if (mounted) setState(() {});
   }
 
   void _selectScope({
@@ -1093,15 +1511,25 @@ class _LibraryScreenState extends State<LibraryScreen> {
     };
     return AppBar(
       automaticallyImplyLeading: false,
-      leading: showSidebar && narrow
+      leading: _selectionMode
           ? IconButton(
-              tooltip: AppStrings.openSidebar,
-              icon: const Icon(AppIcons.sidebar),
-              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+              tooltip: AppStrings.clearSelection,
+              icon: const Icon(AppIcons.clear),
+              onPressed: _clearSelection,
             )
-          : null,
+          : (showSidebar && narrow
+              ? IconButton(
+                  tooltip: AppStrings.openSidebar,
+                  icon: const Icon(AppIcons.sidebar),
+                  onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                )
+              : null),
       backgroundColor: surfaces.surface1,
-      title: Text(title),
+      title: Text(
+        _selectionMode
+            ? AppStrings.selectedBooksCount(_selectedBookIds.length)
+            : title,
+      ),
       actions: [
         if (_importing && _tabIndex == 0)
           const Padding(
@@ -1114,12 +1542,83 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
             ),
           ),
-        if (_sync != null)
+        if (_selectionMode)
+          PopupMenuButton<String>(
+            tooltip: AppStrings.bookMenuTooltip,
+            icon: const Icon(AppIcons.more),
+            onSelected: _runSelectionAction,
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: 'status',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(AppIcons.checkCircle),
+                  title: const Text(AppStrings.changeStatus),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'collection',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(AppIcons.collections),
+                  title: const Text(AppStrings.addToCollection),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'tag',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(AppIcons.tags),
+                  title: const Text(AppStrings.addTagAction),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'author',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(AppIcons.authors),
+                  title: const Text(AppStrings.addAuthorAction),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'sync',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(AppIcons.cloud),
+                  title: const Text(AppStrings.googleDriveSyncBookActionOn),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'unsync',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(AppIcons.checkCircle),
+                  title: const Text(AppStrings.googleDriveSyncBookActionOff),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'remove',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(AppIcons.delete),
+                  title: const Text(AppStrings.removeBook),
+                ),
+              ),
+            ],
+          ),
+        if (!_selectionMode && _sync != null)
           DriveSyncStatusButton(
             controller: _sync!,
             onManage: _openSyncSettings,
           ),
-        if (_tabIndex == 0 && hasLibrary)
+        if (!_selectionMode && _tabIndex == 0 && hasLibrary)
           IconButton(
             tooltip: AppStrings.displayControls,
             icon: const Icon(AppIcons.tune),
@@ -1215,6 +1714,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
               onOpen: _openBook,
               onMenu: _showBookMenu,
               bookSyncStatus: _bookSyncStatus,
+              selectedIds: _selectedBookIds,
+              onToggleSelection: _toggleBookSelection,
+              onLongPress: _handleLongPressBook,
             ),
           ),
         _loading
@@ -1242,6 +1744,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 rowSize: prefs.listSize,
                 onOpen: _openBook,
                 onMenu: _showBookMenu,
+                selectedIds: _selectedBookIds,
+                onToggleSelection: _toggleBookSelection,
+                onLongPress: _handleLongPressBook,
                 sliver: true,
               )
             : _BookGrid(
@@ -1252,6 +1757,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 onOpen: _openBook,
                 onMenu: _showBookMenu,
                 bookSyncStatus: _bookSyncStatus,
+                selectedIds: _selectedBookIds,
+                onToggleSelection: _toggleBookSelection,
+                onLongPress: _handleLongPressBook,
               ),
       ],
     );
@@ -1346,6 +1854,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   rowSize: widget.settings.libraryPrefs.listSize,
                   onOpen: _openBook,
                   onMenu: _showBookMenu,
+                  selectedIds: _selectedBookIds,
+                  onToggleSelection: _toggleBookSelection,
+                  onLongPress: _handleLongPressBook,
                 ),
         ),
       ],
@@ -1778,6 +2289,9 @@ class _ContinueReadingRow extends StatelessWidget {
     required this.onOpen,
     required this.onMenu,
     required this.bookSyncStatus,
+    this.selectedIds = const <String>{},
+    this.onToggleSelection,
+    this.onLongPress,
   });
 
   final List<BookRecord> books;
@@ -1786,6 +2300,9 @@ class _ContinueReadingRow extends StatelessWidget {
   final ValueChanged<BookRecord> onOpen;
   final Future<void> Function(BuildContext, Offset, BookRecord) onMenu;
   final BookSyncStatus Function(BookRecord) bookSyncStatus;
+  final Set<String> selectedIds;
+  final ValueChanged<BookRecord>? onToggleSelection;
+  final ValueChanged<BookRecord>? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -1853,7 +2370,12 @@ class _ContinueReadingRow extends StatelessWidget {
                           coverOnly: coverOnly,
                           syncStatus: bookSyncStatus(book),
                           coverCacheHeight: coverCacheHeight,
-                          onTap: () => onOpen(book),
+                          selected: selectedIds.contains(book.id),
+                          selectionMode: selectedIds.isNotEmpty,
+                          onTap: () => selectedIds.isNotEmpty
+                              ? onToggleSelection?.call(book)
+                              : onOpen(book),
+                          onLongPress: () => onLongPress?.call(book),
                           onMenu: onMenu,
                         ),
                       );
@@ -1942,6 +2464,9 @@ class _BookGrid extends StatelessWidget {
     required this.onOpen,
     required this.onMenu,
     required this.bookSyncStatus,
+    this.selectedIds = const <String>{},
+    this.onToggleSelection,
+    this.onLongPress,
   });
 
   final List<BookRecord> books;
@@ -1951,6 +2476,9 @@ class _BookGrid extends StatelessWidget {
   final ValueChanged<BookRecord> onOpen;
   final Future<void> Function(BuildContext, Offset, BookRecord) onMenu;
   final BookSyncStatus Function(BookRecord) bookSyncStatus;
+  final Set<String> selectedIds;
+  final ValueChanged<BookRecord>? onToggleSelection;
+  final ValueChanged<BookRecord>? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -1991,7 +2519,12 @@ class _BookGrid extends StatelessWidget {
             coverOnly: coverOnly,
             syncStatus: bookSyncStatus(book),
             coverCacheHeight: coverCacheHeight,
-            onTap: () => onOpen(book),
+            selected: selectedIds.contains(book.id),
+            selectionMode: selectedIds.isNotEmpty,
+            onTap: () => selectedIds.isNotEmpty
+                ? onToggleSelection?.call(book)
+                : onOpen(book),
+            onLongPress: () => onLongPress?.call(book),
             onMenu: onMenu,
           );
         }, childCount: books.length),
@@ -2017,6 +2550,9 @@ class _BookList extends StatelessWidget {
     required this.rowSize,
     required this.onOpen,
     required this.onMenu,
+    this.selectedIds = const <String>{},
+    this.onToggleSelection,
+    this.onLongPress,
     this.sliver = false,
   });
 
@@ -2025,6 +2561,9 @@ class _BookList extends StatelessWidget {
   final double rowSize;
   final ValueChanged<BookRecord> onOpen;
   final Future<void> Function(BuildContext, Offset, BookRecord) onMenu;
+  final Set<String> selectedIds;
+  final ValueChanged<BookRecord>? onToggleSelection;
+  final ValueChanged<BookRecord>? onLongPress;
   final bool sliver;
 
   @override
@@ -2038,20 +2577,32 @@ class _BookList extends StatelessWidget {
       final coverPath = book.coverRelativePath == null
           ? null
           : p.join(rootDirectory.path, book.coverRelativePath!);
+      final selected = selectedIds.contains(book.id);
+      final selectionMode = selectedIds.isNotEmpty;
       return SizedBox(
         height: height + 12,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onLongPressStart: (details) =>
-              onMenu(context, details.globalPosition, book),
+          onLongPressStart: (_) => onLongPress?.call(book),
           onSecondaryTapDown: (details) =>
               onMenu(context, details.globalPosition, book),
           child: Semantics(
             button: true,
             child: InkWell(
               borderRadius: BorderRadius.circular(10),
-              onTap: () => onOpen(book),
-              child: Padding(
+              onTap: () => selectionMode
+                  ? onToggleSelection?.call(book)
+                  : onOpen(book),
+              child: Container(
+                decoration: selected
+                    ? BoxDecoration(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .primary
+                            .withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(10),
+                      )
+                    : null,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
                 child: Row(
                   children: [
@@ -2103,6 +2654,13 @@ class _BookList extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
+                    if (selected)
+                      Icon(
+                        AppIcons.checkCircle,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    const SizedBox(width: 4),
                     _StatusPill(status: book.status),
                     const SizedBox(width: 4),
                     Builder(
@@ -2118,7 +2676,7 @@ class _BookList extends StatelessWidget {
                       ),
                     ),
                   ],
-                ),
+              ),
               ),
             ),
           ),
@@ -2230,6 +2788,9 @@ class _BookCard extends StatelessWidget {
     required this.onMenu,
     this.syncStatus = BookSyncStatus.notSelected,
     this.coverCacheHeight,
+    this.selected = false,
+    this.selectionMode = false,
+    this.onLongPress,
   });
 
   final BookRecord book;
@@ -2239,6 +2800,9 @@ class _BookCard extends StatelessWidget {
   final VoidCallback onTap;
   final Future<void> Function(BuildContext, Offset, BookRecord) onMenu;
   final int? coverCacheHeight;
+  final bool selected;
+  final bool selectionMode;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -2259,8 +2823,13 @@ class _BookCard extends StatelessWidget {
 
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onLongPressStart: (details) =>
-          onMenu(context, details.globalPosition, book),
+      onLongPressStart: (details) {
+        if (onLongPress != null) {
+          onLongPress!();
+        } else {
+          onMenu(context, details.globalPosition, book);
+        }
+      },
       onSecondaryTapDown: (details) =>
           onMenu(context, details.globalPosition, book),
       child: Column(
@@ -2278,7 +2847,12 @@ class _BookCard extends StatelessWidget {
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
-                      side: BorderSide(color: surfaces.hairline, width: 1),
+                      side: BorderSide(
+                        color: selected
+                            ? Theme.of(context).colorScheme.primary
+                            : surfaces.hairline,
+                        width: selected ? 2 : 1,
+                      ),
                     ),
                     child: Semantics(
                       button: true,
@@ -2317,6 +2891,25 @@ class _BookCard extends StatelessWidget {
                   left: 6,
                   child: _SyncBadge(status: syncStatus),
                 ),
+                if (selected)
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.primary,
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        AppIcons.check,
+                        size: 14,
+                        color: Theme.of(context).colorScheme.onPrimary,
+                      ),
+                    ),
+                  ),
                 Positioned(
                   top: 4,
                   right: 4,
