@@ -34,7 +34,7 @@ const double _pdfMaxRenderDimension = 2600;
 ///
 /// Position is saved as page number plus zoom in [BookRecord.positionJson].
 /// Progress is the content fraction `(page - 1) / (pages - 1)`, clamped for
-/// single-page files (see docs/09 §5).
+/// (see docs/04-readers.md).
 class PdfReaderScreen extends StatefulWidget {
   const PdfReaderScreen({
     super.key,

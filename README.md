@@ -34,9 +34,12 @@ See the [Flutter installation guide](https://docs.flutter.dev/get-started/instal
 
 ## Roadmap
 
-These are future candidates, not promises or committed release dates. The detailed product roadmap and open questions are in [docs/08-roadmap-and-open-questions.md](docs/08-roadmap-and-open-questions.md).
+These are future candidates, not promises or committed release dates. See the [documentation index](docs/README.md) for what the app does and how it
+is built. Future candidates, known gaps, and open questions are in
+[docs/09-roadmap.md](docs/09-roadmap.md).
 
-- Text-to-speech and spoken-position navigation.
+- In-book search and highlights for PDF and text documents.
+- Progress and finish handling beyond the latest reading position.
 - Online metadata lookup and grouping multiple editions of the same work.
 - Optional multi-device sync, after privacy, account, and conflict-handling decisions.
 - Fixed-layout EPUB and CBZ/comic support.

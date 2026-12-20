@@ -6,8 +6,9 @@ import 'package:sqlite3/sqlite3.dart';
 
 /// SQLite storage for the library, metadata, reading state, and stats.
 ///
-/// The schema follows docs/09 §7 and docs/05. Timestamps are Unix milliseconds
-/// in UTC. Only [AppDatabase.open] creates a connection.
+/// The schema is described in docs/02-architecture.md and
+/// docs/03-library-and-metadata.md. Timestamps are Unix milliseconds in UTC.
+/// Only [AppDatabase.open] creates a connection.
 class AppDatabase {
   AppDatabase._(this.raw, this.file);
 

@@ -140,7 +140,7 @@ class BookRecord {
   final DateTime addedAt;
   final DateTime? lastOpenedAt;
 
-  /// Layout-independent progress in `[0, 1]` (see docs/06 for EPUB).
+  /// Layout-independent progress in `[0, 1]` (see docs/05-reading-stats.md).
   final double progress;
 
   /// Serialized engine position (Galley `DocumentPosition.toJson()`), if any.

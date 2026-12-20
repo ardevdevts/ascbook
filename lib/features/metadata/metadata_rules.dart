@@ -1,4 +1,4 @@
-/// Pure metadata normalization rules from docs/05.
+/// Pure metadata normalization rules from docs/03-library-and-metadata.md.
 library;
 
 /// Removes control characters, collapses whitespace, and trims.
@@ -18,10 +18,9 @@ String fallbackTitle(String fileName) {
   if (slash >= 0) name = name.substring(slash + 1);
   final dot = name.lastIndexOf('.');
   if (dot > 0) name = name.substring(0, dot);
-  final cleaned = name.replaceAll(RegExp(r'[_-]+'), ' ').replaceAll(
-    RegExp(r'\s+'),
-    ' ',
-  );
+  final cleaned = name
+      .replaceAll(RegExp(r'[_-]+'), ' ')
+      .replaceAll(RegExp(r'\s+'), ' ');
   return cleaned.trim().isEmpty ? 'Untitled' : cleaned.trim();
 }
 
@@ -63,7 +62,9 @@ List<String> splitAuthors(String? raw) {
   final value = cleanText(raw);
   if (value == null) return const [];
   return [
-    for (final part in value.split(RegExp(r';|\n|\band\b', caseSensitive: false)))
+    for (final part in value.split(
+      RegExp(r';|\n|\band\b', caseSensitive: false),
+    ))
       if (cleanText(part) != null) cleanText(part)!,
   ];
 }
@@ -140,9 +141,7 @@ class ParsedDate {
 ParsedDate? parseDateText(String? raw) {
   final value = raw?.trim();
   if (value == null || value.isEmpty) return null;
-  final match = RegExp(r'^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?').firstMatch(
-    value,
-  );
+  final match = RegExp(r'^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?').firstMatch(value);
   if (match == null) return null;
   final year = int.parse(match.group(1)!);
   if (year < 1 || year > 9999) return null;

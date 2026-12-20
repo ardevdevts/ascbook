@@ -3,7 +3,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/db/app_database.dart';
 import 'metadata_rules.dart';
 
-/// Field provenance values from docs/05.
+/// Field provenance values from docs/03-library-and-metadata.md.
 abstract final class MetadataSource {
   static const file = 'file';
   static const derived = 'derived';
@@ -61,8 +61,7 @@ class MetadataService {
   };
 
   static final Map<String, String> _columnNames = {
-    for (final key in _columnTypes.keys)
-      key: _snakeCase(key),
+    for (final key in _columnTypes.keys) key: _snakeCase(key),
   };
 
   static String _snakeCase(String name) => name.replaceAllMapped(
@@ -81,10 +80,11 @@ class MetadataService {
     );
     if (existing.isNotEmpty) return existing.first['id'] as String;
     final id = _uuid.v4();
-    _db.raw.execute(
-      'INSERT INTO series(id, name, sort_name) VALUES (?,?,?)',
-      [id, name, sortTitle(name)],
-    );
+    _db.raw.execute('INSERT INTO series(id, name, sort_name) VALUES (?,?,?)', [
+      id,
+      name,
+      sortTitle(name),
+    ]);
     return id;
   }
 
@@ -93,9 +93,10 @@ class MetadataService {
     if (value == null) return null;
     return switch (type) {
       'bool' => (value as bool) ? 1 : 0,
-      'int' => value is DateTime
-          ? value.toUtc().millisecondsSinceEpoch
-          : (value as num).toInt(),
+      'int' =>
+        value is DateTime
+            ? value.toUtc().millisecondsSinceEpoch
+            : (value as num).toInt(),
       'text' => value is DateTime ? value.toUtc().toIso8601String() : '$value',
       _ => value,
     };
@@ -183,10 +184,7 @@ class MetadataService {
   /// Unlocks every reader-set field for one book.
   void unlockAllFields(String bookId) {
     _db.transaction(() {
-      _db.raw.execute(
-        'DELETE FROM metadata_locks WHERE book_id = ?',
-        [bookId],
-      );
+      _db.raw.execute('DELETE FROM metadata_locks WHERE book_id = ?', [bookId]);
       _db.raw.execute(
         'UPDATE metadata_provenance SET source = ? '
         'WHERE book_id = ? AND source = ?',
@@ -284,12 +282,7 @@ class MetadataService {
     );
   }
 
-  void _recordProvenance(
-    String bookId,
-    String field,
-    String source,
-    int now,
-  ) {
+  void _recordProvenance(String bookId, String field, String source, int now) {
     _db.raw.execute(
       'INSERT INTO metadata_provenance(book_id, field, source, confidence, '
       'updated_at) VALUES (?, ?, ?, NULL, ?) '
@@ -328,10 +321,9 @@ class MetadataService {
         'WHERE author_id = ?',
         [targetId, sourceId],
       );
-      _db.raw.execute(
-        'DELETE FROM book_authors WHERE author_id = ?',
-        [sourceId],
-      );
+      _db.raw.execute('DELETE FROM book_authors WHERE author_id = ?', [
+        sourceId,
+      ]);
       _db.raw.execute('DELETE FROM authors WHERE id = ?', [sourceId]);
       _db.raw.execute('DELETE FROM book_search');
       _rebuildAllSearchRows();
@@ -349,7 +341,9 @@ class MetadataService {
   }
 
   void _rebuildAllSearchRows() {
-    final rows = _db.raw.select('SELECT id FROM books WHERE deleted_at IS NULL');
+    final rows = _db.raw.select(
+      'SELECT id FROM books WHERE deleted_at IS NULL',
+    );
     for (final row in rows) {
       rebuildSearchRow(row['id'] as String);
     }
@@ -375,10 +369,9 @@ class MetadataService {
     parts.addAll(authors.map((r) => r['name'] as String? ?? ''));
     final seriesId = row['series_id'] as String?;
     if (seriesId != null) {
-      final series = _db.raw.select(
-        'SELECT name FROM series WHERE id = ?',
-        [seriesId],
-      );
+      final series = _db.raw.select('SELECT name FROM series WHERE id = ?', [
+        seriesId,
+      ]);
       if (series.isNotEmpty) parts.add(series.first['name'] as String? ?? '');
     }
     final tags = _db.raw.select(
@@ -387,7 +380,11 @@ class MetadataService {
       [bookId],
     );
     parts.addAll(tags.map((r) => r['name'] as String? ?? ''));
-    final text = parts.join(' ').toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+    final text = parts
+        .join(' ')
+        .toLowerCase()
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
     _db.raw.execute(
       'INSERT INTO book_search(book_id, text) VALUES (?, ?) '
       'ON CONFLICT(book_id) DO UPDATE SET text = excluded.text',

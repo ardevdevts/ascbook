@@ -1,6 +1,7 @@
 /// User-visible strings for AscBook.
 ///
-/// English only for now (see OQ-10 in docs/08). These constants are the single
+/// English only for now (see the localization item in docs/09-roadmap.md).
+/// These constants are the single
 /// place to swap for `gen_l10n` ARB-backed localizations later; do not scatter
 /// literals through widgets.
 abstract final class AppStrings {

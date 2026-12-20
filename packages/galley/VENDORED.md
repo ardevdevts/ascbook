@@ -98,4 +98,5 @@ The first full run had three failures, all Windows-specific: two in
 file lock). They are fixed by patches 3 and 4 above; the final run is green. No
 engine test was skipped to hide a failure.
 
-The phase-0 baseline is also recorded in `docs/09-technology-proposal.md`.
+The phase-0 baseline and the engine choice are described in
+`docs/02-architecture.md` and `docs/04-readers.md`.

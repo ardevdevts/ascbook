@@ -1,0 +1,169 @@
+# 02 — Architecture
+
+AscBook is a Flutter application. It uses a small set of direct dependencies
+rather than a framework stack: plain `ChangeNotifier` state, imperative
+navigation, raw SQLite through `sqlite3`, and a vendored EPUB engine.
+
+## Repository layout
+
+| Path | Contents |
+|------|----------|
+| `lib/main.dart` | App entry, `MaterialApp`, theme construction, dynamic color |
+| `lib/core/` | Shared infrastructure: database, icons, surfaces, device controls, external imports, performance monitor |
+| `lib/features/` | Feature modules: `library`, `metadata`, `reader`, `text`, `annotations`, `stats`, `settings`, `dictionary`, `backup`, `tts`, `about` |
+| `lib/l10n/strings.dart` | The single `AppStrings` class holding all user-visible copy |
+| `packages/galley/` | Vendored EPUB engine (pinned upstream release) |
+| `test/` | Unit and widget tests for settings, backup, notes, the database, filters, probes, readers, stats, and TTS |
+| `tool/` | `generate_app_icons.py` |
+| `.github/workflows/release.yml` | Release build workflow |
+
+Platform folders exist for `android/`, `ios/`, `windows/`, and `linux/`.
+
+## Dependencies
+
+| Concern | Package |
+|---------|---------|
+| EPUB rendering | `galley` (vendored, path dependency) |
+| PDF rendering | `pdfrx` + `pdfium_dart` |
+| Database | `sqlite3` (no ORM) |
+| File picking | `file_picker` |
+| Images and covers | `image` |
+| Archive and backup | `archive`, `crypto` |
+| Dictionary | `dict_reader` |
+| Text-to-speech | `flutter_tts` |
+| Icons | `lucide_icons_flutter` |
+| Dynamic color | `dynamic_color` |
+| Battery status | `battery_plus` |
+| External links | `url_launcher` |
+
+The Dart SDK constraint is `^3.14.0`.
+
+## Startup, state, and navigation
+
+`main()` initializes bindings, sizes the image cache, initializes `pdfrx`, and
+runs `AscBookApp` with a single `AppSettingsController`. The controller is a
+`ChangeNotifier`; a `ListenableBuilder` rebuilds `MaterialApp` when settings
+change. There is no provider package, service locator, or router.
+
+`LibraryScreen` is both the root screen and the shell for four tabs: Library,
+Search, Statistics, and More. Screens are pushed with `MaterialPageRoute`
+(settings, about, book detail, readers, management dialogs). The library store
+and repository are created after the storage root resolves and passed down
+explicitly.
+
+Localization is English-only. `AppStrings` is a hand-written constants class,
+not Flutter's generated l10n pipeline, and there are no translation bundles.
+
+## Storage layout
+
+The library root is a folder the reader owns. On desktop, the first run offers
+the default folder or a chosen one; on mobile, the app documents directory is
+used.
+
+| Path | Contents |
+|------|----------|
+| `<documents>/.ascbook/location.json` | Saved library root on desktop |
+| `<root>/.ascbook/library.db` | SQLite database (WAL mode) |
+| `<root>/library/` | Imported book files, named by UUID |
+| `<root>/library/<uuid>-cover.<ext>` | Extracted or rendered covers |
+| `<root>/backups/` | Backup archives |
+| `<root>/.ascbook/dictionaries/` | Installed StarDict packages and `catalog.json` |
+| `<app documents>/.ascbook/fonts/` | Imported font files (device-local) |
+
+The settings screen can show used space, move the library to another folder,
+or switch to an empty folder on desktop. Deleting all data removes the
+database and the library folder.
+
+## Database
+
+`lib/core/db/app_database.dart` opens the database, enables foreign keys and
+WAL, and runs numbered migrations. The current schema version is 3. Migration 2
+added Readest hash support and `reading_events`; migration 3 replaced the old
+`bookmarks` table with the unified `book_notes` table and copied existing
+bookmarks into it.
+
+The schema groups into:
+
+- **Books** — bibliographic columns plus file, cover, reserved metadata, and
+  denormalized progress columns.
+- **Relations** — `authors`, `book_authors` (with role and position),
+  `identifiers`, `series`, `tags`, `book_tags`, `collections`,
+  `collection_books`, `book_subjects`.
+- **Metadata governance** — `metadata_provenance`, `metadata_locks`.
+- **Reading** — `reading_state`, `read_throughs`, `book_notes`,
+  `reading_events`.
+- **Statistics** — `sessions`, `session_days`, `reading_days`, `book_stats`.
+- **Settings and search** — `settings`, `book_settings`, `book_search`.
+
+`reading_events` and the written subset of `book_stats` are the live source of
+statistics. The richer session tables (`sessions`, `session_days`,
+`reading_days`, `read_throughs`) exist in the schema but are not written or
+read by current features. Many columns on `books` are reserved for features
+that do not exist yet (`work_id`, `rating`, `audience`, accessibility,
+external ids, and so on); see [03](03-library-and-metadata.md).
+
+## Import pipeline
+
+1. The library screen resolves paths from the file picker, a recursive folder
+   scan, drag and drop, or the OS "open with" channel (`ExternalImports`).
+2. `BookImporter` copies the file into `library/<uuid><ext>`, computes a
+   SHA-256 fingerprint, and rejects content already in the library.
+3. The format probe extracts metadata and a cover: `EpubProbe`, `PdfProbe`, or
+   `TextProbe`. Password-protected PDFs prompt and retry.
+4. `LibraryRepository.insertBook` writes the book, its authors, series,
+   identifiers, subjects, collections, provenance, and search row in one
+   transaction.
+
+Files opened through the OS "open with" path are shown as transient records
+(id `external:<path>`) and read in place; they are not copied into the library.
+
+## Readers
+
+All three readers are pushed from the library with the resolved `BookRecord`
+and share the reader chrome: top bar, bottom ribbon, theme and font drawers,
+dim overlay, keep-awake, and orientation. Positions are stored as per-format
+JSON:
+
+- **EPUB** — Galley `DocumentPosition` JSON.
+- **PDF** — `{page, pageCount, zoom, paging}`.
+- **Text** — `{offset}`.
+
+Progress is saved on position changes through the library screen; status moves
+from `unread` to `reading` on the first non-zero progress. There is no
+automatic finish and no furthest-position tracking. See [04](04-readers.md).
+
+## Read-aloud
+
+`TtsController` is owned by the active reader. It talks to a `SpeechEngine`
+interface implemented over `flutter_tts`, and pulls sentences from a
+per-format source: Galley sentences for EPUB, a pure-Dart sentence iterator for
+text and PDF pages. Playback settings are global and persisted under the
+`reader.tts` key. See [04](04-readers.md#read-aloud).
+
+## Search
+
+Two unrelated things share the word "search":
+
+- **Library search** is in-memory over the loaded book records (title,
+  subtitle, authors, series, tags, identifiers). The `book_search` table is
+  maintained on writes but is not used by the current UI.
+- **In-book search** exists only in the EPUB reader and uses Galley's search
+  API. PDF and text readers have no content search.
+
+## Network use
+
+Reading never touches the network. The only outbound requests are:
+
+- Fetching the dictionary catalog and downloading a chosen dictionary package
+  (HTTPS, with host allowlists and checksum verification).
+- The About screen's external links and GitHub avatar.
+
+There is no account system, sync service, analytics, crash upload, or update
+checker in the code.
+
+## Backup
+
+Backup and restore live in `BackupService`, with archive work optionally run in
+a background isolate. Archives use a Readest-compatible layout and can restore
+either AscBook or Readest backups, in merge or replace mode. See
+[07](07-backup-and-restore.md).

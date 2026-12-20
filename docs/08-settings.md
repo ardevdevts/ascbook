@@ -1,0 +1,175 @@
+# 08 — Settings
+
+Settings split into four scopes:
+
+- **App appearance** — theme mode and color palette.
+- **Global reader defaults** — themes, typography, and reading behavior.
+- **Library preferences** — view mode and sort.
+- **Per-book overrides** — an optional override of the reader defaults for one
+  book.
+
+Global settings are stored as JSON in the `settings` table, one key per group.
+Per-book overrides are stored in `book_settings`. Backup snapshots include every
+group listed below except where noted.
+
+| Key | Group |
+|-----|-------|
+| `app.theme_mode` | Light / dark / system |
+| `app.color_scheme` | Neutral or dynamic palette |
+| `reader.themes` | Saved reader themes |
+| `reader.selected_theme` | Active reader theme |
+| `reader.typography` | Global typography |
+| `reader.reading` | Dim, keep-awake, auto-hide, orientation, margin |
+| `reader.status_bar` | Status-bar items |
+| `reader.tts` | Read-aloud settings |
+| `reader.imported_fonts` | Imported font files (not backed up) |
+| `library.view` | Grid/list, columns, cover-only, row size, sort |
+| `stats.reading_goal` | Daily minutes goal and its history |
+
+## App appearance
+
+- **Theme mode** — light, dark, or system. Default is light.
+- **Palette** — neutral or dynamic. The neutral palette is a stable
+  blue-toned scheme; dynamic color derives the accent from the platform
+  wallpaper and falls back to neutral where the platform does not provide one.
+
+## Reading settings
+
+| Setting | Values | Default |
+|---------|--------|---------|
+| Orientation | System, portrait, landscape (mobile only) | System |
+| Keep awake | On/off | On |
+| Auto-hide chrome | 0, 3, 5, 10 seconds | 3 seconds |
+| Dim level | 0–70% | 0 |
+
+Orientation is applied as soon as it changes. Dimming is a page overlay, not a
+system setting.
+
+## Reader themes
+
+Built-in themes: **Default**, **Sepia**, and **Black**, plus **Dynamic** when
+platform colors are available. Each theme defines separate light and dark page
+background and text colors.
+
+Custom themes can be created and edited:
+
+- Name plus light and dark background/foreground hex colors.
+- Live preview and color swatches.
+- A contrast warning when a combination falls below the 4.5:1 WCAG ratio.
+- The last remaining theme cannot be deleted.
+
+The active theme is a global default; a book can select a different one as an
+override.
+
+## Typography
+
+Typography is global and applies to EPUB and text readers. Null values mean
+"use the book's own style".
+
+| Control | Notes |
+|---------|-------|
+| Font family | Any system font, an imported font, or the book's font |
+| Preserve heading fonts | Keep the book's heading family when changing body text |
+| Weight | Body weight override |
+| Size scale | Relative text size |
+| Line height | |
+| Paragraph spacing | |
+| Text indent | |
+| Alignment | Start, left, center, right, justified |
+| Hyphenation | |
+| Letter spacing | |
+| Word spacing | |
+
+Fonts are imported from the reader's font drawer. The app reads the font's
+family name from its name table, copies the file into device-local storage, and
+registers it with Flutter. Imported fonts are not portable and are not included
+in backups.
+
+## Reading layout
+
+- **EPUB** — single page, two-page spread, or scroll, plus page margin.
+- **PDF** — margin is not applicable; the layout drawer explains that instead.
+
+## Status bar
+
+The reader status bar is a slim strip with optional items:
+
+- Time left
+- Remaining pages
+- Progress
+- Battery
+
+The default set is time left, remaining pages, and progress. Battery is polled
+once a minute and only when that item is enabled. The status bar is currently
+mounted in the PDF reader only, so its settings have no effect in other readers.
+Its item selection is not part of the backup snapshot.
+
+## Read-aloud
+
+Settings → Speech opens the same sheet as the reader's mini player. Voice,
+rate, pitch, volume, sentence highlight, follow speech, skip notes/ruby, image
+alternative text, and the sleep timer are described in
+[04](04-readers.md#read-aloud).
+
+Speech settings are global and persisted under `reader.tts`. The sleep timer is
+session-only.
+
+## Daily goal
+
+A minutes-per-day goal, 5–120 minutes in five-minute steps, default 20. Each
+change is recorded with the date it took effect, so past days keep the goal
+they had. See [05](05-reading-stats.md#goals).
+
+## Library preferences
+
+- Grid or list view (default grid)
+- Grid columns (1–8) and cover-only mode
+- List row height
+- Sort order
+
+The view choice and sort are part of the backup snapshot.
+
+## Library storage
+
+The settings screen shows the library folder and its used space. On desktop it
+also allows changing the location:
+
+- **Move library** — copies the database and library folder to the new
+  location, updates the saved path, and reloads.
+- **Use empty library** — switches to the chosen folder without moving the
+  existing data.
+
+On mobile the library stays in the app documents directory and the location
+cannot be changed.
+
+## Per-book overrides
+
+A book can override:
+
+- Typography
+- Reader theme
+- Reading preferences (dim, keep awake, auto-hide, orientation, margin)
+
+Overrides are written when a reader drawer is opened with a book selected. The
+drawer shows an override bar with a reset action. Resetting removes the book
+record and returns the book to the global defaults.
+
+Per-book overrides are cached in memory (up to 32 entries) and persisted in
+`book_settings`. They are included in the backup snapshot.
+
+## Backup, debug, and data deletion
+
+- **Create backup / Restore backup** — see [07](07-backup-and-restore.md).
+- **Debug** — a developer screen showing runtime and performance information.
+- **Delete all data** — permanently removes the database and library folder,
+  then resets settings. The confirmation lists book, session, and note counts.
+
+## Not backed up
+
+- Imported font files and their registrations.
+- Reader status-bar item selection.
+- Installed dictionaries.
+- The read-aloud sleep timer.
+
+Imported fonts are device-specific; the others are either derivable or not
+worth carrying across installs.
