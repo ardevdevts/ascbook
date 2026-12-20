@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import 'core/app_surfaces.dart';
 import 'core/performance_monitor.dart';
 import 'features/library/library_screen.dart';
 import 'features/settings/app_settings.dart';
@@ -67,6 +68,20 @@ class AscBookApp extends StatelessWidget {
     required ColorScheme dynamicScheme,
   }) {
     final scheme = _appScheme(brightness, dynamicScheme);
+    final isDark = brightness == Brightness.dark;
+    final surfaces = AppSurfaces(
+      bg: isDark ? const Color(0xFF0E0E12) : const Color(0xFFF2F2F7),
+      surface1: isDark ? const Color(0xFF17171D) : const Color(0xFFFFFFFF),
+      surface2: isDark ? const Color(0xFF1F1F28) : const Color(0xFFF2F2F7),
+      surface3: isDark ? const Color(0xFF282832) : const Color(0xFFFFFFFF),
+      surface4: isDark ? const Color(0xFF30303C) : const Color(0xFFFFFFFF),
+      hairline: isDark
+          ? Colors.white.withValues(alpha: 0.07)
+          : Colors.black.withValues(alpha: 0.07),
+      coverOutline: isDark
+          ? Colors.white.withValues(alpha: 0.08)
+          : Colors.black.withValues(alpha: 0.10),
+    );
     final base = ThemeData(
       colorScheme: scheme,
       useMaterial3: true,
@@ -91,7 +106,8 @@ class AscBookApp extends StatelessWidget {
     );
 
     return base.copyWith(
-      scaffoldBackgroundColor: scheme.surface,
+      scaffoldBackgroundColor: surfaces.bg,
+      extensions: [surfaces],
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
         backgroundColor: scheme.surface,

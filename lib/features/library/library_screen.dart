@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/app_icons.dart';
+import '../../core/app_surfaces.dart';
 import '../../core/external_imports.dart';
 import '../../l10n/strings.dart';
 import '../about/about_screen.dart';
@@ -60,6 +63,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   LibraryStore? _store;
   bool _loading = true;
   bool _importing = false;
+  bool _fabMenuOpen = false;
   int _importTotal = 0;
   int _importDone = 0;
   StreamSubscription<ExternalImportRequest>? _externalImportsSub;
@@ -69,6 +73,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   int _tabIndex = 0;
+  bool _chromeVisible = true;
+  double _lastScrollOffset = 0;
+  final ScrollController _libraryScrollController = ScrollController();
   final TextEditingController _sidebarFilterController =
       TextEditingController();
   final FocusNode _sidebarFilterFocusNode = FocusNode();
@@ -111,6 +118,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   void initState() {
     super.initState();
+    _libraryScrollController.addListener(_onLibraryScroll);
     _externalImportsSub = ExternalImports.requests.listen(
       _onExternalImportRequest,
     );
@@ -121,11 +129,28 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   void dispose() {
     _externalImportsSub?.cancel();
+    _libraryScrollController.dispose();
     _searchController.dispose();
     _searchFocusNode.dispose();
     _sidebarFilterController.dispose();
     _sidebarFilterFocusNode.dispose();
     super.dispose();
+  }
+
+  void _onLibraryScroll() {
+    if (!_libraryScrollController.hasClients) return;
+    final offset = _libraryScrollController.offset;
+    final delta = offset - _lastScrollOffset;
+    _lastScrollOffset = offset;
+    if (offset <= 0) {
+      if (!_chromeVisible) setState(() => _chromeVisible = true);
+      return;
+    }
+    if (delta > 2 && _chromeVisible) {
+      setState(() => _chromeVisible = false);
+    } else if (delta < -2 && !_chromeVisible) {
+      setState(() => _chromeVisible = true);
+    }
   }
 
   Future<void> _load() async {
@@ -654,17 +679,32 @@ class _LibraryScreenState extends State<LibraryScreen> {
     }) {
       return ListTile(
         dense: true,
-        leading: Icon(icon, size: 20),
-        title: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+        selected: false,
+        tileColor: selected ? scheme.primary.withValues(alpha: 0.15) : null,
+        leading: Icon(
+          icon,
+          size: 20,
+          color: selected ? scheme.primary : scheme.onSurfaceVariant,
+        ),
+        title: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: selected ? scheme.primary : scheme.onSurface,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+          ),
+        ),
         trailing: count == null
             ? null
             : Text(
                 '$count',
                 style: theme.textTheme.labelMedium?.copyWith(
-                  color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
+                  color: selected
+                      ? scheme.primary
+                      : scheme.onSurface.withValues(alpha: 0.40),
                 ),
               ),
-        selected: selected,
         onTap: onTap,
       );
     }
@@ -825,7 +865,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     ];
 
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 24),
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 96),
       itemCount: items.length,
       itemBuilder: (context, index) => items[index](),
     );
@@ -997,58 +1037,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  PreferredSizeWidget _appBar(
-    BuildContext context, {
-    required bool showSidebar,
-    required bool hasLibrary,
-  }) {
-    final narrow = MediaQuery.sizeOf(context).width < 900;
-    final title = switch (_tabIndex) {
-      0 => AppStrings.libraryTitle,
-      1 => AppStrings.searchTab,
-      2 => AppStrings.statistics,
-      _ => AppStrings.moreSection,
-    };
-    return AppBar(
-      automaticallyImplyLeading: false,
-      leading: showSidebar && narrow
-          ? IconButton(
-              tooltip: AppStrings.openSidebar,
-              icon: const Icon(AppIcons.sidebar),
-              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-            )
-          : null,
-      leadingWidth: 40,
-      titleSpacing: 0,
-      title: Text(title),
-      actions: [
-        if (_importing && _tabIndex == 0)
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12),
-            child: Center(
-              child: SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-          ),
-        if (_tabIndex == 0 && hasLibrary)
-          IconButton(
-            tooltip: AppStrings.displayControls,
-            icon: const Icon(AppIcons.tune),
-            onPressed: _openDisplaySheet,
-          ),
-        if (_tabIndex == 0 && hasLibrary)
-          IconButton(
-            tooltip: AppStrings.importFolder,
-            icon: const Icon(AppIcons.folder),
-            onPressed: _store != null && !_importing ? _addFolder : null,
-          ),
-      ],
-    );
-  }
-
   Widget _libraryTab(BuildContext context) {
     final theme = Theme.of(context);
     final store = _store;
@@ -1074,6 +1062,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
         : const <BookRecord>[];
 
     return CustomScrollView(
+      controller: _libraryScrollController,
       slivers: [
         if (_importing)
           SliverToBoxAdapter(
@@ -1100,26 +1089,31 @@ class _LibraryScreenState extends State<LibraryScreen> {
         if (hasLibrary)
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
-              child: Row(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: scopeLabel == null
-                        ? const SizedBox.shrink()
-                        : Text(
-                            scopeLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: scopeLabel == null
+                            ? const SizedBox.shrink()
+                            : Text(
+                                scopeLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                      ),
+                      if (scopeLabel != null)
+                        TextButton(
+                          onPressed: _clearScope,
+                          child: const Text(AppStrings.clear),
+                        ),
+                    ],
                   ),
-                  if (scopeLabel != null)
-                    TextButton(
-                      onPressed: _clearScope,
-                      child: const Text(AppStrings.clear),
-                    ),
                 ],
               ),
             ),
@@ -1192,33 +1186,44 @@ class _LibraryScreenState extends State<LibraryScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: TextField(
-            controller: _searchController,
-            focusNode: _searchFocusNode,
-            onTapOutside: (_) => _searchFocusNode.unfocus(),
-            textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              hintText: AppStrings.searchLibraryHint,
-              prefixIcon: const Icon(AppIcons.search),
-              suffixIcon: _searchController.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: AppStrings.clearSearch,
-                      icon: const Icon(AppIcons.clear),
-                      onPressed: _clearSearch,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+              child: Container(
+                color: scheme.surface.withValues(alpha: 0.45),
+                child: TextField(
+                  controller: _searchController,
+                  focusNode: _searchFocusNode,
+                  onTapOutside: (_) => _searchFocusNode.unfocus(),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: AppStrings.searchLibraryHint,
+                    prefixIcon: const Icon(AppIcons.search),
+                    suffixIcon: _searchController.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: AppStrings.clearSearch,
+                            icon: const Icon(AppIcons.clear),
+                            onPressed: _clearSearch,
+                          ),
+                    filled: true,
+                    fillColor: scheme.surfaceContainerHighest.withValues(
+                      alpha: 0.35,
                     ),
-              filled: true,
-              fillColor: scheme.surfaceContainerHighest,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 12,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide.none,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 12,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                ),
               ),
             ),
-            onChanged: (_) => setState(() {}),
           ),
         ),
         if (hasQuery && results.isNotEmpty)
@@ -1291,7 +1296,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
           children: [
             Card(
               child: Column(
@@ -1352,20 +1357,22 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final isWide = width >= 900;
     final showSidebar = hasLibrary && _tabIndex == 0;
 
+    final surfaces = AppSurfaces.of(context);
+    final fabBottom =
+        math.max(12.0, MediaQuery.viewPaddingOf(context).bottom) +
+        kBottomNavigationBarHeight +
+        16;
+
     return Scaffold(
       key: _scaffoldKey,
+      extendBody: true,
       drawer: showSidebar && !isWide
           ? Drawer(
               width: 300,
-              backgroundColor: scheme.surface,
+              backgroundColor: surfaces.surface1,
               child: SafeArea(child: _sidebar(context, inDrawer: true)),
             )
           : null,
-      appBar: _appBar(
-        context,
-        showSidebar: showSidebar,
-        hasLibrary: hasLibrary,
-      ),
       body: Stack(
         children: [
           GestureDetector(
@@ -1377,8 +1384,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
             child: Row(
               children: [
                 if (isWide && showSidebar) ...[
-                  SizedBox(
+                  Container(
                     width: 280,
+                    color: surfaces.surface1,
                     child: _sidebar(context, inDrawer: false),
                   ),
                   VerticalDivider(
@@ -1404,45 +1412,124 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ? const Positioned.fill(child: _DropTargetOverlay())
                 : const SizedBox.shrink(),
           ),
+          if ((!isWide && showSidebar) || (_tabIndex == 0 && hasLibrary))
+            Positioned(
+              left: 16,
+              bottom: fabBottom,
+              child: _ChromeReveal(
+                visible: _chromeVisible,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (!isWide && showSidebar)
+                      _TonalFab(
+                        tooltip: AppStrings.openSidebar,
+                        icon: AppIcons.sidebar,
+                        onPressed: () =>
+                            _scaffoldKey.currentState?.openDrawer(),
+                      ),
+                    if (!isWide && showSidebar && _tabIndex == 0 && hasLibrary)
+                      const SizedBox(width: 12),
+                    if (_tabIndex == 0 && hasLibrary)
+                      _TonalFab(
+                        tooltip: AppStrings.displayControls,
+                        icon: AppIcons.tune,
+                        onPressed: _openDisplaySheet,
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          if (_fabMenuOpen)
+            Positioned.fill(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _fabMenuOpen = false),
+              ),
+            ),
+          if (_tabIndex == 0 && store != null)
+            Positioned(
+              right: 16,
+              bottom: fabBottom,
+              child: _ChromeReveal(
+                visible: _chromeVisible,
+                child: _LibraryFabMenu(
+                  open: _fabMenuOpen,
+                  onToggle: () {
+                    FocusScope.of(context).unfocus();
+                    setState(() => _fabMenuOpen = !_fabMenuOpen);
+                  },
+                  onClose: () => setState(() => _fabMenuOpen = false),
+                  enabled: canImport && !_importing,
+                  importing: _importing,
+                  onAddBooks: _addBooks,
+                  onImportFolder: _addFolder,
+                ),
+              ),
+            ),
         ],
       ),
-      floatingActionButton: _tabIndex == 0 && store != null
-          ? FloatingActionButton(
-              tooltip: AppStrings.addBooksTooltip,
-              onPressed: canImport ? _addBooks : null,
-              shape: const StadiumBorder(),
-              child: _importing
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(AppIcons.add),
-            )
-          : null,
-      bottomNavigationBar: BottomNavigationBar(
-        backgroundColor: scheme.surfaceContainer,
-        type: BottomNavigationBarType.fixed,
-        currentIndex: _tabIndex,
-        onTap: (index) => setState(() => _tabIndex = index),
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(AppIcons.library),
-            label: AppStrings.libraryTitle,
+      bottomNavigationBar: _ChromeReveal(
+        visible: _chromeVisible,
+        slideOffset: 0.6,
+        child: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: [
+                BoxShadow(
+                  color: scheme.shadow.withValues(alpha: 0.30),
+                  blurRadius: 20,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(22),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: surfaces.surface1.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: surfaces.hairline, width: 1),
+                  ),
+                  child: BottomNavigationBar(
+                    backgroundColor: Colors.transparent,
+                    elevation: 0,
+                    type: BottomNavigationBarType.fixed,
+                    currentIndex: _tabIndex,
+                    onTap: (index) => setState(() {
+                      _tabIndex = index;
+                      _fabMenuOpen = false;
+                      _chromeVisible = true;
+                    }),
+                    items: const [
+                      BottomNavigationBarItem(
+                        icon: Icon(AppIcons.library),
+                        label: AppStrings.libraryTitle,
+                      ),
+                      BottomNavigationBarItem(
+                        icon: Icon(AppIcons.search),
+                        label: AppStrings.searchTab,
+                      ),
+                      BottomNavigationBarItem(
+                        icon: Icon(AppIcons.graph),
+                        label: AppStrings.statistics,
+                      ),
+                      BottomNavigationBarItem(
+                        icon: Icon(AppIcons.more),
+                        label: AppStrings.moreSection,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           ),
-          BottomNavigationBarItem(
-            icon: Icon(AppIcons.search),
-            label: AppStrings.searchTab,
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(AppIcons.graph),
-            label: AppStrings.statistics,
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(AppIcons.more),
-            label: AppStrings.moreSection,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -1649,6 +1736,7 @@ class _ContinueReadingRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final surfaces = AppSurfaces.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1657,6 +1745,7 @@ class _ContinueReadingRow extends StatelessWidget {
           child: Text(
             AppStrings.continueReading,
             style: theme.textTheme.titleSmall?.copyWith(
+              color: scheme.onSurfaceVariant,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -1677,14 +1766,11 @@ class _ContinueReadingRow extends StatelessWidget {
               return SizedBox(
                 width: 220,
                 child: Material(
-                  color: scheme.surfaceContainerLow,
+                  color: surfaces.surface2,
                   clipBehavior: Clip.antiAlias,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
-                    side: BorderSide(
-                      color: scheme.outlineVariant.withValues(alpha: 0.6),
-                      width: 0.6,
-                    ),
+                    side: BorderSide(color: surfaces.hairline, width: 1),
                   ),
                   child: InkWell(
                     onTap: () => onOpen(book),
@@ -1732,7 +1818,11 @@ class _ContinueReadingRow extends StatelessWidget {
                               const SizedBox(width: 8),
                               Text(
                                 '${(progress * 100).round()}%',
-                                style: theme.textTheme.labelSmall,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: scheme.onSurface.withValues(
+                                    alpha: 0.40,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
@@ -1840,7 +1930,7 @@ class _BookGrid extends StatelessWidget {
         (coverHeight * MediaQuery.devicePixelRatioOf(context)).ceil();
 
     return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
       sliver: SliverGrid(
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: count,
@@ -1992,14 +2082,14 @@ class _BookList extends StatelessWidget {
 
     if (sliver) {
       return SliverPadding(
-        padding: const EdgeInsets.fromLTRB(8, 4, 8, 24),
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 96),
         sliver: SliverList(
           delegate: SliverChildBuilderDelegate(row, childCount: books.length),
         ),
       );
     }
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 24),
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 96),
       itemCount: books.length,
       itemBuilder: row,
     );
@@ -2092,6 +2182,7 @@ class _BookCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final surfaces = AppSurfaces.of(context);
     final coverPath = book.coverRelativePath == null
         ? null
         : p.join(rootDirectory.path, book.coverRelativePath!);
@@ -2114,24 +2205,39 @@ class _BookCard extends StatelessWidget {
                 SizedBox(
                   width: double.infinity,
                   child: Material(
-                    color: theme.colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(14),
+                    color: surfaces.surface2,
                     clipBehavior: Clip.antiAlias,
                     elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(color: surfaces.hairline, width: 1),
+                    ),
                     child: Semantics(
                       button: true,
                       child: InkWell(
                         onTap: onTap,
                         child: coverPath != null && File(coverPath).existsSync()
-                            ? Image.file(
-                                File(coverPath),
-                                cacheHeight: coverCacheHeight,
-                                fit: BoxFit.cover,
-                                width: double.infinity,
-                                height: double.infinity,
-                                alignment: Alignment.center,
-                                errorBuilder: (_, _, _) =>
-                                    const _CoverPlaceholder(),
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(13),
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(13),
+                                    border: Border.all(
+                                      color: surfaces.coverOutline,
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Image.file(
+                                    File(coverPath),
+                                    cacheHeight: coverCacheHeight,
+                                    fit: BoxFit.cover,
+                                    width: double.infinity,
+                                    height: double.infinity,
+                                    alignment: Alignment.center,
+                                    errorBuilder: (_, _, _) =>
+                                        const _CoverPlaceholder(),
+                                  ),
+                                ),
                               )
                             : const _CoverPlaceholder(),
                       ),
@@ -2142,18 +2248,24 @@ class _BookCard extends StatelessWidget {
                   top: 4,
                   right: 4,
                   child: Builder(
-                    builder: (buttonContext) => Material(
-                      color: theme.colorScheme.surface.withValues(alpha: 0.9),
-                      shape: const CircleBorder(),
-                      clipBehavior: Clip.antiAlias,
-                      child: IconButton(
-                        tooltip: AppStrings.bookMenuTooltip,
-                        icon: const Icon(AppIcons.more, size: 18),
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () => onMenu(
-                          buttonContext,
-                          _menuButtonOffset(buttonContext),
-                          book,
+                    builder: (buttonContext) => ClipOval(
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          color: surfaces.surface2.withValues(alpha: 0.6),
+                          alignment: Alignment.center,
+                          child: IconButton(
+                            tooltip: AppStrings.bookMenuTooltip,
+                            icon: const Icon(AppIcons.more, size: 18),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () => onMenu(
+                              buttonContext,
+                              _menuButtonOffset(buttonContext),
+                              book,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -2217,7 +2329,9 @@ class _BookCard extends StatelessWidget {
                   ? Text(
                       '${(progress * 100).round()}%',
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: theme.colorScheme.onSurface.withValues(
+                          alpha: 0.40,
+                        ),
                       ),
                     )
                   : const SizedBox(height: 12),
@@ -2246,29 +2360,29 @@ class _StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final scheme = theme.colorScheme;
 
-    // Status colors are semantic and stay fixed regardless of dynamic color.
+    // Status pills use theme containers so reading matches the purple accent.
     final (label, background, foreground) = switch (status) {
       'reading' => (
         AppStrings.statusReading,
-        isDark ? const Color(0xFF1E3A5F) : const Color(0xFFDCE6F5),
-        isDark ? const Color(0xFFAFC6E8) : const Color(0xFF1E3A5F),
+        scheme.primaryContainer,
+        scheme.onPrimaryContainer,
       ),
       'finished' => (
         AppStrings.statusFinished,
-        isDark ? const Color(0xFF1E3F2A) : const Color(0xFFDCEFD9),
-        isDark ? const Color(0xFFA8D5A2) : const Color(0xFF1E3F2A),
+        scheme.secondaryContainer,
+        scheme.onSecondaryContainer,
       ),
       'abandoned' => (
         AppStrings.statusAbandoned,
-        isDark ? const Color(0xFF4A1F1F) : const Color(0xFFF5DADA),
-        isDark ? const Color(0xFFE8A6A6) : const Color(0xFF4A1F1F),
+        scheme.errorContainer,
+        scheme.onErrorContainer,
       ),
       _ => (
         AppStrings.statusUnread,
-        isDark ? const Color(0xFF3A3A3C) : const Color(0xFFE5E5EA),
-        isDark ? const Color(0xFF98989F) : const Color(0xFF6D6D72),
+        scheme.surfaceContainerHighest,
+        scheme.onSurfaceVariant,
       ),
     };
 
@@ -2286,6 +2400,313 @@ class _StatusPill extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// Material 3 FAB menu: a primary FAB that, when pressed, expands into a
+/// vertical list of labeled actions above it.
+class _LibraryFabMenu extends StatelessWidget {
+  const _LibraryFabMenu({
+    required this.open,
+    required this.onToggle,
+    required this.onClose,
+    required this.enabled,
+    required this.importing,
+    required this.onAddBooks,
+    required this.onImportFolder,
+  });
+
+  final bool open;
+  final VoidCallback onToggle;
+  final VoidCallback onClose;
+  final bool enabled;
+  final bool importing;
+  final VoidCallback? onAddBooks;
+  final VoidCallback? onImportFolder;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        AnimatedSize(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.bottomRight,
+          child: open
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    _FabMenuItem(
+                      icon: AppIcons.folder,
+                      label: AppStrings.importFolder,
+                      onPressed: onImportFolder,
+                      onClose: onClose,
+                    ),
+                    const SizedBox(height: 10),
+                    _FabMenuItem(
+                      icon: AppIcons.add,
+                      label: AppStrings.addBooks,
+                      onPressed: onAddBooks,
+                      onClose: onClose,
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                )
+              : const SizedBox.shrink(),
+        ),
+        _FabButton(
+          open: open,
+          enabled: enabled,
+          importing: importing,
+          onPressed: onToggle,
+        ),
+      ],
+    );
+  }
+}
+
+class _FabButton extends StatelessWidget {
+  const _FabButton({
+    required this.open,
+    required this.enabled,
+    required this.importing,
+    required this.onPressed,
+  });
+
+  final bool open;
+  final bool enabled;
+  final bool importing;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final fill = importing || enabled
+        ? scheme.primary
+        : scheme.primary.withValues(alpha: 0.45);
+    final foreground = enabled
+        ? scheme.onPrimary
+        : scheme.onPrimary.withValues(alpha: 0.55);
+    final onTap = importing ? null : (enabled ? onPressed : null);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.28),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Material(
+        color: fill,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: importing
+                ? Center(
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(foreground),
+                      ),
+                    ),
+                  )
+                : AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    transitionBuilder: (child, animation) => RotationTransition(
+                      turns: Tween<double>(
+                        begin: 0.75,
+                        end: 1,
+                      ).animate(animation),
+                      child: FadeTransition(opacity: animation, child: child),
+                    ),
+                    child: Icon(
+                      open ? AppIcons.close : AppIcons.add,
+                      key: ValueKey(open),
+                      color: foreground,
+                      size: 20,
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FabMenuItem extends StatelessWidget {
+  const _FabMenuItem({
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    required this.onClose,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final surfaces = AppSurfaces.of(context);
+    final enabled = onPressed != null;
+    final foreground = enabled
+        ? scheme.onSurface
+        : scheme.onSurface.withValues(alpha: 0.38);
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.22),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: surfaces.surface3,
+        borderRadius: BorderRadius.circular(28),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(28),
+          onTap: enabled
+              ? () {
+                  onClose();
+                  onPressed!.call();
+                }
+              : null,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 16, 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, color: foreground, size: 18),
+                const SizedBox(width: 8),
+                Text(
+                  label,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: foreground,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Slides a piece of bottom chrome out of view when the library is scrolled
+/// down, and brings it back when scrolling up.
+class _ChromeReveal extends StatelessWidget {
+  const _ChromeReveal({
+    required this.visible,
+    required this.child,
+    this.slideOffset = 0.5,
+  });
+
+  final bool visible;
+  final Widget child;
+  final double slideOffset;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      ignoring: !visible,
+      child: AnimatedSlide(
+        offset: visible ? Offset.zero : Offset(0, slideOffset),
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        child: AnimatedOpacity(
+          opacity: visible ? 1 : 0,
+          duration: const Duration(milliseconds: 160),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Gray tonal FAB-style circular button used for secondary actions pinned
+/// above the bottom nav (sidebar toggle, display controls).
+class _TonalFab extends StatefulWidget {
+  const _TonalFab({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String? tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  State<_TonalFab> createState() => _TonalFabState();
+}
+
+class _TonalFabState extends State<_TonalFab> {
+  bool _hovered = false;
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final surfaces = AppSurfaces.of(context);
+    final active = _hovered || _pressed;
+
+    final fill = active ? surfaces.surface4 : surfaces.surface3;
+    final iconColor = active ? scheme.onSurface : scheme.onSurfaceVariant;
+
+    final child = MouseRegion(
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTapDown: (_) => setState(() => _pressed = true),
+        onTapUp: (_) => setState(() => _pressed = false),
+        onTapCancel: () => setState(() => _pressed = false),
+        onTap: widget.onPressed,
+        child: Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: fill,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.25),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          alignment: Alignment.center,
+          child: Icon(widget.icon, color: iconColor, size: 20),
+        ),
+      ),
+    );
+
+    return widget.tooltip == null
+        ? child
+        : Tooltip(message: widget.tooltip!, child: child);
   }
 }
 

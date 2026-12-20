@@ -7,6 +7,7 @@ The goal is an iOS-like look without "liquid glass" or blur effects. The app mus
 ## Where the style lives
 
 - `lib/main.dart` → `AscBookApp._iosScheme` (colors) and `AscBookApp._theme` (all component themes). This is the single source of truth for app UI styling.
+- `lib/core/app_surfaces.dart` → `AppSurfaces`, the tonal surface scale (registered as a `ThemeExtension` in `_theme`). Use `AppSurfaces.of(context)` for structural surfaces.
 - `lib/core/app_icons.dart` → `AppIcons`, the only icon set the app uses (Lucide).
 
 Do not hardcode colors, corner radii, borders, or shadows in screens when a theme value exists.
@@ -28,25 +29,48 @@ Neutral surfaces come from the iOS system palette. Dynamic color (settings optio
 
 Do not bring back `#007AFF` / `#0A84FF` or other saturated blues.
 
-### Surfaces and text
+### Surfaces (tonal elevation)
+
+Dark UI depth comes from tonal steps, not shadows. `AppSurfaces` in `lib/core/app_surfaces.dart` defines the scale; neutral surfaces are static so dynamic color only tints the accent. `surfaceTint` stays transparent.
+
+| Token | Dark | Use |
+| --- | --- | --- |
+| `bg` | `#0E0E12` | app background, lowest |
+| `surface1` | `#17171D` | header, sidebar, floating bottom nav |
+| `surface2` | `#1F1F28` | cards, inputs |
+| `surface3` | `#282832` | hovered cards, menus, dialogs |
+| `surface4` | `#30303C` | FAB container, popovers |
+| `hairline` | white 7% | 1px separators and card borders |
+| `coverOutline` | white 8% | thin frame around book covers |
+
+- Shadows only on floating elements (FAB, menus, dialogs, floating bottom nav). Never on cards in the page flow.
+- Sidebar and header sit on `surface1`; content stays on `bg`, so the regions read as different planes.
+- The bottom nav floats: translucent `surface1`, a single modest blur, rounded corners, hairline, and a soft shadow.
+- Status pills use theme containers: reading = `primaryContainer`, finished = `secondaryContainer`, abandoned = `errorContainer`, unread = `surfaceContainerHighest`.
+
+### Text and state
+
+| Role | Color |
+| --- | --- |
+| Primary text (titles) | `onSurface` (~90%) |
+| Secondary text (authors, subtitles) | `onSurfaceVariant` (~60%) |
+| Tertiary text (counts, percentages) | `onSurface` at 40% alpha |
+
+- Selected sidebar row ("All books", active scope): accent-tinted fill (`primary` at 15%) with accent icon and text.
+
+### Raw color roles
 
 | Role | Light | Dark |
 | --- | --- | --- |
-| `surface` (page background) | `#F2F2F7` | `#1C1C1E` |
-| `surfaceContainerLowest` / `Low` | `#FFFFFF` | `#141416` / `#1C1C1E` |
-| `surfaceContainer` | `#FFFFFF` | `#242426` |
-| `surfaceContainerHigh` (dialogs, menus, sheets, cards) | `#FFFFFF` | `#2C2C2E` |
-| `surfaceContainerHighest` (inputs, fills, selected rows) | `#E5E5EA` | `#3A3A3C` |
 | `onSurface` | `#000000` | `#FFFFFF` |
 | `onSurfaceVariant` (secondary text) | `#6D6D72` | `#98989F` |
 | `outline` | `#C7C7CC` | `#545458` |
 | `outlineVariant` (separators) | `#D1D1D6` | `#38383A` |
 
-`surfaceTint` is always transparent. Do not use tonal elevation.
-
 ## Shape and borders
 
-- Dialogs, menus, dropdown menus, popups, cards: 14px radius, thin hairline border (`outlineVariant` in dark, `#E0E0E5` in light, width 0.6), no tonal tint.
+- Dialogs, menus, dropdown menus, popups: 14px radius, thin hairline border (`outlineVariant` in dark, `#E0E0E5` in light, width 0.6), floating (shadow only on these).
+- Cards in the page flow: `surface2`, 14px radius, 1px `hairline` border, no shadow.
 - Buttons: 12px radius, minimum height 40.
 - Icon buttons: `CircleBorder`.
 - Text fields and dropdowns: 10px radius, filled with the `surfaceContainerHighest` color, no outline border; focus shows a 1px `outline` border; errors use `error` border.
