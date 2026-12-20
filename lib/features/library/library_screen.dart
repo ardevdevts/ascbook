@@ -1435,10 +1435,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
             child: Row(
               children: [
                 if (isWide && showSidebar) ...[
-                  Container(
+                  SizedBox(
                     width: 280,
-                    color: surfaces.surface1,
-                    child: _sidebar(context, inDrawer: false),
+                    child: Material(
+                      color: surfaces.surface1,
+                      child: _sidebar(context, inDrawer: false),
+                    ),
                   ),
                   VerticalDivider(
                     width: 1,
