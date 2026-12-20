@@ -228,6 +228,9 @@ abstract final class AppStrings {
   static const viewSize = 'Size';
   static const displayControls = 'Display';
   static const columnsLabel = 'Columns';
+  static String gridColumnsLimit(int max) => max == 1
+      ? 'Only 1 column fits this width.'
+      : 'Up to $max columns fit this width.';
   static const coverOnlyLabel = 'Cover only';
   static const coverOnlyDescription = 'Show covers and reading progress only.';
   static const listSizeLabel = 'Row size';

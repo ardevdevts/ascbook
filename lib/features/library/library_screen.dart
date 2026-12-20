@@ -871,14 +871,24 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
+  /// Width the book grid actually lays out in: the window minus the wide
+  /// sidebar when it is shown.
+  double _gridContentWidth(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final showSidebar =
+        width >= 900 && _tabIndex == 0 && (_store?.books.isNotEmpty ?? false);
+    return width - (showSidebar ? 281 : 0);
+  }
+
   Future<void> _openSizeDialog() async {
     final isGrid = widget.settings.libraryPrefs.viewMode == 'grid';
+    final maxColumns = _maxGridColumnsForWidth(_gridContentWidth(context));
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) {
           final prefs = widget.settings.libraryPrefs;
-          final gridValue = prefs.gridColumns.toDouble().clamp(1.0, 8.0);
+          final gridValue = prefs.gridColumns.clamp(1, maxColumns).toDouble();
           final listValue = prefs.listSize.clamp(48.0, 140.0);
           return AlertDialog(
             title: const Text(AppStrings.viewSize),
@@ -894,10 +904,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   Slider(
                     value: isGrid ? gridValue : listValue,
                     min: isGrid ? 1 : 48,
-                    max: isGrid ? 8 : 140,
-                    divisions: isGrid ? 7 : 23,
+                    max: isGrid ? maxColumns.toDouble() : 140,
+                    divisions: isGrid
+                        ? (maxColumns > 1 ? maxColumns - 1 : null)
+                        : 23,
                     label: isGrid
-                        ? '${prefs.gridColumns}'
+                        ? '${gridValue.round()}'
                         : '${prefs.listSize.round()}',
                     onChanged: (next) {
                       if (isGrid) {
@@ -911,10 +923,19 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   Center(
                     child: Text(
                       isGrid
-                          ? '${prefs.gridColumns}'
+                          ? '${gridValue.round()}'
                           : '${prefs.listSize.round()} px',
                     ),
                   ),
+                  if (isGrid && maxColumns < _gridMaxColumns) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      AppStrings.gridColumnsLimit(maxColumns),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                   if (isGrid) ...[
                     const SizedBox(height: 12),
                     SwitchListTile(
@@ -1922,6 +1943,19 @@ class _EmptyLibrary extends StatelessWidget {
   }
 }
 
+const double _gridHorizontalPadding = 16;
+const double _gridSpacing = 16;
+const double _gridMinTileWidth = 96;
+const int _gridMaxColumns = 8;
+
+/// Largest column count whose tiles still reach [_gridMinTileWidth].
+int _maxGridColumnsForWidth(double width) {
+  final usable = width - _gridHorizontalPadding * 2;
+  final fit = ((usable + _gridSpacing) / (_gridMinTileWidth + _gridSpacing))
+      .floor();
+  return fit.clamp(1, _gridMaxColumns);
+}
+
 class _BookGrid extends StatelessWidget {
   const _BookGrid({
     required this.books,
@@ -1948,18 +1982,25 @@ class _BookGrid extends StatelessWidget {
   }
 
   Widget _grid(BuildContext context, double width) {
-    final count = columns.clamp(1, 8);
-    final actualWidth = (width - 32 - (count - 1) * 16) / count;
+    final count = columns.clamp(1, _maxGridColumnsForWidth(width));
+    final actualWidth =
+        (width - _gridHorizontalPadding * 2 - (count - 1) * _gridSpacing) /
+        count;
     final coverHeight = actualWidth * 1.45;
     final coverCacheHeight =
         (coverHeight * MediaQuery.devicePixelRatioOf(context)).ceil();
 
     return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+      padding: const EdgeInsets.fromLTRB(
+        _gridHorizontalPadding,
+        12,
+        _gridHorizontalPadding,
+        96,
+      ),
       sliver: SliverGrid(
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: count,
-          crossAxisSpacing: 16,
+          crossAxisSpacing: _gridSpacing,
           mainAxisSpacing: coverOnly ? 12 : 20,
           mainAxisExtent: coverHeight + (coverOnly ? 20 : 114),
         ),
