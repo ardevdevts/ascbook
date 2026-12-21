@@ -28,7 +28,17 @@ Future<void> applyReadingOrientation(String orientation) async {
 
 Future<void> setReaderFullscreen(bool enabled) async {
   if (kIsWeb) return;
-  if (!Platform.isAndroid && !Platform.isIOS) return;
+  if (Platform.isAndroid) {
+    try {
+      await _powerChannel.invokeMethod<void>('setReaderFullscreen', enabled);
+    } on MissingPluginException {
+      // Tests and unsupported platforms have no native handler.
+    } on Object {
+      // Fullscreen is best-effort and must never break reading.
+    }
+    return;
+  }
+  if (!Platform.isIOS) return;
   try {
     await SystemChrome.setEnabledSystemUIMode(
       enabled ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
