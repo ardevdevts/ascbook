@@ -53,10 +53,10 @@ dependencies:
   archive: ^4.7.1
   dict_reader: 1.7.1
   html_unescape: 2.0.0
-  lucide_icons_flutter: ^4.0.5
   url_launcher: ^6.3.3
   battery_plus: ^7.1.2
   flutter_tts: ^4.2.5
+  material_symbols_icons: ^4.2960.0
 
 dev_dependencies:
   flutter_test:

@@ -8,7 +8,7 @@ The goal is an iOS-like look without "liquid glass" or blur effects. The app mus
 
 - `lib/main.dart` → `AscBookApp._iosScheme` (colors) and `AscBookApp._theme` (all component themes). This is the single source of truth for app UI styling.
 - `lib/core/app_surfaces.dart` → `AppSurfaces`, the tonal surface scale (registered as a `ThemeExtension` in `_theme`). Use `AppSurfaces.of(context)` for structural surfaces.
-- `lib/core/app_icons.dart` → `AppIcons`, the only icon set the app uses (Lucide).
+- `lib/core/app_icons.dart` → `AppIcons`, the only icon set the app uses (Material Symbols).
 
 Do not hardcode colors, corner radii, borders, or shadows in screens when a theme value exists.
 
@@ -45,7 +45,7 @@ Dark UI depth comes from tonal steps, not shadows. `AppSurfaces` in `lib/core/ap
 
 - Shadows only on floating elements (FAB, menus, dialogs, floating bottom nav). Never on cards in the page flow.
 - Sidebar and header sit on `surface1`; content stays on `bg`, so the regions read as different planes.
-- The bottom nav floats: translucent `surface1`, a single modest blur, rounded corners, hairline, and a soft shadow.
+- The bottom navigation is a stock Material 3 `NavigationBar` on `surface1`, with `secondaryContainer` pill indicator, `onSecondaryContainer` selected icons, and `onSurface` / `onSurfaceVariant` labels.
 - Status pills use fixed semantic colors from `AppStatusColors`: reading = muted blue, finished = green, abandoned = red, unread = neutral gray. They never derive from dynamic color.
 
 ### Text and state
@@ -101,11 +101,12 @@ Dark UI depth comes from tonal steps, not shadows. `AppSurfaces` in `lib/core/ap
 
 ## Icons
 
-- The app uses Lucide regular icons only, through `AppIcons` in `lib/core/app_icons.dart`.
+- The app uses Material Symbols Rounded only, through `AppIcons` in `lib/core/app_icons.dart`.
 - Never use `Icons.*` (Material) in `lib/`.
-- Add a new icon by adding a constant in `AppIcons` that maps to a `LucideIcons` value. Do not use `LucideIcons.*` directly in widgets or screens.
-- `main()` calls `LucideIcons.forceCompileTimeTreeShaking()` so release builds keep only the used glyphs.
-- Icons are stroke icons, so keep check that small icons (for example 16–20px in the reader ribbon) stay readable.
+- Add a new icon by adding a constant in `AppIcons` that maps to a `Symbols` value. Do not use `Symbols.*` directly in widgets or screens.
+- Keep the `_rounded` suffix on every symbol so the icon family stays consistent.
+- Flutter's icon tree shaking keeps only the used glyphs, so no runtime tree-shaking call is needed.
+- Keep check that small icons (for example 16–20px in the reader ribbon) stay readable.
 
 ## Screen rules
 

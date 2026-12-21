@@ -1,5 +1,5 @@
 import 'package:dynamic_color/dynamic_color.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -16,8 +16,8 @@ Future<void> main() async {
     ..maximumSize = 200
     ..maximumSizeBytes = 48 << 20;
   PerformanceMonitor.instance.markAppStart();
-  LucideIcons.forceCompileTimeTreeShaking();
   await pdfrxFlutterInitialize();
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   runApp(AscBookApp(settings: AppSettingsController()));
 }
 
@@ -231,6 +231,12 @@ class AscBookApp extends StatelessWidget {
           fontWeight: FontWeight.w600,
           letterSpacing: -0.2,
         ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: surfaces.surface1,
+        elevation: 0,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: scheme.secondaryContainer,
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
@@ -658,6 +664,32 @@ class AscBookApp extends StatelessWidget {
           builder: (context, _) => MaterialApp(
             title: AppStrings.appTitle,
             debugShowCheckedModeBanner: false,
+            builder: (context, child) {
+              final isDark = Theme.of(context).brightness == Brightness.dark;
+              final background = AppSurfaces.of(context).bg;
+              return AnnotatedRegion<SystemUiOverlayStyle>(
+                value: SystemUiOverlayStyle(
+                  statusBarColor: Colors.transparent,
+                  statusBarIconBrightness: isDark
+                      ? Brightness.light
+                      : Brightness.dark,
+                  statusBarBrightness: isDark
+                      ? Brightness.dark
+                      : Brightness.light,
+                  systemNavigationBarColor: Colors.transparent,
+                  systemNavigationBarDividerColor: Colors.transparent,
+                  systemNavigationBarIconBrightness: isDark
+                      ? Brightness.light
+                      : Brightness.dark,
+                  systemStatusBarContrastEnforced: false,
+                  systemNavigationBarContrastEnforced: false,
+                ),
+                child: ColoredBox(
+                  color: background,
+                  child: child ?? const SizedBox.shrink(),
+                ),
+              );
+            },
             theme: _theme(Brightness.light, dynamicScheme: lightScheme),
             darkTheme: _theme(Brightness.dark, dynamicScheme: darkScheme),
             themeMode: switch (settings.appThemeMode) {

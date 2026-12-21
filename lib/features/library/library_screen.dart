@@ -602,9 +602,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text(AppStrings.deleteTitle),
-        content: Text(
-          AppStrings.selectedBooksCount(count),
-        ),
+        content: Text(AppStrings.selectedBooksCount(count)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -1518,12 +1516,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
               onPressed: _clearSelection,
             )
           : (showSidebar && narrow
-              ? IconButton(
-                  tooltip: AppStrings.openSidebar,
-                  icon: const Icon(AppIcons.sidebar),
-                  onPressed: () => _scaffoldKey.currentState?.openDrawer(),
-                )
-              : null),
+                ? IconButton(
+                    tooltip: AppStrings.openSidebar,
+                    icon: const Icon(AppIcons.sidebar),
+                    onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                  )
+                : null),
       backgroundColor: surfaces.surface1,
       title: Text(
         _selectionMode
@@ -2042,42 +2040,30 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ],
       ),
       bottomNavigationBar: RepaintBoundary(
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: surfaces.surface1,
-            border: Border(top: BorderSide(color: surfaces.hairline, width: 1)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: BottomNavigationBar(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              type: BottomNavigationBarType.fixed,
-              currentIndex: _tabIndex,
-              onTap: (index) => setState(() {
-                _tabIndex = index;
-                _fabMenuOpen = false;
-              }),
-              items: const [
-                BottomNavigationBarItem(
-                  icon: Icon(AppIcons.library),
-                  label: AppStrings.libraryTitle,
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(AppIcons.search),
-                  label: AppStrings.searchTab,
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(AppIcons.graph),
-                  label: AppStrings.statistics,
-                ),
-                BottomNavigationBarItem(
-                  icon: Icon(AppIcons.more),
-                  label: AppStrings.moreSection,
-                ),
-              ],
+        child: NavigationBar(
+          selectedIndex: _tabIndex,
+          onDestinationSelected: (index) => setState(() {
+            _tabIndex = index;
+            _fabMenuOpen = false;
+          }),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(AppIcons.library),
+              label: AppStrings.libraryTitle,
             ),
-          ),
+            NavigationDestination(
+              icon: Icon(AppIcons.search),
+              label: AppStrings.searchTab,
+            ),
+            NavigationDestination(
+              icon: Icon(AppIcons.graph),
+              label: AppStrings.statistics,
+            ),
+            NavigationDestination(
+              icon: Icon(AppIcons.more),
+              label: AppStrings.moreSection,
+            ),
+          ],
         ),
       ),
     );
@@ -2330,7 +2316,7 @@ class _ContinueReadingRow extends StatelessWidget {
             ),
           ),
           child: Padding(
-            padding: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.only(top: 10, bottom: 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -2590,15 +2576,12 @@ class _BookList extends StatelessWidget {
             button: true,
             child: InkWell(
               borderRadius: BorderRadius.circular(10),
-              onTap: () => selectionMode
-                  ? onToggleSelection?.call(book)
-                  : onOpen(book),
+              onTap: () =>
+                  selectionMode ? onToggleSelection?.call(book) : onOpen(book),
               child: Container(
                 decoration: selected
                     ? BoxDecoration(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .primary
+                        color: Theme.of(context).colorScheme.primary
                             .withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(10),
                       )
@@ -2676,7 +2659,7 @@ class _BookList extends StatelessWidget {
                       ),
                     ),
                   ],
-              ),
+                ),
               ),
             ),
           ),

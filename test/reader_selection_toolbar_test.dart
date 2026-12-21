@@ -1,8 +1,8 @@
+import 'package:ascbook/core/app_icons.dart';
 import 'package:ascbook/features/reader/reader_selection_toolbar.dart';
 import 'package:ascbook/l10n/strings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:galley/galley.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 ReaderSelection _selection({
@@ -75,10 +75,10 @@ void main() {
     expect(find.byTooltip(AppStrings.noteAction), findsOneWidget);
     expect(find.byTooltip(AppStrings.dictionaryAction), findsOneWidget);
     expect(find.byTooltip(AppStrings.copyAction), findsOneWidget);
-    expect(find.byIcon(LucideIcons.highlighter), findsOneWidget);
-    expect(find.byIcon(LucideIcons.notebookPen), findsOneWidget);
-    expect(find.byIcon(LucideIcons.bookOpenText), findsOneWidget);
-    expect(find.byIcon(LucideIcons.copy), findsOneWidget);
+    expect(find.byIcon(AppIcons.highlight), findsOneWidget);
+    expect(find.byIcon(AppIcons.note), findsOneWidget);
+    expect(find.byIcon(AppIcons.dictionary), findsOneWidget);
+    expect(find.byIcon(AppIcons.copy), findsOneWidget);
     for (final action in [
       AppStrings.highlightAction,
       AppStrings.noteAction,

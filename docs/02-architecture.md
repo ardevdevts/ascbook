@@ -31,7 +31,7 @@ Platform folders exist for `android/`, `ios/`, `windows/`, and `linux/`.
 | Archive and backup | `archive`, `crypto` |
 | Dictionary | `dict_reader` |
 | Text-to-speech | `flutter_tts` |
-| Icons | `lucide_icons_flutter` |
+| Icons | `material_symbols_icons` |
 | Dynamic color | `dynamic_color` |
 | Battery status | `battery_plus` |
 | External links | `url_launcher` |
