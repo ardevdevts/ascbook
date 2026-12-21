@@ -1691,46 +1691,39 @@ class _ReaderStatusBarState extends State<ReaderStatusBar> {
     return Material(
       color: widget.colors.backgroundColor,
       elevation: 0,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(
-            top: BorderSide(color: fg.withValues(alpha: 0.12), width: 0.6),
-          ),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Tooltip(
-            message: AppStrings.statusBarSettingsTooltip,
-            child: InkWell(
-              onTap: () => unawaited(
-                showReaderStatusBarSheet(context, settings: widget.settings),
-              ),
-              child: SizedBox(
-                height: readerStatusBarHeight,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          labels.join(' · '),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: muted,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w500,
-                          ),
+      child: SafeArea(
+        top: false,
+        child: Tooltip(
+          message: AppStrings.statusBarSettingsTooltip,
+          child: InkWell(
+            onTap: () => unawaited(
+              showReaderStatusBarSheet(context, settings: widget.settings),
+            ),
+            child: SizedBox(
+              height: readerStatusBarHeight,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        labels.join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: muted,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Icon(
-                        AppIcons.tune,
-                        size: 13,
-                        color: muted.withValues(alpha: 0.8),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(
+                      AppIcons.tune,
+                      size: 13,
+                      color: muted.withValues(alpha: 0.8),
+                    ),
+                  ],
                 ),
               ),
             ),

@@ -110,6 +110,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     _tts = TtsController(onEnded: _onTtsEnded, onNotice: _onTtsNotice)
       ..addListener(_onTtsChanged);
     unawaited(setKeepAwake(_keepAwake));
+    unawaited(setReaderFullscreen(true));
     unawaited(applyReadingOrientation(reading.orientation));
   }
 
@@ -134,6 +135,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     if (state == AppLifecycleState.resumed) {
       _tracker?.resume();
       if (_keepAwake) unawaited(setKeepAwake(true));
+      unawaited(setReaderFullscreen(true));
     } else {
       _tracker?.pause();
       unawaited(setKeepAwake(false));
@@ -150,6 +152,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     }
     widget.settings.removeListener(_onSettingsChanged);
     unawaited(setKeepAwake(false));
+    unawaited(setReaderFullscreen(false));
     HardwareKeyboard.instance.removeHandler(_onHardwareKey);
     WidgetsBinding.instance.removeObserver(this);
     _tracker?.dispose();
@@ -685,9 +688,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final ttsActive = _tts?.isActive == true;
     final chromeBottom =
-        bottomInset +
-        readerStatusBarHeight +
-        (ttsActive ? readerTtsBarHeight : 0);
+        readerStatusBarHeight + (ttsActive ? readerTtsBarHeight : 0);
     final pdfProgress = pageCount == null
         ? null
         : pageCount <= 1

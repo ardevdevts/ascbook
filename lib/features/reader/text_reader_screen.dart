@@ -106,6 +106,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
     _tts = TtsController(onEnded: _onTtsEnded, onNotice: _onTtsNotice)
       ..addListener(_onTtsChanged);
     unawaited(setKeepAwake(_keepAwake));
+    unawaited(setReaderFullscreen(true));
     unawaited(applyReadingOrientation(reading.orientation));
     unawaited(_load());
   }
@@ -115,6 +116,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
     _reportPosition();
     widget.settings.removeListener(_onSettingsChanged);
     unawaited(setKeepAwake(false));
+    unawaited(setReaderFullscreen(false));
     WidgetsBinding.instance.removeObserver(this);
     _tracker?.dispose();
     final tts = _tts;
@@ -142,6 +144,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
     if (state == AppLifecycleState.resumed) {
       _tracker?.resume();
       if (_keepAwake) unawaited(setKeepAwake(true));
+      unawaited(setReaderFullscreen(true));
     } else {
       _tracker?.pause();
       unawaited(setKeepAwake(false));

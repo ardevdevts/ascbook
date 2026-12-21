@@ -104,6 +104,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     _tts = TtsController(onEnded: _onTtsEnded, onNotice: _onTtsNotice)
       ..addListener(_onTtsChanged);
     unawaited(setKeepAwake(_keepAwake));
+    unawaited(setReaderFullscreen(true));
     unawaited(applyReadingOrientation(reading.orientation));
     _refreshPace();
     unawaited(_open());
@@ -384,6 +385,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     if (state == AppLifecycleState.resumed) {
       _tracker?.resume();
       if (_keepAwake) unawaited(setKeepAwake(true));
+      unawaited(setReaderFullscreen(true));
     } else {
       _tracker?.pause();
       unawaited(setKeepAwake(false));
@@ -877,6 +879,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     _chromeTimer?.cancel();
     widget.settings.removeListener(_onSettingsChanged);
     unawaited(setKeepAwake(false));
+    unawaited(setReaderFullscreen(false));
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onHardwareKey);
     _tracker?.dispose();
@@ -900,6 +903,8 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     final controller = _controller;
     final colors = _colors;
     final showTopBar = _chromeVisible || _error != null;
+    final ttsActive = _tts?.isActive == true;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final chromeDuration = reduceMotion
         ? Duration.zero
@@ -936,7 +941,9 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                 : SafeArea(
                     child: Padding(
                       padding: EdgeInsets.only(
-                        bottom: _tts?.isActive == true ? readerTtsBarHeight : 0,
+                        bottom:
+                            readerStatusBarHeight +
+                            (ttsActive ? readerTtsBarHeight : 0),
                       ),
                       child: GalleyReader(
                         controller: controller,
@@ -998,7 +1005,8 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
             Positioned(
               left: 0,
               right: 0,
-              bottom: _tts?.isActive == true ? readerTtsBarHeight : 0,
+              bottom:
+                  readerStatusBarHeight + (ttsActive ? readerTtsBarHeight : 0),
               child: IgnorePointer(
                 ignoring: !_chromeVisible,
                 child: AnimatedSlide(
@@ -1048,18 +1056,15 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                 ),
               ),
             ),
-          if (_tts?.isActive == true)
+          if (ttsActive)
             Positioned(
               left: 0,
               right: 0,
-              bottom: 0,
-              child: SafeArea(
-                top: false,
-                child: ReaderTtsBar(
-                  colors: colors,
-                  controller: _tts!,
-                  onSettings: _openTtsSheet,
-                ),
+              bottom: bottomInset + readerStatusBarHeight,
+              child: ReaderTtsBar(
+                colors: colors,
+                controller: _tts!,
+                onSettings: _openTtsSheet,
               ),
             ),
           if (controller != null)
@@ -1075,6 +1080,30 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                       unawaited(_openDictionary(selection)),
                   onCopy: (text) => unawaited(_copySelection(text)),
                 ),
+              ),
+            ),
+          if (controller != null)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: AnimatedBuilder(
+                animation: controller,
+                builder: (context, _) {
+                  final state = controller.value;
+                  final progress = state.progress.clamp(0.0, 1.0);
+                  final page = state.page;
+                  final total = _displayTotal ?? 0;
+                  return ReaderStatusBar(
+                    colors: colors,
+                    settings: widget.settings,
+                    timeLeft: _timeLeftLabel(progress),
+                    pagesLeft: page == null || total <= 0
+                        ? null
+                        : math.max(0, total - page),
+                    progress: progress,
+                  );
+                },
               ),
             ),
         ],

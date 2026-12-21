@@ -26,6 +26,18 @@ Future<void> applyReadingOrientation(String orientation) async {
   }
 }
 
+Future<void> setReaderFullscreen(bool enabled) async {
+  if (kIsWeb) return;
+  if (!Platform.isAndroid && !Platform.isIOS) return;
+  try {
+    await SystemChrome.setEnabledSystemUIMode(
+      enabled ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
+    );
+  } on Object {
+    // System UI modes are unsupported on some desktop and test targets.
+  }
+}
+
 Future<void> setKeepAwake(bool enabled) async {
   if (kIsWeb) return;
   if (!Platform.isAndroid && !Platform.isIOS && !Platform.isWindows) return;
