@@ -801,6 +801,10 @@ abstract final class AppStrings {
   static const modeSpread = 'Two pages';
   static const modeScroll = 'Scroll';
   static const marginsLabel = 'Margins';
+  static const marginTopLabel = 'Top';
+  static const marginRightLabel = 'Right';
+  static const marginBottomLabel = 'Bottom';
+  static const marginLeftLabel = 'Left';
   static const marginCompact = 'Compact';
   static const marginNormal = 'Normal';
   static const marginWide = 'Wide';

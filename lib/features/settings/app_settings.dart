@@ -297,7 +297,10 @@ class ReadingPrefs {
     this.dimLevel = 0,
     this.autoHideSeconds = 3,
     this.orientation = 'system',
-    this.margin = 24,
+    this.marginTop = 24,
+    this.marginRight = 24,
+    this.marginBottom = 24,
+    this.marginLeft = 24,
   });
 
   final bool keepAwake;
@@ -311,21 +314,30 @@ class ReadingPrefs {
   /// `system`, `portrait`, or `landscape`.
   final String orientation;
 
-  /// Page margin applied on each side, in logical pixels.
-  final double margin;
+  /// Page margins per side, in logical pixels.
+  final double marginTop;
+  final double marginRight;
+  final double marginBottom;
+  final double marginLeft;
 
   ReadingPrefs copyWith({
     bool? keepAwake,
     double? dimLevel,
     int? autoHideSeconds,
     String? orientation,
-    double? margin,
+    double? marginTop,
+    double? marginRight,
+    double? marginBottom,
+    double? marginLeft,
   }) => ReadingPrefs(
     keepAwake: keepAwake ?? this.keepAwake,
     dimLevel: dimLevel ?? this.dimLevel,
     autoHideSeconds: autoHideSeconds ?? this.autoHideSeconds,
     orientation: orientation ?? this.orientation,
-    margin: margin ?? this.margin,
+    marginTop: marginTop ?? this.marginTop,
+    marginRight: marginRight ?? this.marginRight,
+    marginBottom: marginBottom ?? this.marginBottom,
+    marginLeft: marginLeft ?? this.marginLeft,
   );
 
   Map<String, Object?> toJson() => {
@@ -333,12 +345,16 @@ class ReadingPrefs {
     'dimLevel': dimLevel,
     'autoHideSeconds': autoHideSeconds,
     'orientation': orientation,
-    'margin': margin,
+    'marginTop': marginTop,
+    'marginRight': marginRight,
+    'marginBottom': marginBottom,
+    'marginLeft': marginLeft,
   };
 
   static ReadingPrefs fromJson(Map<String, dynamic> json) {
     final dim = (json['dimLevel'] as num?)?.toDouble() ?? 0;
     final orientation = json['orientation'];
+    final legacyMargin = (json['margin'] as num?)?.toDouble();
     return ReadingPrefs(
       keepAwake: json['keepAwake'] as bool? ?? true,
       dimLevel: dim.isFinite ? dim.clamp(0, 0.7).toDouble() : 0,
@@ -349,7 +365,18 @@ class ReadingPrefs {
       orientation: orientation == 'portrait' || orientation == 'landscape'
           ? orientation as String
           : 'system',
-      margin: _clampMargin((json['margin'] as num?)?.toDouble()),
+      marginTop: _clampMargin(
+        (json['marginTop'] as num?)?.toDouble() ?? legacyMargin,
+      ),
+      marginRight: _clampMargin(
+        (json['marginRight'] as num?)?.toDouble() ?? legacyMargin,
+      ),
+      marginBottom: _clampMargin(
+        (json['marginBottom'] as num?)?.toDouble() ?? legacyMargin,
+      ),
+      marginLeft: _clampMargin(
+        (json['marginLeft'] as num?)?.toDouble() ?? legacyMargin,
+      ),
     );
   }
 
@@ -820,10 +847,22 @@ class AppSettingsController extends ChangeNotifier {
     );
   }
 
-  void setBookReaderMargin(String bookId, double value) {
-    if (!value.isFinite) return;
-    final m = value.clamp(0, 1000).toDouble();
-    updateBookReadingPrefs(bookId, readingPrefsFor(bookId).copyWith(margin: m));
+  void setBookReaderMargins(
+    String bookId, {
+    required double top,
+    required double right,
+    required double bottom,
+    required double left,
+  }) {
+    updateBookReadingPrefs(
+      bookId,
+      readingPrefsFor(bookId).copyWith(
+        marginTop: ReadingPrefs._clampMargin(top),
+        marginRight: ReadingPrefs._clampMargin(right),
+        marginBottom: ReadingPrefs._clampMargin(bottom),
+        marginLeft: ReadingPrefs._clampMargin(left),
+      ),
+    );
   }
 
   void resetBookOverrides(String bookId) =>

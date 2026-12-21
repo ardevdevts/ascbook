@@ -720,22 +720,70 @@ class _DimSliderState extends State<_DimSlider> {
   }
 }
 
+/// Page margins per side used by the reader layout drawer.
+typedef ReaderMargins = ({
+  double top,
+  double right,
+  double bottom,
+  double left,
+});
+
 /// Layout quick drawer. EPUB has reading mode and margins; PDF shows a note.
 Future<void> showReaderLayoutDrawer(
   BuildContext context, {
   required bool isEpub,
   required String mode,
-  required double margin,
+  required ReaderMargins margins,
   required ValueChanged<String> onModeChanged,
-  required ValueChanged<double> onMarginChanged,
+  required ValueChanged<ReaderMargins> onMarginsChanged,
 }) {
   var selectedMode = mode;
-  var selectedMargin = margin;
+  var selectedMargins = margins;
   return showModalBottomSheet<void>(
     context: context,
     builder: (sheetContext) => StatefulBuilder(
       builder: (context, setSheetState) {
         final theme = Theme.of(context);
+        void setMargins({
+          double? top,
+          double? right,
+          double? bottom,
+          double? left,
+        }) {
+          final next = (
+            top: top ?? selectedMargins.top,
+            right: right ?? selectedMargins.right,
+            bottom: bottom ?? selectedMargins.bottom,
+            left: left ?? selectedMargins.left,
+          );
+          setSheetState(() => selectedMargins = next);
+          onMarginsChanged(next);
+        }
+
+        Widget marginRow(
+          String label,
+          double value,
+          ValueChanged<double> onChanged,
+        ) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Row(
+            children: [
+              Expanded(child: Text(label)),
+              SizedBox(
+                width: 112,
+                child: _NumberField(
+                  value: value,
+                  suffix: AppStrings.unitPixels,
+                  min: 0,
+                  max: 1000,
+                  onChanged: (next) {
+                    if (next != null) onChanged(next);
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
@@ -772,18 +820,26 @@ Future<void> showReaderLayoutDrawer(
                   const SizedBox(height: 16),
                   const _SettingLabel(AppStrings.marginsLabel),
                   _Panel(
-                    padded: true,
                     children: [
-                      _NumberField(
-                        value: selectedMargin,
-                        suffix: AppStrings.unitPixels,
-                        min: 0,
-                        max: 1000,
-                        onChanged: (value) {
-                          if (value == null) return;
-                          setSheetState(() => selectedMargin = value);
-                          onMarginChanged(value);
-                        },
+                      marginRow(
+                        AppStrings.marginTopLabel,
+                        selectedMargins.top,
+                        (value) => setMargins(top: value),
+                      ),
+                      marginRow(
+                        AppStrings.marginRightLabel,
+                        selectedMargins.right,
+                        (value) => setMargins(right: value),
+                      ),
+                      marginRow(
+                        AppStrings.marginBottomLabel,
+                        selectedMargins.bottom,
+                        (value) => setMargins(bottom: value),
+                      ),
+                      marginRow(
+                        AppStrings.marginLeftLabel,
+                        selectedMargins.left,
+                        (value) => setMargins(left: value),
                       ),
                     ],
                   ),
@@ -1693,6 +1749,7 @@ class _ReaderStatusBarState extends State<ReaderStatusBar> {
       elevation: 0,
       child: SafeArea(
         top: false,
+        minimum: const EdgeInsets.fromLTRB(8, 0, 8, 4),
         child: Tooltip(
           message: AppStrings.statusBarSettingsTooltip,
           child: InkWell(
@@ -1702,7 +1759,7 @@ class _ReaderStatusBarState extends State<ReaderStatusBar> {
             child: SizedBox(
               height: readerStatusBarHeight,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Row(
                   children: [
                     Expanded(

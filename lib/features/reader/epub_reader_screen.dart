@@ -99,7 +99,14 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     _dictionaryLibrary = DictionaryLibrary(rootDirectory: widget.rootDirectory);
     final reading = _readingPrefs;
     _keepAwake = reading.keepAwake;
-    _layout = _layout.copyWith(margins: PageInsets.all(reading.margin));
+    _layout = _layout.copyWith(
+      margins: PageInsets(
+        top: reading.marginTop,
+        right: reading.marginRight,
+        bottom: reading.marginBottom,
+        left: reading.marginLeft,
+      ),
+    );
     widget.settings.addListener(_onSettingsChanged);
     _tts = TtsController(onEnded: _onTtsEnded, onNotice: _onTtsNotice)
       ..addListener(_onTtsChanged);
@@ -636,14 +643,26 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     controller.layout = _layout;
   }
 
-  void _setMargin(double margin) {
+  void _setMargins(ReaderMargins margins) {
     final controller = _controller;
     if (controller == null) return;
-    if (_layout.margins.left == margin) return;
+    final next = PageInsets(
+      top: margins.top,
+      right: margins.right,
+      bottom: margins.bottom,
+      left: margins.left,
+    );
+    if (_layout.margins == next) return;
     _displayTotal = null;
-    setState(() => _layout = _layout.copyWith(margins: PageInsets.all(margin)));
+    setState(() => _layout = _layout.copyWith(margins: next));
     controller.layout = _layout;
-    widget.settings.setBookReaderMargin(widget.book.id, margin);
+    widget.settings.setBookReaderMargins(
+      widget.book.id,
+      top: next.top,
+      right: next.right,
+      bottom: next.bottom,
+      left: next.left,
+    );
   }
 
   String get _modeKey => switch (_layout.mode) {
@@ -852,13 +871,19 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   }
 
   Future<void> _openLayoutDrawer() async {
+    final margins = _layout.margins;
     await showReaderLayoutDrawer(
       context,
       isEpub: true,
       mode: _modeKey,
-      margin: _layout.margins.left,
+      margins: (
+        top: margins.top,
+        right: margins.right,
+        bottom: margins.bottom,
+        left: margins.left,
+      ),
       onModeChanged: _setMode,
-      onMarginChanged: _setMargin,
+      onMarginsChanged: _setMargins,
     );
     _hideChrome();
   }
