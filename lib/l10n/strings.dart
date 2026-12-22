@@ -726,6 +726,33 @@ abstract final class AppStrings {
   static const googleDriveNotInDrive = 'This book file is not in Google Drive.';
   static String googleDriveDownloadFailed(String reason) =>
       'Could not download the book: $reason';
+  static const googleDriveOffline =
+      "You're offline. Sync will resume when you're back online.";
+  static const googleDriveOfflineShort = 'Offline';
+  static const googleDriveWaitingForWifi =
+      'Waiting for Wi-Fi. Mobile data sync is off.';
+  static const googleDriveWaitingForWifiShort = 'Waiting for Wi-Fi';
+  static const googleDrivePaused = 'Sync paused';
+  static const googleDrivePausedDescription =
+      'Automatic and background sync stay off until you resume.';
+  static const googleDrivePause = 'Pause sync';
+  static const googleDriveResume = 'Resume sync';
+  static const googleDriveBackgroundSync = 'Sync in the background';
+  static const googleDriveBackgroundSyncMobile =
+      'Sync even when Mestiora is closed. The system runs it periodically.';
+  static const googleDriveBackgroundSyncDesktop =
+      'Background sync runs while Mestiora is open on this platform.';
+  static const googleDriveWifiOnly = 'Sync on Wi-Fi only';
+  static const googleDriveWifiOnlyDescription = 'Skip syncing on mobile data.';
+  static const googleDriveStorageTitle = 'Google Drive storage';
+  static String googleDriveStorageUsed(String used, String limit) =>
+      '$used of $limit used';
+  static String googleDriveStorageUnlimited(String used) => '$used used';
+  static const googleDriveStorageRefresh = 'Refresh storage';
+  static const googleDriveStorageUnavailable =
+      'Storage information is not available yet.';
+  static const googleDriveStorageDriveOnly =
+      'The bar shows space used across all of Google, not just Mestiora.';
 
   // Reader ribbon and quick drawers
   static const readerDrawerContents = 'Contents';

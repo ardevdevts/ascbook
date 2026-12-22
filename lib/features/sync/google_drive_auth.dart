@@ -18,6 +18,11 @@ class GoogleDriveAuthException implements Exception {
   String toString() => message;
 }
 
+/// The sign-in or token request could not reach Google.
+class GoogleDriveOfflineException extends GoogleDriveAuthException {
+  const GoogleDriveOfflineException([super.message = 'No network connection.']);
+}
+
 /// Tokens and client credentials for one Google Drive connection.
 class GoogleDriveTokens {
   const GoogleDriveTokens({
@@ -373,6 +378,16 @@ class GoogleDriveAuth {
         );
       }
       return decoded.cast<String, dynamic>();
+    } on GoogleDriveAuthException {
+      rethrow;
+    } on SocketException {
+      throw const GoogleDriveOfflineException();
+    } on HttpException {
+      throw const GoogleDriveOfflineException();
+    } on HandshakeException {
+      throw const GoogleDriveOfflineException();
+    } on TimeoutException {
+      throw const GoogleDriveOfflineException('The connection timed out.');
     } finally {
       client.close(force: true);
     }

@@ -163,6 +163,10 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
   Future<void> _syncNow() async {
     final sync = widget.sync;
     if (sync == null) return;
+    if (sync.paused) {
+      await sync.resumeSync();
+      return;
+    }
     final result = await sync.syncNow();
     if (!mounted) return;
     if (result != null) {
@@ -174,6 +178,10 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       );
     } else if (sync.lastError != null) {
       _showMessage(AppStrings.googleDriveSyncFailed(sync.lastError!));
+    } else if (sync.offline) {
+      _showMessage(AppStrings.googleDriveOffline);
+    } else if (sync.waitingForWifi) {
+      _showMessage(AppStrings.googleDriveWaitingForWifi);
     }
   }
 

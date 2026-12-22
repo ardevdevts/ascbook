@@ -11,6 +11,8 @@ import 'package:ascbook/features/sync/drive_sync_controller.dart';
 import 'package:ascbook/features/sync/google_drive_auth.dart';
 import 'package:ascbook/features/sync/google_drive_client.dart';
 import 'package:ascbook/features/sync/google_drive_sync.dart';
+import 'package:ascbook/features/sync/sync_background.dart';
+import 'package:ascbook/features/sync/sync_network.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -72,7 +74,29 @@ class _FakeDrive implements DriveApi {
   }
 
   @override
+  Future<DriveStorageQuota> storageQuota() async => const DriveStorageQuota(
+    limitBytes: 15 * 1024 * 1024 * 1024,
+    usedBytes: 2 * 1024 * 1024 * 1024,
+  );
+
+  @override
   void close() {}
+}
+
+class _FakeConnectivity implements SyncConnectivity {
+  @override
+  Future<SyncNetworkType> current() async => SyncNetworkType.wifi;
+
+  @override
+  Stream<SyncNetworkType> get changes => const Stream.empty();
+
+  @override
+  Future<void> close() async {}
+}
+
+class _FakeBackgroundScheduler extends SyncBackgroundScheduler {
+  @override
+  Future<void> apply({required bool enabled, required bool wifiOnly}) async {}
 }
 
 class _FakeAuth extends GoogleDriveAuth {
@@ -140,6 +164,8 @@ Future<_Device> _openDevice(_FakeDrive drive) async {
     settings: settings,
     auth: auth,
     apiFactory: (_) => drive,
+    connectivity: _FakeConnectivity(),
+    backgroundScheduler: _FakeBackgroundScheduler(),
     changeCheckInterval: const Duration(hours: 1),
     changeDebounce: const Duration(hours: 1),
   );
@@ -188,9 +214,17 @@ Future<void> _addBook(
 
 Future<void> _waitForIdle(DriveSyncController controller) async {
   for (var i = 0; i < 500; i++) {
-    if (!controller.syncing && !controller.connecting) {
+    final idle =
+        !controller.syncing &&
+        !controller.connecting &&
+        !controller.storageRefreshing;
+    if (idle) {
       await Future<void>.delayed(const Duration(milliseconds: 5));
-      if (!controller.syncing && !controller.connecting) return;
+      if (!controller.syncing &&
+          !controller.connecting &&
+          !controller.storageRefreshing) {
+        return;
+      }
     }
     await Future<void>.delayed(const Duration(milliseconds: 10));
   }

@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 import '../library/library_store.dart';
+import '../sync/drive_storage_meter.dart';
 import '../sync/drive_sync_controller.dart';
 import 'app_settings.dart';
 import 'settings_widgets.dart';
@@ -33,6 +36,8 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
   void initState() {
     super.initState();
     _sync.addListener(_onSyncChanged);
+    unawaited(_sync.refreshNetwork());
+    if (_sync.connected) unawaited(_sync.refreshStorageQuota());
   }
 
   @override
@@ -70,11 +75,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
   }
 
   Future<void> _syncNow() async {
-    if (_sync.connecting || _sync.syncing || !_sync.connected) return;
-    if (!_sync.hasSelection) {
-      _showMessage(AppStrings.googleDriveNoBooksSelected);
-      return;
-    }
+    if (!_sync.canSyncNow) return;
     final result = await _sync.syncNow();
     if (!mounted) return;
     if (result != null) {
@@ -86,6 +87,10 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
       );
     } else if (_sync.lastError != null) {
       _showMessage(AppStrings.googleDriveSyncFailed(_sync.lastError!));
+    } else if (_sync.offline) {
+      _showMessage(AppStrings.googleDriveOffline);
+    } else if (_sync.waitingForWifi) {
+      _showMessage(AppStrings.googleDriveWaitingForWifi);
     }
   }
 
@@ -105,9 +110,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final busy = _sync.connecting || _sync.syncing;
-    final statusText = _sync.connecting
-        ? AppStrings.googleDriveOpeningBrowser
-        : _sync.progress.isEmpty
+    final statusText = _sync.progress.isEmpty
         ? AppStrings.googleDriveSyncing
         : _sync.progress;
     final divider = Divider(
@@ -115,6 +118,24 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
       thickness: 0.6,
       indent: 14,
       color: scheme.outlineVariant,
+    );
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+      height: 1.35,
+    );
+    Widget banner(IconData icon, String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: muted)),
+        ],
+      ),
     );
     final rows = <Widget>[
       if (busy)
@@ -129,20 +150,33 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                statusText,
+                _sync.connecting
+                    ? AppStrings.googleDriveOpeningBrowser
+                    : statusText,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+                style: muted,
               ),
             ],
           ),
         ),
       if (busy) divider,
       if (_sync.connected) ...[
+        if (_sync.offline && !_sync.syncing && !busy) ...[
+          banner(AppIcons.cloudOff, AppStrings.googleDriveOffline),
+          divider,
+        ] else if (_sync.paused) ...[
+          banner(AppIcons.pause, AppStrings.googleDrivePausedDescription),
+          divider,
+        ] else if (_sync.waitingForWifi) ...[
+          banner(AppIcons.wifi, AppStrings.googleDriveWaitingForWifi),
+          divider,
+        ],
         ListTile(
-          leading: const Icon(AppIcons.cloud, size: 20),
+          leading: Icon(
+            _sync.offline ? AppIcons.cloudOff : AppIcons.cloud,
+            size: 20,
+          ),
           title: Text(
             _sync.config.account.isEmpty
                 ? AppStrings.googleDriveConnected
@@ -152,10 +186,72 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
         ),
         divider,
         ListTile(
-          leading: const Icon(AppIcons.sync, size: 20),
-          title: const Text(AppStrings.googleDriveSyncNow),
-          enabled: !busy && _sync.hasSelection,
-          onTap: _syncNow,
+          leading: const Icon(AppIcons.storage, size: 20),
+          title: const Text(AppStrings.googleDriveStorageTitle),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DriveStorageMeter(controller: _sync, showRefresh: true),
+                const SizedBox(height: 4),
+                Text(AppStrings.googleDriveStorageDriveOnly, style: muted),
+              ],
+            ),
+          ),
+        ),
+        divider,
+        if (_sync.syncing)
+          ListTile(
+            leading: const Icon(AppIcons.pause, size: 20),
+            title: const Text(AppStrings.googleDrivePause),
+            subtitle: Text(
+              statusText,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onTap: () => _sync.pauseSync(),
+          )
+        else if (_sync.paused)
+          ListTile(
+            leading: const Icon(AppIcons.play, size: 20),
+            title: const Text(AppStrings.googleDriveResume),
+            onTap: () => unawaited(_sync.resumeSync()),
+          )
+        else
+          ListTile(
+            leading: const Icon(AppIcons.sync, size: 20),
+            title: const Text(AppStrings.googleDriveSyncNow),
+            subtitle: _sync.lastError != null && !_sync.offline
+                ? Text(
+                    AppStrings.googleDriveSyncFailed(_sync.lastError!),
+                    style: TextStyle(color: scheme.error),
+                  )
+                : null,
+            enabled: _sync.canSyncNow,
+            onTap: _syncNow,
+          ),
+        divider,
+        SwitchListTile(
+          secondary: const Icon(AppIcons.cloud, size: 20),
+          title: const Text(AppStrings.googleDriveBackgroundSync),
+          subtitle: Text(
+            _sync.backgroundSupported
+                ? AppStrings.googleDriveBackgroundSyncMobile
+                : AppStrings.googleDriveBackgroundSyncDesktop,
+          ),
+          value: _sync.config.backgroundSync,
+          onChanged: busy
+              ? null
+              : (value) => unawaited(_sync.setBackgroundSync(value)),
+        ),
+        divider,
+        SwitchListTile(
+          secondary: const Icon(AppIcons.wifi, size: 20),
+          title: const Text(AppStrings.googleDriveWifiOnly),
+          subtitle: const Text(AppStrings.googleDriveWifiOnlyDescription),
+          value: _sync.config.wifiOnly,
+          onChanged: (value) => unawaited(_sync.setWifiOnly(value)),
         ),
         divider,
         SwitchListTile(
@@ -177,8 +273,11 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
         ),
         divider,
         ListTile(
-          leading: const Icon(AppIcons.delete, size: 20),
-          title: const Text(AppStrings.googleDriveDisconnect),
+          leading: Icon(AppIcons.delete, size: 20, color: scheme.error),
+          title: Text(
+            AppStrings.googleDriveDisconnect,
+            style: TextStyle(color: scheme.error),
+          ),
           enabled: !busy,
           onTap: _disconnect,
         ),
@@ -203,6 +302,10 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
               ],
             ),
           ),
+          divider,
+        ],
+        if (_sync.offline) ...[
+          banner(AppIcons.cloudOff, AppStrings.googleDriveOffline),
           divider,
         ],
         Padding(

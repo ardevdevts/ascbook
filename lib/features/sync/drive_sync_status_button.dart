@@ -2,10 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
+import 'drive_storage_meter.dart';
 import 'drive_sync_controller.dart';
 
-/// Topbar cloud button that opens a small sync panel with progress, last
-/// sync time, the selected book count, and quick actions.
+/// Topbar cloud button that opens a small sync panel with progress, storage,
+/// last sync time, the selected book count, and quick actions.
 class DriveSyncStatusButton extends StatefulWidget {
   const DriveSyncStatusButton({
     super.key,
@@ -53,19 +54,27 @@ class _DriveSyncStatusButtonState extends State<DriveSyncStatusButton> {
               child: CircularProgressIndicator(strokeWidth: 2),
             );
           } else {
+            final hasError =
+                controller.lastError != null || controller.connectError != null;
+            final offline = controller.connected && controller.offline;
             icon = Icon(
-              AppIcons.cloud,
-              color:
-                  controller.lastError != null ||
-                      controller.connectError != null
+              offline ? AppIcons.cloudOff : AppIcons.cloud,
+              color: hasError
                   ? scheme.error
-                  : controller.connected
+                  : controller.connected && !controller.paused
                   ? scheme.onSurface
                   : scheme.onSurfaceVariant,
             );
           }
+          final tooltip = controller.connected && controller.offline
+              ? AppStrings.googleDriveOfflineShort
+              : controller.connected && controller.paused
+              ? AppStrings.googleDrivePaused
+              : controller.connected && controller.waitingForWifi
+              ? AppStrings.googleDriveWaitingForWifiShort
+              : AppStrings.googleDriveSection;
           return IconButton(
-            tooltip: AppStrings.googleDriveSection,
+            tooltip: tooltip,
             icon: icon,
             onPressed: () => menu.isOpen ? menu.close() : menu.open(),
           );
@@ -95,8 +104,8 @@ class _SyncPanel extends StatelessWidget {
     final lastSyncText = lastSync == null
         ? AppStrings.googleDriveNeverSynced
         : AppStrings.googleDriveLastSync(_formatTime(lastSync));
-    final canSync =
-        controller.connected && controller.hasSelection && !controller.syncing;
+    final offline = controller.connected && controller.offline;
+    final waitingForWifi = controller.connected && controller.waitingForWifi;
 
     return SizedBox(
       width: 320,
@@ -108,7 +117,11 @@ class _SyncPanel extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(AppIcons.cloud, size: 18, color: scheme.primary),
+                Icon(
+                  offline ? AppIcons.cloudOff : AppIcons.cloud,
+                  size: 18,
+                  color: offline ? scheme.onSurfaceVariant : scheme.primary,
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -173,6 +186,20 @@ class _SyncPanel extends StatelessWidget {
                   height: 1.3,
                 ),
               ),
+            ] else if (offline) ...[
+              const SizedBox(height: 8),
+              Text(
+                AppStrings.googleDriveOffline,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: muted,
+              ),
+            ] else if (controller.paused) ...[
+              const SizedBox(height: 8),
+              Text(AppStrings.googleDrivePausedDescription, style: muted),
+            ] else if (waitingForWifi) ...[
+              const SizedBox(height: 8),
+              Text(AppStrings.googleDriveWaitingForWifi, style: muted),
             ] else if (controller.lastError != null) ...[
               const SizedBox(height: 8),
               Text(
@@ -201,6 +228,27 @@ class _SyncPanel extends StatelessWidget {
                 ),
               ],
             ],
+            if (controller.connected) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Icon(
+                    AppIcons.storage,
+                    size: 15,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      AppStrings.googleDriveStorageTitle,
+                      style: muted?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              DriveStorageMeter(controller: controller, showRefresh: true),
+            ],
             const SizedBox(height: 8),
             Text(lastSyncText, style: muted),
             const SizedBox(height: 2),
@@ -217,14 +265,36 @@ class _SyncPanel extends StatelessWidget {
             const SizedBox(height: 8),
             Divider(height: 1, color: scheme.outlineVariant),
             const SizedBox(height: 4),
-            ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(AppIcons.sync, size: 18),
-              title: const Text(AppStrings.googleDriveSyncNow),
-              enabled: canSync,
-              onTap: canSync ? () => controller.syncNow() : null,
-            ),
+            if (controller.syncing)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(AppIcons.pause, size: 18),
+                title: const Text(AppStrings.googleDrivePause),
+                onTap: () => controller.pauseSync(),
+              )
+            else if (controller.paused)
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(AppIcons.play, size: 18),
+                title: const Text(AppStrings.googleDriveResume),
+                enabled: controller.connected,
+                onTap: controller.connected
+                    ? () => controller.resumeSync()
+                    : null,
+              )
+            else
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(AppIcons.sync, size: 18),
+                title: const Text(AppStrings.googleDriveSyncNow),
+                enabled: controller.canSyncNow,
+                onTap: controller.canSyncNow
+                    ? () => controller.syncNow()
+                    : null,
+              ),
             ListTile(
               dense: true,
               contentPadding: EdgeInsets.zero,

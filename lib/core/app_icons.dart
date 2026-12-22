@@ -99,7 +99,11 @@ abstract final class AppIcons {
   static const IconData cloud = Symbols.cloud_rounded;
   static const IconData cloudDownload = Symbols.cloud_download_rounded;
   static const IconData download = Symbols.download_rounded;
+  static const IconData cloudOff = Symbols.cloud_off_rounded;
   static const IconData sync = Symbols.sync_rounded;
+  static const IconData wifi = Symbols.wifi_rounded;
+  static const IconData mobileData = Symbols.signal_cellular_alt_rounded;
+  static const IconData storage = Symbols.storage_rounded;
 
   // Read aloud.
   static const IconData headphones = Symbols.headphones_rounded;

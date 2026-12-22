@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -13,6 +14,64 @@ class DriveApiException implements Exception {
 
   @override
   String toString() => message;
+}
+
+/// The Drive call never reached Google because the device is offline.
+class DriveOfflineException extends DriveApiException {
+  const DriveOfflineException([super.message = 'No network connection.']);
+}
+
+/// Storage figures from Drive's `about.storageQuota`.
+class DriveStorageQuota {
+  const DriveStorageQuota({
+    this.limitBytes,
+    this.usedBytes,
+    this.driveUsedBytes,
+    this.trashUsedBytes,
+  });
+
+  /// Total allowed bytes, or null when the account has no fixed limit.
+  final int? limitBytes;
+
+  /// Bytes used by every Google service.
+  final int? usedBytes;
+
+  /// Bytes used by Drive itself.
+  final int? driveUsedBytes;
+
+  /// Bytes used by Drive trash.
+  final int? trashUsedBytes;
+
+  bool get isUnlimited => limitBytes == null || limitBytes! <= 0;
+
+  double? get fractionUsed {
+    final limit = limitBytes;
+    final used = usedBytes;
+    if (limit == null || limit <= 0 || used == null) return null;
+    return (used / limit).clamp(0, 1);
+  }
+
+  Map<String, Object?> toJson() => {
+    'limitBytes': limitBytes,
+    'usedBytes': usedBytes,
+    'driveUsedBytes': driveUsedBytes,
+    'trashUsedBytes': trashUsedBytes,
+  };
+
+  static DriveStorageQuota? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    int? value(Object? input) {
+      if (input is num) return input.toInt();
+      return int.tryParse(input?.toString() ?? '');
+    }
+
+    return DriveStorageQuota(
+      limitBytes: value(raw['limit'] ?? raw['limitBytes']),
+      usedBytes: value(raw['usage'] ?? raw['usedBytes']),
+      driveUsedBytes: value(raw['usageInDrive'] ?? raw['driveUsedBytes']),
+      trashUsedBytes: value(raw['usageInDriveTrash'] ?? raw['trashUsedBytes']),
+    );
+  }
 }
 
 /// One file or folder in Google Drive.
@@ -66,6 +125,8 @@ abstract class DriveApi {
     String? existingId,
   });
 
+  Future<DriveStorageQuota> storageQuota();
+
   void close();
 }
 
@@ -94,6 +155,36 @@ class GoogleDriveApi implements DriveApi {
   }
 
   Future<HttpClientResponse> _send(
+    String method,
+    Uri uri, {
+    Map<String, String>? query,
+    Map<String, String>? headers,
+    List<int>? bytes,
+    File? file,
+  }) async {
+    try {
+      return await _sendOnce(
+        method,
+        uri,
+        query: query,
+        headers: headers,
+        bytes: bytes,
+        file: file,
+      );
+    } on DriveApiException {
+      rethrow;
+    } on SocketException {
+      throw const DriveOfflineException();
+    } on HandshakeException {
+      throw const DriveOfflineException();
+    } on HttpException {
+      throw const DriveOfflineException();
+    } on TimeoutException {
+      throw const DriveOfflineException('The connection timed out.');
+    }
+  }
+
+  Future<HttpClientResponse> _sendOnce(
     String method,
     Uri uri, {
     Map<String, String>? query,
@@ -299,6 +390,27 @@ class GoogleDriveApi implements DriveApi {
   }
 
   @override
+  Future<DriveStorageQuota> storageQuota() async {
+    final text = await _sendText(
+      'GET',
+      Uri.parse('$_apiBase/about'),
+      query: {
+        'fields': 'storageQuota(limit,usage,usageInDrive,usageInDriveTrash)',
+      },
+    );
+    final decoded = jsonDecode(text);
+    final quota = decoded is Map
+        ? DriveStorageQuota.fromJson(decoded['storageQuota'])
+        : null;
+    if (quota == null) {
+      throw const DriveApiException(
+        'Google Drive did not return storage information.',
+      );
+    }
+    return quota;
+  }
+
+  @override
   Future<String> downloadTextById(String id) async {
     final response = await _send(
       'GET',
@@ -404,12 +516,27 @@ class GoogleDriveApi implements DriveApi {
         'Google Drive did not return an upload session.',
       );
     }
-    final put = await _http.openUrl('PUT', Uri.parse(location));
-    put.headers.set(HttpHeaders.contentTypeHeader, 'application/octet-stream');
-    put.contentLength = size;
-    await put.addStream(file.openRead());
-    final response = await put.close();
-    final body = await utf8.decoder.bind(response).join();
+    final HttpClientResponse response;
+    final String body;
+    try {
+      final put = await _http.openUrl('PUT', Uri.parse(location));
+      put.headers.set(
+        HttpHeaders.contentTypeHeader,
+        'application/octet-stream',
+      );
+      put.contentLength = size;
+      await put.addStream(file.openRead());
+      response = await put.close();
+      body = await utf8.decoder.bind(response).join();
+    } on SocketException {
+      throw const DriveOfflineException();
+    } on HandshakeException {
+      throw const DriveOfflineException();
+    } on HttpException {
+      throw const DriveOfflineException();
+    } on TimeoutException {
+      throw const DriveOfflineException('The upload timed out.');
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw DriveApiException(
         'Google Drive upload failed (${response.statusCode}): $body',

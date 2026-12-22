@@ -11,7 +11,9 @@ import '../settings/app_settings.dart';
 import 'google_drive_auth.dart';
 import 'google_drive_client.dart';
 import 'google_drive_sync.dart';
+import 'sync_background.dart';
 import 'sync_local_store.dart';
+import 'sync_network.dart';
 
 /// Sync state of one book, shown on the book detail screen.
 enum BookSyncStatus {
@@ -46,14 +48,20 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
     required this.settings,
     GoogleDriveAuth? auth,
     this.apiFactory,
+    SyncConnectivity? connectivity,
+    SyncBackgroundScheduler? backgroundScheduler,
     this.changeCheckInterval = const Duration(minutes: 1),
     this.changeDebounce = const Duration(seconds: 3),
-  }) : auth = auth ?? GoogleDriveAuth();
+  }) : auth = auth ?? GoogleDriveAuth(),
+       _connectivity = connectivity ?? PlatformSyncConnectivity(),
+       _background = backgroundScheduler ?? SyncBackgroundScheduler();
 
   final LibraryStore store;
   final AppSettingsController settings;
   final GoogleDriveAuth auth;
   final DriveApi Function(GoogleDriveAuth auth)? apiFactory;
+  final SyncConnectivity _connectivity;
+  final SyncBackgroundScheduler _background;
   final Duration changeCheckInterval;
   final Duration changeDebounce;
 
@@ -61,6 +69,9 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
   bool connected = false;
   bool connecting = false;
   bool syncing = false;
+  bool offline = false;
+  bool storageRefreshing = false;
+  SyncNetworkType network = SyncNetworkType.other;
   String progress = '';
   String? lastError;
   String? connectError;
@@ -74,11 +85,41 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
   final Set<String> _downloadingBookIds = <String>{};
   Timer? _debounceTimer;
   Timer? _periodicTimer;
+  StreamSubscription<SyncNetworkType>? _networkSubscription;
+  GoogleDriveSyncService? _activeService;
   bool _pendingSync = false;
   bool _disposed = false;
   bool _initialized = false;
 
   bool get hasSelection => selectedHashes.isNotEmpty;
+
+  bool get paused => config.paused;
+
+  DriveStorageQuota? get quota => config.quota;
+
+  bool get backgroundSupported => SyncBackgroundScheduler.supported;
+
+  /// True when the Wi-Fi-only rule holds the next pass back.
+  bool get waitingForWifi =>
+      config.wifiOnly && network == SyncNetworkType.mobile;
+
+  /// True when a manual pass could start now: connected, selected books,
+  /// not paused, and the current network is allowed.
+  bool get canSyncNow =>
+      connected &&
+      hasSelection &&
+      !syncing &&
+      !paused &&
+      networkAllowsSync(network, wifiOnly: config.wifiOnly);
+
+  /// True when automatic passes may run: background sync is on, not paused,
+  /// and the current network is allowed. A previous offline failure does not
+  /// block retries while a network interface is still up.
+  bool get _autoSyncAllowed =>
+      config.backgroundSync &&
+      !paused &&
+      network != SyncNetworkType.none &&
+      networkAllowsSync(network, wifiOnly: config.wifiOnly);
 
   bool isBookSelected(String bookId) {
     final hash = _hashByBookId[bookId];
@@ -101,7 +142,7 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
     if (_failedHashes.contains(hash)) return BookSyncStatus.failed;
     if (!connected) return BookSyncStatus.notConnected;
     final syncedAt = config.bookSyncedAt[hash];
-    if (_dirtyHashes.contains(hash) || syncedAt == null) {
+    if (_dirtyHashes.contains(hash) || syncedAt == null || offline || paused) {
       return BookSyncStatus.waiting;
     }
     return BookSyncStatus.synced;
@@ -124,7 +165,7 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
     final repository = store.repository;
     if (repository != null) config.save(repository);
     _notify();
-    if (value && connected && hasSelection && !syncing) {
+    if (value && canSyncNow) {
       unawaited(syncNow());
     }
   }
@@ -141,6 +182,9 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
     _initialized = true;
     WidgetsBinding.instance.addObserver(this);
     await _loadState();
+    await refreshNetwork();
+    _networkSubscription = _connectivity.changes.listen(_onNetworkChanged);
+    await _applyBackgroundSchedule();
     _periodicTimer = Timer.periodic(changeCheckInterval, (_) {
       _syncIfChanged();
     });
@@ -160,10 +204,33 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
 
   void _syncIfChanged() {
     if (!connected || !hasSelection || syncing || _disposed) return;
+    if (!_autoSyncAllowed) return;
     if (!_hasPendingChanges() && _dirtyHashes.isEmpty) return;
     _dirtyHashes.addAll(selectedHashes);
     _notify();
     unawaited(syncNow());
+  }
+
+  /// Re-reads the current network transport and clears the offline state when
+  /// a network is available again.
+  Future<void> refreshNetwork() async {
+    _applyNetwork(await _connectivity.current());
+  }
+
+  void _onNetworkChanged(SyncNetworkType value) {
+    if (_disposed) return;
+    _applyNetwork(value);
+  }
+
+  void _applyNetwork(SyncNetworkType value) {
+    final wasBlocked = !networkAllowsSync(network, wifiOnly: config.wifiOnly);
+    network = value;
+    offline = value == SyncNetworkType.none;
+    final allowed = networkAllowsSync(network, wifiOnly: config.wifiOnly);
+    if (wasBlocked && allowed && connected && hasSelection && !paused) {
+      scheduleAutoSync(delay: const Duration(seconds: 1));
+    }
+    _notify();
   }
 
   Future<void> _loadState() async {
@@ -283,7 +350,7 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
     if (connected) {
       if (syncing) {
         _pendingSync = true;
-      } else {
+      } else if (canSyncNow) {
         unawaited(syncNow());
       }
     }
@@ -303,11 +370,14 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
       _dirtyHashes.addAll(selectedHashes);
       _notify();
     }
-    if (connected && hasSelection) scheduleAutoSync();
+    if (connected && hasSelection && _autoSyncAllowed) {
+      scheduleAutoSync();
+    }
   }
 
   void scheduleAutoSync({Duration? delay}) {
     if (!connected || !hasSelection || _disposed) return;
+    if (!_autoSyncAllowed) return;
     _debounceTimer?.cancel();
     _debounceTimer = Timer(delay ?? changeDebounce, _syncIfChanged);
   }
@@ -327,11 +397,13 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
       );
       final repository = store.repository;
       config.account = label ?? '';
+      config.paused = false;
       if (repository != null) config.save(repository);
       connected = true;
       lastError = null;
       connectError = null;
       _failedHashes.clear();
+      await _applyBackgroundSchedule();
       unawaited(syncNow());
       return label;
     } on Object catch (error) {
@@ -345,11 +417,15 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> disconnect() async {
+    _activeService?.abort();
     await auth.disconnect();
     final repository = store.repository;
     config.account = '';
     config.bookSyncedAt.clear();
     config.lastSyncAt = null;
+    config.paused = false;
+    config.quota = null;
+    config.quotaCheckedAt = null;
     selectedHashes = <String>{};
     config.selectedHashes.clear();
     if (repository != null) {
@@ -362,7 +438,100 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
     _failedHashes.clear();
     _dirtyHashes.clear();
     _debounceTimer?.cancel();
+    await _applyBackgroundSchedule();
     _notify();
+  }
+
+  /// Stops the current pass at the next checkpoint and keeps automatic sync
+  /// off until [resumeSync].
+  Future<void> pauseSync() async {
+    if (config.paused) return;
+    config.paused = true;
+    _saveConfig();
+    _debounceTimer?.cancel();
+    _pendingSync = false;
+    _activeService?.abort();
+    _notify();
+    await _applyBackgroundSchedule();
+  }
+
+  /// Clears the pause and starts a pass when the network allows it.
+  Future<void> resumeSync() async {
+    if (!config.paused) return;
+    config.paused = false;
+    _saveConfig();
+    _notify();
+    await _applyBackgroundSchedule();
+    if (connected && hasSelection) {
+      unawaited(syncNow());
+    }
+  }
+
+  Future<void> setBackgroundSync(bool value) async {
+    if (config.backgroundSync == value) return;
+    config.backgroundSync = value;
+    _saveConfig();
+    await _applyBackgroundSchedule();
+    _notify();
+    if (value) scheduleAutoSync();
+  }
+
+  Future<void> setWifiOnly(bool value) async {
+    if (config.wifiOnly == value) return;
+    config.wifiOnly = value;
+    _saveConfig();
+    await _applyBackgroundSchedule();
+    _notify();
+    if (!value) scheduleAutoSync();
+  }
+
+  /// Reads the connected account's Drive storage figures.
+  Future<void> refreshStorageQuota() async {
+    if (!connected || _disposed || storageRefreshing) return;
+    final repository = store.repository;
+    if (repository == null) return;
+    if (network == SyncNetworkType.none) {
+      offline = true;
+      _notify();
+      return;
+    }
+    storageRefreshing = true;
+    _notify();
+    try {
+      final service = GoogleDriveSyncService(
+        rootDirectory: store.rootDirectory,
+        repository: repository,
+        settings: settings,
+        auth: auth,
+        apiFactory: apiFactory,
+      );
+      config.quota = await service.storageQuota();
+      config.quotaCheckedAt = DateTime.now().toUtc().millisecondsSinceEpoch;
+      offline = false;
+      _saveConfig();
+    } on Object catch (error) {
+      if (isOfflineError(error)) offline = true;
+    } finally {
+      storageRefreshing = false;
+      _notify();
+    }
+  }
+
+  Future<void> _applyBackgroundSchedule() async {
+    if (!SyncBackgroundScheduler.supported) return;
+    try {
+      await _background.apply(
+        enabled: connected && config.backgroundSync && !config.paused,
+        wifiOnly: config.wifiOnly,
+      );
+    } on Object {
+      // Background scheduling is best effort; the app still syncs in-process.
+    }
+  }
+
+  void _saveConfig() {
+    final repository = store.repository;
+    if (repository != null) config.save(repository);
   }
 
   Future<DriveSyncResult?> syncNow() async {
@@ -371,9 +540,21 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
       _pendingSync = true;
       return null;
     }
+    if (config.paused) return null;
     final repository = store.repository;
     if (!connected || repository == null) {
       lastError = AppStrings.googleDriveNotConnected;
+      _notify();
+      return null;
+    }
+    if (network == SyncNetworkType.none) {
+      offline = true;
+      lastError = null;
+      _notify();
+      return null;
+    }
+    if (!networkAllowsSync(network, wifiOnly: config.wifiOnly)) {
+      lastError = null;
       _notify();
       return null;
     }
@@ -389,19 +570,25 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
       account: config.account,
       lastSyncAt: config.lastSyncAt,
       autoDownload: config.autoDownload,
+      backgroundSync: config.backgroundSync,
+      wifiOnly: config.wifiOnly,
+      paused: config.paused,
+      quota: config.quota,
       selectedHashes: passSelection,
       bookSyncedAt: {...config.bookSyncedAt},
     );
+    final service = GoogleDriveSyncService(
+      rootDirectory: store.rootDirectory,
+      repository: repository,
+      settings: settings,
+      auth: auth,
+      apiFactory: apiFactory,
+    );
+    _activeService = service;
     try {
-      final service = GoogleDriveSyncService(
-        rootDirectory: store.rootDirectory,
-        repository: repository,
-        settings: settings,
-        auth: auth,
-        apiFactory: apiFactory,
-      );
       final result = await service.sync(
         config: passConfig,
+        isCancelled: () => config.paused || _disposed,
         onProgress: (update) {
           progress = update.message;
           final hash = update.bookHash;
@@ -410,6 +597,7 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
         },
       );
       lastResult = result;
+      offline = false;
       final now = DateTime.now().toUtc().millisecondsSinceEpoch;
       if (service.selectionChanged && service.remoteSelection != null) {
         selectedHashes = {...service.remoteSelection!};
@@ -432,20 +620,33 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
         await refreshHashes();
       }
       config.lastSyncAt = passConfig.lastSyncAt ?? now;
-      config.save(repository);
+      _saveConfig();
+      unawaited(refreshStorageQuota());
       _notify();
       return result;
+    } on SyncCancelledException {
+      lastError = null;
+      offline = false;
+      _notify();
+      return null;
     } on Object catch (error) {
-      lastError = '$error';
-      _failedHashes.addAll(selectedHashes);
+      if (isOfflineError(error)) {
+        // Losing the connection is not a sync failure; retry when it returns.
+        offline = true;
+        lastError = null;
+      } else {
+        lastError = '$error';
+        _failedHashes.addAll(selectedHashes);
+      }
       _notify();
       return null;
     } finally {
+      _activeService = null;
       syncing = false;
       progress = '';
       _bookProgress.clear();
       _notify();
-      if (_pendingSync && !_disposed) {
+      if (_pendingSync && !_disposed && !config.paused) {
         _pendingSync = false;
         scheduleAutoSync(delay: const Duration(seconds: 1));
       }
@@ -490,8 +691,20 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && connected && hasSelection) {
-      unawaited(_checkLocalChange());
+    if (_disposed) return;
+    if (state == AppLifecycleState.resumed) {
+      unawaited(refreshNetwork());
+      if (connected && hasSelection) {
+        unawaited(_checkLocalChange());
+      }
+    } else if (state == AppLifecycleState.paused) {
+      if (connected &&
+          hasSelection &&
+          !syncing &&
+          _autoSyncAllowed &&
+          _hasPendingChanges()) {
+        unawaited(syncNow());
+      }
     }
   }
 
@@ -502,8 +715,11 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     _disposed = true;
+    _activeService?.abort();
     _debounceTimer?.cancel();
     _periodicTimer?.cancel();
+    _networkSubscription?.cancel();
+    unawaited(_connectivity.close());
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

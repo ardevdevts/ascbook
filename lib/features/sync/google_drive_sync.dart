@@ -22,6 +22,11 @@ class DriveSyncConfig {
     this.lastSyncAt,
     this.lastSyncFingerprint,
     this.autoDownload = false,
+    this.backgroundSync = true,
+    this.wifiOnly = true,
+    this.paused = false,
+    this.quota,
+    this.quotaCheckedAt,
     Set<String>? selectedHashes,
     Map<String, int>? bookSyncedAt,
   }) : selectedHashes = selectedHashes ?? <String>{},
@@ -39,6 +44,20 @@ class DriveSyncConfig {
   /// books appear in the library without using local storage until opened.
   bool autoDownload;
 
+  /// Run sync passes from the OS scheduler when the app is closed.
+  bool backgroundSync;
+
+  /// Only sync on Wi-Fi and other unmetered links.
+  bool wifiOnly;
+
+  /// The reader paused syncing; both manual and automatic passes stay off
+  /// until [DriveSyncController.resumeSync].
+  bool paused;
+
+  /// Last storage figures read from Drive, kept for offline display.
+  DriveStorageQuota? quota;
+  int? quotaCheckedAt;
+
   /// Readest MD5 hashes of the books the user chose to sync.
   final Set<String> selectedHashes;
 
@@ -50,6 +69,11 @@ class DriveSyncConfig {
     'lastSyncAt': lastSyncAt,
     'lastSyncFingerprint': lastSyncFingerprint,
     'autoDownload': autoDownload,
+    'backgroundSync': backgroundSync,
+    'wifiOnly': wifiOnly,
+    'paused': paused,
+    'quota': quota?.toJson(),
+    'quotaCheckedAt': quotaCheckedAt,
     'selectedHashes': selectedHashes.toList()..sort(),
     'bookSyncedAt': bookSyncedAt,
   };
@@ -89,6 +113,17 @@ class DriveSyncConfig {
             ? decoded['lastSyncFingerprint'] as String
             : null,
         autoDownload: decoded['autoDownload'] == true,
+        backgroundSync: decoded['backgroundSync'] is bool
+            ? decoded['backgroundSync'] as bool
+            : true,
+        wifiOnly: decoded['wifiOnly'] is bool
+            ? decoded['wifiOnly'] as bool
+            : true,
+        paused: decoded['paused'] is bool ? decoded['paused'] as bool : false,
+        quota: DriveStorageQuota.fromJson(decoded['quota']),
+        quotaCheckedAt: decoded['quotaCheckedAt'] is num
+            ? (decoded['quotaCheckedAt'] as num).toInt()
+            : null,
         selectedHashes: hashes,
         bookSyncedAt: syncedAt,
       );
@@ -133,6 +168,14 @@ class DriveSyncResult {
   final Set<String> syncedHashes;
 }
 
+/// A sync pass stopped because the reader paused it.
+class SyncCancelledException implements Exception {
+  const SyncCancelledException();
+
+  @override
+  String toString() => 'Sync paused.';
+}
+
 /// Syncs selected books through a folder on the user's own Google Drive.
 ///
 /// Layout under `[rootPath]/sync`:
@@ -163,11 +206,38 @@ class GoogleDriveSyncService {
   bool selectionChanged = false;
   Set<String>? remoteSelection;
 
+  DriveApi? _api;
+  bool _cancelled = false;
+  bool Function()? _isCancelled;
+
   String get _syncRoot => '$rootPath/sync';
+
+  bool get _stopRequested => _cancelled || (_isCancelled?.call() ?? false);
+
+  /// Stops the running pass at the next safe point and drops the connection.
+  void abort() {
+    _cancelled = true;
+    _api?.close();
+  }
+
+  void _checkCancelled() {
+    if (_stopRequested) throw const SyncCancelledException();
+  }
+
+  /// Reads the connected account's Drive storage figures.
+  Future<DriveStorageQuota> storageQuota() async {
+    final api = _apiFactory(auth);
+    try {
+      return await api.storageQuota();
+    } finally {
+      api.close();
+    }
+  }
 
   Future<DriveSyncResult> sync({
     required DriveSyncConfig config,
     void Function(DriveSyncProgress progress)? onProgress,
+    bool Function()? isCancelled,
   }) async {
     final store = SyncLocalStore(repository);
     if (store.clockFor('selection', 'selected') == null &&
@@ -184,6 +254,9 @@ class GoogleDriveSyncService {
     }
     store.materialize(selectedHashes: config.selectedHashes);
     final api = _apiFactory(auth);
+    _api = api;
+    _cancelled = false;
+    _isCancelled = isCancelled;
     selectionChanged = false;
     remoteSelection = null;
     void report(String message, {String? bookHash}) {
@@ -191,6 +264,7 @@ class GoogleDriveSyncService {
     }
 
     try {
+      _checkCancelled();
       report(AppStrings.googleDriveSyncing);
       await api.ensureFolder('$_syncRoot/devices');
       await api.ensureFolder('$_syncRoot/blobs');
@@ -204,6 +278,7 @@ class GoogleDriveSyncService {
 
       // Upload content-addressed blobs before the operations that point to them.
       for (final row in pending) {
+        _checkCancelled();
         if (row.kind != 'book' || row.payload['deleted'] == true) continue;
         final book = row.payload['book'];
         if (book is! Map) continue;
@@ -237,6 +312,7 @@ class GoogleDriveSyncService {
       }
 
       if (pending.isNotEmpty) {
+        _checkCancelled();
         report(AppStrings.googleDriveSyncing);
         final batchSeq = store.ownBatchSeq + 1;
         final payload = jsonEncode({
@@ -269,6 +345,7 @@ class GoogleDriveSyncService {
       }
       peerIds.remove(store.deviceId);
       for (final peerId in peerIds.toList()..sort()) {
+        _checkCancelled();
         final peer = store.peer(peerId);
         var snapshotSeq = peer.snapshotSeq;
         var appliedSeq = peer.appliedSeq;
@@ -328,6 +405,7 @@ class GoogleDriveSyncService {
         }
         for (final seq in ops.keys.toList()..sort()) {
           if (seq <= appliedSeq) continue;
+          _checkCancelled();
           final decoded = jsonDecode(await api.downloadTextById(ops[seq]!));
           if (decoded is Map) {
             final rawOps = decoded['ops'];
@@ -360,6 +438,7 @@ class GoogleDriveSyncService {
 
       if (config.autoDownload) {
         for (final book in repository.loadBooks()) {
+          _checkCancelled();
           if (!book.cloudOnly) continue;
           final sha = book.sha256;
           if (sha.isEmpty) continue;
@@ -403,7 +482,14 @@ class GoogleDriveSyncService {
         syncedHashes: syncedHashes,
         downloadedBooks: downloadedBooks,
       );
+    } on Object {
+      if (_stopRequested) {
+        throw const SyncCancelledException();
+      }
+      rethrow;
     } finally {
+      _api = null;
+      _isCancelled = null;
       api.close();
     }
   }
@@ -469,6 +555,7 @@ class GoogleDriveSyncService {
         return rank(a).compareTo(rank(b));
       });
     for (final op in ordered) {
+      _checkCancelled();
       final kind = op['kind'];
       final entityId = op['id'];
       final clock = SyncClock.fromJson(op['clock']);

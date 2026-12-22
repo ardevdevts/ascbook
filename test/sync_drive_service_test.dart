@@ -68,6 +68,12 @@ class _FakeDrive implements DriveApi {
   }
 
   @override
+  Future<DriveStorageQuota> storageQuota() async => const DriveStorageQuota(
+    limitBytes: 15 * 1024 * 1024 * 1024,
+    usedBytes: 2 * 1024 * 1024 * 1024,
+  );
+
+  @override
   void close() {}
 }
 
@@ -382,5 +388,27 @@ void main() {
     await _sync(c, drive, configC);
     expect(configC.selectedHashes, {'md5-book-1'});
     expect(c.repository.loadBooks().first.progress, closeTo(1.0, 0.001));
+  });
+
+  test('a cancelled pass stops early and resumes on the next pass', () async {
+    final a = await device();
+    await _addBook(a);
+    final config = _config({'md5-book-1'});
+    final service = GoogleDriveSyncService(
+      rootDirectory: a.root,
+      repository: a.repository,
+      settings: a.settings,
+      auth: GoogleDriveAuth(clientId: 'test'),
+      apiFactory: (_) => drive,
+    );
+    var checks = 0;
+    await expectLater(
+      service.sync(config: config, isCancelled: () => ++checks > 1),
+      throwsA(isA<SyncCancelledException>()),
+    );
+    expect(drive.files.keys.where((key) => key.contains('/ops/')), isEmpty);
+
+    await _sync(a, drive, config);
+    expect(drive.files.keys.any((key) => key.contains('/ops/')), isTrue);
   });
 }
