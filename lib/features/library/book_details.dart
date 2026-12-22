@@ -77,6 +77,7 @@ class BookDetails {
     this.firstSessionAt,
     this.lastSessionAt,
     this.finishCount,
+    this.cloudOnly = false,
   });
 
   final String id;
@@ -124,6 +125,9 @@ class BookDetails {
   final DateTime? firstSessionAt;
   final DateTime? lastSessionAt;
   final int? finishCount;
+
+  /// True when the book is in Google Drive but its file is not downloaded.
+  final bool cloudOnly;
 
   List<AuthorEntry> get displayAuthors =>
       authors.where((a) => a.role == 'author').toList(growable: false);

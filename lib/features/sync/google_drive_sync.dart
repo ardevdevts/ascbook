@@ -21,6 +21,7 @@ class DriveSyncConfig {
     this.account = '',
     this.lastSyncAt,
     this.lastSyncFingerprint,
+    this.autoDownload = false,
     Set<String>? selectedHashes,
     Map<String, int>? bookSyncedAt,
   }) : selectedHashes = selectedHashes ?? <String>{},
@@ -34,6 +35,10 @@ class DriveSyncConfig {
   /// Kept for storage-format compatibility; sync no longer fingerprints data.
   String? lastSyncFingerprint;
 
+  /// Whether sync downloads book files automatically. Off by default so remote
+  /// books appear in the library without using local storage until opened.
+  bool autoDownload;
+
   /// Readest MD5 hashes of the books the user chose to sync.
   final Set<String> selectedHashes;
 
@@ -44,6 +49,7 @@ class DriveSyncConfig {
     'account': account,
     'lastSyncAt': lastSyncAt,
     'lastSyncFingerprint': lastSyncFingerprint,
+    'autoDownload': autoDownload,
     'selectedHashes': selectedHashes.toList()..sort(),
     'bookSyncedAt': bookSyncedAt,
   };
@@ -82,6 +88,7 @@ class DriveSyncConfig {
         lastSyncFingerprint: decoded['lastSyncFingerprint'] is String
             ? decoded['lastSyncFingerprint'] as String
             : null,
+        autoDownload: decoded['autoDownload'] == true,
         selectedHashes: hashes,
         bookSyncedAt: syncedAt,
       );
@@ -111,12 +118,16 @@ class DriveSyncResult {
     required this.uploadedFiles,
     required this.skippedBookFiles,
     required this.syncedHashes,
+    this.downloadedBooks = 0,
   });
 
   final int pulledBooks;
   final int restoredEvents;
   final int uploadedFiles;
   final int skippedBookFiles;
+
+  /// Cloud-only books whose files were downloaded during this pass.
+  final int downloadedBooks;
 
   /// Readest MD5 hashes of the books that finished this sync pass.
   final Set<String> syncedHashes;
@@ -249,6 +260,8 @@ class GoogleDriveSyncService {
       report(AppStrings.googleDriveSyncing);
       var pulledBooks = 0;
       var restoredEvents = 0;
+      var skippedBookFiles = 0;
+      var downloadedBooks = 0;
       final peerIds = <String>{};
       for (final key in devicesTree.keys) {
         final slash = key.indexOf('/');
@@ -297,6 +310,7 @@ class GoogleDriveSyncService {
             );
             pulledBooks += applied.books;
             restoredEvents += applied.events;
+            skippedBookFiles += applied.skipped;
             if (applied.incomplete) continue;
             snapshotSeq = highestSnapshot;
             final watermark = decoded['watermark'];
@@ -330,6 +344,7 @@ class GoogleDriveSyncService {
             );
             pulledBooks += applied.books;
             restoredEvents += applied.events;
+            skippedBookFiles += applied.skipped;
             if (applied.incomplete) break;
           }
           appliedSeq = seq;
@@ -340,6 +355,27 @@ class GoogleDriveSyncService {
               appliedSeq: appliedSeq,
             ),
           );
+        }
+      }
+
+      if (config.autoDownload) {
+        for (final book in repository.loadBooks()) {
+          if (!book.cloudOnly) continue;
+          final sha = book.sha256;
+          if (sha.isEmpty) continue;
+          final blobId = remoteBlobs[sha];
+          if (blobId == null) continue;
+          final localFile = File(
+            p.join(rootDirectory.path, book.fileRelativePath),
+          );
+          if (await localFile.exists()) {
+            repository.setBookCloudOnly(book.id, false);
+            continue;
+          }
+          report(AppStrings.googleDriveDownloading, bookHash: book.id);
+          await _downloadBlob(api, blobId, sha, localFile);
+          repository.setBookCloudOnly(book.id, false);
+          downloadedBooks++;
         }
       }
 
@@ -363,15 +399,54 @@ class GoogleDriveSyncService {
         pulledBooks: pulledBooks,
         restoredEvents: restoredEvents,
         uploadedFiles: uploadedFiles,
-        skippedBookFiles: 0,
+        skippedBookFiles: skippedBookFiles,
         syncedHashes: syncedHashes,
+        downloadedBooks: downloadedBooks,
       );
     } finally {
       api.close();
     }
   }
 
-  Future<({int books, int events, bool incomplete})> _applyOps({
+  /// Downloads one book file from Google Drive on demand and clears its
+  /// cloud-only mark.
+  Future<void> downloadBook({
+    required String bookId,
+    void Function(DriveSyncProgress progress)? onProgress,
+  }) async {
+    final books = repository.loadBooks();
+    final index = books.indexWhere((book) => book.id == bookId);
+    if (index < 0) {
+      throw const DriveApiException('Book not found.');
+    }
+    final book = books[index];
+    final destination = File(p.join(rootDirectory.path, book.fileRelativePath));
+    if (await destination.exists()) {
+      repository.setBookCloudOnly(bookId, false);
+      return;
+    }
+    final sha = book.sha256;
+    if (sha.isEmpty) {
+      throw const DriveApiException(AppStrings.googleDriveNotInDrive);
+    }
+    final api = _apiFactory(auth);
+    try {
+      onProgress?.call(
+        DriveSyncProgress(AppStrings.googleDriveDownloading, bookHash: bookId),
+      );
+      final blobs = await api.listTree('$_syncRoot/blobs');
+      final blob = blobs[sha];
+      if (blob == null) {
+        throw const DriveApiException(AppStrings.googleDriveNotInDrive);
+      }
+      await _downloadBlob(api, blob.id, sha, destination);
+      repository.setBookCloudOnly(bookId, false);
+    } finally {
+      api.close();
+    }
+  }
+
+  Future<({int books, int events, int skipped, bool incomplete})> _applyOps({
     required SyncLocalStore store,
     required DriveApi api,
     required List<Map<String, dynamic>> ops,
@@ -381,6 +456,7 @@ class GoogleDriveSyncService {
   }) async {
     var books = 0;
     var events = 0;
+    var skipped = 0;
     var incomplete = false;
     // Books must exist before their statistics events are applied.
     final ordered = [...ops]
@@ -440,13 +516,20 @@ class GoogleDriveSyncService {
         if (filePath.isEmpty) filePath = 'library/$entityId.$extension';
         final localFile = File(p.join(rootDirectory.path, filePath));
         final sha = book['fingerprint']?.toString() ?? '';
-        if (!await localFile.exists()) {
-          if (sha.isEmpty || !remoteBlobs.containsKey(sha)) {
-            // The op arrived before its blob; retry this batch next pass.
-            incomplete = true;
-            continue;
+        var hasLocalFile = await localFile.exists();
+        if (!hasLocalFile) {
+          final blobId = remoteBlobs[sha];
+          if (config.autoDownload) {
+            if (sha.isEmpty || blobId == null) {
+              // The op arrived before its blob; retry this batch next pass.
+              incomplete = true;
+              continue;
+            }
+            await _downloadBlob(api, blobId, sha, localFile);
+            hasLocalFile = true;
+          } else {
+            skipped++;
           }
-          await _downloadBlob(api, remoteBlobs[sha]!, sha, localFile);
         }
         store.observeClock(clock);
         final coverRelative = book['coverPath']?.toString();
@@ -470,6 +553,7 @@ class GoogleDriveSyncService {
           snapshot: book,
           filePath: filePath,
           coverPath: coverRelative,
+          cloudOnly: !hasLocalFile,
         );
         store.setClock('book', entityId, clock);
         store.clearPendingForBook(entityId);
@@ -514,7 +598,12 @@ class GoogleDriveSyncService {
         store.setClock('selection', entityId, clock);
       }
     }
-    return (books: books, events: events, incomplete: incomplete);
+    return (
+      books: books,
+      events: events,
+      skipped: skipped,
+      incomplete: incomplete,
+    );
   }
 
   Future<void> _compact(

@@ -17,7 +17,7 @@ class AppDatabase {
 
   int _transactionDepth = 0;
 
-  static const int schemaVersion = 5;
+  static const int schemaVersion = 6;
 
   /// Opens (or creates) `<root>/.ascbook/library.db`.
   static AppDatabase open(Directory rootDirectory) {
@@ -116,6 +116,9 @@ class AppDatabase {
       if (current < 5) {
         _applySyncSchema();
       }
+      if (current < 6) {
+        _applyCloudBooksSchema();
+      }
       // Future versions add numbered steps above schemaVersion here.
       raw.execute('PRAGMA user_version = $schemaVersion');
       raw.execute('COMMIT');
@@ -211,6 +214,14 @@ class AppDatabase {
         ON CONFLICT(kind, entity_id) DO UPDATE
         SET changed_at = excluded.changed_at;
       END
+    ''');
+  }
+
+  void _applyCloudBooksSchema() {
+    raw.execute('''
+      CREATE TABLE IF NOT EXISTS sync_cloud_books (
+        book_id TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE
+      )
     ''');
   }
 

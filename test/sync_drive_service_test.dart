@@ -122,23 +122,25 @@ Future<void> _addBook(
   device.repository.setReadestMd5(id, 'md5-$id');
 }
 
+GoogleDriveSyncService _service(_Device device, _FakeDrive drive) =>
+    GoogleDriveSyncService(
+      rootDirectory: device.root,
+      repository: device.repository,
+      settings: device.settings,
+      auth: GoogleDriveAuth(clientId: 'test'),
+      apiFactory: (_) => drive,
+    );
+
 Future<DriveSyncResult> _sync(
   _Device device,
   _FakeDrive drive,
   DriveSyncConfig config,
 ) async {
-  final service = GoogleDriveSyncService(
-    rootDirectory: device.root,
-    repository: device.repository,
-    settings: device.settings,
-    auth: GoogleDriveAuth(clientId: 'test'),
-    apiFactory: (_) => drive,
-  );
-  return service.sync(config: config);
+  return _service(device, drive).sync(config: config);
 }
 
-DriveSyncConfig _config(Set<String> hashes) =>
-    DriveSyncConfig(selectedHashes: {...hashes});
+DriveSyncConfig _config(Set<String> hashes, {bool autoDownload = false}) =>
+    DriveSyncConfig(selectedHashes: {...hashes}, autoDownload: autoDownload);
 
 BookNote _note(String id, String text) => BookNote(
   id: id,
@@ -190,7 +192,7 @@ void main() {
       final configA = _config({'md5-book-1'});
       await _sync(a, drive, configA);
 
-      final configB = _config({});
+      final configB = _config({}, autoDownload: true);
       await _sync(b, drive, configB);
 
       expect(configB.selectedHashes, {'md5-book-1'});
@@ -209,6 +211,68 @@ void main() {
       );
       expect(events, hasLength(1));
       expect((events.first['duration'] as num).toInt(), 45);
+    },
+  );
+
+  test(
+    'remote books appear in the library without downloading by default',
+    () async {
+      final a = await device();
+      final b = await device();
+      await _addBook(a);
+      a.repository.updateProgress(
+        a.repository.loadBooks().first.copyWith(progress: 0.4),
+      );
+      a.repository.saveBookNotes('book-1', [_note('n1', 'remote note')]);
+      await _sync(a, drive, _config({'md5-book-1'}));
+
+      final configB = _config({});
+      final result = await _sync(b, drive, configB);
+
+      expect(result.skippedBookFiles, 1);
+      final books = b.repository.loadBooks();
+      expect(books, hasLength(1));
+      expect(books.first.title, 'Synced Book');
+      expect(books.first.progress, closeTo(0.4, 0.001));
+      expect(books.first.cloudOnly, isTrue);
+      expect(b.repository.loadBookDetails('book-1')?.cloudOnly, isTrue);
+      final downloaded = File(p.join(b.root.path, 'library', 'book-1.epub'));
+      expect(await downloaded.exists(), isFalse);
+      expect(
+        b.repository
+            .bookNotes('book-1')
+            .any((note) => note.note == 'remote note'),
+        isTrue,
+      );
+
+      await _service(b, drive).downloadBook(bookId: 'book-1');
+      expect(await downloaded.exists(), isTrue);
+      expect(await downloaded.readAsString(), _epubBytes);
+      expect(b.repository.loadBooks().first.cloudOnly, isFalse);
+      expect(b.repository.loadBookDetails('book-1')?.cloudOnly, isFalse);
+    },
+  );
+
+  test(
+    'enabling auto download downloads cloud-only books on next sync',
+    () async {
+      final a = await device();
+      final b = await device();
+      await _addBook(a);
+      await _sync(a, drive, _config({'md5-book-1'}));
+
+      final configB = _config({});
+      await _sync(b, drive, configB);
+      final downloaded = File(p.join(b.root.path, 'library', 'book-1.epub'));
+      expect(b.repository.loadBooks().first.cloudOnly, isTrue);
+      expect(await downloaded.exists(), isFalse);
+
+      configB.autoDownload = true;
+      final result = await _sync(b, drive, configB);
+      expect(result.downloadedBooks, 1);
+      expect(await downloaded.exists(), isTrue);
+      expect(await downloaded.readAsString(), _epubBytes);
+      expect(b.repository.loadBooks().first.cloudOnly, isFalse);
     },
   );
 

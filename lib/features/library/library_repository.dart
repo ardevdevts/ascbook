@@ -232,10 +232,12 @@ class LibraryRepository {
       'b.fingerprint, b.word_count, b.page_count_file, b.added_at, '
       'b.last_read_at, b.progress_percent, r.position_json, '
       'r.progress AS state_progress, r.status AS reading_status, '
-      's.name AS series_name '
+      's.name AS series_name, '
+      'CASE WHEN cb.book_id IS NOT NULL THEN 1 ELSE 0 END AS cloud_only '
       'FROM books b '
       'LEFT JOIN reading_state r ON r.book_id = b.id '
       'LEFT JOIN series s ON s.id = b.series_id '
+      'LEFT JOIN sync_cloud_books cb ON cb.book_id = b.id '
       'WHERE b.deleted_at IS NULL '
       'ORDER BY b.added_at ASC',
     );
@@ -349,6 +351,7 @@ class LibraryRepository {
       lastOpenedAt: _fromMs(row['last_read_at']),
       progress: progress.clamp(0.0, 1.0).toDouble(),
       positionJson: position,
+      cloudOnly: (row['cloud_only'] as num?)?.toInt() == 1,
     );
   }
 
@@ -586,11 +589,13 @@ class LibraryRepository {
       'r.position_json, r.progress AS state_progress, '
       'r.status AS reading_status, r.started_at, r.finished_at, '
       'st.total_active_seconds, st.session_count, st.pages_read, '
-      'st.first_session_at, st.last_session_at, st.finish_count '
+      'st.first_session_at, st.last_session_at, st.finish_count, '
+      'CASE WHEN cb.book_id IS NOT NULL THEN 1 ELSE 0 END AS cloud_only '
       'FROM books b '
       'LEFT JOIN series s ON s.id = b.series_id '
       'LEFT JOIN reading_state r ON r.book_id = b.id '
       'LEFT JOIN book_stats st ON st.book_id = b.id '
+      'LEFT JOIN sync_cloud_books cb ON cb.book_id = b.id '
       'WHERE b.id = ?',
       [bookId],
     );
@@ -687,6 +692,7 @@ class LibraryRepository {
       firstSessionAt: _fromMs(row['first_session_at']),
       lastSessionAt: _fromMs(row['last_session_at']),
       finishCount: (row['finish_count'] as num?)?.toInt(),
+      cloudOnly: (row['cloud_only'] as num?)?.toInt() == 1,
     );
   }
 
@@ -1753,6 +1759,7 @@ class LibraryRepository {
         'metadata_provenance',
         'identifiers',
         'book_authors',
+        'sync_cloud_books',
         'books',
         'collections',
         'tags',
@@ -1779,6 +1786,7 @@ class LibraryRepository {
     required bool replaceMetadata,
     bool? replaceNotes,
     bool preferNewerReading = false,
+    bool? cloudOnly,
   }) {
     return _db.transaction(() {
       final now = _now();
@@ -1961,6 +1969,10 @@ class LibraryRepository {
             bookId,
           ],
         );
+      }
+
+      if (cloudOnly != null) {
+        setBookCloudOnly(bookId, cloudOnly);
       }
 
       if (useMetadata) {
@@ -2285,6 +2297,7 @@ class LibraryRepository {
     required Map<String, Object?> snapshot,
     required String filePath,
     String? coverPath,
+    bool cloudOnly = false,
   }) {
     final bookId = snapshot['id'] as String;
     _db.transaction(() {
@@ -2299,9 +2312,25 @@ class LibraryRepository {
         replaceMetadata: true,
         replaceNotes: false,
         preferNewerReading: true,
+        cloudOnly: cloudOnly,
       );
       clearSyncPendingForBook(bookId);
     });
+  }
+
+  /// Marks a synced book as stored only in Google Drive, or clears the mark
+  /// once its file is downloaded locally.
+  void setBookCloudOnly(String bookId, bool cloudOnly) {
+    if (cloudOnly) {
+      _db.raw.execute(
+        'INSERT OR IGNORE INTO sync_cloud_books(book_id) VALUES (?)',
+        [bookId],
+      );
+    } else {
+      _db.raw.execute('DELETE FROM sync_cloud_books WHERE book_id = ?', [
+        bookId,
+      ]);
+    }
   }
 
   void mergeSyncBookNotes(String bookId, Map<String, Object?> snapshot) {

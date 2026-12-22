@@ -4,6 +4,7 @@ import 'package:ascbook/core/db/app_database.dart';
 import 'package:ascbook/features/annotations/book_note.dart';
 import 'package:ascbook/features/library/book_record.dart';
 import 'package:ascbook/features/library/library_repository.dart';
+import 'package:ascbook/features/sync/google_drive_sync.dart';
 import 'package:ascbook/features/sync/sync_local_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -159,6 +160,15 @@ void main() {
     final applied = b.store.applyRemoteSelection(op.payload);
     expect(applied, {'h1', 'h2'});
     expect(b.store.localSelection(), {'h1', 'h2'});
+  });
+
+  test('auto download defaults off and persists', () {
+    final a = _newStore();
+    final config = DriveSyncConfig.load(a.repository);
+    expect(config.autoDownload, isFalse);
+    config.autoDownload = true;
+    config.save(a.repository);
+    expect(DriveSyncConfig.load(a.repository).autoDownload, isTrue);
   });
 
   test('deleting a book materializes a tombstone operation', () {

@@ -193,6 +193,13 @@ class _SyncPanel extends StatelessWidget {
                 ),
                 style: muted,
               ),
+              if (result.skippedBookFiles > 0) ...[
+                const SizedBox(height: 2),
+                Text(
+                  AppStrings.googleDriveSkippedFiles(result.skippedBookFiles),
+                  style: muted,
+                ),
+              ],
             ],
             const SizedBox(height: 8),
             Text(lastSyncText, style: muted),

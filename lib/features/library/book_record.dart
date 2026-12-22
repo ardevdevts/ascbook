@@ -110,6 +110,7 @@ class BookRecord {
     this.lastOpenedAt,
     this.progress = 0,
     this.positionJson,
+    this.cloudOnly = false,
   });
 
   final String id;
@@ -146,6 +147,9 @@ class BookRecord {
   /// Serialized engine position (Galley `DocumentPosition.toJson()`), if any.
   final Map<String, Object?>? positionJson;
 
+  /// True when the book is in Google Drive but its file is not downloaded.
+  final bool cloudOnly;
+
   String get displayAuthor => authors.join(', ');
 
   BookRecord copyWith({
@@ -181,6 +185,7 @@ class BookRecord {
       lastOpenedAt: lastOpenedAt ?? this.lastOpenedAt,
       progress: progress ?? this.progress,
       positionJson: positionJson ?? this.positionJson,
+      cloudOnly: cloudOnly,
     );
   }
 
@@ -212,6 +217,7 @@ class BookRecord {
     'lastOpenedAt': lastOpenedAt?.toIso8601String(),
     'progress': progress,
     'positionJson': positionJson,
+    'cloudOnly': cloudOnly,
   };
 
   factory BookRecord.fromJson(Map<String, dynamic> json) {
@@ -252,6 +258,7 @@ class BookRecord {
       progress: (json['progress'] as num? ?? 0).toDouble(),
       positionJson: (json['positionJson'] as Map<String, dynamic>?)
           ?.cast<String, Object?>(),
+      cloudOnly: json['cloudOnly'] == true,
     );
   }
 }

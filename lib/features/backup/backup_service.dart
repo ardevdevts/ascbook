@@ -1002,6 +1002,7 @@ class BackupService {
           filePath: plan.fileRelativePath!,
           coverPath: plan.coverRelativePath,
           replaceMetadata: mode == RestoreMode.replace,
+          cloudOnly: plan.stagedBookPath != null ? false : null,
         );
         if (created) {
           added++;

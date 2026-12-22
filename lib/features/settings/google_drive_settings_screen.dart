@@ -158,6 +158,14 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
           onTap: _syncNow,
         ),
         divider,
+        SwitchListTile(
+          secondary: const Icon(AppIcons.download, size: 20),
+          title: const Text(AppStrings.googleDriveAutoDownload),
+          subtitle: const Text(AppStrings.googleDriveAutoDownloadHint),
+          value: _sync.config.autoDownload,
+          onChanged: busy ? null : (value) => _sync.setAutoDownload(value),
+        ),
+        divider,
         ListTile(
           leading: const Icon(AppIcons.book, size: 20),
           title: Text(

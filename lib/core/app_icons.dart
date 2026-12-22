@@ -97,6 +97,8 @@ abstract final class AppIcons {
   static const IconData archive = Symbols.archive_rounded;
   static const IconData restore = Symbols.unarchive_rounded;
   static const IconData cloud = Symbols.cloud_rounded;
+  static const IconData cloudDownload = Symbols.cloud_download_rounded;
+  static const IconData download = Symbols.download_rounded;
   static const IconData sync = Symbols.sync_rounded;
 
   // Read aloud.

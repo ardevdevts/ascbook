@@ -167,10 +167,30 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     if (!mounted) return;
     if (result != null) {
       _showMessage(
-        AppStrings.googleDriveSyncDone(result.pulledBooks, result.uploadedFiles),
+        AppStrings.googleDriveSyncDone(
+          result.pulledBooks,
+          result.uploadedFiles,
+        ),
       );
     } else if (sync.lastError != null) {
       _showMessage(AppStrings.googleDriveSyncFailed(sync.lastError!));
+    }
+  }
+
+  Future<void> _downloadBook() async {
+    final sync = widget.sync;
+    if (sync == null) return;
+    if (!sync.connected) {
+      _showMessage(AppStrings.googleDriveDownloadNeedsConnection);
+      return;
+    }
+    final ok = await sync.downloadBook(widget.bookId);
+    if (!mounted) return;
+    if (ok) {
+      _afterChange();
+      _showMessage(AppStrings.googleDriveDownloadDone);
+    } else {
+      _showMessage(AppStrings.googleDriveDownloadFailed(sync.lastError ?? ''));
     }
   }
 
@@ -302,7 +322,11 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                   FilledButton.icon(
                     onPressed: book == null ? null : () => widget.onOpen(book),
                     icon: const Icon(AppIcons.book),
-                    label: const Text(AppStrings.read),
+                    label: Text(
+                      book?.cloudOnly == true
+                          ? AppStrings.googleDriveDownloadAndRead
+                          : AppStrings.read,
+                    ),
                   ),
                   OutlinedButton.icon(
                     onPressed: _editMetadata,
@@ -411,6 +435,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         };
         final progress = sync.bookProgress(widget.bookId);
         final syncedAt = sync.bookLastSyncedAt(widget.bookId);
+        final cloudOnly = _book?.cloudOnly ?? false;
+        final downloading = sync.isDownloadingBook(widget.bookId);
         final muted = theme.textTheme.bodySmall?.copyWith(
           color: scheme.onSurfaceVariant,
           height: 1.3,
@@ -477,11 +503,50 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                       style: muted,
                     ),
                   ],
+                  if (cloudOnly) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Icon(
+                          AppIcons.cloudDownload,
+                          size: 18,
+                          color: scheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            AppStrings.googleDriveCloudOnly,
+                            style: muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: [
+                      if (cloudOnly)
+                        FilledButton.tonalIcon(
+                          onPressed: downloading || !sync.connected
+                              ? null
+                              : _downloadBook,
+                          icon: downloading
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(AppIcons.download, size: 18),
+                          label: Text(
+                            downloading
+                                ? AppStrings.googleDriveDownloading
+                                : AppStrings.googleDriveDownload,
+                          ),
+                        ),
                       OutlinedButton.icon(
                         onPressed: _toggleSync,
                         icon: Icon(

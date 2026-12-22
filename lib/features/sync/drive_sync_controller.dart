@@ -9,6 +9,7 @@ import '../backup/readest_hash.dart';
 import '../library/library_store.dart';
 import '../settings/app_settings.dart';
 import 'google_drive_auth.dart';
+import 'google_drive_client.dart';
 import 'google_drive_sync.dart';
 import 'sync_local_store.dart';
 
@@ -44,6 +45,7 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
     required this.store,
     required this.settings,
     GoogleDriveAuth? auth,
+    this.apiFactory,
     this.changeCheckInterval = const Duration(minutes: 1),
     this.changeDebounce = const Duration(seconds: 3),
   }) : auth = auth ?? GoogleDriveAuth();
@@ -51,6 +53,7 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
   final LibraryStore store;
   final AppSettingsController settings;
   final GoogleDriveAuth auth;
+  final DriveApi Function(GoogleDriveAuth auth)? apiFactory;
   final Duration changeCheckInterval;
   final Duration changeDebounce;
 
@@ -68,6 +71,7 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
   final Map<String, String> _bookProgress = {};
   final Set<String> _dirtyHashes = <String>{};
   final Set<String> _failedHashes = <String>{};
+  final Set<String> _downloadingBookIds = <String>{};
   Timer? _debounceTimer;
   Timer? _periodicTimer;
   bool _pendingSync = false;
@@ -108,6 +112,21 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
     final hash = _hashByBookId[bookId];
     if (hash == null) return null;
     return _bookProgress[hash];
+  }
+
+  /// True while an on-demand download of this book is running.
+  bool isDownloadingBook(String bookId) => _downloadingBookIds.contains(bookId);
+
+  /// Turns automatic book-file downloads on or off and saves the choice.
+  void setAutoDownload(bool value) {
+    if (config.autoDownload == value) return;
+    config.autoDownload = value;
+    final repository = store.repository;
+    if (repository != null) config.save(repository);
+    _notify();
+    if (value && connected && hasSelection && !syncing) {
+      unawaited(syncNow());
+    }
   }
 
   /// Last successful sync time of one book, or null if it never finished.
@@ -369,6 +388,7 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
     final passConfig = DriveSyncConfig(
       account: config.account,
       lastSyncAt: config.lastSyncAt,
+      autoDownload: config.autoDownload,
       selectedHashes: passSelection,
       bookSyncedAt: {...config.bookSyncedAt},
     );
@@ -378,6 +398,7 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
         repository: repository,
         settings: settings,
         auth: auth,
+        apiFactory: apiFactory,
       );
       final result = await service.sync(
         config: passConfig,
@@ -405,6 +426,7 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
       }
       if (result.pulledBooks > 0 ||
           result.restoredEvents > 0 ||
+          result.downloadedBooks > 0 ||
           service.selectionChanged) {
         store.reload();
         await refreshHashes();
@@ -427,6 +449,42 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
         _pendingSync = false;
         scheduleAutoSync(delay: const Duration(seconds: 1));
       }
+    }
+  }
+
+  /// Downloads one cloud-only book file from Google Drive on demand.
+  Future<bool> downloadBook(String bookId) async {
+    if (_disposed) return false;
+    if (!connected) {
+      lastError = AppStrings.googleDriveNotConnected;
+      _notify();
+      return false;
+    }
+    if (_downloadingBookIds.contains(bookId)) return false;
+    final repository = store.repository;
+    if (repository == null) return false;
+    _downloadingBookIds.add(bookId);
+    _notify();
+    try {
+      final service = GoogleDriveSyncService(
+        rootDirectory: store.rootDirectory,
+        repository: repository,
+        settings: settings,
+        auth: auth,
+        apiFactory: apiFactory,
+      );
+      await service.downloadBook(bookId: bookId);
+      store.reload();
+      await refreshHashes();
+      _notify();
+      return true;
+    } on Object catch (error) {
+      lastError = '$error';
+      _notify();
+      return false;
+    } finally {
+      _downloadingBookIds.remove(bookId);
+      _notify();
     }
   }
 

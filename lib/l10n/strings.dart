@@ -709,8 +709,23 @@ abstract final class AppStrings {
   static String googleDriveSyncDone(int books, int files) =>
       'Sync finished: $books book${books == 1 ? '' : 's'} received, '
       '$files file${files == 1 ? '' : 's'} uploaded.';
+  static String googleDriveSkippedFiles(int count) =>
+      '$count book file${count == 1 ? '' : 's'} kept in Google Drive.';
   static String googleDriveSyncFailed(String reason) =>
       'Google Drive sync failed: $reason';
+  static const googleDriveAutoDownload = 'Download books automatically';
+  static const googleDriveAutoDownloadHint =
+      'When off, books from Google Drive appear in your library without downloading their files. Open a book to download it.';
+  static const googleDriveCloudOnly = 'In Google Drive — not downloaded';
+  static const googleDriveDownload = 'Download';
+  static const googleDriveDownloading = 'Downloading…';
+  static const googleDriveDownloadAndRead = 'Download & read';
+  static const googleDriveDownloadDone = 'Downloaded from Google Drive.';
+  static const googleDriveDownloadNeedsConnection =
+      'Connect Google Drive to download this book.';
+  static const googleDriveNotInDrive = 'This book file is not in Google Drive.';
+  static String googleDriveDownloadFailed(String reason) =>
+      'Could not download the book: $reason';
 
   // Reader ribbon and quick drawers
   static const readerDrawerContents = 'Contents';

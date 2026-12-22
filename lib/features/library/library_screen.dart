@@ -477,32 +477,77 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (mounted) setState(() {});
   }
 
+  Future<bool> _downloadBook(BookRecord book, {bool showDone = true}) async {
+    final sync = _sync;
+    if (sync == null || !sync.connected) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(AppStrings.googleDriveDownloadNeedsConnection),
+          ),
+        );
+      }
+      return false;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      const SnackBar(content: Text(AppStrings.googleDriveDownloading)),
+    );
+    final ok = await sync.downloadBook(book.id);
+    if (!mounted) return ok;
+    messenger.hideCurrentSnackBar();
+    if (!ok) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            AppStrings.googleDriveDownloadFailed(sync.lastError ?? ''),
+          ),
+        ),
+      );
+      return false;
+    }
+    setState(() {});
+    if (showDone) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text(AppStrings.googleDriveDownloadDone)),
+      );
+    }
+    return true;
+  }
+
   Future<void> _openBook(BookRecord book, {bool external = false}) async {
     final store = _store;
     if (store == null) return;
+    var target = book;
+    if (!external && target.cloudOnly) {
+      final downloaded = await _downloadBook(target, showDone: false);
+      if (!downloaded || !mounted) return;
+      final index = store.books.indexWhere((b) => b.id == target.id);
+      if (index >= 0) target = store.books[index];
+    }
     final root = store.rootDirectory;
     final repository = external ? null : store.repository;
     void onPosition(Map<String, Object?> positionJson, double progress) {
-      if (!external) _saveProgress(book, positionJson, progress);
+      if (!external) _saveProgress(target, positionJson, progress);
     }
 
-    final page = switch (book.format) {
+    final page = switch (target.format) {
       BookFormat.epub => EpubReaderScreen(
-        book: book,
+        book: target,
         rootDirectory: root,
         settings: widget.settings,
         repository: repository,
         onPosition: onPosition,
       ),
       BookFormat.pdf => PdfReaderScreen(
-        book: book,
+        book: target,
         rootDirectory: root,
         settings: widget.settings,
         repository: repository,
         onPosition: onPosition,
       ),
       BookFormat.text => TextReaderScreen(
-        book: book,
+        book: target,
         rootDirectory: root,
         settings: widget.settings,
         repository: repository,
@@ -2088,7 +2133,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
         overlay.size.width - local.dx,
         overlay.size.height - local.dy,
       ),
-      items: _bookMenuEntries(synced: _sync?.isBookSelected(book.id) ?? false),
+      items: _bookMenuEntries(
+        synced: _sync?.isBookSelected(book.id) ?? false,
+        cloudOnly: book.cloudOnly,
+      ),
     );
     if (!mounted || selected == null) return;
     await _runBookAction(selected, book);
@@ -2100,6 +2148,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
     switch (action) {
       case 'details':
         _openDetails(book);
+      case 'download':
+        await _downloadBook(book);
       case 'edit':
         await _editMetadata(book);
       case 'status':
@@ -2643,6 +2693,17 @@ class _BookList extends StatelessWidget {
                         size: 18,
                         color: Theme.of(context).colorScheme.primary,
                       ),
+                    if (book.cloudOnly) ...[
+                      const SizedBox(width: 4),
+                      Tooltip(
+                        message: AppStrings.googleDriveCloudOnly,
+                        child: Icon(
+                          AppIcons.cloudDownload,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    ],
                     const SizedBox(width: 4),
                     _StatusPill(status: book.status),
                     const SizedBox(width: 4),
@@ -2683,7 +2744,10 @@ class _BookList extends StatelessWidget {
   }
 }
 
-List<PopupMenuEntry<String>> _bookMenuEntries({required bool synced}) => [
+List<PopupMenuEntry<String>> _bookMenuEntries({
+  required bool synced,
+  bool cloudOnly = false,
+}) => [
   const PopupMenuItem(
     value: 'details',
     child: ListTile(
@@ -2693,6 +2757,16 @@ List<PopupMenuEntry<String>> _bookMenuEntries({required bool synced}) => [
       title: Text(AppStrings.details),
     ),
   ),
+  if (cloudOnly)
+    const PopupMenuItem(
+      value: 'download',
+      child: ListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(AppIcons.download),
+        title: Text(AppStrings.googleDriveDownload),
+      ),
+    ),
   PopupMenuItem(
     value: 'edit',
     child: ListTile(
@@ -2872,7 +2946,10 @@ class _BookCard extends StatelessWidget {
                 Positioned(
                   top: 6,
                   left: 6,
-                  child: _SyncBadge(status: syncStatus),
+                  child: _SyncBadge(
+                    status: syncStatus,
+                    cloudOnly: book.cloudOnly,
+                  ),
                 ),
                 if (selected)
                   Positioned(
@@ -2993,13 +3070,37 @@ class _BookCard extends StatelessWidget {
 /// Small permanent sync mark on the cover: a check circle when synced,
 /// otherwise a muted cloud.
 class _SyncBadge extends StatelessWidget {
-  const _SyncBadge({required this.status});
+  const _SyncBadge({required this.status, this.cloudOnly = false});
 
   final BookSyncStatus status;
+  final bool cloudOnly;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    if (cloudOnly) {
+      const label = AppStrings.googleDriveCloudOnly;
+      return Tooltip(
+        message: label,
+        child: Semantics(
+          label: label,
+          child: Container(
+            width: 22,
+            height: 22,
+            decoration: BoxDecoration(
+              color: scheme.primary,
+              shape: BoxShape.circle,
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              AppIcons.cloudDownload,
+              size: 13,
+              color: scheme.onPrimary,
+            ),
+          ),
+        ),
+      );
+    }
     final synced = status == BookSyncStatus.synced;
     final syncing = status == BookSyncStatus.syncing;
     final icon = synced
