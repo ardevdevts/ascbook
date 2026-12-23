@@ -51,7 +51,6 @@ rediscovered as bugs.
 - **Metadata refresh paths are unused.** File- and derived-source refresh
   methods exist but import writes provenance directly, so re-probing a file
   after replacement is not wired up.
-- **Reader status bar is PDF-only.** Its settings exist for all books.
 - **Search is EPUB-only**, and the `book_search` table is maintained but not
   used by UI search.
 - **No crash or error reporting.** Failures are surfaced in the UI; nothing is

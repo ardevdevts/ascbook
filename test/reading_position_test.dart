@@ -163,4 +163,74 @@ void main() {
     expect(resumePageForPdf(_book(progress: 1, pageCount: 101)), 101);
     expect(resumePageForPdf(_book(progress: 0.5)), 1);
   });
+
+  test('remaining pages stop at the next chapter start', () {
+    expect(
+      remainingPagesInChapter(
+        page: 3,
+        pageCount: 10,
+        chapterStartPages: const [1, 5, 9],
+      ),
+      1,
+    );
+    expect(
+      remainingPagesInChapter(
+        page: 5,
+        pageCount: 10,
+        chapterStartPages: const [1, 5, 9],
+      ),
+      3,
+    );
+    expect(
+      remainingPagesInChapter(
+        page: 9,
+        pageCount: 10,
+        chapterStartPages: const [1, 5, 9],
+      ),
+      1,
+    );
+    expect(
+      remainingPagesInChapter(
+        page: 10,
+        pageCount: 10,
+        chapterStartPages: const [1, 5, 9],
+      ),
+      0,
+    );
+  });
+
+  test('remaining pages handle missing, unsorted, and leading chapters', () {
+    expect(
+      remainingPagesInChapter(
+        page: 3,
+        pageCount: 10,
+        chapterStartPages: const [],
+      ),
+      7,
+    );
+    expect(
+      remainingPagesInChapter(
+        page: 6,
+        pageCount: 10,
+        chapterStartPages: const [9, 1, 5],
+      ),
+      2,
+    );
+    expect(
+      remainingPagesInChapter(
+        page: 1,
+        pageCount: 10,
+        chapterStartPages: const [3, 7],
+      ),
+      1,
+    );
+    expect(
+      remainingPagesInChapter(
+        page: 1,
+        pageCount: 0,
+        chapterStartPages: const [1],
+      ),
+      0,
+    );
+  });
 }

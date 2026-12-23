@@ -4,6 +4,9 @@ import 'reading_stats_event.dart';
 /// Window of recent sessions used to measure reading pace (FR-STA-10).
 const int paceWindowDays = 30;
 
+/// How often open readers refresh the pace used for time left.
+const Duration paceRefreshInterval = Duration(seconds: 30);
+
 /// Sessions shorter than this are ignored for pace.
 const int minimumPaceSessionSeconds = 120;
 
@@ -31,6 +34,14 @@ class BookReadingPace {
 
 bool _isPdf(String format) => format.toLowerCase() == 'pdf';
 
+/// Unix-second cutoff for the pace window ending at [now].
+int paceWindowStartSeconds({DateTime? now}) =>
+    (now ?? DateTime.now())
+        .subtract(const Duration(days: paceWindowDays))
+        .toUtc()
+        .millisecondsSinceEpoch ~/
+    1000;
+
 /// Estimates reading pace from the last 30 days of [events] for one book.
 BookReadingPace estimateBookPace({
   required List<ReadingStatsEvent> events,
@@ -38,12 +49,7 @@ BookReadingPace estimateBookPace({
   DateTime? now,
 }) {
   final pdf = _isPdf(format);
-  final cutoff =
-      (now ?? DateTime.now())
-          .subtract(const Duration(days: paceWindowDays))
-          .toUtc()
-          .millisecondsSinceEpoch ~/
-      1000;
+  final cutoff = paceWindowStartSeconds(now: now);
   final recent =
       events.where((e) => e.startTime >= cutoff && e.duration > 0).toList()
         ..sort((a, b) => a.startTime.compareTo(b.startTime));
