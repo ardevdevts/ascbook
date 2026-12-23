@@ -41,6 +41,7 @@ Future<DeleteBookChoice?> showDeleteBookDialog(
                 onChanged: (value) =>
                     setDialogState(() => deleteFile = value ?? false),
                 title: const Text(AppStrings.deleteFileOption),
+                minTileHeight: 48,
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
               ),
@@ -49,6 +50,7 @@ Future<DeleteBookChoice?> showDeleteBookDialog(
                 onChanged: (value) =>
                     setDialogState(() => discardStats = value ?? false),
                 title: const Text(AppStrings.discardStatsOption),
+                minTileHeight: 48,
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
               ),
@@ -128,32 +130,34 @@ Future<String?> showBookStatusDialog(BuildContext context, String current) {
         ('abandoned', AppStrings.statusAbandoned, AppIcons.statusAbandoned),
       ];
       return GlassDialog(
+        padding: const EdgeInsets.all(20),
         child: SizedBox(
           width: 320,
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
-                child: Text(
-                  AppStrings.changeStatus,
-                  style:
-                      theme.dialogTheme.titleTextStyle ??
-                      theme.textTheme.titleLarge,
-                ),
+              Text(
+                AppStrings.changeStatus,
+                style:
+                    theme.dialogTheme.titleTextStyle ??
+                    theme.textTheme.titleLarge,
               ),
-              for (final option in options)
+              const SizedBox(height: 12),
+              for (var i = 0; i < options.length; i++) ...[
+                if (i > 0) const SizedBox(height: 8),
                 ListTile(
-                  leading: Icon(option.$3, size: 20),
-                  title: Text(option.$2),
-                  trailing: current == option.$1
+                  minTileHeight: 48,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                  leading: Icon(options[i].$3, size: 20),
+                  title: Text(options[i].$2),
+                  trailing: current == options[i].$1
                       ? const Icon(AppIcons.check, size: 18)
                       : null,
-                  selected: current == option.$1,
-                  onTap: () => Navigator.of(dialogContext).pop(option.$1),
+                  selected: current == options[i].$1,
+                  onTap: () => Navigator.of(dialogContext).pop(options[i].$1),
                 ),
-              const SizedBox(height: 8),
+              ],
             ],
           ),
         ),
@@ -210,6 +214,7 @@ Future<bool> showBookCollectionsDialog(
                     final collection = collections[index];
                     return CheckboxListTile(
                       value: selected.contains(collection.id),
+                      minTileHeight: 48,
                       contentPadding: EdgeInsets.zero,
                       controlAffinity: ListTileControlAffinity.leading,
                       title: Text(collection.name),
@@ -231,14 +236,20 @@ Future<bool> showBookCollectionsDialog(
                     child: TextField(
                       controller: newName,
                       decoration: const InputDecoration(
-                        labelText: AppStrings.newCollection,
+                        hintText: AppStrings.newCollection,
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
                       ),
                       onSubmitted: (_) => createLocal(setDialogState),
                     ),
                   ),
-                  IconButton(
+                  const SizedBox(width: 8),
+                  _TonalIconButton(
                     tooltip: AppStrings.create,
-                    icon: const Icon(AppIcons.add),
+                    icon: AppIcons.add,
                     onPressed: () => createLocal(setDialogState),
                   ),
                 ],
@@ -323,7 +334,12 @@ Future<bool> showBookTagsDialog(
                     child: TextField(
                       controller: input,
                       decoration: const InputDecoration(
-                        labelText: AppStrings.tagHint,
+                        hintText: AppStrings.tagHint,
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
                       ),
                       onSubmitted: (_) => addTag(setDialogState),
                     ),
@@ -411,8 +427,16 @@ Future<bool> showBookAuthorsDialog(
                     controller: filter,
                     decoration: const InputDecoration(
                       prefixIcon: Icon(AppIcons.search, size: 18),
+                      prefixIconConstraints: BoxConstraints(
+                        minWidth: 40,
+                        minHeight: 40,
+                      ),
                       hintText: AppStrings.searchAuthorsHint,
                       isDense: true,
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
                     ),
                     onChanged: (_) => setDialogState(() {}),
                   ),
@@ -432,6 +456,7 @@ Future<bool> showBookAuthorsDialog(
                       final name = visible[index];
                       return CheckboxListTile(
                         value: selected.contains(name.toLowerCase()),
+                        minTileHeight: 48,
                         contentPadding: EdgeInsets.zero,
                         controlAffinity: ListTileControlAffinity.leading,
                         title: Text(name),
@@ -454,15 +479,20 @@ Future<bool> showBookAuthorsDialog(
                       child: TextField(
                         controller: input,
                         decoration: const InputDecoration(
-                          labelText: AppStrings.newAuthor,
+                          hintText: AppStrings.newAuthor,
+                          isDense: true,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
                         ),
                         onSubmitted: (_) => addNewAuthor(setDialogState),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    IconButton(
+                    _TonalIconButton(
                       tooltip: AppStrings.create,
-                      icon: const Icon(AppIcons.add),
+                      icon: AppIcons.add,
                       onPressed: () => addNewAuthor(setDialogState),
                     ),
                   ],
@@ -499,4 +529,34 @@ Future<bool> showBookAuthorsDialog(
     repository.addAuthorToBook(book.id, name);
   }
   return true;
+}
+
+class _TonalIconButton extends StatelessWidget {
+  const _TonalIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, size: 20),
+      style: IconButton.styleFrom(
+        backgroundColor: scheme.surfaceContainerHighest,
+        foregroundColor: scheme.onSurface,
+        fixedSize: const Size(36, 36),
+        minimumSize: const Size(36, 36),
+        padding: EdgeInsets.zero,
+        iconSize: 20,
+      ),
+    );
+  }
 }

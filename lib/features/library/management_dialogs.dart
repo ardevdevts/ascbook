@@ -165,45 +165,36 @@ class _AuthorsDialogState extends State<AuthorsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return GlassDialog(
       child: SizedBox(
         width: 480,
         height: 560,
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 8, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      AppStrings.authorsDialogTitle,
-                      style:
-                          theme.dialogTheme.titleTextStyle ??
-                          theme.textTheme.titleLarge,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: AppStrings.close,
-                    icon: const Icon(AppIcons.close),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
+            _DialogHeader(
+              title: AppStrings.authorsDialogTitle,
+              onClose: () => Navigator.of(context).pop(),
             ),
-            const Divider(height: 1),
+            const Divider(height: 0.6, thickness: 0.6),
             Expanded(
               child: _authors.isEmpty
                   ? const Center(child: Text(AppStrings.noAuthors))
-                  : ListView.builder(
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                       itemCount: _authors.length,
+                      separatorBuilder: (_, _) =>
+                          const Divider(height: 0.6, thickness: 0.6),
                       itemBuilder: (context, index) {
                         final author = _authors[index];
                         return ListTile(
+                          minTileHeight: 48,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                          ),
                           title: Text(author.name),
                           subtitle: Text(AppStrings.bookCount(author.count)),
                           trailing: PopupMenuButton<String>(
+                            icon: const Icon(AppIcons.more, size: 20),
                             tooltip: AppStrings.bookMenuTooltip,
                             onSelected: (value) {
                               if (value == 'rename') _rename(author);
@@ -330,42 +321,30 @@ class _TagsDialogState extends State<TagsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return GlassDialog(
       child: SizedBox(
         width: 480,
         height: 560,
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 8, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      AppStrings.tagsDialogTitle,
-                      style:
-                          theme.dialogTheme.titleTextStyle ??
-                          theme.textTheme.titleLarge,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: AppStrings.close,
-                    icon: const Icon(AppIcons.close),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
+            _DialogHeader(
+              title: AppStrings.tagsDialogTitle,
+              onClose: () => Navigator.of(context).pop(),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: Row(
                 children: [
                   Expanded(
                     child: TextField(
                       controller: _newTag,
                       decoration: const InputDecoration(
-                        labelText: AppStrings.newTagLabel,
+                        hintText: AppStrings.newTagLabel,
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
                       ),
                       onSubmitted: (_) => _create(),
                     ),
@@ -378,18 +357,26 @@ class _TagsDialogState extends State<TagsDialog> {
                 ],
               ),
             ),
-            const Divider(height: 1),
+            const Divider(height: 0.6, thickness: 0.6),
             Expanded(
               child: _tags.isEmpty
                   ? const Center(child: Text(AppStrings.noTags))
-                  : ListView.builder(
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                       itemCount: _tags.length,
+                      separatorBuilder: (_, _) =>
+                          const Divider(height: 0.6, thickness: 0.6),
                       itemBuilder: (context, index) {
                         final tag = _tags[index];
                         return ListTile(
+                          minTileHeight: 48,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                          ),
                           title: Text(tag.name),
                           subtitle: Text(AppStrings.bookCount(tag.count)),
                           trailing: PopupMenuButton<String>(
+                            icon: const Icon(AppIcons.more, size: 20),
                             tooltip: AppStrings.bookMenuTooltip,
                             onSelected: (value) {
                               if (value == 'rename') _rename(tag);
@@ -564,42 +551,30 @@ class _CollectionsDialogState extends State<CollectionsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return GlassDialog(
       child: SizedBox(
         width: 480,
         height: 560,
         child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 8, 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      AppStrings.collectionsSection,
-                      style:
-                          theme.dialogTheme.titleTextStyle ??
-                          theme.textTheme.titleLarge,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: AppStrings.close,
-                    icon: const Icon(AppIcons.close),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
+            _DialogHeader(
+              title: AppStrings.collectionsSection,
+              onClose: () => Navigator.of(context).pop(),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: Row(
                 children: [
                   Expanded(
                     child: TextField(
                       controller: _newCollection,
                       decoration: const InputDecoration(
-                        labelText: AppStrings.newCollection,
+                        hintText: AppStrings.newCollection,
+                        isDense: true,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
                       ),
                       onSubmitted: (_) => _create(),
                     ),
@@ -613,7 +588,7 @@ class _CollectionsDialogState extends State<CollectionsDialog> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: Row(
                 children: [
                   OutlinedButton.icon(
@@ -635,20 +610,28 @@ class _CollectionsDialogState extends State<CollectionsDialog> {
                 ],
               ),
             ),
-            const Divider(height: 1),
+            const Divider(height: 0.6, thickness: 0.6),
             Expanded(
               child: _collections.isEmpty
                   ? const Center(child: Text(AppStrings.noCollections))
-                  : ListView.builder(
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                       itemCount: _collections.length,
+                      separatorBuilder: (_, _) =>
+                          const Divider(height: 0.6, thickness: 0.6),
                       itemBuilder: (context, index) {
                         final collection = _collections[index];
                         return ListTile(
+                          minTileHeight: 48,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                          ),
                           title: Text(collection.name),
                           subtitle: Text(
                             AppStrings.bookCount(_countFor(collection.id)),
                           ),
                           trailing: PopupMenuButton<String>(
+                            icon: const Icon(AppIcons.more, size: 20),
                             tooltip: AppStrings.bookMenuTooltip,
                             onSelected: (value) {
                               if (value == 'rename') _rename(collection);
@@ -677,6 +660,68 @@ class _CollectionsDialogState extends State<CollectionsDialog> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _DialogHeader extends StatelessWidget {
+  const _DialogHeader({required this.title, required this.onClose});
+
+  final String title;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 12, 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style:
+                  theme.dialogTheme.titleTextStyle ??
+                  theme.textTheme.titleLarge,
+            ),
+          ),
+          _TonalIconButton(
+            tooltip: AppStrings.close,
+            icon: AppIcons.close,
+            onPressed: onClose,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TonalIconButton extends StatelessWidget {
+  const _TonalIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, size: 20),
+      style: IconButton.styleFrom(
+        backgroundColor: scheme.surfaceContainerHighest,
+        foregroundColor: scheme.onSurface,
+        fixedSize: const Size(36, 36),
+        minimumSize: const Size(36, 36),
+        padding: EdgeInsets.zero,
+        iconSize: 20,
       ),
     );
   }

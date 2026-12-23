@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/app_icons.dart';
+import '../../core/app_status_colors.dart';
 import '../../core/app_surfaces.dart';
 import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
@@ -222,9 +223,9 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         ),
         actions: [
           if (details != null)
-            IconButton(
+            _TonalIconButton(
               tooltip: AppStrings.editMetadata,
-              icon: const Icon(AppIcons.edit),
+              icon: AppIcons.edit,
               onPressed: _editMetadata,
             ),
         ],
@@ -240,26 +241,26 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 760),
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
                   children: [
                     _header(context, details, book),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 12),
                     _actionsSection(context, details),
                     if (widget.sync != null) ...[
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 12),
                       _syncSection(context),
                     ],
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 12),
                     _readingSection(context, details),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 12),
                     if (_bookmarks.isNotEmpty) ...[
                       _bookmarksSection(context),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 12),
                     ],
                     _metadataSection(context, details),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 12),
                     _collectionsSection(context, details),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 12),
                     _fileSection(context, details),
                   ],
                 ),
@@ -312,6 +313,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               Text(
                 details.title,
                 style: theme.textTheme.headlineSmall?.copyWith(
+                  fontSize: 20,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -320,6 +322,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                 Text(
                   details.subtitle!,
                   style: theme.textTheme.titleMedium?.copyWith(
+                    fontSize: 15,
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
@@ -328,9 +331,12 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               Text(
                 authors,
                 style: theme.textTheme.bodyMedium?.copyWith(
+                  fontSize: 14,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+              const SizedBox(height: 10),
+              _StatusPill(status: details.status),
               const SizedBox(height: 14),
               Wrap(
                 spacing: 8,
@@ -672,7 +678,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       children: [
         for (final bookmark in _bookmarks)
           ListTile(
-            dense: true,
+            minTileHeight: 48,
             contentPadding: EdgeInsets.zero,
             leading: const Icon(AppIcons.bookmark, size: 18),
             title: Text(
@@ -806,7 +812,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
       children: [
         if (details.collections.isEmpty)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
+            padding: const EdgeInsets.symmetric(vertical: 12),
             child: Text(
               AppStrings.noCollections,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -861,7 +867,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     final source = field == null ? null : _details?.provenance[field];
     final locked = field != null && (_details?.locks.contains(field) ?? false);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -869,6 +875,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             label,
             style: theme.textTheme.labelMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
+              fontSize: 12.5,
             ),
           ),
           const SizedBox(height: 4),
@@ -879,7 +886,10 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               children: [for (final chip in chips) Chip(label: Text(chip))],
             )
           else
-            Text(value!, style: theme.textTheme.bodyMedium),
+            Text(
+              value!,
+              style: theme.textTheme.bodyMedium?.copyWith(fontSize: 15),
+            ),
           if (source != null) ...[
             const SizedBox(height: 4),
             Row(
@@ -958,7 +968,7 @@ class _Section extends StatelessWidget {
     final rows = <Widget>[];
     for (var i = 0; i < visible.length; i++) {
       if (i > 0) {
-        rows.add(const Divider(height: 1));
+        rows.add(const Divider(height: 0.6, thickness: 0.6));
       }
       rows.add(visible[i]);
     }
@@ -966,18 +976,19 @@ class _Section extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 6),
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
           child: Text(
             title,
             style: theme.textTheme.labelMedium?.copyWith(
               color: scheme.onSurfaceVariant,
+              fontSize: 12.5,
               fontWeight: FontWeight.w600,
             ),
           ),
         ),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           decoration: BoxDecoration(
             color: surfaces.surface2,
             borderRadius: BorderRadius.circular(14),
@@ -1016,8 +1027,9 @@ class _ActionRow extends StatelessWidget {
     final foreground = color ?? scheme.primary;
     return InkWell(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+      borderRadius: BorderRadius.circular(10),
+      child: SizedBox(
+        height: 48,
         child: Row(
           children: [
             Icon(icon, size: 20, color: foreground),
@@ -1036,6 +1048,7 @@ class _ActionRow extends StatelessWidget {
                 value!,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
+                  fontSize: 12.5,
                 ),
               ),
               const SizedBox(width: 4),
@@ -1044,6 +1057,81 @@ class _ActionRow extends StatelessWidget {
               Icon(AppIcons.chevronRight, size: 16, color: scheme.outline),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.status});
+
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final statusColors = AppStatusColors.of(context);
+    final (background, foreground) = switch (status) {
+      'reading' => (
+        statusColors.readingBackground,
+        statusColors.readingForeground,
+      ),
+      'finished' => (
+        statusColors.finishedBackground,
+        statusColors.finishedForeground,
+      ),
+      'abandoned' => (
+        statusColors.abandonedBackground,
+        statusColors.abandonedForeground,
+      ),
+      _ => (statusColors.unreadBackground, statusColors.unreadForeground),
+    };
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: ShapeDecoration(
+          color: background,
+          shape: const StadiumBorder(),
+        ),
+        child: Text(
+          AppStrings.statusLabelFor(status),
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: foreground,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TonalIconButton extends StatelessWidget {
+  const _TonalIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, size: 20),
+      style: IconButton.styleFrom(
+        backgroundColor: scheme.surfaceContainerHighest,
+        foregroundColor: scheme.onSurface,
+        fixedSize: const Size(36, 36),
+        minimumSize: const Size(36, 36),
+        padding: EdgeInsets.zero,
+        iconSize: 20,
       ),
     );
   }

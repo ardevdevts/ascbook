@@ -213,12 +213,9 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
       appBar: AppBar(
         title: const Text(AppStrings.editMetadata),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: TextButton(
-              onPressed: _saving || details == null ? null : _save,
-              child: const Text(AppStrings.save),
-            ),
+          FilledButton(
+            onPressed: _saving || details == null ? null : _save,
+            child: const Text(AppStrings.save),
           ),
         ],
       ),
@@ -237,9 +234,9 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 760),
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
                     children: [
-                      if (details.locks.isNotEmpty)
+                      if (details.locks.isNotEmpty) ...[
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton.icon(
@@ -248,195 +245,244 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                             label: const Text(AppStrings.unlockAll),
                           ),
                         ),
-                      TextFormField(
-                        controller: _title,
-                        decoration: const InputDecoration(
-                          labelText: AppStrings.titleLabel,
-                        ),
-                        validator: (value) =>
-                            (value == null || value.trim().isEmpty)
-                            ? AppStrings.titleRequired
-                            : null,
-                      ),
-                      _sourceRow('title', const ['title']),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _subtitle,
-                        decoration: const InputDecoration(
-                          labelText: AppStrings.subtitleLabel,
-                        ),
-                      ),
-                      _sourceRow('subtitle', const ['subtitle']),
-                      const SizedBox(height: 12),
-                      Row(
+                        const SizedBox(height: 12),
+                      ],
+                      _panel(
+                        context,
                         children: [
-                          Expanded(
-                            child: Text(
-                              AppStrings.authorsLabel,
-                              style: Theme.of(context).textTheme.titleSmall,
+                          TextFormField(
+                            controller: _title,
+                            decoration: const InputDecoration(
+                              labelText: AppStrings.titleLabel,
+                            ),
+                            validator: (value) =>
+                                (value == null || value.trim().isEmpty)
+                                ? AppStrings.titleRequired
+                                : null,
+                          ),
+                          _sourceRow('title', const ['title']),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _subtitle,
+                            decoration: const InputDecoration(
+                              labelText: AppStrings.subtitleLabel,
                             ),
                           ),
-                          TextButton.icon(
-                            onPressed: _addAuthor,
-                            icon: const Icon(AppIcons.add, size: 18),
-                            label: const Text(AppStrings.addAuthor),
-                          ),
+                          _sourceRow('subtitle', const ['subtitle']),
                         ],
                       ),
-                      if (_authors.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 4),
-                          child: Text(AppStrings.unknownAuthor),
-                        ),
-                      for (var i = 0; i < _authors.length; i++)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: _authorRow(i),
-                        ),
-                      _sourceRow('authors', const ['authors']),
-                      const SizedBox(height: 12),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                      const SizedBox(height: 24),
+                      _panel(
+                        context,
                         children: [
-                          Expanded(
-                            flex: 3,
-                            child: TextFormField(
-                              controller: _seriesName,
-                              decoration: const InputDecoration(
-                                labelText: AppStrings.seriesLabel,
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  AppStrings.authorsLabel,
+                                  style: Theme.of(context).textTheme.titleSmall
+                                      ?.copyWith(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                ),
+                              ),
+                              TextButton.icon(
+                                onPressed: _addAuthor,
+                                icon: const Icon(AppIcons.add, size: 18),
+                                label: const Text(AppStrings.addAuthor),
+                              ),
+                            ],
+                          ),
+                          if (_authors.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              child: Text(
+                                AppStrings.unknownAuthor,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurfaceVariant,
+                                    ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            flex: 2,
-                            child: TextFormField(
-                              controller: _seriesIndex,
-                              decoration: const InputDecoration(
-                                labelText: AppStrings.seriesIndexLabel,
-                              ),
-                              validator: _validateSeriesIndex,
+                          for (var i = 0; i < _authors.length; i++)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: _authorRow(i),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            flex: 1,
-                            child: TextFormField(
-                              controller: _seriesTotal,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(
-                                labelText: AppStrings.seriesTotalLabel,
-                              ),
-                              validator: (value) {
-                                final text = value?.trim() ?? '';
-                                if (text.isEmpty) return null;
-                                return int.tryParse(text) == null
-                                    ? AppStrings.invalidSeriesTotal
-                                    : null;
-                              },
-                            ),
-                          ),
+                          _sourceRow('authors', const ['authors']),
                         ],
                       ),
-                      _sourceRow('seriesName', const [
-                        'seriesName',
-                        'seriesIndex',
-                        'seriesIndexDisplay',
-                        'seriesTotal',
-                        'seriesSource',
-                      ]),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _publisher,
-                        decoration: const InputDecoration(
-                          labelText: AppStrings.publisherLabel,
-                        ),
-                      ),
-                      _sourceRow('publisher', const ['publisher']),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _publishDate,
-                        decoration: const InputDecoration(
-                          labelText: AppStrings.publishDateLabel,
-                          hintText: AppStrings.publishDateHint,
-                        ),
-                        validator: (value) {
-                          final text = value?.trim() ?? '';
-                          if (text.isEmpty) return null;
-                          return parseDateText(text) == null
-                              ? AppStrings.invalidDate
-                              : null;
-                        },
-                      ),
-                      _sourceRow('publishDate', const [
-                        'publishDate',
-                        'publishDatePrecision',
-                      ]),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _language,
-                        decoration: const InputDecoration(
-                          labelText: AppStrings.languageLabel,
-                          hintText: AppStrings.languageHint,
-                        ),
-                      ),
-                      _sourceRow('language', const ['language']),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: _description,
-                        minLines: 3,
-                        maxLines: 8,
-                        decoration: const InputDecoration(
-                          labelText: AppStrings.descriptionLabel,
-                        ),
-                      ),
-                      _sourceRow('description', const ['description']),
-                      const SizedBox(height: 12),
-                      Text(
-                        AppStrings.tagsLabel,
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      const SizedBox(height: 8),
-                      if (_tags.isNotEmpty)
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final tag
-                                in _tags.toList()..sort(
-                                  (a, b) => a.toLowerCase().compareTo(
-                                    b.toLowerCase(),
+                      const SizedBox(height: 24),
+                      _panel(
+                        context,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                flex: 3,
+                                child: TextFormField(
+                                  controller: _seriesName,
+                                  decoration: const InputDecoration(
+                                    labelText: AppStrings.seriesLabel,
                                   ),
-                                ))
-                              InputChip(
-                                label: Text(tag),
-                                onDeleted: () => setState(() {
-                                  _tags.remove(tag);
-                                }),
+                                ),
                               ),
-                          ],
-                        ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _tagInput,
-                              decoration: const InputDecoration(
-                                labelText: AppStrings.tagHint,
+                              const SizedBox(width: 12),
+                              Expanded(
+                                flex: 2,
+                                child: TextFormField(
+                                  controller: _seriesIndex,
+                                  decoration: const InputDecoration(
+                                    labelText: AppStrings.seriesIndexLabel,
+                                  ),
+                                  validator: _validateSeriesIndex,
+                                ),
                               ),
-                              onSubmitted: (_) => _addTag(),
-                              onChanged: (_) => setState(() {}),
-                            ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                flex: 1,
+                                child: TextFormField(
+                                  controller: _seriesTotal,
+                                  keyboardType: TextInputType.number,
+                                  decoration: const InputDecoration(
+                                    labelText: AppStrings.seriesTotalLabel,
+                                  ),
+                                  validator: (value) {
+                                    final text = value?.trim() ?? '';
+                                    if (text.isEmpty) return null;
+                                    return int.tryParse(text) == null
+                                        ? AppStrings.invalidSeriesTotal
+                                        : null;
+                                  },
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: 8),
-                          FilledButton(
-                            onPressed: _addTag,
-                            child: const Text(AppStrings.addTag),
-                          ),
+                          _sourceRow('seriesName', const [
+                            'seriesName',
+                            'seriesIndex',
+                            'seriesIndexDisplay',
+                            'seriesTotal',
+                            'seriesSource',
+                          ]),
                         ],
                       ),
-                      ..._tagSuggestions(),
+                      const SizedBox(height: 24),
+                      _panel(
+                        context,
+                        children: [
+                          TextFormField(
+                            controller: _publisher,
+                            decoration: const InputDecoration(
+                              labelText: AppStrings.publisherLabel,
+                            ),
+                          ),
+                          _sourceRow('publisher', const ['publisher']),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _publishDate,
+                            decoration: const InputDecoration(
+                              labelText: AppStrings.publishDateLabel,
+                              hintText: AppStrings.publishDateHint,
+                            ),
+                            validator: (value) {
+                              final text = value?.trim() ?? '';
+                              if (text.isEmpty) return null;
+                              return parseDateText(text) == null
+                                  ? AppStrings.invalidDate
+                                  : null;
+                            },
+                          ),
+                          _sourceRow('publishDate', const [
+                            'publishDate',
+                            'publishDatePrecision',
+                          ]),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _language,
+                            decoration: const InputDecoration(
+                              labelText: AppStrings.languageLabel,
+                              hintText: AppStrings.languageHint,
+                            ),
+                          ),
+                          _sourceRow('language', const ['language']),
+                          const SizedBox(height: 12),
+                          TextFormField(
+                            controller: _description,
+                            minLines: 3,
+                            maxLines: 8,
+                            decoration: const InputDecoration(
+                              labelText: AppStrings.descriptionLabel,
+                            ),
+                          ),
+                          _sourceRow('description', const ['description']),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                      _panel(
+                        context,
+                        children: [
+                          Text(
+                            AppStrings.tagsLabel,
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                          ),
+                          const SizedBox(height: 12),
+                          if (_tags.isNotEmpty) ...[
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                for (final tag
+                                    in _tags.toList()..sort(
+                                      (a, b) => a.toLowerCase().compareTo(
+                                        b.toLowerCase(),
+                                      ),
+                                    ))
+                                  InputChip(
+                                    label: Text(tag),
+                                    onDeleted: () => setState(() {
+                                      _tags.remove(tag);
+                                    }),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          Row(
+                            children: [
+                              Expanded(
+                                child: TextField(
+                                  controller: _tagInput,
+                                  decoration: const InputDecoration(
+                                    hintText: AppStrings.tagHint,
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 10,
+                                    ),
+                                  ),
+                                  onSubmitted: (_) => _addTag(),
+                                  onChanged: (_) => setState(() {}),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              FilledButton(
+                                onPressed: _addTag,
+                                child: const Text(AppStrings.addTag),
+                              ),
+                            ],
+                          ),
+                          ..._tagSuggestions(),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -488,7 +534,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
       for (final author in _authors) author.role,
     }.toList();
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
           child: TextFormField(
@@ -519,9 +565,10 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
             },
           ),
         ),
-        IconButton(
+        const SizedBox(width: 8),
+        _TonalIconButton(
           tooltip: AppStrings.remove,
-          icon: const Icon(AppIcons.close),
+          icon: AppIcons.close,
           onPressed: () {
             setState(() {
               _authors.removeAt(index).dispose();
@@ -543,7 +590,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
         ? AppStrings.locked
         : AppStrings.sourceLabel(source);
     return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 10),
+      padding: const EdgeInsets.only(top: 6, bottom: 2),
       child: Row(
         children: [
           Icon(
@@ -556,21 +603,64 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
             label,
             style: theme.textTheme.labelSmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
+              fontSize: 12,
             ),
           ),
           if (locked) ...[
             const SizedBox(width: 8),
             TextButton(
               onPressed: () => _unlock(unlockFields),
-              style: TextButton.styleFrom(
-                minimumSize: Size.zero,
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
               child: const Text(AppStrings.unlockField),
             ),
           ],
         ],
+      ),
+    );
+  }
+
+  Widget _panel(BuildContext context, {required List<Widget> children}) {
+    final surfaces = AppSurfaces.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: surfaces.surface2,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: surfaces.hairline, width: 0.6),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
+  }
+}
+
+class _TonalIconButton extends StatelessWidget {
+  const _TonalIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, size: 20),
+      style: IconButton.styleFrom(
+        backgroundColor: scheme.surfaceContainerHighest,
+        foregroundColor: scheme.onSurface,
+        fixedSize: const Size(36, 36),
+        minimumSize: const Size(36, 36),
+        padding: EdgeInsets.zero,
+        iconSize: 20,
       ),
     );
   }

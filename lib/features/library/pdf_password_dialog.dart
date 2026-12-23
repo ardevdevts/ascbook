@@ -46,6 +46,8 @@ class _PdfPasswordDialogState extends State<_PdfPasswordDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text(AppStrings.pdfPasswordTitle),
+      titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+      contentPadding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
       content: SizedBox(
         width: 360,
         child: Column(
