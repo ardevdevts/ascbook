@@ -108,6 +108,10 @@ class GlassDialog extends StatelessWidget {
       elevation: 0,
       shadowColor: Colors.transparent,
       insetPadding: insetPadding,
+      clipBehavior: Clip.none,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(14)),
+      ),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
         child: GlassSurface(
