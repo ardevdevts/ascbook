@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../l10n/strings.dart';
 import 'app_settings.dart';
 import '../../core/app_icons.dart';
+import '../../core/app_surfaces.dart';
 
 const List<String> _swatches = [
   '#FFFFFF',
@@ -176,8 +177,7 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
                   decoration: const InputDecoration(
                     labelText: AppStrings.readerThemeName,
                   ),
-                  validator: (value) =>
-                      (value == null || value.trim().isEmpty)
+                  validator: (value) => (value == null || value.trim().isEmpty)
                       ? AppStrings.themeNameRequired
                       : null,
                 ),
@@ -226,8 +226,7 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
                   controller: _lightForeground,
                   onChanged: _refresh,
                 ),
-                if (lightContrast < 4.5)
-                  const _ContrastWarning(),
+                if (lightContrast < 4.5) const _ContrastWarning(),
                 const SizedBox(height: 24),
                 Text(
                   AppStrings.darkVariant,
@@ -317,9 +316,8 @@ class _ColorField extends StatelessWidget {
               labelText: AppStrings.hexColorLabel,
             ),
             onChanged: (_) => onChanged(),
-            validator: (value) => isValidHexColor(value ?? '')
-                ? null
-                : AppStrings.invalidColor,
+            validator: (value) =>
+                isValidHexColor(value ?? '') ? null : AppStrings.invalidColor,
           ),
         ),
       ],
@@ -341,6 +339,7 @@ class _Preview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final surfaces = AppSurfaces.of(context);
     final bg = parseHexColor(background, fallback: const Color(0xFFFFFFFF));
     final fg = parseHexColor(foreground, fallback: const Color(0xFF000000));
     return Column(
@@ -355,7 +354,7 @@ class _Preview extends StatelessWidget {
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: theme.colorScheme.outlineVariant),
+            border: Border.all(color: surfaces.hairline, width: 0.6),
           ),
           child: Text(
             AppStrings.sampleText,

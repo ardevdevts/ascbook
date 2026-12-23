@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_icons.dart';
+import '../../core/app_surfaces.dart';
 
 /// Shared section header used by every settings category screen.
 class SettingsSectionHeader extends StatelessWidget {
@@ -39,7 +40,7 @@ class SettingsSectionHeader extends StatelessWidget {
   }
 }
 
-/// Grouped panel: 14px radius, hairline border, no tint.
+/// Grouped panel: surface2, 14px radius, 0.6px hairline border, no shadow.
 class SettingsPanel extends StatelessWidget {
   const SettingsPanel({required this.children});
 
@@ -47,16 +48,13 @@ class SettingsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final surfaces = AppSurfaces.of(context);
     return Material(
-      color: scheme.surfaceContainerLow,
+      color: surfaces.surface2,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: scheme.outlineVariant.withValues(alpha: 0.6),
-          width: 0.6,
-        ),
+        side: BorderSide(color: surfaces.hairline, width: 0.6),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

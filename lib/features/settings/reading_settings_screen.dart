@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_icons.dart';
+import '../../core/app_surfaces.dart';
 import '../../l10n/strings.dart';
 import 'app_settings.dart';
 import 'settings_widgets.dart';
@@ -22,6 +23,7 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final surfaces = AppSurfaces.of(context);
     final prefs = settings.readingPrefs;
     final autoHideOptions = <int>{0, 3, 5, 10, prefs.autoHideSeconds}.toList()
       ..sort();
@@ -136,6 +138,8 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                           const SizedBox(width: 8),
                           DropdownButton<int>(
                             value: prefs.autoHideSeconds,
+                            dropdownColor: surfaces.glassPanel,
+                            borderRadius: BorderRadius.circular(14),
                             underline: const SizedBox.shrink(),
                             onChanged: (value) {
                               if (value != null) {

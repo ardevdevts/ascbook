@@ -6,6 +6,7 @@ import '../../core/app_icons.dart';
 import '../../core/performance_monitor.dart';
 import '../../l10n/strings.dart';
 import '../library/library_location.dart';
+import 'settings_widgets.dart';
 
 /// Live resource usage and performance counters for the running app.
 class DebugScreen extends StatefulWidget {
@@ -66,7 +67,7 @@ class _DebugScreenState extends State<DebugScreen> {
                   ),
                 ),
               ),
-              _Panel(
+              SettingsPanel(
                 children: [
                   _MetricRow(
                     icon: AppIcons.memory,
@@ -173,34 +174,6 @@ class _MetricRow extends StatelessWidget {
           fontWeight: FontWeight.w600,
           fontFeatures: const [FontFeature.tabularFigures()],
         ),
-      ),
-    );
-  }
-}
-
-/// Grouped panel: 14px radius, hairline border, no tint.
-class _Panel extends StatelessWidget {
-  const _Panel({required this.children});
-
-  final List<Widget> children;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surfaceContainerLow,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: scheme.outlineVariant.withValues(alpha: 0.6),
-          width: 0.6,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: children,
       ),
     );
   }
