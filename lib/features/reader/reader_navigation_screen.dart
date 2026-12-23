@@ -235,14 +235,11 @@ class _Panel extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
-      color: scheme.surfaceContainerLow,
+      color: scheme.surfaceContainerHigh,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: scheme.outlineVariant.withValues(alpha: 0.6),
-          width: 0.6,
-        ),
+        side: BorderSide(color: scheme.outlineVariant, width: 0.6),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -349,10 +346,10 @@ class _ContentsList extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                   sliver: DecoratedSliver(
                     decoration: BoxDecoration(
-                      color: scheme.surfaceContainerLow,
+                      color: scheme.surfaceContainerHigh,
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: scheme.outlineVariant.withValues(alpha: 0.6),
+                        color: scheme.outlineVariant,
                         width: 0.6,
                       ),
                     ),
