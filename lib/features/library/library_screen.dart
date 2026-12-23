@@ -2271,28 +2271,24 @@ class _FloatingNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final surfaces = AppSurfaces.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(_navBarHeight / 2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.18),
-            blurRadius: 28,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        boxShadow: surfaces.glassShadow,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(_navBarHeight / 2),
         child: BackdropFilter(
           enabled: !moreOpen,
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          filter: ImageFilter.blur(
+            sigmaX: AppSurfaces.glassBlur,
+            sigmaY: AppSurfaces.glassBlur,
+          ),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: surfaces.surface2.withValues(alpha: isDark ? 0.72 : 0.78),
+              color: surfaces.glassFill,
               borderRadius: BorderRadius.circular(_navBarHeight / 2),
-              border: Border.all(color: surfaces.hairline, width: 0.6),
+              border: Border.all(color: surfaces.glassBorder, width: 0.6),
             ),
             child: Padding(
               padding: const EdgeInsets.all(_navBarPadding),
@@ -2411,8 +2407,7 @@ class _MoreMenuPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final panelColor = scheme.surfaceContainerHigh;
+    final surfaces = AppSurfaces.of(context);
     final radius = BorderRadius.circular(20);
 
     Widget item({
@@ -2470,23 +2465,23 @@ class _MoreMenuPanel extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: radius,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.55 : 0.22),
-                  blurRadius: 36,
-                  offset: const Offset(0, 16),
-                ),
-              ],
+              boxShadow: surfaces.glassPanelShadow,
             ),
             child: ClipRRect(
               borderRadius: radius,
               child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                filter: ImageFilter.blur(
+                  sigmaX: AppSurfaces.glassPanelBlur,
+                  sigmaY: AppSurfaces.glassPanelBlur,
+                ),
                 child: Material(
-                  color: panelColor.withValues(alpha: isDark ? 0.82 : 0.86),
+                  color: surfaces.glassPanel,
                   shape: RoundedRectangleBorder(
                     borderRadius: radius,
-                    side: BorderSide(color: scheme.outlineVariant, width: 0.6),
+                    side: BorderSide(
+                      color: surfaces.glassPanelBorder,
+                      width: 0.6,
+                    ),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Column(
@@ -3734,7 +3729,6 @@ class _FabButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final surfaces = AppSurfaces.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final foreground = importing || enabled
         ? scheme.onSurface
         : scheme.onSurface.withValues(alpha: 0.38);
@@ -3743,21 +3737,18 @@ class _FabButton extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.18),
-            blurRadius: 28,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        boxShadow: surfaces.glassShadow,
       ),
       child: ClipOval(
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          filter: ImageFilter.blur(
+            sigmaX: AppSurfaces.glassBlur,
+            sigmaY: AppSurfaces.glassBlur,
+          ),
           child: Material(
-            color: surfaces.surface2.withValues(alpha: isDark ? 0.72 : 0.78),
+            color: surfaces.glassFill,
             shape: CircleBorder(
-              side: BorderSide(color: surfaces.hairline, width: 0.6),
+              side: BorderSide(color: surfaces.glassBorder, width: 0.6),
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(

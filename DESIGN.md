@@ -7,7 +7,7 @@ AscBook uses a neutral, iOS-inspired glass system. Floating chrome — the botto
 ## Where the style lives
 
 - `lib/main.dart` → `AscBookApp._neutralLightScheme`, `_neutralDarkScheme`, `_neutralLightSurfaces`, `_neutralDarkSurfaces`, `_appScheme`, and `_theme`. This is the single source of truth for colors and component themes.
-- `lib/core/app_surfaces.dart` → `AppSurfaces`, the tonal surface scale registered as a `ThemeExtension` in `_theme`. Use `AppSurfaces.of(context)` for structural surfaces.
+- `lib/core/app_surfaces.dart` → `AppSurfaces`, the tonal surface scale and glass tokens (`glassFill`, `glassPanel`, `glassBorder`, `glassPanelBorder`, `glassShadow`, `glassPanelShadow`, `glassBlur`, `glassPanelBlur`) registered as a `ThemeExtension` in `_theme`. Use `AppSurfaces.of(context)` for structural surfaces and glass.
 - `lib/core/app_status_colors.dart` → `AppStatusColors`, the fixed semantic colors for reading-status pills.
 - `lib/core/app_icons.dart` → `AppIcons`, the only icon set the app uses (Material Symbols Rounded).
 
@@ -30,17 +30,17 @@ Content surfaces — the app bar, sidebar, cards in the page flow, lists, inputs
 
 1. Clip the surface to its shape: `ClipRRect` for rounded panels, `ClipOval` for circles, and `ClipRRect` with a stadium radius for the navigation pill.
 2. Apply `BackdropFilter` with `ImageFilter.blur`:
-   - compact chrome (navigation pill, FAB): `sigmaX: 18, sigmaY: 18`
-   - larger panels (extra-options panel, menus, dialogs, bottom sheets): `sigmaX: 24, sigmaY: 24`
-3. Fill with the component's surface token at reduced alpha:
-   - compact chrome: `surfaces.surface2` at 72% alpha in dark mode and 78% in light mode
-   - panels: `scheme.surfaceContainerHigh` at 82% alpha in dark mode and 86% in light mode
+   - compact chrome (navigation pill, FAB): `AppSurfaces.glassBlur` (18)
+   - larger panels (extra-options panel, menus, dialogs, bottom sheets): `AppSurfaces.glassPanelBlur` (24)
+3. Fill with the glass token:
+   - compact chrome: `surfaces.glassFill` (derived from `surface2` at 72% dark / 78% light)
+   - panels: `surfaces.glassPanel` (derived from `surfaceContainerHigh` at 82% dark / 86% light)
 4. Add a 0.6px hairline border:
-   - compact chrome: `surfaces.hairline`
-   - panels: `scheme.outlineVariant`
+   - compact chrome: `surfaces.glassBorder`
+   - panels: `surfaces.glassPanelBorder`
 5. Add a soft black shadow outside the clip:
-   - compact chrome: black at 50% alpha in dark mode and 18% in light mode, blur 28, offset `(0, 10)`
-   - panels: black at 55% alpha in dark mode and 22% in light mode, blur 36, offset `(0, 16)`
+   - compact chrome: `surfaces.glassShadow` (black 50% dark / 18% light, blur 28, offset `(0, 10)`)
+   - panels: `surfaces.glassPanelShadow` (black 55% dark / 22% light, blur 36, offset `(0, 16)`)
 
 ### Glass performance rules
 
@@ -89,6 +89,23 @@ In dynamic color mode, `_appScheme` shades the dynamic scheme: surface tone 0.46
 | `coverOutline` | black 10% | white 9% | black 10% | white 8% | thin frame around book covers |
 
 The neutral color scheme's panel token `surfaceContainerHigh` is `#FFFFFF` in light mode and `#1F1F1F` in dark mode; it is the base for glass panels, menus, dialogs, cards, and bottom sheets. `surfaceContainerHighest` is the fill token for inputs, chips, and selected list rows (`#ECECEC` light / `#262626` dark in neutral mode).
+
+### Glass tokens
+
+`AppSurfaces` exposes the glass tokens used by the navigation bar, FAB, extra-options panel, and the floating component themes.
+
+| Token | Light | Dark | Use |
+| --- | --- | --- | --- |
+| `glassFill` | white 78% | `#1F1F1F` 72% | compact glass fill (navigation pill, FAB) |
+| `glassPanel` | white 86% | `#1F1F1F` 82% | glass panel fill (extra-options panel, menus, dialogs, bottom sheets) |
+| `glassBorder` | black 8% | white 8% | compact glass hairline border |
+| `glassPanelBorder` | `#DEDEDE` | `#2E2E2E` | glass panel hairline border |
+| `glassShadow` | black 18%, blur 28, `(0, 10)` | black 50%, blur 28, `(0, 10)` | compact glass shadow |
+| `glassPanelShadow` | black 22%, blur 36, `(0, 16)` | black 55%, blur 36, `(0, 16)` | glass panel shadow |
+| `glassBlur` | 18 | 18 | compact glass blur sigma |
+| `glassPanelBlur` | 24 | 24 | glass panel blur sigma |
+
+In dynamic color mode, `glassFill` derives from the dynamic `surface2`, `glassPanel` from the dynamic `surfaceContainerHigh`, `glassBorder` from the dynamic hairline, and `glassPanelBorder` from the dynamic `outlineVariant`; the shadow alphas stay the same.
 
 - Shadows appear only on floating glass surfaces. Cards in the page flow never cast shadows.
 - The app bar and sidebar sit on `surface1`; content sits on `bg`, so the regions read as separate planes.
@@ -170,11 +187,11 @@ The bottom navigation is the canonical implementation of the glass standard.
 - Four icon-only destinations: Library (`AppIcons.library`), Search (`AppIcons.search`), Statistics (`AppIcons.graph`), and the extra-options toggle (`AppIcons.unfoldMore` closed, `AppIcons.unfoldLess` open).
 - Icons are 22px. The selected destination sits on a `secondaryContainer` pill (56×44, radius 22) with an `onSurface` icon. Unselected icons use `onSurface` at 78% alpha.
 - Every destination has a tooltip with its label.
-- The pill uses the compact glass recipe: `surface2` at 72% dark / 78% light, blur 18, `surfaces.hairline` border, compact shadow.
+- The pill uses the compact glass recipe: `surfaces.glassFill`, `AppSurfaces.glassBlur`, `surfaces.glassBorder`, and `surfaces.glassShadow`.
 
 ### Add-books FAB
 
-- A 56px circular glass button to the right of the pill, using the compact glass recipe.
+- A 56px circular glass button to the right of the pill, using the compact glass recipe (`surfaces.glassFill`, `AppSurfaces.glassBlur`, `surfaces.glassBorder`, `surfaces.glassShadow`).
 - Shows `AppIcons.add` (24px) and rotates to `AppIcons.close` when open.
 - Tapping toggles a menu that expands upward from the FAB with two floating pills: Add books and Import folder.
 - The FAB appears only on the Library tab. While importing, it shows a spinner; when disabled, the icon dims to 38% alpha.
@@ -184,7 +201,7 @@ The bottom navigation is the canonical implementation of the glass standard.
 - Tapping the extra-options toggle opens a floating glass panel that grows from the pill's bottom-right corner: scale 0.2 → 1.0 with a fade, 220ms `easeOutCubic`; closing reverses over 160ms `easeInCubic`.
 - The panel covers the navigation pill while open. Its bottom edge aligns with the pill's bottom edge, and its right edge aligns with the pill's right edge.
 - The panel is 300px wide. On narrow screens it shrinks so it covers the pill without overlapping the FAB.
-- The panel uses the panel glass recipe: `surfaceContainerHigh` at 82% dark / 86% light, blur 24, `outlineVariant` border, panel shadow, 20px radius.
+- The panel uses the panel glass recipe: `surfaces.glassPanel`, `AppSurfaces.glassPanelBlur`, `surfaces.glassPanelBorder`, and `surfaces.glassPanelShadow`, with a 20px radius.
 - The panel's max height is the available height above the bottom bar minus 16px. The header stays fixed and the item list scrolls.
 - Header: a 28px `primary` circle with `AppIcons.book`, the app title, and a chevron (opens Library storage); on the right, a 36px circular `surfaceContainerHighest` button with `AppIcons.sort` (opens the display sheet).
 - Items: Library, Search, Statistics (the active tab is highlighted with a `secondaryContainer` pill), a divider, Manage authors, Manage tags, Manage collections, Settings, About me.
@@ -196,9 +213,9 @@ The bottom navigation is the canonical implementation of the glass standard.
 ## Component theme rules (in `main.dart`)
 
 - **Typography:** font family `Google Sans`. App bar title 18px, w600, `-0.2` letter spacing, centered.
-- **App bar:** `scheme.surface` background, `onSurface` foreground, elevation 0, scrolled-under elevation 0, transparent surface tint, centered title.
-- **Dialogs:** glass panel (`surfaceContainerHigh` 82% dark / 86% light over blur 24), 14px radius, hairline border, soft shadow, elevation 0, title 18px w600 `onSurface`, body 14px `onSurfaceVariant` with 1.35 line height, actions padding `(16, 0, 16, 14)`, inset padding `(28, 24)`.
-- **Menus (`popupMenuTheme`, `menuTheme`, `menuBarTheme`, `dropdownMenuTheme`):** glass panel, 14px radius, hairline border, 6px padding, 15px text. Popup and menu elevation 8 with black 25% shadow; menu bar elevation 0. Hovered rows get the `ListTile` rounded highlight.
+- **App bar:** `surfaces.surface1` background, `onSurface` foreground, elevation 0, scrolled-under elevation 0, transparent surface tint, centered title.
+- **Dialogs:** glass panel (`surfaces.glassPanel` over `AppSurfaces.glassPanelBlur`), 14px radius, `surfaces.glassPanelBorder` hairline border, `surfaces.glassPanelShadow` shadow, elevation 8, title 18px w600 `onSurface`, body 14px `onSurfaceVariant` with 1.35 line height, actions padding `(16, 0, 16, 14)`, inset padding `(28, 24)`.
+- **Menus (`popupMenuTheme`, `menuTheme`, `menuBarTheme`, `dropdownMenuTheme`):** glass panel (`surfaces.glassPanel`), 14px radius, `surfaces.glassPanelBorder` hairline border, 6px padding, 15px text. Popup and menu elevation 8 with `surfaces.glassPanelShadow` shadow; menu bar elevation 0. Hovered rows get the `ListTile` rounded highlight.
 - **Segmented buttons:** 9px radius, no side dividers, fill track; selected segment uses `secondaryContainer` with `onSecondaryContainer` w600; unselected uses the fill with `onSurfaceVariant` w500; minimum height 36; horizontal padding 12; overlay `onSurface` at 6%.
 - **Buttons:** filled = `primary` background, `onPrimary` text, w600, minimum height 40, horizontal padding 16, 12px radius; text = `primary` text, w500, minimum height 36, horizontal padding 12, 10px radius; outlined = panel background with hairline border, `primary` text, w500, minimum height 40, 12px radius; elevated = panel background, `primary` text, w500, no elevation, minimum height 40, 12px radius.
 - **Inputs:** filled with `surfaceContainerHighest`, 10px radius, hint/label/floating label/prefix/suffix icon `onSurfaceVariant`, content padding `(14, 12)`, no border side; focus shows a 1px `outline` border; errors use a 1px `error` border; focused errors use 1.2px.
@@ -213,8 +230,8 @@ The bottom navigation is the canonical implementation of the glass standard.
 - **Progress bars:** `primary` color, fill track, linear minimum height 4, transparent circular track.
 - **Scrollbars:** 6px thick, radius 4, `outline` at 50% alpha.
 - **Cards:** `surfaceContainerHigh`, elevation 0, 14px radius, hairline border, no shadow, no blur.
-- **Bottom sheets:** `surfaceContainerHigh` glass panel, top corners 14px, drag handle shown in `outline`, clip antiAlias.
-- **Dropdown menus:** `dropdownColor`/menu style `surfaceContainerHigh` glass panel, 14px radius, hairline border, shadow, 15px text; input decoration 10px filled with no side, focus 1px `outline`.
+- **Bottom sheets:** `surfaces.glassPanel` glass panel, top corners 14px, `surfaces.glassPanelBorder` hairline border, `surfaces.glassPanelShadow` shadow, elevation 8, drag handle shown in `outline`, clip antiAlias.
+- **Dropdown menus:** `surfaces.glassPanel` glass panel, 14px radius, `surfaces.glassPanelBorder` hairline border, `surfaces.glassPanelShadow` shadow, elevation 8, 15px text; input decoration 10px filled with no side, focus 1px `outline`.
 - **Chips:** `StadiumBorder`, no side, no checkmark, fill unselected, `primary`/`onPrimary` selected, 13px w500/w600, padding `(10, 4)`, label padding `(2, 0)`.
 - **Dividers:** `outlineVariant`, thickness 0.6, space 16.
 
@@ -231,9 +248,9 @@ The bottom navigation is the canonical implementation of the glass standard.
 ## Screen rules
 
 - Use `Theme.of(context).colorScheme`, `textTheme`, `AppSurfaces.of(context)`, and `AppStatusColors.of(context)`. Do not add local `BorderRadius` or `OutlineInputBorder` overrides except for special cases like the library search field (10px radius, no border side).
-- Floating surfaces use the glass recipe. Content surfaces stay flat and tonal.
+- Floating surfaces use the glass tokens (`surfaces.glassFill` / `surfaces.glassPanel`, `surfaces.glassBorder` / `surfaces.glassPanelBorder`, `surfaces.glassShadow` / `surfaces.glassPanelShadow`, `AppSurfaces.glassBlur` / `AppSurfaces.glassPanelBlur`). Content surfaces stay flat and tonal.
 - Dialogs use `AlertDialog` / `Dialog` / `SimpleDialog` and inherit the theme. Keep dialog content widths near 320–480px.
-- Dropdown popups (`DropdownButton`, `DropdownButtonFormField`) must set `dropdownColor` to `scheme.surfaceContainerHigh` and `borderRadius` to 14, because `ThemeData` does not style those popups.
+- Dropdown popups (`DropdownButton`, `DropdownButtonFormField`) must set `dropdownColor` to `surfaces.glassPanel` and `borderRadius` to 14, because `ThemeData` does not style those popups.
 - Bottom sheets use `showModalBottomSheet` and inherit the rounded top, drag handle, and panel color.
 - Reader surfaces (`reader_ribbon.dart` top/bottom bars) use the reader theme colors, not the app theme colors. Keep them separate.
 - Library navigation and filtering live in the sidebar (`_sidebar` in `library_screen.dart`):

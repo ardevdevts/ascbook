@@ -108,6 +108,24 @@ class AscBookApp extends StatelessWidget {
     surface4: Color(0xFFF0F0F0),
     hairline: Color(0x14000000),
     coverOutline: Color(0x1A000000),
+    glassFill: Color(0xC7FFFFFF),
+    glassPanel: Color(0xDBFFFFFF),
+    glassBorder: Color(0x14000000),
+    glassPanelBorder: Color(0xFFDEDEDE),
+    glassShadow: [
+      BoxShadow(
+        color: Color(0x2E000000),
+        blurRadius: 28,
+        offset: Offset(0, 10),
+      ),
+    ],
+    glassPanelShadow: [
+      BoxShadow(
+        color: Color(0x38000000),
+        blurRadius: 36,
+        offset: Offset(0, 16),
+      ),
+    ],
   );
 
   static const _neutralDarkSurfaces = AppSurfaces(
@@ -118,6 +136,24 @@ class AscBookApp extends StatelessWidget {
     surface4: Color(0xFF303030),
     hairline: Color(0x14FFFFFF),
     coverOutline: Color(0x17FFFFFF),
+    glassFill: Color(0xB81F1F1F),
+    glassPanel: Color(0xD11F1F1F),
+    glassBorder: Color(0x14FFFFFF),
+    glassPanelBorder: Color(0xFF2E2E2E),
+    glassShadow: [
+      BoxShadow(
+        color: Color(0x80000000),
+        blurRadius: 28,
+        offset: Offset(0, 10),
+      ),
+    ],
+    glassPanelShadow: [
+      BoxShadow(
+        color: Color(0x8C000000),
+        blurRadius: 36,
+        offset: Offset(0, 16),
+      ),
+    ],
   );
 
   ColorScheme _appScheme(Brightness brightness, ColorScheme? dynamicScheme) {
@@ -165,6 +201,12 @@ class AscBookApp extends StatelessWidget {
     final scheme = neutral
         ? (isDark ? _neutralDarkScheme : _neutralLightScheme)
         : _appScheme(brightness, dynamicScheme);
+    final dynamicSurface2 = isDark
+        ? const Color(0xFF1F1F28)
+        : const Color(0xFFF2F2F7);
+    final dynamicHairline = isDark
+        ? Colors.white.withValues(alpha: 0.07)
+        : Colors.black.withValues(alpha: 0.07);
     final surfaces = neutral
         ? (isDark ? _neutralDarkSurfaces : _neutralLightSurfaces)
         : AppSurfaces(
@@ -172,21 +214,37 @@ class AscBookApp extends StatelessWidget {
             surface1: isDark
                 ? const Color(0xFF17171D)
                 : const Color(0xFFFFFFFF),
-            surface2: isDark
-                ? const Color(0xFF1F1F28)
-                : const Color(0xFFF2F2F7),
+            surface2: dynamicSurface2,
             surface3: isDark
                 ? const Color(0xFF282832)
                 : const Color(0xFFFFFFFF),
             surface4: isDark
                 ? const Color(0xFF30303C)
                 : const Color(0xFFFFFFFF),
-            hairline: isDark
-                ? Colors.white.withValues(alpha: 0.07)
-                : Colors.black.withValues(alpha: 0.07),
+            hairline: dynamicHairline,
             coverOutline: isDark
                 ? Colors.white.withValues(alpha: 0.08)
                 : Colors.black.withValues(alpha: 0.10),
+            glassFill: dynamicSurface2.withValues(alpha: isDark ? 0.72 : 0.78),
+            glassPanel: scheme.surfaceContainerHigh.withValues(
+              alpha: isDark ? 0.82 : 0.86,
+            ),
+            glassBorder: dynamicHairline,
+            glassPanelBorder: scheme.outlineVariant,
+            glassShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.18),
+                blurRadius: 28,
+                offset: const Offset(0, 10),
+              ),
+            ],
+            glassPanelShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.55 : 0.22),
+                blurRadius: 36,
+                offset: const Offset(0, 16),
+              ),
+            ],
           );
     final base = ThemeData(
       colorScheme: scheme,
@@ -219,7 +277,7 @@ class AscBookApp extends StatelessWidget {
       ],
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
-        backgroundColor: scheme.surface,
+        backgroundColor: surfaces.surface1,
         foregroundColor: scheme.onSurface,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -332,10 +390,10 @@ class AscBookApp extends StatelessWidget {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: panel,
+        backgroundColor: surfaces.glassPanel,
         surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        shadowColor: Colors.black.withValues(alpha: 0.25),
+        elevation: 8,
+        shadowColor: surfaces.glassPanelShadow.first.color,
         shape: panelShape,
         clipBehavior: Clip.antiAlias,
         insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
@@ -353,10 +411,10 @@ class AscBookApp extends StatelessWidget {
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: panel,
+        color: surfaces.glassPanel,
         surfaceTintColor: Colors.transparent,
         elevation: 8,
-        shadowColor: Colors.black.withValues(alpha: 0.25),
+        shadowColor: surfaces.glassPanelShadow.first.color,
         shape: panelShape,
         menuPadding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
         textStyle: textTheme.bodyMedium?.copyWith(
@@ -366,10 +424,10 @@ class AscBookApp extends StatelessWidget {
       ),
       menuTheme: MenuThemeData(
         style: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(panel),
+          backgroundColor: WidgetStatePropertyAll(surfaces.glassPanel),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
           shadowColor: WidgetStatePropertyAll(
-            Colors.black.withValues(alpha: 0.25),
+            surfaces.glassPanelShadow.first.color,
           ),
           elevation: const WidgetStatePropertyAll(8),
           shape: WidgetStatePropertyAll(panelShape),
@@ -380,7 +438,7 @@ class AscBookApp extends StatelessWidget {
       ),
       menuBarTheme: MenuBarThemeData(
         style: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(panel),
+          backgroundColor: WidgetStatePropertyAll(surfaces.glassPanel),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
           elevation: const WidgetStatePropertyAll(0),
           shape: WidgetStatePropertyAll(panelShape),
@@ -412,10 +470,10 @@ class AscBookApp extends StatelessWidget {
           ),
         ),
         menuStyle: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(panel),
+          backgroundColor: WidgetStatePropertyAll(surfaces.glassPanel),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
           shadowColor: WidgetStatePropertyAll(
-            Colors.black.withValues(alpha: 0.25),
+            surfaces.glassPanelShadow.first.color,
           ),
           elevation: const WidgetStatePropertyAll(8),
           shape: WidgetStatePropertyAll(panelShape),
@@ -564,15 +622,17 @@ class AscBookApp extends StatelessWidget {
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: panel,
-        modalBackgroundColor: panel,
+        backgroundColor: surfaces.glassPanel,
+        modalBackgroundColor: surfaces.glassPanel,
         surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        modalElevation: 0,
+        shadowColor: surfaces.glassPanelShadow.first.color,
+        elevation: 8,
+        modalElevation: 8,
         showDragHandle: true,
         dragHandleColor: scheme.outline,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+        shape: RoundedRectangleBorder(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+          side: hairline,
         ),
         clipBehavior: Clip.antiAlias,
       ),
