@@ -43,7 +43,11 @@ abstract final class ReadingStatsIsolate {
         startTime: startSeconds,
         endTime: endSeconds,
       );
-      final daily = repository.readingDayTotals(endTime: endSeconds);
+      final start = startSeconds == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(startSeconds * 1000);
+      final end = DateTime.fromMillisecondsSinceEpoch(endSeconds * 1000);
+      final daily = readingDailyTotals(events, start: start, end: end);
       final firstStart = repository.firstReadingEventTime();
       final finishedIds = repository.finishedBookIds(
         startTime: startSeconds,
@@ -54,17 +58,6 @@ abstract final class ReadingStatsIsolate {
         for (final collection in repository.listCollections())
           collection.id: collection.name,
       };
-
-      final start = startSeconds == null
-          ? null
-          : DateTime.fromMillisecondsSinceEpoch(
-              startSeconds * 1000,
-              isUtc: true,
-            );
-      final end = DateTime.fromMillisecondsSinceEpoch(
-        endSeconds * 1000,
-        isUtc: true,
-      );
 
       final breakdownBooks = [
         for (final book in books)

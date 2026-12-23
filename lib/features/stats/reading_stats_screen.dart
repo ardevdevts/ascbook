@@ -319,6 +319,12 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
     final today = readingDateOnly(now);
     final todaySeconds = _daily[today] ?? 0;
     final groups = _breakdownGroups();
+    final calendarWindow = _calendarWindow(
+      _period,
+      now,
+      today,
+      MaterialLocalizations.of(context),
+    );
 
     final content = Center(
       child: ConstrainedBox(
@@ -338,7 +344,11 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                         label: Text(label),
                         selected: _period == period,
                         onSelected: (_) {
-                          setState(() => _period = period);
+                          setState(() {
+                            _period = period;
+                            _selectedDay = null;
+                            _selectedSessions = const [];
+                          });
                           _loadData();
                         },
                       ),
@@ -347,22 +357,27 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              _goalCard(context, todaySeconds, _goalForDay(today)),
-              const SizedBox(height: 12),
+              if (_period == _StatsPeriod.today) ...[
+                _goalCard(context, todaySeconds, _goalForDay(today)),
+                const SizedBox(height: 12),
+              ],
               _metricGrid(
                 context,
                 _summary,
+                period: _period,
                 booksFinished: _booksFinished,
                 currentStreak: currentReadingStreak(_daily, today),
                 longestStreak: _longestStreak,
               ),
-              const SizedBox(height: 6),
-              Text(
-                AppStrings.statsStreakRule,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+              if (_period != _StatsPeriod.today) ...[
+                const SizedBox(height: 6),
+                Text(
+                  AppStrings.statsStreakRule,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: 16),
               if (_summary.totalSeconds == 0) ...[
                 _emptyState(context),
@@ -372,8 +387,16 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                 const SizedBox(height: 16),
               ],
               _breakdownCard(context, groups),
-              const SizedBox(height: 16),
-              _calendarCard(context, _daily, today, _firstDay),
+              if (calendarWindow != null) ...[
+                const SizedBox(height: 16),
+                _calendarCard(
+                  context,
+                  _daily,
+                  today,
+                  _firstDay,
+                  calendarWindow,
+                ),
+              ],
             ],
           ),
         ),
@@ -447,6 +470,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
   Widget _metricGrid(
     BuildContext context,
     ReadingSummary summary, {
+    required _StatsPeriod period,
     required int booksFinished,
     required int currentStreak,
     required int longestStreak,
@@ -472,27 +496,29 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
           AppIcons.timer,
         ),
         (AppStrings.statsBooksFinished, '$booksFinished', AppIcons.checkCircle),
-        (
-          AppStrings.statsReadingDays,
-          '${summary.activeDays}',
-          AppIcons.calendar,
-        ),
-        (
-          AppStrings.statsBestDay,
-          _formatDuration(summary.bestDaySeconds),
-          AppIcons.trending,
-        ),
-        (AppStrings.statsGoalDays, '${summary.goalDays}', AppIcons.graph),
-        (
-          AppStrings.statsCurrentStreak,
-          AppStrings.statsStreakDays(currentStreak),
-          AppIcons.trending,
-        ),
-        (
-          AppStrings.statsLongestStreak,
-          AppStrings.statsStreakDays(longestStreak),
-          AppIcons.trending,
-        ),
+        if (period != _StatsPeriod.today) ...[
+          (
+            AppStrings.statsReadingDays,
+            '${summary.activeDays}',
+            AppIcons.calendar,
+          ),
+          (
+            AppStrings.statsBestDay,
+            _formatDuration(summary.bestDaySeconds),
+            AppIcons.trending,
+          ),
+          (AppStrings.statsGoalDays, '${summary.goalDays}', AppIcons.graph),
+          (
+            AppStrings.statsCurrentStreak,
+            AppStrings.statsStreakDays(currentStreak),
+            AppIcons.trending,
+          ),
+          (
+            AppStrings.statsLongestStreak,
+            AppStrings.statsStreakDays(longestStreak),
+            AppIcons.trending,
+          ),
+        ],
       ];
       return Wrap(
         spacing: gap,
@@ -513,18 +539,16 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
     Map<DateTime, int> dailyTotals,
     DateTime today,
     DateTime? firstDay,
+    _CalendarWindow window,
   ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final localizations = MaterialLocalizations.of(context);
-    const weeks = 53;
     final firstWeekdayIndex = localizations.firstDayOfWeekIndex;
-    int dayIndex(DateTime day) => day.weekday % 7;
-    final daysSinceWeekStart = (dayIndex(today) - firstWeekdayIndex + 7) % 7;
-    final thisWeekStart = today.subtract(Duration(days: daysSinceWeekStart));
-    final gridStart = thisWeekStart.subtract(
-      const Duration(days: (weeks - 1) * 7),
-    );
+    final gridStart = window.gridStart;
+    final weeks = window.weeks;
+    final rangeStart = window.rangeStart;
+    final rangeEnd = window.rangeEnd;
 
     Widget swatch(Color color, {bool bordered = false, bool selected = false}) {
       return Container(
@@ -546,8 +570,14 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
     final selectedTotal = selected == null ? 0 : dailyTotals[selected] ?? 0;
 
     Widget dayCell(int offset) {
-      final day = gridStart.add(Duration(days: offset));
-      if (day.isAfter(today)) {
+      final day = DateTime(
+        gridStart.year,
+        gridStart.month,
+        gridStart.day + offset,
+      );
+      if (day.isAfter(today) ||
+          day.isAfter(rangeEnd) ||
+          (rangeStart != null && day.isBefore(rangeStart))) {
         return const SizedBox(width: 16, height: 16);
       }
       final seconds = dailyTotals[day] ?? 0;
@@ -1034,6 +1064,89 @@ DateTime? _periodStart(_StatsPeriod period, DateTime now) {
     _StatsPeriod.month => DateTime(now.year, now.month),
     _StatsPeriod.year => DateTime(now.year),
     _StatsPeriod.allTime => null,
+  };
+}
+
+typedef _CalendarWindow = ({
+  DateTime gridStart,
+  int weeks,
+  DateTime? rangeStart,
+  DateTime rangeEnd,
+});
+
+_CalendarWindow? _calendarWindow(
+  _StatsPeriod period,
+  DateTime now,
+  DateTime today,
+  MaterialLocalizations localizations,
+) {
+  if (period == _StatsPeriod.today) return null;
+  final firstWeekdayIndex = localizations.firstDayOfWeekIndex;
+  int dayIndex(DateTime day) => day.weekday % 7;
+  DateTime weekStart(DateTime day) {
+    final daysSince = (dayIndex(day) - firstWeekdayIndex + 7) % 7;
+    return DateTime(day.year, day.month, day.day - daysSince);
+  }
+
+  int daysBetween(DateTime a, DateTime b) {
+    final aUtc = DateTime.utc(a.year, a.month, a.day);
+    final bUtc = DateTime.utc(b.year, b.month, b.day);
+    return bUtc.difference(aUtc).inDays;
+  }
+
+  int weeksBetween(DateTime gridStart, DateTime lastDay) {
+    final lastWeekStart = weekStart(lastDay);
+    return daysBetween(gridStart, lastWeekStart) ~/ 7 + 1;
+  }
+
+  return switch (period) {
+    _StatsPeriod.today => null,
+    _StatsPeriod.week => () {
+      final start = _periodStart(period, now)!;
+      final gridStart = weekStart(start);
+      return (
+        gridStart: gridStart,
+        weeks: 1,
+        rangeStart: start,
+        rangeEnd: today,
+      );
+    }(),
+    _StatsPeriod.month => () {
+      final start = DateTime(now.year, now.month);
+      final end = DateTime(now.year, now.month + 1, 0);
+      final gridStart = weekStart(start);
+      return (
+        gridStart: gridStart,
+        weeks: weeksBetween(gridStart, end),
+        rangeStart: start,
+        rangeEnd: end,
+      );
+    }(),
+    _StatsPeriod.year => () {
+      final start = DateTime(now.year);
+      final end = DateTime(now.year, 12, 31);
+      final gridStart = weekStart(start);
+      return (
+        gridStart: gridStart,
+        weeks: weeksBetween(gridStart, end),
+        rangeStart: start,
+        rangeEnd: end,
+      );
+    }(),
+    _StatsPeriod.allTime => () {
+      final thisWeekStart = weekStart(today);
+      final gridStart = DateTime(
+        thisWeekStart.year,
+        thisWeekStart.month,
+        thisWeekStart.day - 52 * 7,
+      );
+      return (
+        gridStart: gridStart,
+        weeks: 53,
+        rangeStart: null,
+        rangeEnd: today,
+      );
+    }(),
   };
 }
 

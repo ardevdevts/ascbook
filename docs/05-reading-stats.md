@@ -91,6 +91,11 @@ Metrics shown:
 - Current streak and longest streak
 - Most read: the top five books by time
 
+Every metric is computed from the events inside the selected period. The
+Today view shows only single-day metrics and today's goal; multi-day metrics
+(reading days, best day, goal days, and streaks) appear for the week, month,
+year, and all-time views.
+
 Below the summary, the screen shows breakdowns by author, series, tag,
 collection, and format. Each row reports time and finished books, with a pace
 figure where one can be estimated. Rows that use the fallback pace are labelled
@@ -99,10 +104,12 @@ author or series regroups history immediately.
 
 ### Calendar
 
-A 53-week heatmap shades days by active time: 0, under 15 minutes, under 30
-minutes, under an hour, and an hour or more. Tapping a day opens that day's
-session list with per-book session entries. Days before the first recorded event
-are marked "Before tracking".
+The calendar is hidden on Today. For the other periods it shows only the days
+in that period: a one-week grid for This week, a month grid for This month, a
+year grid for This year, and a 53-week heatmap for All time. Days are shaded by
+active time: 0, under 15 minutes, under 30 minutes, under an hour, and an hour
+or more. Tapping a day opens that day's session list with per-book session
+entries. Days before the first recorded event are marked "Before tracking".
 
 The day rule is stated in the UI: *"A day counts when you read for at least 1
 minute."*

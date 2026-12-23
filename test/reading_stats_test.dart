@@ -38,6 +38,24 @@ void main() {
     expect(totals[DateTime(2026, 1, 2)], 10 * 60);
   });
 
+  test('daily totals clip events to the selected window', () {
+    final events = [
+      _event(
+        bookId: 'a',
+        start: _seconds(DateTime(2026, 1, 1, 23, 50)),
+        duration: 20 * 60,
+        sessionId: 's1',
+      ),
+    ];
+    final totals = readingDailyTotals(
+      events,
+      start: DateTime(2026, 1, 2),
+      end: DateTime(2026, 1, 3),
+    );
+    expect(totals[DateTime(2026, 1, 1)], isNull);
+    expect(totals[DateTime(2026, 1, 2)], 10 * 60);
+  });
+
   test('summarizes time, sessions, averages, goals, and top books', () {
     final day = DateTime(2026, 1, 10, 9);
     final events = [
