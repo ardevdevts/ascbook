@@ -28,7 +28,7 @@ String speechErrorMessage(SpeechException error) => switch (error.kind) {
 /// Mini player shown while a read-aloud session is active.
 ///
 /// Replaces the Listen action in the reader bottom bar and stays visible while
-/// the rest of the reader chrome is hidden. Uses the glass chrome tokens.
+/// the rest of the reader chrome is hidden. Uses the reader theme colors.
 class ReaderTtsBar extends StatelessWidget {
   const ReaderTtsBar({
     super.key,

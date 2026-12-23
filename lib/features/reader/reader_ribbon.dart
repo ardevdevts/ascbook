@@ -296,6 +296,7 @@ class ReaderBottomBar extends StatelessWidget {
         child: PopupMenuButton<int>(
           tooltip: AppStrings.moreOptions,
           position: PopupMenuPosition.over,
+          padding: EdgeInsets.zero,
           onSelected: (index) => items[index].onTap(),
           itemBuilder: (context) => [
             for (var i = 0; i < items.length; i++)
