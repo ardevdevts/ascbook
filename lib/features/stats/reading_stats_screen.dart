@@ -296,7 +296,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
             const SizedBox(height: 12),
             Text(
               'Failed to load statistics',
-              style: Theme.of(context).textTheme.titleMedium,
+              style: _sectionTitleStyle(Theme.of(context)),
             ),
             const SizedBox(height: 8),
             TextButton(onPressed: _loadData, child: const Text('Retry')),
@@ -328,32 +328,30 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
 
     final content = Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1000),
+        constraints: const BoxConstraints(maxWidth: 760),
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(16, 16, 16, widget.embedded ? 112 : 24),
+          padding: EdgeInsets.fromLTRB(20, 16, 20, widget.embedded ? 120 : 32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final (period, label) in _periods) ...[
-                      if (period != _periods.first.$1) const SizedBox(width: 8),
-                      ChoiceChip(
-                        label: Text(label),
-                        selected: _period == period,
-                        onSelected: (_) {
-                          setState(() {
-                            _period = period;
-                            _selectedDay = null;
-                            _selectedSessions = const [];
-                          });
-                          _loadData();
-                        },
-                      ),
-                    ],
+                child: SegmentedButton<_StatsPeriod>(
+                  segments: [
+                    for (final (period, label) in _periods)
+                      ButtonSegment(value: period, label: Text(label)),
                   ],
+                  selected: {_period},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (selection) {
+                    final period = selection.first;
+                    setState(() {
+                      _period = period;
+                      _selectedDay = null;
+                      _selectedSessions = const [];
+                    });
+                    _loadData();
+                  },
                 ),
               ),
               const SizedBox(height: 16),
@@ -370,7 +368,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                 longestStreak: _longestStreak,
               ),
               if (_period != _StatsPeriod.today) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: 8),
                 Text(
                   AppStrings.statsStreakRule,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -378,17 +376,17 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                   ),
                 ),
               ],
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               if (_summary.totalSeconds == 0) ...[
                 _emptyState(context),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
               ] else ...[
                 _mostReadCard(context, _summary.topBooks),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
               ],
               _breakdownCard(context, groups),
               if (calendarWindow != null) ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
                 _calendarCard(
                   context,
                   _daily,
@@ -404,8 +402,25 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
     );
 
     if (widget.embedded) return content;
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text(AppStrings.statistics)),
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+          onPressed: () => Navigator.of(context).maybePop(),
+          style: IconButton.styleFrom(
+            backgroundColor: scheme.surfaceContainerHighest,
+            foregroundColor: scheme.onSurface,
+            fixedSize: const Size(36, 36),
+            minimumSize: const Size(36, 36),
+            padding: EdgeInsets.zero,
+            shape: const CircleBorder(),
+          ),
+          iconSize: 20,
+          icon: const Icon(AppIcons.back),
+        ),
+        title: const Text(AppStrings.statistics),
+      ),
       body: content,
     );
   }
@@ -436,7 +451,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                 Expanded(
                   child: Text(
                     AppStrings.statsDailyGoal,
-                    style: theme.textTheme.titleMedium,
+                    style: _sectionTitleStyle(theme),
                   ),
                 ),
                 Text(
@@ -448,8 +463,8 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
             ),
             const SizedBox(height: 10),
             ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(value: progress, minHeight: 6),
+              borderRadius: BorderRadius.circular(2),
+              child: LinearProgressIndicator(value: progress, minHeight: 4),
             ),
             const SizedBox(height: 8),
             Text(
@@ -476,7 +491,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
     required int longestStreak,
   }) => LayoutBuilder(
     builder: (context, constraints) {
-      final columns = constraints.maxWidth >= 760
+      final columns = constraints.maxWidth >= 640
           ? 3
           : constraints.maxWidth >= 420
           ? 2
@@ -623,7 +638,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
           children: [
             Text(
               AppStrings.statsCalendarTitle,
-              style: theme.textTheme.titleMedium,
+              style: _sectionTitleStyle(theme),
             ),
             const SizedBox(height: 2),
             Text(
@@ -722,7 +737,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                 ),
               ],
             ),
-            const Divider(height: 24),
+            const Divider(),
             if (selected == null)
               Text(
                 AppStrings.statsCalendarHint,
@@ -770,10 +785,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
               else
                 for (final session in _selectedSessions)
                   ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    visualDensity: VisualDensity.compact,
-                    leading: const Icon(AppIcons.book, size: 18),
+                    leading: const Icon(AppIcons.book, size: 20),
                     title: Text(
                       session.bookTitle,
                       maxLines: 1,
@@ -781,7 +793,9 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                     ),
                     trailing: Text(
                       _formatDuration(session.seconds),
-                      style: theme.textTheme.labelMedium,
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                     onTap: widget.onOpenBook == null
                         ? null
@@ -796,6 +810,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
 
   Widget _mostReadCard(BuildContext context, List<ReadingBookTotal> books) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final maxSeconds = books.isEmpty ? 0 : books.first.seconds;
     return Card(
       child: Padding(
@@ -805,7 +820,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
           children: [
             Text(
               AppStrings.statsMostReadBooks,
-              style: theme.textTheme.titleMedium,
+              style: _sectionTitleStyle(theme),
             ),
             const SizedBox(height: 8),
             for (final book in books) ...[
@@ -814,44 +829,57 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                 onTap: widget.onOpenBook == null
                     ? null
                     : () => widget.onOpenBook!(book.bookId),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              book.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyMedium,
-                            ),
-                            const SizedBox(height: 6),
-                            LinearProgressIndicator(
-                              value: maxSeconds == 0
-                                  ? 0
-                                  : book.seconds / maxSeconds,
-                              minHeight: 3,
-                            ),
-                          ],
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                book.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(2),
+                                child: LinearProgressIndicator(
+                                  value: maxSeconds == 0
+                                      ? 0
+                                      : book.seconds / maxSeconds,
+                                  minHeight: 4,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 16),
-                      Text(
-                        _formatDuration(book.seconds),
-                        style: theme.textTheme.labelMedium,
-                      ),
-                      if (widget.onOpenBook != null) ...[
-                        const SizedBox(width: 4),
-                        Icon(
-                          AppIcons.chevronRight,
-                          size: 16,
-                          color: theme.colorScheme.onSurfaceVariant,
+                        const SizedBox(width: 16),
+                        Text(
+                          _formatDuration(book.seconds),
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
+                        if (widget.onOpenBook != null) ...[
+                          const SizedBox(width: 4),
+                          Icon(
+                            AppIcons.chevronRight,
+                            size: 16,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -877,7 +905,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
           children: [
             Text(
               AppStrings.statsBreakdownTitle,
-              style: theme.textTheme.titleMedium,
+              style: _sectionTitleStyle(theme),
             ),
             const SizedBox(height: 10),
             SingleChildScrollView(
@@ -908,38 +936,48 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
               )
             else ...[
               for (final group in groups) ...[
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              group.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodyMedium,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${AppStrings.statsBooksFinishedShort(group.booksFinished)} · '
-                              '${AppStrings.statsPaceRefPages(group.referencePagesPerHour.round())}',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                group.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 2),
+                              Text(
+                                '${AppStrings.statsBooksFinishedShort(group.booksFinished)} · '
+                                '${AppStrings.statsPaceRefPages(group.referencePagesPerHour.round())}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(
-                        _formatDuration(group.seconds),
-                        style: theme.textTheme.labelMedium,
-                      ),
-                    ],
+                        const SizedBox(width: 12),
+                        Text(
+                          _formatDuration(group.seconds),
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 const Divider(height: 1),
@@ -976,7 +1014,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
               const SizedBox(height: 12),
               Text(
                 AppStrings.statsEmptyTitle,
-                style: theme.textTheme.titleMedium,
+                style: _sectionTitleStyle(theme),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 4),
@@ -1051,6 +1089,9 @@ class _MetricCard extends StatelessWidget {
     );
   }
 }
+
+TextStyle? _sectionTitleStyle(ThemeData theme) => theme.textTheme.titleMedium
+    ?.copyWith(fontSize: 16, fontWeight: FontWeight.w600);
 
 DateTime? _periodStart(_StatsPeriod period, DateTime now) {
   final today = readingDateOnly(now);

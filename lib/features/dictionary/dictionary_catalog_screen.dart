@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_icons.dart';
+import '../../core/app_surfaces.dart';
 import '../../l10n/strings.dart';
 import 'dictionary_catalog.dart';
 import 'dictionary_library.dart';
@@ -215,6 +216,7 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final results = _results;
     final installedIds = widget.library.dictionaries
         .map((dictionary) => dictionary.sourceCatalogId)
@@ -223,35 +225,72 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
     return PopScope(
       canPop: !_installing,
       child: Scaffold(
-        appBar: AppBar(title: const Text(AppStrings.dictionaryCatalogTitle)),
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            onPressed: () => Navigator.of(context).maybePop(),
+            style: IconButton.styleFrom(
+              backgroundColor: scheme.surfaceContainerHighest,
+              foregroundColor: scheme.onSurface,
+              fixedSize: const Size(36, 36),
+              minimumSize: const Size(36, 36),
+              padding: EdgeInsets.zero,
+              shape: const CircleBorder(),
+            ),
+            iconSize: 20,
+            icon: const Icon(AppIcons.back),
+          ),
+          title: const Text(AppStrings.dictionaryCatalogTitle),
+        ),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: _loading
-                ? const Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        CircularProgressIndicator(),
-                        SizedBox(height: 12),
-                        Text(AppStrings.dictionaryCatalogLoading),
-                      ],
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CircularProgressIndicator(),
+                          const SizedBox(height: 12),
+                          Text(
+                            AppStrings.dictionaryCatalogLoading,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   )
                 : ListView(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
                     children: [
                       Text(
                         AppStrings.dictionaryCatalogDescription,
-                        style: theme.textTheme.bodyMedium,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          height: 1.35,
+                        ),
                       ),
                       const SizedBox(height: 12),
                       TextField(
                         controller: _searchController,
                         onChanged: (_) => setState(() {}),
+                        textInputAction: TextInputAction.search,
+                        style: theme.textTheme.bodyMedium,
                         decoration: InputDecoration(
                           hintText: AppStrings.dictionaryCatalogSearchHint,
-                          prefixIcon: const Icon(AppIcons.search),
+                          prefixIcon: const Icon(AppIcons.search, size: 18),
+                          prefixIconConstraints: const BoxConstraints(
+                            minWidth: 40,
+                            minHeight: 40,
+                          ),
+                          suffixIconConstraints: const BoxConstraints(
+                            minWidth: 40,
+                            minHeight: 40,
+                          ),
                           suffixIcon: _searchController.text.isEmpty
                               ? null
                               : IconButton(
@@ -260,13 +299,33 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                                     _searchController.clear();
                                     setState(() {});
                                   },
+                                  style: IconButton.styleFrom(
+                                    fixedSize: const Size(32, 32),
+                                    minimumSize: const Size(32, 32),
+                                    padding: EdgeInsets.zero,
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    shape: const CircleBorder(),
+                                  ),
+                                  iconSize: 18,
                                   icon: const Icon(AppIcons.clear),
                                 ),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
                         ),
                       ),
                       if (_downloadingId != null) ...[
-                        const SizedBox(height: 16),
-                        LinearProgressIndicator(value: _downloadProgress),
+                        const SizedBox(height: 12),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(2),
+                          child: LinearProgressIndicator(
+                            value: _downloadProgress,
+                            minHeight: 4,
+                          ),
+                        ),
                         const SizedBox(height: 8),
                         Row(
                           children: [
@@ -278,6 +337,9 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                                         ((_downloadProgress ?? 0) * 100)
                                             .round(),
                                       ),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
                             TextButton(
@@ -292,7 +354,8 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                         Text(
                           warning,
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                            color: scheme.onSurfaceVariant,
+                            height: 1.35,
                           ),
                         ),
                       ],
@@ -301,7 +364,8 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                         Text(
                           error,
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.error,
+                            color: scheme.error,
+                            height: 1.35,
                           ),
                         ),
                         if (_entries.isEmpty)
@@ -310,31 +374,43 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                             child: const Text(AppStrings.retry),
                           ),
                       ],
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 16),
                       if (_searchController.text.trim().isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 24),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 32),
                           child: Center(
                             child: Text(
                               AppStrings.dictionaryCatalogSearchPrompt,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
                             ),
                           ),
                         )
                       else if (results.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 24),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 32),
                           child: Center(
-                            child: Text(AppStrings.dictionaryCatalogNoResults),
+                            child: Text(
+                              AppStrings.dictionaryCatalogNoResults,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
                           ),
                         )
                       else
-                        for (final entry in results)
+                        for (var i = 0; i < results.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 12),
                           _catalogTile(
-                            entry,
+                            results[i],
                             installed:
-                                installedIds.contains(entry.catalogId) ||
-                                installedIds.contains(entry.id),
+                                installedIds.contains(results[i].catalogId) ||
+                                installedIds.contains(results[i].id),
                           ),
+                        ],
                     ],
                   ),
           ),
@@ -345,45 +421,111 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
 
   Widget _catalogTile(DictionaryCatalogEntry entry, {required bool installed}) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final surfaces = AppSurfaces.of(context);
     final isDownloading = _downloadingId == entry.id;
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      title: Text(entry.title),
-      subtitle: Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Text(
-          [
-            entry.providerName,
-            ?entry.description,
-            if (entry.headwords case final headwords?)
-              AppStrings.dictionaryWordCount(headwords),
-            AppStrings.dictionaryCatalogVersion(entry.version),
-            AppStrings.dictionaryLicenseName(entry.licenseName),
-            AppStrings.dictionaryDownloadSize(_formatSize(entry.downloadSize)),
-            if (entry.releaseDate != null)
-              AppStrings.dictionaryCatalogReleaseDate(
-                entry.releaseDate!.toIso8601String().substring(0, 10),
-              ),
-            if (entry.sourceUrl != null)
-              AppStrings.dictionaryCatalogSource(entry.sourceUrl!.host),
-          ].join(' · '),
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 12.5,
+      color: scheme.onSurfaceVariant,
+      height: 1.35,
+    );
+    final metadata = [
+      if (entry.headwords case final headwords?)
+        AppStrings.dictionaryWordCount(headwords),
+      AppStrings.dictionaryCatalogVersion(entry.version),
+      AppStrings.dictionaryLicenseName(entry.licenseName),
+      AppStrings.dictionaryDownloadSize(_formatSize(entry.downloadSize)),
+      if (entry.releaseDate != null)
+        AppStrings.dictionaryCatalogReleaseDate(
+          entry.releaseDate!.toIso8601String().substring(0, 10),
         ),
+      if (entry.sourceUrl != null)
+        AppStrings.dictionaryCatalogSource(entry.sourceUrl!.host),
+    ].join(' · ');
+    final Widget trailing;
+    if (installed) {
+      trailing = Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          shape: BoxShape.circle,
+        ),
+        child: Icon(AppIcons.checkCircle, size: 20, color: scheme.primary),
+      );
+    } else if (isDownloading) {
+      trailing = Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest,
+          shape: BoxShape.circle,
+        ),
+        child: const Padding(
+          padding: EdgeInsets.all(10),
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    } else {
+      trailing = IconButton(
+        tooltip: AppStrings.dictionaryDownload,
+        onPressed: _downloadingId != null ? null : () => _download(entry),
+        style: IconButton.styleFrom(
+          backgroundColor: scheme.surfaceContainerHighest,
+          foregroundColor: scheme.onSurface,
+          disabledForegroundColor: scheme.onSurface.withValues(alpha: 0.38),
+          fixedSize: const Size(40, 40),
+          minimumSize: const Size(40, 40),
+          padding: EdgeInsets.zero,
+          shape: const CircleBorder(),
+        ),
+        iconSize: 20,
+        icon: const Icon(AppIcons.fontDownload),
+      );
+    }
+    return Material(
+      color: surfaces.surface2,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: surfaces.hairline, width: 0.6),
       ),
-      trailing: installed
-          ? const Icon(AppIcons.checkCircle)
-          : isDownloading
-          ? const SizedBox.square(
-              dimension: 24,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : IconButton(
-              tooltip: AppStrings.dictionaryDownload,
-              onPressed: _downloadingId != null ? null : () => _download(entry),
-              icon: const Icon(AppIcons.fontDownload),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        entry.title,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(entry.providerName, style: muted),
+                      if (entry.description case final description?) ...[
+                        const SizedBox(height: 8),
+                        Text(description, style: muted),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                trailing,
+              ],
             ),
-      enabled: installed || _downloadingId == null,
-      shape: Border(
-        bottom: BorderSide(color: theme.colorScheme.outlineVariant, width: 0.6),
+            const SizedBox(height: 10),
+            Text(metadata, style: muted),
+          ],
+        ),
       ),
     );
   }

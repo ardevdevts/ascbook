@@ -24,14 +24,13 @@ class DriveStorageMeter extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final muted = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 12,
       color: scheme.onSurfaceVariant,
       height: 1.3,
     );
     final quota = controller.quota;
     final refresh = showRefresh
         ? IconButton(
-            visualDensity: VisualDensity.compact,
-            iconSize: 18,
             tooltip: AppStrings.googleDriveStorageRefresh,
             icon: controller.storageRefreshing
                 ? const SizedBox(
@@ -43,6 +42,16 @@ class DriveStorageMeter extends StatelessWidget {
             onPressed: controller.storageRefreshing || !controller.connected
                 ? null
                 : () => controller.refreshStorageQuota(),
+            style: IconButton.styleFrom(
+              backgroundColor: scheme.surfaceContainerHighest,
+              foregroundColor: scheme.onSurface,
+              disabledForegroundColor: scheme.onSurface.withValues(alpha: 0.38),
+              fixedSize: const Size(32, 32),
+              minimumSize: const Size(32, 32),
+              padding: EdgeInsets.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: const CircleBorder(),
+            ),
           )
         : null;
     if (quota == null) {
@@ -78,9 +87,9 @@ class DriveStorageMeter extends StatelessWidget {
         if (fraction != null)
           ClipRRect(
             borderRadius: const BorderRadius.all(Radius.circular(2)),
-            child: LinearProgressIndicator(value: fraction),
+            child: LinearProgressIndicator(value: fraction, minHeight: 4),
           ),
-        if (fraction != null) const SizedBox(height: 6),
+        if (fraction != null) const SizedBox(height: 8),
         Row(
           children: [
             Expanded(child: Text(usageText, style: muted)),

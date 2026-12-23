@@ -77,6 +77,16 @@ class _DriveSyncStatusButtonState extends State<DriveSyncStatusButton> {
             tooltip: tooltip,
             icon: icon,
             onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+            style: IconButton.styleFrom(
+              backgroundColor: scheme.surfaceContainerHighest,
+              foregroundColor: scheme.onSurface,
+              disabledForegroundColor: scheme.onSurface.withValues(alpha: 0.38),
+              fixedSize: const Size(36, 36),
+              minimumSize: const Size(36, 36),
+              padding: EdgeInsets.zero,
+              shape: const CircleBorder(),
+            ),
+            iconSize: 20,
           );
         },
       ),
@@ -95,6 +105,7 @@ class _SyncPanel extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final muted = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 12.5,
       color: scheme.onSurfaceVariant,
       height: 1.3,
     );
@@ -107,26 +118,48 @@ class _SyncPanel extends StatelessWidget {
     final offline = controller.connected && controller.offline;
     final waitingForWifi = controller.connected && controller.waitingForWifi;
 
+    final Widget primaryAction;
+    if (controller.syncing) {
+      primaryAction = FilledButton.icon(
+        onPressed: () => controller.pauseSync(),
+        icon: const Icon(AppIcons.pause, size: 18),
+        label: const Text(AppStrings.googleDrivePause),
+      );
+    } else if (controller.paused) {
+      primaryAction = FilledButton.icon(
+        onPressed: controller.connected ? () => controller.resumeSync() : null,
+        icon: const Icon(AppIcons.play, size: 18),
+        label: const Text(AppStrings.googleDriveResume),
+      );
+    } else {
+      primaryAction = FilledButton.icon(
+        onPressed: controller.canSyncNow ? () => controller.syncNow() : null,
+        icon: const Icon(AppIcons.sync, size: 18),
+        label: const Text(AppStrings.googleDriveSyncNow),
+      );
+    }
+
     return SizedBox(
       width: 320,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+        padding: const EdgeInsets.all(16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               children: [
                 Icon(
                   offline ? AppIcons.cloudOff : AppIcons.cloud,
-                  size: 18,
+                  size: 20,
                   color: offline ? scheme.onSurfaceVariant : scheme.primary,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     AppStrings.googleDriveSection,
-                    style: theme.textTheme.titleSmall?.copyWith(
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontSize: 16,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -150,9 +183,9 @@ class _SyncPanel extends StatelessWidget {
               const SizedBox(height: 10),
               const ClipRRect(
                 borderRadius: BorderRadius.all(Radius.circular(2)),
-                child: LinearProgressIndicator(),
+                child: LinearProgressIndicator(minHeight: 4),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Text(
                 AppStrings.googleDriveOpeningBrowser,
                 maxLines: 2,
@@ -163,9 +196,9 @@ class _SyncPanel extends StatelessWidget {
               const SizedBox(height: 10),
               const ClipRRect(
                 borderRadius: BorderRadius.all(Radius.circular(2)),
-                child: LinearProgressIndicator(),
+                child: LinearProgressIndicator(minHeight: 4),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Text(
                 controller.progress.isEmpty
                     ? AppStrings.googleDriveSyncing
@@ -229,15 +262,15 @@ class _SyncPanel extends StatelessWidget {
               ],
             ],
             if (controller.connected) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Icon(
                     AppIcons.storage,
-                    size: 15,
+                    size: 18,
                     color: scheme.onSurfaceVariant,
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       AppStrings.googleDriveStorageTitle,
@@ -246,61 +279,29 @@ class _SyncPanel extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               DriveStorageMeter(controller: controller, showRefresh: true),
             ],
-            const SizedBox(height: 8),
-            Text(lastSyncText, style: muted),
-            const SizedBox(height: 2),
-            Text(
-              AppStrings.googleDriveSyncSelectedCount(
+            const SizedBox(height: 12),
+            const Divider(height: 0.6, thickness: 0.6),
+            _SyncInfoRow(icon: AppIcons.clock, title: lastSyncText),
+            const Divider(height: 0.6, thickness: 0.6),
+            _SyncInfoRow(
+              icon: AppIcons.book,
+              title: AppStrings.googleDriveSyncSelectedCount(
                 controller.selectedHashes.length,
               ),
-              style: muted,
+              subtitle: controller.connected && !controller.hasSelection
+                  ? AppStrings.googleDriveNoBooksSelected
+                  : null,
             ),
-            if (controller.connected && !controller.hasSelection) ...[
-              const SizedBox(height: 6),
-              Text(AppStrings.googleDriveNoBooksSelected, style: muted),
-            ],
+            const SizedBox(height: 12),
+            primaryAction,
             const SizedBox(height: 8),
-            const Divider(height: 1),
-            const SizedBox(height: 4),
-            if (controller.syncing)
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.pause, size: 18),
-                title: const Text(AppStrings.googleDrivePause),
-                onTap: () => controller.pauseSync(),
-              )
-            else if (controller.paused)
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.play, size: 18),
-                title: const Text(AppStrings.googleDriveResume),
-                enabled: controller.connected,
-                onTap: controller.connected
-                    ? () => controller.resumeSync()
-                    : null,
-              )
-            else
-              ListTile(
-                dense: true,
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.sync, size: 18),
-                title: const Text(AppStrings.googleDriveSyncNow),
-                enabled: controller.canSyncNow,
-                onTap: controller.canSyncNow
-                    ? () => controller.syncNow()
-                    : null,
-              ),
-            ListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(AppIcons.tune, size: 18),
-              title: const Text(AppStrings.googleDriveManage),
-              onTap: onManage,
+            OutlinedButton.icon(
+              onPressed: onManage,
+              icon: const Icon(AppIcons.tune, size: 18),
+              label: const Text(AppStrings.googleDriveManage),
             ),
           ],
         ),
@@ -313,5 +314,46 @@ class _SyncPanel extends StatelessWidget {
     String two(int value) => value.toString().padLeft(2, '0');
     return '${local.year}-${two(local.month)}-${two(local.day)} '
         '${two(local.hour)}:${two(local.minute)}';
+  }
+}
+
+class _SyncInfoRow extends StatelessWidget {
+  const _SyncInfoRow({required this.icon, required this.title, this.subtitle});
+
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 12.5,
+      color: scheme.onSurfaceVariant,
+      height: 1.3,
+    );
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: scheme.onSurfaceVariant),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(title, style: muted),
+                  if (subtitle != null) Text(subtitle!, style: muted),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
