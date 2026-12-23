@@ -39,7 +39,7 @@ class _DeleteAllDataSettingsScreenState
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
             children: [
               const SettingsSectionHeader(
                 title: AppStrings.deleteAllDataSection,
@@ -48,6 +48,10 @@ class _DeleteAllDataSettingsScreenState
               SettingsPanel(
                 children: [
                   ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     leading: Icon(
                       AppIcons.delete,
                       size: 20,

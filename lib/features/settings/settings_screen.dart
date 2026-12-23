@@ -18,6 +18,8 @@ import 'reader_themes_settings_screen.dart';
 import 'settings_widgets.dart';
 import 'speech_settings_screen.dart';
 
+const _categoryDivider = Divider(height: 0.6, thickness: 0.6, indent: 60);
+
 /// Settings hub: one tile per settings category, each opening its own screen.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
@@ -47,7 +49,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
             children: [
               const SettingsSectionHeader(
                 title: AppStrings.settings,
@@ -66,7 +68,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ),
-                  Divider(height: 0.6, thickness: 0.6, indent: 14),
+                  _categoryDivider,
                   SettingsCategoryTile(
                     icon: AppIcons.rotate,
                     title: AppStrings.readingSettingsSection,
@@ -78,7 +80,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ),
-                  Divider(height: 0.6, thickness: 0.6, indent: 14),
+                  _categoryDivider,
                   SettingsCategoryTile(
                     icon: AppIcons.headphones,
                     title: AppStrings.speechSection,
@@ -90,7 +92,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ),
-                  Divider(height: 0.6, thickness: 0.6, indent: 14),
+                  _categoryDivider,
                   SettingsCategoryTile(
                     icon: AppIcons.trending,
                     title: AppStrings.dailyGoalSection,
@@ -102,7 +104,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ),
-                  Divider(height: 0.6, thickness: 0.6, indent: 14),
+                  _categoryDivider,
                   SettingsCategoryTile(
                     icon: AppIcons.palette,
                     title: AppStrings.readerThemesSection,
@@ -114,7 +116,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ),
-                  Divider(height: 0.6, thickness: 0.6, indent: 14),
+                  _categoryDivider,
                   SettingsCategoryTile(
                     icon: AppIcons.book,
                     title: AppStrings.dictionarySettingsSection,
@@ -127,7 +129,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ),
-                  Divider(height: 0.6, thickness: 0.6, indent: 14),
+                  _categoryDivider,
                   SettingsCategoryTile(
                     icon: AppIcons.folder,
                     title: AppStrings.libraryStorageSection,
@@ -141,7 +143,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ),
-                  Divider(height: 0.6, thickness: 0.6, indent: 14),
+                  _categoryDivider,
                   SettingsCategoryTile(
                     icon: AppIcons.archive,
                     title: AppStrings.backupSection,
@@ -155,7 +157,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ),
-                  Divider(height: 0.6, thickness: 0.6, indent: 14),
+                  _categoryDivider,
                   SettingsCategoryTile(
                     icon: AppIcons.cloud,
                     title: AppStrings.googleDriveSection,
@@ -170,7 +172,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ),
-                  Divider(height: 0.6, thickness: 0.6, indent: 14),
+                  _categoryDivider,
                   SettingsCategoryTile(
                     icon: AppIcons.debug,
                     title: AppStrings.debugSection,
@@ -181,7 +183,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                   ),
-                  Divider(height: 0.6, thickness: 0.6, indent: 14),
+                  _categoryDivider,
                   SettingsCategoryTile(
                     icon: AppIcons.delete,
                     title: AppStrings.deleteAllDataSection,

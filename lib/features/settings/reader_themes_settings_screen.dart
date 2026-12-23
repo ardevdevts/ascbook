@@ -24,6 +24,7 @@ class _ReaderThemesSettingsScreenState
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final themes = settings.readerThemes;
     final rows = <Widget>[];
     for (final preset in themes) {
@@ -32,14 +33,18 @@ class _ReaderThemesSettingsScreenState
           Divider(
             height: 0.6,
             thickness: 0.6,
-            indent: 14,
-            color: theme.colorScheme.outlineVariant,
+            indent: 16,
+            color: scheme.outlineVariant,
           ),
         );
       }
       final selected = settings.selectedReaderThemeId == preset.id;
       rows.add(
         ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 12,
+          ),
           selected: selected,
           leading: _ThemeSwatch(preset: preset),
           title: Text(preset.name),
@@ -54,17 +59,17 @@ class _ReaderThemesSettingsScreenState
             children: [
               if (selected)
                 Padding(
-                  padding: const EdgeInsets.only(right: 4),
-                  child: Icon(
-                    AppIcons.check,
-                    size: 20,
-                    color: theme.colorScheme.primary,
-                  ),
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Icon(AppIcons.check, size: 20, color: scheme.primary),
                 ),
               if (preset.id != AppSettingsController.dynamicThemeId)
                 IconButton(
                   tooltip: AppStrings.editReaderTheme,
-                  icon: const Icon(AppIcons.edit, size: 18),
+                  icon: Icon(
+                    AppIcons.edit,
+                    size: 20,
+                    color: scheme.onSurfaceVariant,
+                  ),
                   onPressed: () => _openEditor(context, preset),
                 ),
             ],
@@ -76,19 +81,29 @@ class _ReaderThemesSettingsScreenState
       Divider(
         height: 0.6,
         thickness: 0.6,
-        indent: 14,
-        color: theme.colorScheme.outlineVariant,
+        indent: 16,
+        color: scheme.outlineVariant,
       ),
     );
     rows.add(
       ListTile(
-        leading: Icon(AppIcons.add, size: 20, color: theme.colorScheme.primary),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
+        leading: Container(
+          width: 40,
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(AppIcons.add, size: 20, color: scheme.primary),
+        ),
         title: Text(
           AppStrings.newReaderTheme,
-          style: TextStyle(
-            color: theme.colorScheme.primary,
-            fontWeight: FontWeight.w500,
-          ),
+          style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w500),
         ),
         onTap: () => _openEditor(context, null),
       ),
@@ -101,7 +116,7 @@ class _ReaderThemesSettingsScreenState
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               children: [
                 const SettingsSectionHeader(
                   title: AppStrings.readerThemesSection,
@@ -152,7 +167,7 @@ class _ThemeSwatch extends StatelessWidget {
       height: 40,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
+        border: Border.all(color: scheme.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
       child: Row(

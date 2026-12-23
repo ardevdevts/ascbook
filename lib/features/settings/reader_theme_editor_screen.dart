@@ -4,6 +4,7 @@ import '../../l10n/strings.dart';
 import 'app_settings.dart';
 import '../../core/app_icons.dart';
 import '../../core/app_surfaces.dart';
+import 'settings_widgets.dart';
 
 const List<String> _swatches = [
   '#FFFFFF',
@@ -129,6 +130,7 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final lightContrast = ReaderColors(
       background: _lightBackground.text.trim().toUpperCase(),
       foreground: _lightForeground.text.trim().toUpperCase(),
@@ -137,6 +139,8 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
       background: _darkBackground.text.trim().toUpperCase(),
       foreground: _darkForeground.text.trim().toUpperCase(),
     ).contrastRatio;
+    final canDelete =
+        widget.theme != null && widget.settings.readerThemes.length > 1;
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -145,23 +149,17 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
               : AppStrings.editReaderTheme,
         ),
         actions: [
-          if (widget.theme != null)
-            IconButton(
+          if (widget.theme != null) ...[
+            _TonalIconButton(
+              icon: AppIcons.delete,
               tooltip: widget.settings.readerThemes.length <= 1
                   ? AppStrings.lastThemeError
                   : AppStrings.deleteTheme,
-              onPressed: widget.settings.readerThemes.length <= 1
-                  ? null
-                  : _delete,
-              icon: const Icon(AppIcons.delete),
+              onPressed: canDelete ? _delete : null,
             ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: TextButton(
-              onPressed: _save,
-              child: const Text(AppStrings.save),
-            ),
-          ),
+            const SizedBox(width: 8),
+          ],
+          TextButton(onPressed: _save, child: const Text(AppStrings.save)),
         ],
       ),
       body: Form(
@@ -170,7 +168,7 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               children: [
                 TextFormField(
                   controller: _name,
@@ -181,10 +179,15 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
                       ? AppStrings.themeNameRequired
                       : null,
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 24),
                 Text(
                   AppStrings.previewLabel,
-                  style: theme.textTheme.titleSmall,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    height: 1.2,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -197,7 +200,7 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
                         foreground: _lightForeground.text,
                       ),
                     ),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: _Preview(
                         title: AppStrings.darkVariant,
@@ -211,43 +214,102 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
                 Text(
                   AppStrings.lightVariant,
                   style: theme.textTheme.titleMedium?.copyWith(
+                    fontSize: 15,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 8),
-                _ColorField(
-                  label: AppStrings.backgroundLabel,
-                  controller: _lightBackground,
-                  onChanged: _refresh,
+                const SizedBox(height: 12),
+                SettingsPanel(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    _ColorField(
+                      label: AppStrings.backgroundLabel,
+                      controller: _lightBackground,
+                      onChanged: _refresh,
+                    ),
+                    const SizedBox(height: 16),
+                    _ColorField(
+                      label: AppStrings.textColorLabel,
+                      controller: _lightForeground,
+                      onChanged: _refresh,
+                    ),
+                    if (lightContrast < 4.5) const _ContrastWarning(),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                _ColorField(
-                  label: AppStrings.textColorLabel,
-                  controller: _lightForeground,
-                  onChanged: _refresh,
-                ),
-                if (lightContrast < 4.5) const _ContrastWarning(),
                 const SizedBox(height: 24),
                 Text(
                   AppStrings.darkVariant,
                   style: theme.textTheme.titleMedium?.copyWith(
+                    fontSize: 15,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 8),
-                _ColorField(
-                  label: AppStrings.backgroundLabel,
-                  controller: _darkBackground,
-                  onChanged: _refresh,
+                const SizedBox(height: 12),
+                SettingsPanel(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    _ColorField(
+                      label: AppStrings.backgroundLabel,
+                      controller: _darkBackground,
+                      onChanged: _refresh,
+                    ),
+                    const SizedBox(height: 16),
+                    _ColorField(
+                      label: AppStrings.textColorLabel,
+                      controller: _darkForeground,
+                      onChanged: _refresh,
+                    ),
+                    if (darkContrast < 4.5) const _ContrastWarning(),
+                  ],
                 ),
-                const SizedBox(height: 16),
-                _ColorField(
-                  label: AppStrings.textColorLabel,
-                  controller: _darkForeground,
-                  onChanged: _refresh,
-                ),
-                if (darkContrast < 4.5) const _ContrastWarning(),
               ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TonalIconButton extends StatelessWidget {
+  const _TonalIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final enabled = onPressed != null;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: tooltip,
+      child: Tooltip(
+        message: tooltip,
+        excludeFromSemantics: true,
+        child: Material(
+          color: scheme.surfaceContainerHighest,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            customBorder: const CircleBorder(),
+            child: SizedBox(
+              width: 36,
+              height: 36,
+              child: Icon(
+                icon,
+                size: 20,
+                color: enabled
+                    ? scheme.onSurface
+                    : scheme.onSurface.withValues(alpha: 0.38),
+              ),
             ),
           ),
         ),
@@ -270,12 +332,19 @@ class _ColorField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final selected = controller.text.trim().toUpperCase();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: theme.textTheme.titleSmall),
-        const SizedBox(height: 8),
+        Text(
+          label,
+          style: theme.textTheme.bodyLarge?.copyWith(
+            fontSize: 15,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 10),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -284,21 +353,23 @@ class _ColorField extends StatelessWidget {
               Tooltip(
                 message: hex,
                 child: InkWell(
-                  customBorder: const CircleBorder(),
+                  customBorder: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(6),
+                  ),
                   onTap: () {
                     controller.text = hex;
                     onChanged();
                   },
                   child: Container(
-                    width: 30,
-                    height: 30,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
                       color: parseHexColor(hex),
-                      shape: BoxShape.circle,
+                      borderRadius: BorderRadius.circular(6),
                       border: Border.all(
                         color: selected == hex
-                            ? theme.colorScheme.primary
-                            : theme.colorScheme.outlineVariant,
+                            ? scheme.primary
+                            : scheme.outlineVariant,
                         width: selected == hex ? 3 : 1,
                       ),
                     ),
@@ -307,7 +378,7 @@ class _ColorField extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 12),
         SizedBox(
           width: 180,
           child: TextFormField(
@@ -339,13 +410,21 @@ class _Preview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final surfaces = AppSurfaces.of(context);
     final bg = parseHexColor(background, fallback: const Color(0xFFFFFFFF));
     final fg = parseHexColor(foreground, fallback: const Color(0xFF000000));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(title, style: theme.textTheme.labelMedium),
+        Text(
+          title,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: scheme.onSurfaceVariant,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
         const SizedBox(height: 6),
         Container(
           width: double.infinity,
@@ -353,7 +432,7 @@ class _Preview extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: bg,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(color: surfaces.hairline, width: 0.6),
           ),
           child: Text(
@@ -372,17 +451,24 @@ class _ContrastWarning extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.only(top: 12),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(AppIcons.warning, size: 18, color: theme.colorScheme.error),
-          const SizedBox(width: 6),
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(AppIcons.warning, size: 18, color: scheme.error),
+          ),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               AppStrings.lowContrastWarning,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.error,
+                color: scheme.error,
+                fontSize: 12.5,
+                height: 1.3,
               ),
             ),
           ),

@@ -60,7 +60,7 @@ class _LibraryStorageSettingsScreenState
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
             children: [
               const SettingsSectionHeader(
                 title: AppStrings.libraryStorageSection,
@@ -69,6 +69,10 @@ class _LibraryStorageSettingsScreenState
               SettingsPanel(
                 children: [
                   ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     leading: const Icon(AppIcons.folder, size: 20),
                     title: const Text(AppStrings.libraryLocationLabel),
                     subtitle: Text(
@@ -80,9 +84,14 @@ class _LibraryStorageSettingsScreenState
                   Divider(
                     height: 0.6,
                     thickness: 0.6,
+                    indent: 16,
                     color: scheme.outlineVariant,
                   ),
                   ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     leading: const Icon(AppIcons.archive, size: 20),
                     title: const Text(AppStrings.libraryUsedSpaceLabel),
                     trailing: Text(
@@ -96,9 +105,14 @@ class _LibraryStorageSettingsScreenState
                     Divider(
                       height: 0.6,
                       thickness: 0.6,
+                      indent: 16,
                       color: scheme.outlineVariant,
                     ),
                     ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
                       leading: const Icon(AppIcons.folder, size: 20),
                       title: const Text(AppStrings.changeLocation),
                       trailing: Icon(

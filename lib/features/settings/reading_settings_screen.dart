@@ -35,7 +35,7 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               children: [
                 const SettingsSectionHeader(
                   title: AppStrings.readingSettingsSection,
@@ -44,7 +44,10 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                 SettingsPanel(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -55,7 +58,7 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                               fontWeight: FontWeight.w500,
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 10),
                           SegmentedButton<String>(
                             segments: const [
                               ButtonSegment(
@@ -89,6 +92,7 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                     Divider(
                       height: 0.6,
                       thickness: 0.6,
+                      indent: 16,
                       color: scheme.outlineVariant,
                     ),
                     SwitchListTile(
@@ -97,24 +101,33 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                       subtitle: const Text(
                         AppStrings.readingKeepAwakeDescription,
                       ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      controlAffinity: ListTileControlAffinity.trailing,
                       value: prefs.keepAwake,
                       onChanged: settings.setKeepAwake,
                     ),
                     Divider(
                       height: 0.6,
                       thickness: 0.6,
+                      indent: 16,
                       color: scheme.outlineVariant,
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Padding(
-                            padding: EdgeInsets.only(top: 2),
+                            padding: EdgeInsets.only(top: 1),
                             child: Icon(AppIcons.timer, size: 20),
                           ),
-                          const SizedBox(width: 16),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -123,6 +136,7 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                                   AppStrings.readingAutoHideLabel,
                                   style: theme.textTheme.bodyLarge?.copyWith(
                                     fontSize: 15,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -130,35 +144,50 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                                   AppStrings.readingAutoHideDescription,
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: scheme.onSurfaceVariant,
+                                    fontSize: 12.5,
+                                    height: 1.3,
                                   ),
                                 ),
                               ],
                             ),
                           ),
                           const SizedBox(width: 8),
-                          DropdownButton<int>(
-                            value: prefs.autoHideSeconds,
-                            dropdownColor: surfaces.glassPanel,
-                            borderRadius: BorderRadius.circular(14),
-                            underline: const SizedBox.shrink(),
-                            onChanged: (value) {
-                              if (value != null) {
-                                settings.setAutoHideSeconds(value);
-                              }
-                            },
-                            items: [
-                              for (final seconds in autoHideOptions)
-                                DropdownMenuItem<int>(
-                                  value: seconds,
-                                  child: Text(
-                                    seconds == 0
-                                        ? AppStrings.readingAutoHideNever
-                                        : AppStrings.readingAutoHideSeconds(
-                                            seconds,
-                                          ),
+                          SizedBox(
+                            height: 40,
+                            child: DropdownButton<int>(
+                              value: prefs.autoHideSeconds,
+                              isDense: true,
+                              dropdownColor: surfaces.glassPanel,
+                              borderRadius: BorderRadius.circular(14),
+                              underline: const SizedBox.shrink(),
+                              icon: Icon(
+                                AppIcons.chevronDown,
+                                size: 20,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: scheme.onSurface,
+                                fontSize: 15,
+                              ),
+                              onChanged: (value) {
+                                if (value != null) {
+                                  settings.setAutoHideSeconds(value);
+                                }
+                              },
+                              items: [
+                                for (final seconds in autoHideOptions)
+                                  DropdownMenuItem<int>(
+                                    value: seconds,
+                                    child: Text(
+                                      seconds == 0
+                                          ? AppStrings.readingAutoHideNever
+                                          : AppStrings.readingAutoHideSeconds(
+                                              seconds,
+                                            ),
+                                    ),
                                   ),
-                                ),
-                            ],
+                              ],
+                            ),
                           ),
                         ],
                       ),
@@ -166,22 +195,27 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                     Divider(
                       height: 0.6,
                       thickness: 0.6,
+                      indent: 16,
                       color: scheme.outlineVariant,
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Row(
                             children: [
                               const Icon(AppIcons.brightness, size: 20),
-                              const SizedBox(width: 16),
+                              const SizedBox(width: 12),
                               Expanded(
                                 child: Text(
                                   AppStrings.readingDimLabel,
                                   style: theme.textTheme.bodyLarge?.copyWith(
                                     fontSize: 15,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
                               ),
@@ -191,21 +225,27 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                                 ),
                                 style: theme.textTheme.labelMedium?.copyWith(
                                   color: scheme.onSurfaceVariant,
+                                  fontSize: 12.5,
                                 ),
                               ),
                             ],
                           ),
+                          const SizedBox(height: 4),
                           Slider(
                             value: prefs.dimLevel,
                             min: 0,
                             max: 0.7,
                             divisions: 14,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
                             onChanged: settings.setReaderDim,
                           ),
+                          const SizedBox(height: 4),
                           Text(
                             AppStrings.readingDimDescription,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
+                              fontSize: 12.5,
+                              height: 1.3,
                             ),
                           ),
                         ],

@@ -16,13 +16,14 @@ class SpeechSettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text(AppStrings.speechSection)),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
             children: [
               const SettingsSectionHeader(
                 title: AppStrings.speechSection,
@@ -31,9 +32,17 @@ class SpeechSettingsScreen extends StatelessWidget {
               SettingsPanel(
                 children: [
                   ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
                     leading: const Icon(AppIcons.headphones, size: 20),
                     title: const Text(AppStrings.speechSettingsAction),
-                    trailing: const Icon(AppIcons.chevronRight, size: 18),
+                    trailing: Icon(
+                      AppIcons.chevronRight,
+                      size: 18,
+                      color: scheme.outline,
+                    ),
                     onTap: () =>
                         unawaited(showTtsSheet(context, settings: settings)),
                   ),

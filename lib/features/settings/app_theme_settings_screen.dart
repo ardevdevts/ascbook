@@ -20,6 +20,8 @@ class _AppThemeSettingsScreenState extends State<AppThemeSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return ListenableBuilder(
       listenable: settings,
       builder: (context, _) => Scaffold(
@@ -28,7 +30,7 @@ class _AppThemeSettingsScreenState extends State<AppThemeSettingsScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               children: [
                 const SettingsSectionHeader(
                   title: AppStrings.appThemeSection,
@@ -37,7 +39,10 @@ class _AppThemeSettingsScreenState extends State<AppThemeSettingsScreen> {
                 SettingsPanel(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
                       child: SegmentedButton<String>(
                         segments: const [
                           ButtonSegment(
@@ -66,36 +71,35 @@ class _AppThemeSettingsScreenState extends State<AppThemeSettingsScreen> {
                     Divider(
                       height: 0.6,
                       thickness: 0.6,
-                      color: Theme.of(context).colorScheme.outlineVariant,
+                      indent: 16,
+                      color: scheme.outlineVariant,
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             AppStrings.appPaletteSection,
-                            style: Theme.of(context).textTheme.bodyLarge
-                                ?.copyWith(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w500,
-                                ),
+                            style: theme.textTheme.bodyLarge?.copyWith(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 4),
                           Text(
                             AppStrings.appPaletteDescription,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant,
-                                ),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontSize: 12.5,
+                              height: 1.3,
+                            ),
                           ),
                         ],
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                       child: SegmentedButton<bool>(
                         segments: const [
                           ButtonSegment(

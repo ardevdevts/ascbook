@@ -40,7 +40,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
     final rows = <Widget>[
       if (_busy) ...[
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -65,6 +65,8 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                             )),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
+                  fontSize: 12.5,
+                  height: 1.3,
                 ),
               ),
               if (_progress?.currentItem case final item?) ...[
@@ -75,6 +77,8 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
+                    fontSize: 12.5,
+                    height: 1.3,
                   ),
                 ),
               ],
@@ -84,11 +88,15 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
         Divider(
           height: 0.6,
           thickness: 0.6,
-          indent: 14,
+          indent: 16,
           color: scheme.outlineVariant,
         ),
       ],
       ListTile(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
         leading: const Icon(AppIcons.archive, size: 20),
         title: const Text(AppStrings.createBackup),
         enabled: !_busy,
@@ -97,10 +105,14 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       Divider(
         height: 0.6,
         thickness: 0.6,
-        indent: 14,
+        indent: 16,
         color: scheme.outlineVariant,
       ),
       ListTile(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 12,
+        ),
         leading: const Icon(AppIcons.restore, size: 20),
         title: const Text(AppStrings.restoreBackup),
         enabled: !_busy,
@@ -113,7 +125,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
             children: [
               const SettingsSectionHeader(
                 title: AppStrings.backupSection,
@@ -150,7 +162,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                       setDialogState(() => includeBooks = value ?? false),
                   title: const Text(AppStrings.includeBookFiles),
                   contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
+                  controlAffinity: ListTileControlAffinity.trailing,
                 ),
               ],
             ),

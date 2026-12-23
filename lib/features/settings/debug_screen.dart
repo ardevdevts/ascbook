@@ -55,7 +55,7 @@ class _DebugScreenState extends State<DebugScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
             children: [
               Padding(
                 padding: const EdgeInsets.only(left: 4, right: 4, bottom: 12),
@@ -63,6 +63,7 @@ class _DebugScreenState extends State<DebugScreen> {
                   AppStrings.debugDescription,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
+                    fontSize: 12.5,
                     height: 1.35,
                   ),
                 ),
@@ -116,7 +117,7 @@ class _DebugScreenState extends State<DebugScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 24),
               OutlinedButton.icon(
                 onPressed: _reset,
                 icon: const Icon(AppIcons.rotate, size: 18),
@@ -129,8 +130,12 @@ class _DebugScreenState extends State<DebugScreen> {
     );
   }
 
-  Widget _hairline(ColorScheme scheme) =>
-      Divider(height: 0.6, thickness: 0.6, color: scheme.outlineVariant);
+  Widget _hairline(ColorScheme scheme) => Divider(
+    height: 0.6,
+    thickness: 0.6,
+    indent: 16,
+    color: scheme.outlineVariant,
+  );
 
   static String _formatUptime(Duration uptime) {
     final days = uptime.inDays;
@@ -163,16 +168,49 @@ class _MetricRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return ListTile(
-      leading: Icon(icon, size: 20),
-      title: Text(label),
-      subtitle: Text(subtitle),
-      trailing: Text(
-        value,
-        style: theme.textTheme.labelLarge?.copyWith(
-          color: scheme.primary,
-          fontWeight: FontWeight.w600,
-          fontFeatures: const [FontFeature.tabularFigures()],
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    label,
+                    style: theme.textTheme.bodyLarge?.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontSize: 12.5,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              value,
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: scheme.primary,
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
         ),
       ),
     );

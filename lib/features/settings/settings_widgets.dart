@@ -5,7 +5,11 @@ import '../../core/app_surfaces.dart';
 
 /// Shared section header used by every settings category screen.
 class SettingsSectionHeader extends StatelessWidget {
-  const SettingsSectionHeader({required this.title, required this.description});
+  const SettingsSectionHeader({
+    super.key,
+    required this.title,
+    required this.description,
+  });
 
   final String title;
   final String description;
@@ -23,7 +27,9 @@ class SettingsSectionHeader extends StatelessWidget {
             title,
             style: theme.textTheme.labelMedium?.copyWith(
               color: scheme.onSurfaceVariant,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
+              height: 1.2,
             ),
           ),
           const SizedBox(height: 4),
@@ -31,6 +37,7 @@ class SettingsSectionHeader extends StatelessWidget {
             description,
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
+              fontSize: 12.5,
               height: 1.35,
             ),
           ),
@@ -42,13 +49,19 @@ class SettingsSectionHeader extends StatelessWidget {
 
 /// Grouped panel: surface2, 14px radius, 0.6px hairline border, no shadow.
 class SettingsPanel extends StatelessWidget {
-  const SettingsPanel({required this.children});
+  const SettingsPanel({super.key, required this.children, this.padding});
 
   final List<Widget> children;
+  final EdgeInsetsGeometry? padding;
 
   @override
   Widget build(BuildContext context) {
     final surfaces = AppSurfaces.of(context);
+    final column = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: children,
+    );
     return Material(
       color: surfaces.surface2,
       clipBehavior: Clip.antiAlias,
@@ -56,11 +69,9 @@ class SettingsPanel extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(color: surfaces.hairline, width: 0.6),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: children,
-      ),
+      child: padding == null
+          ? column
+          : Padding(padding: padding!, child: column),
     );
   }
 }
@@ -68,6 +79,7 @@ class SettingsPanel extends StatelessWidget {
 /// Standard category tile used by the settings hub.
 class SettingsCategoryTile extends StatelessWidget {
   const SettingsCategoryTile({
+    super.key,
     required this.icon,
     required this.title,
     required this.description,
@@ -83,18 +95,59 @@ class SettingsCategoryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    return ListTile(
-      leading: Icon(icon, size: 20, color: scheme.onSurfaceVariant),
-      title: Text(title, style: theme.textTheme.bodyLarge),
-      subtitle: Text(
-        description,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: scheme.onSurfaceVariant,
-          height: 1.3,
+    return Semantics(
+      button: true,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: scheme.surfaceContainerHighest,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: scheme.onSurface,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        description,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontSize: 12.5,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(AppIcons.chevronRight, size: 18, color: scheme.outline),
+              ],
+            ),
+          ),
         ),
       ),
-      trailing: Icon(AppIcons.chevronRight, size: 18, color: scheme.outline),
-      onTap: onTap,
     );
   }
 }

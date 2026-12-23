@@ -32,7 +32,7 @@ class _DailyGoalSettingsScreenState extends State<DailyGoalSettingsScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               children: [
                 const SettingsSectionHeader(
                   title: AppStrings.dailyGoalSection,
@@ -45,12 +45,13 @@ class _DailyGoalSettingsScreenState extends State<DailyGoalSettingsScreen> {
                       child: Row(
                         children: [
                           const Icon(AppIcons.trending, size: 20),
-                          const SizedBox(width: 16),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               AppStrings.dailyGoalLabel,
                               style: theme.textTheme.bodyLarge?.copyWith(
                                 fontSize: 15,
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ),
@@ -58,20 +59,25 @@ class _DailyGoalSettingsScreenState extends State<DailyGoalSettingsScreen> {
                             AppStrings.dailyGoalValue(goal),
                             style: theme.textTheme.labelLarge?.copyWith(
                               color: scheme.primary,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    Slider(
-                      value: goal.toDouble(),
-                      min: 5,
-                      max: 120,
-                      divisions: 23,
-                      label: AppStrings.dailyGoalValue(goal),
-                      onChanged: (value) {
-                        settings.setDailyGoalMinutes(value.round());
-                      },
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+                      child: Slider(
+                        value: goal.toDouble(),
+                        min: 5,
+                        max: 120,
+                        divisions: 23,
+                        label: AppStrings.dailyGoalValue(goal),
+                        onChanged: (value) {
+                          settings.setDailyGoalMinutes(value.round());
+                        },
+                      ),
                     ),
                   ],
                 ),
