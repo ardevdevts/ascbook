@@ -5,13 +5,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
+import 'reader_ribbon.dart';
 
 /// Searches the open EPUB and returns the chosen hit, or `null` when closed.
 Future<SearchHit?> showBookSearchSheet(
   BuildContext context, {
   required GalleyController reader,
 }) {
-  return showModalBottomSheet<SearchHit>(
+  return showReaderGlassSheet<SearchHit>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -227,11 +228,7 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
               Expanded(
                 child: Text(
                   AppStrings.bookSearchHint,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.2,
-                  ),
+                  style: theme.dialogTheme.titleTextStyle,
                 ),
               ),
               IconButton(

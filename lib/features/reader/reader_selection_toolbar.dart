@@ -2,6 +2,8 @@ import 'package:galley/galley.dart' show ReaderSelection;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_icons.dart';
+import '../../core/app_surfaces.dart';
+import '../../core/glass_surface.dart';
 import '../../l10n/strings.dart';
 
 /// Floating highlight/note/copy toolbar anchored to an EPUB text selection.
@@ -47,11 +49,25 @@ class ReaderSelectionToolbar extends StatelessWidget {
         selection.anchorRect == Rect.zero) {
       return const SizedBox.shrink();
     }
-    return AdaptiveTextSelectionToolbar(
-      anchors: TextSelectionToolbarAnchors(
-        primaryAnchor: selection.anchorRect.topCenter,
-        secondaryAnchor: selection.anchorRect.bottomCenter,
-      ),
+    final hasGlass = Theme.of(context).extension<AppSurfaces>() != null;
+    return TextSelectionToolbar(
+      anchorAbove: selection.anchorRect.topCenter,
+      anchorBelow: selection.anchorRect.bottomCenter,
+      toolbarBuilder: (context, child) {
+        if (!hasGlass) {
+          return Material(
+            color: Theme.of(context).colorScheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(22),
+            clipBehavior: Clip.antiAlias,
+            child: child,
+          );
+        }
+        return GlassSurface(
+          compact: true,
+          borderRadius: BorderRadius.circular(22),
+          child: child,
+        );
+      },
       children: [
         IconButton(
           tooltip: AppStrings.highlightAction,

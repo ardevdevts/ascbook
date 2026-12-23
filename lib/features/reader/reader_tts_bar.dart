@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_icons.dart';
+import '../../core/app_surfaces.dart';
+import '../../core/glass_surface.dart';
 import '../../l10n/strings.dart';
 import '../settings/app_settings.dart';
 import '../tts/speech_engine.dart';
 import '../tts/tts_controller.dart';
+import 'reader_ribbon.dart';
 
 /// Height of the read-aloud mini player, not counting the safe area.
 const double readerTtsBarHeight = 44;
@@ -22,7 +25,7 @@ String speechErrorMessage(SpeechException error) => switch (error.kind) {
 /// Mini player shown while a read-aloud session is active.
 ///
 /// Replaces the Listen action in the reader bottom bar and stays visible while
-/// the rest of the reader chrome is hidden. Uses the reader theme colors.
+/// the rest of the reader chrome is hidden. Uses the glass chrome tokens.
 class ReaderTtsBar extends StatelessWidget {
   const ReaderTtsBar({
     super.key,
@@ -37,11 +40,13 @@ class ReaderTtsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = colors.foregroundColor;
-    final muted = fg.withValues(alpha: 0.65);
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
+        final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
+        final fg = scheme.onSurface;
+        final muted = scheme.onSurfaceVariant;
         final playing = controller.isPlaying;
         final text = controller.currentText;
         final error = controller.error;
@@ -52,130 +57,118 @@ class ReaderTtsBar extends StatelessWidget {
             : playing
             ? AppStrings.speechPlaying
             : AppStrings.speechPaused;
-        return Material(
-          color: colors.backgroundColor,
-          elevation: 0,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(color: fg.withValues(alpha: 0.12), width: 0.6),
-              ),
-            ),
-            child: SafeArea(
-              top: false,
-              bottom: false,
-              child: SizedBox(
-                height: readerTtsBarHeight,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final compact = constraints.maxWidth < 480;
-                    final tiny = constraints.maxWidth < 360;
-                    Widget iconButton(
-                      IconData icon,
-                      String tooltip,
-                      VoidCallback? onTap,
-                    ) => IconButton(
-                      tooltip: tooltip,
-                      onPressed: onTap,
-                      visualDensity: VisualDensity.compact,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.tightFor(
-                        width: 32,
-                        height: 32,
+        return GlassSurface(
+          compact: true,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+          child: SafeArea(
+            top: false,
+            bottom: false,
+            child: SizedBox(
+              height: readerTtsBarHeight,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final compact = constraints.maxWidth < 480;
+                  final tiny = constraints.maxWidth < 360;
+                  Widget iconButton(
+                    IconData icon,
+                    String tooltip,
+                    VoidCallback? onTap,
+                  ) => IconButton(
+                    tooltip: tooltip,
+                    onPressed: onTap,
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 32,
+                      height: 32,
+                    ),
+                    style: IconButton.styleFrom(
+                      foregroundColor: fg,
+                      disabledForegroundColor: fg.withValues(alpha: 0.3),
+                    ),
+                    icon: Icon(
+                      icon,
+                      size: 18,
+                      color: onTap == null ? fg.withValues(alpha: 0.3) : fg,
+                    ),
+                  );
+                  return Row(
+                    children: [
+                      const SizedBox(width: 10),
+                      Icon(
+                        error != null
+                            ? AppIcons.warning
+                            : playing
+                            ? AppIcons.speech
+                            : AppIcons.headphones,
+                        size: 17,
+                        color: error != null ? scheme.error : muted,
                       ),
-                      style: IconButton.styleFrom(
-                        shape: const CircleBorder(),
-                        foregroundColor: fg,
-                        disabledForegroundColor: fg.withValues(alpha: 0.3),
-                      ),
-                      icon: Icon(
-                        icon,
-                        size: 18,
-                        color: onTap == null ? fg.withValues(alpha: 0.3) : fg,
-                      ),
-                    );
-                    return Row(
-                      children: [
-                        const SizedBox(width: 10),
-                        Icon(
-                          error != null
-                              ? AppIcons.warning
-                              : playing
-                              ? AppIcons.speech
-                              : AppIcons.headphones,
-                          size: 17,
-                          color: muted,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: error != null ? scheme.error : muted,
+                            fontSize: 12.5,
+                          ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
+                      ),
+                      if (!tiny)
+                        iconButton(
+                          AppIcons.skipPrevious,
+                          AppStrings.speechPrevious,
+                          () => unawaited(controller.previousSentence()),
+                        ),
+                      iconButton(
+                        playing ? AppIcons.pause : AppIcons.play,
+                        playing
+                            ? AppStrings.speechPause
+                            : AppStrings.speechPlay,
+                        error != null
+                            ? () => unawaited(controller.retry())
+                            : playing
+                            ? () => unawaited(controller.pause())
+                            : () => unawaited(controller.resume()),
+                      ),
+                      if (!tiny)
+                        iconButton(
+                          AppIcons.skipNext,
+                          AppStrings.speechNext,
+                          () => unawaited(controller.nextSentence()),
+                        ),
+                      if (!compact)
+                        TextButton(
+                          onPressed: onSettings,
+                          style: TextButton.styleFrom(
+                            foregroundColor: muted,
+                            minimumSize: const Size(44, 32),
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            visualDensity: VisualDensity.compact,
+                          ),
                           child: Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: error != null ? fg : muted,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w500,
+                            AppStrings.speechSpeed(controller.settings.rate),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),
-                        if (!tiny)
-                          iconButton(
-                            AppIcons.skipPrevious,
-                            AppStrings.speechPrevious,
-                            () => unawaited(controller.previousSentence()),
-                          ),
-                        iconButton(
-                          playing ? AppIcons.pause : AppIcons.play,
-                          playing
-                              ? AppStrings.speechPause
-                              : AppStrings.speechPlay,
-                          error != null
-                              ? () => unawaited(controller.retry())
-                              : playing
-                              ? () => unawaited(controller.pause())
-                              : () => unawaited(controller.resume()),
-                        ),
-                        if (!tiny)
-                          iconButton(
-                            AppIcons.skipNext,
-                            AppStrings.speechNext,
-                            () => unawaited(controller.nextSentence()),
-                          ),
-                        if (!compact)
-                          TextButton(
-                            onPressed: onSettings,
-                            style: TextButton.styleFrom(
-                              foregroundColor: muted,
-                              minimumSize: const Size(44, 32),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                              ),
-                              visualDensity: VisualDensity.compact,
-                            ),
-                            child: Text(
-                              AppStrings.speechSpeed(controller.settings.rate),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        iconButton(
-                          AppIcons.stop,
-                          AppStrings.speechStop,
-                          () => unawaited(controller.stop()),
-                        ),
-                        iconButton(
-                          AppIcons.tune,
-                          AppStrings.speechSettings,
-                          onSettings,
-                        ),
-                        const SizedBox(width: 4),
-                      ],
-                    );
-                  },
-                ),
+                      iconButton(
+                        AppIcons.stop,
+                        AppStrings.speechStop,
+                        () => unawaited(controller.stop()),
+                      ),
+                      iconButton(
+                        AppIcons.tune,
+                        AppStrings.speechSettings,
+                        onSettings,
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -196,7 +189,7 @@ Future<void> showTtsSheet(
   String? bookLanguage,
   bool supportChapterSleep = false,
 }) {
-  return showModalBottomSheet<void>(
+  return showReaderGlassSheet<void>(
     context: context,
     isScrollControlled: true,
     builder: (_) => _TtsSheet(
@@ -428,11 +421,7 @@ class _TtsSheetState extends State<_TtsSheet> {
                       Expanded(
                         child: Text(
                           AppStrings.speechTitle,
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.2,
-                          ),
+                          style: theme.dialogTheme.titleTextStyle,
                         ),
                       ),
                       TextButton(
@@ -772,16 +761,13 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final surfaces = AppSurfaces.of(context);
     return Material(
-      color: scheme.surfaceContainerLow,
+      color: surfaces.surface2,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: scheme.outlineVariant.withValues(alpha: 0.6),
-          width: 0.6,
-        ),
+        side: BorderSide(color: surfaces.hairline, width: 0.6),
       ),
       child: Padding(
         padding: padded

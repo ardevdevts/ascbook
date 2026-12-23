@@ -4,8 +4,72 @@ import 'package:battery_plus/battery_plus.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_icons.dart';
+import '../../core/app_surfaces.dart';
+import '../../core/glass_surface.dart';
 import '../../l10n/strings.dart';
 import '../settings/app_settings.dart';
+
+/// Shows a modal bottom sheet on a glass panel with a drag handle.
+Future<T?> showReaderGlassSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool isScrollControlled = false,
+  bool useSafeArea = false,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: isScrollControlled,
+    useSafeArea: useSafeArea,
+    backgroundColor: Colors.transparent,
+    elevation: 0,
+    showDragHandle: false,
+    clipBehavior: Clip.none,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+    ),
+    builder: (sheetContext) => GlassSurface(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _GlassSheetHandle(),
+          Flexible(child: builder(sheetContext)),
+        ],
+      ),
+    ),
+  );
+}
+
+class _GlassSheetHandle extends StatelessWidget {
+  const _GlassSheetHandle();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      container: true,
+      button: true,
+      label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      onTap: () {
+        Navigator.of(context).maybePop();
+      },
+      child: SizedBox(
+        height: 48,
+        child: Center(
+          child: Container(
+            width: 32,
+            height: 4,
+            decoration: BoxDecoration(
+              color: scheme.outline,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 /// Full-width bottom bar with page navigation and quick drawers for contents,
 /// theme, layout, and font.
@@ -514,7 +578,7 @@ Future<void> showReaderThemeDrawer(
   required AppSettingsController settings,
   String? bookId,
 }) {
-  return showModalBottomSheet<void>(
+  return showReaderGlassSheet<void>(
     context: context,
     builder: (sheetContext) => ListenableBuilder(
       listenable: settings,
@@ -739,7 +803,7 @@ Future<void> showReaderLayoutDrawer(
 }) {
   var selectedMode = mode;
   var selectedMargins = margins;
-  return showModalBottomSheet<void>(
+  return showReaderGlassSheet<void>(
     context: context,
     builder: (sheetContext) => StatefulBuilder(
       builder: (context, setSheetState) {
@@ -861,7 +925,7 @@ Future<void> showReaderFontDrawer(
   required VoidCallback onChanged,
   String? bookId,
 }) {
-  return showModalBottomSheet<void>(
+  return showReaderGlassSheet<void>(
     context: context,
     isScrollControlled: true,
     builder: (sheetContext) => ListenableBuilder(
@@ -1179,15 +1243,7 @@ class _SheetHeader extends StatelessWidget {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 0, 0, 12),
-      child: Text(
-        title,
-        style: theme.textTheme.titleLarge?.copyWith(
-          color: theme.colorScheme.onSurface,
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-          letterSpacing: -0.2,
-        ),
-      ),
+      child: Text(title, style: theme.dialogTheme.titleTextStyle),
     );
   }
 }
@@ -1201,16 +1257,13 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final surfaces = AppSurfaces.of(context);
     return Material(
-      color: scheme.surfaceContainerLow,
+      color: surfaces.surface2,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: scheme.outlineVariant.withValues(alpha: 0.6),
-          width: 0.6,
-        ),
+        side: BorderSide(color: surfaces.hairline, width: 0.6),
       ),
       child: Padding(
         padding: padded
@@ -1486,7 +1539,7 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
       if (system.isEmpty && imported.isEmpty && query.isNotEmpty)
         (kind: 5, text: AppStrings.noFontsFound),
     ];
-    return Dialog(
+    return GlassDialog(
       child: SizedBox(
         width: 440,
         height: 560,
@@ -1795,7 +1848,7 @@ Future<void> showReaderStatusBarSheet(
   BuildContext context, {
   required AppSettingsController settings,
 }) {
-  return showModalBottomSheet<void>(
+  return showReaderGlassSheet<void>(
     context: context,
     builder: (sheetContext) => ListenableBuilder(
       listenable: settings,
