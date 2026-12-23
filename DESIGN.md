@@ -171,6 +171,30 @@ In dynamic color mode, `glassFill` derives from the dynamic `surface2`, `glassPa
 - Segmented buttons: 9px radius.
 - Checkboxes: 5px radius.
 
+## Layout and spacing
+
+- Screen content is centered with a maximum width of 760px. Use 20px horizontal padding, 16px top padding, and 32px bottom padding. Tab screens add 120px bottom clearance for the floating navigation bar.
+- Use 24px between sections, 12px between cards or panels, and 8px between rows.
+- Panels and cards: 14px radius, 0.6px hairline border, `surface2` (or `surfaceContainerHigh`), no shadow, no blur. Internal padding is 16px (12px for compact panels).
+- List rows: 48px minimum height (40px compact), 10px radius, 12px horizontal content padding, 12px gap between leading icon and title. Selected rows use `surfaceContainerHighest` or the sidebar's primary-15% fill.
+- App bar: 56px tall, `surface1`, centered 18px w600 title. Leading and action buttons are 36px circular tonal buttons (`surfaceContainerHighest` fill, `onSurface` 20px icon) with 8px spacing. Do not leave default Material icon buttons in the app bar.
+- Sidebar: 280px wide, `surface1`, 0.6px right hairline, 12px inner padding. The filter field is 36px tall, 10px radius, filled `surfaceContainerHighest`, no border. Section headers are 11px w600 `onSurfaceVariant` with 16px top and 6px bottom padding. Rows are 38px tall, 10px radius, 10px horizontal padding, 18px icon, 13.5px label (w500, w600 when selected), and a 12px muted count. The selected row uses `primary` at 15% fill with primary icon and text. The narrow-screen drawer is 300px wide with 20px right corners and a hairline border.
+- Library: 16px horizontal padding for the grid and list, 12px grid spacing, 8px between list rows, 120px bottom clearance. The continue-reading shelf is a `surface1` panel inset 16px with 14px radius, 0.6px hairline, 12px padding, and a 12px bottom gap; its header has 12px horizontal padding and 10px bottom gap.
+- Settings, stats, dictionary, about, and detail screens use the 760px centered shell with 20px horizontal padding. Settings category rows use a 36px circular tonal icon container, 12px gap, 15px w500 title, 12.5px muted description, and an 18px outline chevron; dividers are 0.6px and indented 60px.
+- Reader chrome: the top bar, bottom bar, status bar, and TTS bar are floating reader-themed surfaces, not full-width Material bars. Inset them 12px from the sides and 8px from the top/bottom safe area, with 14px radius, 0.6px reader-foreground 12% hairline, soft shadow, and a clipped 18px backdrop blur over the reader background at 92% alpha. Top bar is 48px tall with 40px circular buttons and a 16px w600 title. Bottom bar has 8px padding, a position row with 36px circular prev/next buttons and a 4px progress bar, and an actions row of four 44px-tall buttons with 20px icons and 10.5px labels. Status bar is a 28px pill with 12px horizontal padding and 11px text. TTS bar is 44px tall with 32px circular buttons and 12.5px text. Reader content keeps its reader theme colors and adds bottom padding for the status bar and TTS bar.
+- Reader navigation screen: 16px horizontal padding, 14px panels, 0.6px hairline, 48px contents rows with 10px radius, and 16px note cards with 8px gaps.
+
+## Buttons and controls
+
+- Filled buttons: 40px minimum height, 12px radius, 16px horizontal padding, 15px w600.
+- Outlined and elevated buttons: 40px minimum height, 12px radius, 16px horizontal padding, 15px w500, panel background, hairline border.
+- Text buttons: 36px minimum height, 10px radius, 12px horizontal padding, 15px w500.
+- Icon buttons: 40px circular hit target with 8px padding; compact icon buttons are 32px circular. App bar actions and panel header buttons use 36px circular tonal buttons (`surfaceContainerHighest`).
+- Inputs and dropdowns: 40px minimum height, 10px radius, filled `surfaceContainerHighest`, no border; focus shows a 1px `outline` border; errors use a 1px `error` border.
+- Segmented buttons: 36px minimum height, 9px radius, 12px horizontal padding.
+- Chips: stadium, 13px w500/w600, 10px horizontal and 4px vertical padding.
+- Switches, checkboxes, and sliders follow the component theme rules; align them to the trailing edge of 48px rows.
+
 ## Navigation bar
 
 The bottom navigation is the canonical implementation of the glass standard.
@@ -213,7 +237,7 @@ The bottom navigation is the canonical implementation of the glass standard.
 ## Component theme rules (in `main.dart`)
 
 - **Typography:** font family `Google Sans`. App bar title 18px, w600, `-0.2` letter spacing, centered.
-- **App bar:** `surfaces.surface1` background, `onSurface` foreground, elevation 0, scrolled-under elevation 0, transparent surface tint, centered title.
+- **App bar:** `surfaces.surface1` background, `onSurface` foreground, elevation 0, scrolled-under elevation 0, transparent surface tint, centered title, 56px toolbar height, 56px leading width, 12px actions padding, 20px icon theme.
 - **Dialogs:** glass panel (`surfaces.glassPanel` over `AppSurfaces.glassPanelBlur`), 14px radius, `surfaces.glassPanelBorder` hairline border, `surfaces.glassPanelShadow` shadow, elevation 8, title 18px w600 `onSurface`, body 14px `onSurfaceVariant` with 1.35 line height, actions padding `(16, 0, 16, 14)`, inset padding `(28, 24)`.
 - **Menus (`popupMenuTheme`, `menuTheme`, `menuBarTheme`, `dropdownMenuTheme`):** glass panel (`surfaces.glassPanel`), 14px radius, `surfaces.glassPanelBorder` hairline border, 6px padding, 15px text. Popup and menu elevation 8 with `surfaces.glassPanelShadow` shadow; menu bar elevation 0. Hovered rows get the `ListTile` rounded highlight.
 - **Segmented buttons:** 9px radius, no side dividers, fill track; selected segment uses `secondaryContainer` with `onSecondaryContainer` w600; unselected uses the fill with `onSurfaceVariant` w500; minimum height 36; horizontal padding 12; overlay `onSurface` at 6%.
@@ -222,15 +246,15 @@ The bottom navigation is the canonical implementation of the glass standard.
 - **Checkboxes:** 5px radius, `primary` fill when checked, transparent when unchecked, `outline` 1.5px border, `onPrimary` check.
 - **Switches:** `primary` track when on with `onPrimary` thumb; fill track when off with `outline` thumb; no track outline; `primary` 8% overlay; disabled thumb `onSurface` 38% and track fill 60%.
 - **Sliders:** 4px track, `primary` active track, fill inactive track, `primary` thumb radius 10, `primary` 14% overlay, no value indicator.
-- **Lists (`listTileTheme`):** 10px radius, transparent tile, `selectedTileColor` = fill, `onSurface` text, `onSurfaceVariant` icon, `onSurface` selected color, horizontal content padding 12, title 15px `onSurface`, subtitle bodySmall `onSurfaceVariant`.
+- **Lists (`listTileTheme`):** 10px radius, transparent tile, `selectedTileColor` = fill, `onSurface` text, `onSurfaceVariant` icon, `onSurface` selected color, horizontal content padding 12, 48px minimum tile height, 8px minimum vertical padding, 12px horizontal title gap, 24px minimum leading width, title 15px w500 `onSurface`, subtitle 12.5px `onSurfaceVariant`, leading/trailing text 12.5px `onSurfaceVariant`.
 - **Tabs:** `primary` label and indicator, `onSurfaceVariant` unselected label, label-sized indicator, no divider, 14px w600 selected and w400 unselected.
 - **Snack bars:** floating, `inverseSurface` background, `onInverseSurface` 14px text, `inversePrimary` action, 12px radius, no elevation.
 - **Tooltips:** `inverseSurface` card, 8px radius, `onInverseSurface` 12px w500 text, padding `(8, 5)`, wait 400ms.
 - **Text selection:** `primary` cursor and handles, `primary` at 25% alpha for selection.
 - **Progress bars:** `primary` color, fill track, linear minimum height 4, transparent circular track.
 - **Scrollbars:** 6px thick, radius 4, `outline` at 50% alpha.
-- **Cards:** `surfaceContainerHigh`, elevation 0, 14px radius, hairline border, no shadow, no blur.
-- **Bottom sheets:** `surfaces.glassPanel` glass panel, top corners 14px, `surfaces.glassPanelBorder` hairline border, `surfaces.glassPanelShadow` shadow, elevation 8, drag handle shown in `outline`, clip antiAlias.
+- **Cards:** `surfaceContainerHigh`, elevation 0, 14px radius, hairline border, no shadow, no blur, zero margin (screens own their spacing).
+- **Bottom sheets:** `surfaces.glassPanel` glass panel over `AppSurfaces.glassPanelBlur`, top corners 14px, `surfaces.glassPanelBorder` hairline border, `surfaces.glassPanelShadow` shadow, elevation 8, drag handle shown in `outline`, clip antiAlias. Use `showGlassSheet` from `lib/core/glass_surface.dart`.
 - **Dropdown menus:** `surfaces.glassPanel` glass panel, 14px radius, `surfaces.glassPanelBorder` hairline border, `surfaces.glassPanelShadow` shadow, elevation 8, 15px text; input decoration 10px filled with no side, focus 1px `outline`.
 - **Chips:** `StadiumBorder`, no side, no checkmark, fill unselected, `primary`/`onPrimary` selected, 13px w500/w600, padding `(10, 4)`, label padding `(2, 0)`.
 - **Dividers:** `outlineVariant`, thickness 0.6, space 16.
@@ -249,10 +273,10 @@ The bottom navigation is the canonical implementation of the glass standard.
 
 - Use `Theme.of(context).colorScheme`, `textTheme`, `AppSurfaces.of(context)`, and `AppStatusColors.of(context)`. Do not add local `BorderRadius` or `OutlineInputBorder` overrides except for special cases like the library search field (10px radius, no border side).
 - Floating surfaces use the glass tokens (`surfaces.glassFill` / `surfaces.glassPanel`, `surfaces.glassBorder` / `surfaces.glassPanelBorder`, `surfaces.glassShadow` / `surfaces.glassPanelShadow`, `AppSurfaces.glassBlur` / `AppSurfaces.glassPanelBlur`). Content surfaces stay flat and tonal.
-- Dialogs use `AlertDialog` / `Dialog` / `SimpleDialog` and inherit the theme. Keep dialog content widths near 320–480px.
+- Dialogs use `AlertDialog` / `Dialog` / `SimpleDialog` and inherit the theme. Custom `Dialog` content uses `GlassDialog`. Keep dialog content widths near 320–480px.
 - Dropdown popups (`DropdownButton`, `DropdownButtonFormField`) must set `dropdownColor` to `surfaces.glassPanel` and `borderRadius` to 14, because `ThemeData` does not style those popups.
-- Bottom sheets use `showModalBottomSheet` and inherit the rounded top, drag handle, and panel color.
-- Reader surfaces (`reader_ribbon.dart` top/bottom bars) use the reader theme colors, not the app theme colors. Keep them separate.
+- Bottom sheets use `showGlassSheet` from `lib/core/glass_surface.dart` so they get the glass panel, blur, hairline border, shadow, and drag handle.
+- Reader chrome (`reader_ribbon.dart` top/bottom/status bars and `reader_tts_bar.dart`) uses the reader theme colors, not the app theme colors. It follows the floating rounded geometry in Layout and spacing (inset 12px, 14px radius, 0.6px hairline, soft shadow, clipped 18px backdrop blur) while keeping the reader theme palette separate.
 - Library navigation and filtering live in the sidebar (`_sidebar` in `library_screen.dart`):
   - On screens 900px wide or more, the sidebar is shown beside the Library tab content. Below that, it opens as a left drawer from the sidebar icon in the app bar.
   - Sidebar rows use `ListTile` with a count. One scope is active at a time: all books, status, format, collection, tag, or author. Search combines with the active scope.

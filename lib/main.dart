@@ -283,6 +283,12 @@ class AscBookApp extends StatelessWidget {
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         centerTitle: true,
+        toolbarHeight: 56,
+        leadingWidth: 56,
+        titleSpacing: 16,
+        actionsPadding: const EdgeInsets.only(right: 12),
+        iconTheme: IconThemeData(size: 20, color: scheme.onSurface),
+        actionsIconTheme: IconThemeData(size: 20, color: scheme.onSurface),
         titleTextStyle: textTheme.titleLarge?.copyWith(
           color: scheme.onSurface,
           fontSize: 18,
@@ -348,6 +354,8 @@ class AscBookApp extends StatelessWidget {
         style: IconButton.styleFrom(
           foregroundColor: scheme.onSurface,
           shape: const CircleBorder(),
+          minimumSize: const Size(40, 40),
+          padding: const EdgeInsets.all(8),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
@@ -592,12 +600,22 @@ class AscBookApp extends StatelessWidget {
         iconColor: scheme.onSurfaceVariant,
         selectedColor: scheme.onSurface,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+        minTileHeight: 48,
+        minVerticalPadding: 8,
+        horizontalTitleGap: 12,
+        minLeadingWidth: 24,
         titleTextStyle: textTheme.bodyLarge?.copyWith(
           color: scheme.onSurface,
           fontSize: 15,
+          fontWeight: FontWeight.w500,
         ),
         subtitleTextStyle: textTheme.bodySmall?.copyWith(
           color: scheme.onSurfaceVariant,
+          fontSize: 12.5,
+        ),
+        leadingAndTrailingTextStyle: textTheme.labelMedium?.copyWith(
+          color: scheme.onSurfaceVariant,
+          fontSize: 12.5,
         ),
       ),
       dividerTheme: DividerThemeData(
@@ -664,6 +682,8 @@ class AscBookApp extends StatelessWidget {
         color: panel,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
         shape: panelShape,
       ),
       textSelectionTheme: TextSelectionThemeData(
