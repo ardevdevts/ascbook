@@ -86,6 +86,9 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   bool _promptingPassword = false;
   bool _pagedMode = false;
   BookReadingPace? _pace;
+  Timer? _paceTimer;
+  List<int> _chapterStartPages = const [];
+  bool _outlineLoaded = false;
   TtsController? _tts;
   bool _ttsNavigating = false;
 
@@ -112,6 +115,24 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     unawaited(setKeepAwake(_keepAwake));
     unawaited(setReaderFullscreen(true));
     unawaited(applyReadingOrientation(reading.orientation));
+    _refreshPace();
+    _paceTimer = Timer.periodic(paceRefreshInterval, (_) {
+      if (!mounted) return;
+      _refreshPace();
+      setState(() {});
+    });
+  }
+
+  void _refreshPace() {
+    final repository = widget.repository;
+    if (repository == null) return;
+    _pace = estimateBookPace(
+      events: repository.readingEvents(
+        bookId: widget.book.id,
+        startTime: paceWindowStartSeconds(),
+      ),
+      format: 'pdf',
+    );
   }
 
   bool get _isForeground {
@@ -134,6 +155,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _tracker?.resume();
+      _refreshPace();
+      if (mounted) setState(() {});
       if (_keepAwake) unawaited(setKeepAwake(true));
       unawaited(setReaderFullscreen(true));
     } else {
@@ -146,6 +169,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   void dispose() {
     _chromeTimer?.cancel();
     _reportTimer?.cancel();
+    _paceTimer?.cancel();
     if (_listeningToController) {
       _controller.removeListener(_onControllerChanged);
       _listeningToController = false;
@@ -284,13 +308,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
       _controller.addListener(_onControllerChanged);
       _listeningToController = true;
     }
-    final repository = widget.repository;
-    if (repository != null) {
-      _pace = estimateBookPace(
-        events: repository.readingEvents(bookId: widget.book.id),
-        format: 'pdf',
-      );
-    }
+    _refreshPace();
+    unawaited(_loadChapterStarts());
     _report(page, pageCount, _zoom);
     _startTracker(page, pageCount);
     _scheduleAutoHide();
@@ -569,6 +588,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   Future<void> _openContents() async {
     final outline = await _loadOutline();
     if (!mounted) return;
+    _updateChapterStarts(outline);
     _hideChrome();
     final pages = _pageCount ?? widget.book.pageCount;
     final progress = pages == null
@@ -651,6 +671,40 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
       if (found != null) return found;
     }
     return null;
+  }
+
+  Future<void> _loadChapterStarts() async {
+    final outline = await _loadOutline();
+    if (!mounted) return;
+    _updateChapterStarts(outline);
+  }
+
+  void _updateChapterStarts(List<PdfOutlineNode> outline) {
+    final starts = <int>{};
+    void visit(List<PdfOutlineNode> nodes) {
+      for (final node in nodes) {
+        final page = node.dest?.pageNumber;
+        if (page != null && page > 0) starts.add(page);
+        visit(node.children);
+      }
+    }
+
+    visit(outline);
+    final sorted = starts.toList()..sort();
+    if (!mounted) return;
+    setState(() {
+      _chapterStartPages = sorted;
+      _outlineLoaded = true;
+    });
+  }
+
+  int? _pagesLeftInChapter(int? pageCount) {
+    if (pageCount == null || !_outlineLoaded) return null;
+    return remainingPagesInChapter(
+      page: _pageNumber,
+      pageCount: pageCount,
+      chapterStartPages: _chapterStartPages,
+    );
   }
 
   Future<void> _openThemeDrawer() async {
@@ -854,34 +908,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                         : _bookmarkCurrentPage,
                     trailing: pageCount == null
                         ? null
-                        : Builder(
-                            builder: (context) {
-                              final progress = pageCount <= 1
-                                  ? 0.0
-                                  : ((_pageNumber - 1) / (pageCount - 1))
-                                        .clamp(0.0, 1.0)
-                                        .toDouble();
-                              final pace = _pace;
-                              final minutes = pace == null
-                                  ? null
-                                  : estimatedTimeLeftMinutes(
-                                      format: 'pdf',
-                                      progress: progress,
-                                      pageCount: pageCount,
-                                      pace: pace,
-                                    );
-                              final pageText = AppStrings.pdfPageOf(
-                                _pageNumber,
-                                pageCount,
-                              );
-                              return Text(
-                                minutes == null
-                                    ? pageText
-                                    : '$pageText · '
-                                          '${formatTimeLeftMinutes(minutes)}',
-                              );
-                            },
-                          ),
+                        : Text(AppStrings.pdfPageOf(_pageNumber, pageCount)),
                   ),
                 ),
               ),
@@ -971,9 +998,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
               timeLeft: timeLeftMinutes == null
                   ? null
                   : formatTimeLeftMinutes(timeLeftMinutes),
-              pagesLeft: pageCount == null
-                  ? null
-                  : math.max(0, pageCount - _pageNumber),
+              pagesLeft: _pagesLeftInChapter(pageCount),
               progress: pdfProgress,
             ),
           ),

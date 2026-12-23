@@ -16,7 +16,7 @@ and the mobile orientation preference.
 | Dim | A dim overlay above the page, 0–70%. |
 | Keep awake | Keeps the screen on while the reader is open (default on). |
 | Orientation | System, portrait, or landscape on Android and iOS. |
-| Status bar | A slim strip with optional time left, remaining pages, progress, and battery. Currently mounted in the PDF reader only. |
+| Status bar | A slim strip with optional time left, remaining pages in the current chapter, progress, and battery. Mounted in the EPUB and PDF readers. |
 | Per-book overrides | Opening a drawer from a book writes book-scoped settings. A visible override bar resets them to the global defaults. |
 
 Reader colors are checked for WCAG contrast in the theme editor; combinations

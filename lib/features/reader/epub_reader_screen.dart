@@ -78,6 +78,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   bool _keepAwake = true;
   List<BookNote> _annotations = const [];
   BookReadingPace? _pace;
+  Timer? _paceTimer;
   TtsController? _tts;
 
   /// Total pages shown in the ribbon. Kept steady while the layout is
@@ -114,6 +115,11 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     unawaited(setReaderFullscreen(true));
     unawaited(applyReadingOrientation(reading.orientation));
     _refreshPace();
+    _paceTimer = Timer.periodic(paceRefreshInterval, (_) {
+      if (!mounted) return;
+      _refreshPace();
+      setState(() {});
+    });
     unawaited(_open());
   }
 
@@ -121,7 +127,10 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     final repository = widget.repository;
     if (repository == null) return;
     _pace = estimateBookPace(
-      events: repository.readingEvents(bookId: widget.book.id),
+      events: repository.readingEvents(
+        bookId: widget.book.id,
+        startTime: paceWindowStartSeconds(),
+      ),
       format: 'epub',
     );
   }
@@ -391,6 +400,8 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _tracker?.resume();
+      _refreshPace();
+      if (mounted) setState(() {});
       if (_keepAwake) unawaited(setKeepAwake(true));
       unawaited(setReaderFullscreen(true));
     } else {
@@ -902,6 +913,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   @override
   void dispose() {
     _chromeTimer?.cancel();
+    _paceTimer?.cancel();
     widget.settings.removeListener(_onSettingsChanged);
     unawaited(setKeepAwake(false));
     unawaited(setReaderFullscreen(false));
@@ -1008,19 +1020,6 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                     onBookmark: widget.repository == null
                         ? null
                         : _bookmarkCurrentPosition,
-                    trailing: controller == null
-                        ? null
-                        : AnimatedBuilder(
-                            animation: controller,
-                            builder: (context, _) {
-                              final label = _timeLeftLabel(
-                                controller.value.progress,
-                              );
-                              return label == null
-                                  ? const SizedBox.shrink()
-                                  : Text(label);
-                            },
-                          ),
                   ),
                 ),
               ),
@@ -1117,15 +1116,11 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                 builder: (context, _) {
                   final state = controller.value;
                   final progress = state.progress.clamp(0.0, 1.0);
-                  final page = state.page;
-                  final total = _displayTotal ?? 0;
                   return ReaderStatusBar(
                     colors: colors,
                     settings: widget.settings,
                     timeLeft: _timeLeftLabel(progress),
-                    pagesLeft: page == null || total <= 0
-                        ? null
-                        : math.max(0, total - page),
+                    pagesLeft: state.pagesLeftInChapter,
                     progress: progress,
                   );
                 },

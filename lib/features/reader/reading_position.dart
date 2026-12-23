@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:galley/galley.dart';
 
 import '../annotations/book_note.dart' hide HighlightStyle;
@@ -137,4 +139,24 @@ int resumePageForPdf(BookRecord book) {
     return (book.progress * (pages - 1)).round() + 1;
   }
   return 1;
+}
+
+/// Remaining pages in the chapter containing [page].
+///
+/// [chapterStartPages] are the 1-based start pages of the document's
+/// chapters, in any order. When there is no later chapter start, the chapter
+/// runs to [pageCount].
+int remainingPagesInChapter({
+  required int page,
+  required int pageCount,
+  required List<int> chapterStartPages,
+}) {
+  if (pageCount <= 0) return 0;
+  final current = page.clamp(1, pageCount);
+  var nextStart = pageCount + 1;
+  for (final start in chapterStartPages) {
+    if (start > current && start < nextStart) nextStart = start;
+  }
+  final chapterEnd = math.min(pageCount, nextStart - 1);
+  return math.max(0, chapterEnd - current);
 }

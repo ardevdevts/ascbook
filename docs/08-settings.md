@@ -99,10 +99,10 @@ The reader status bar is a slim strip with optional items:
 - Progress
 - Battery
 
-The default set is time left, remaining pages, and progress. Battery is polled
-once a minute and only when that item is enabled. The status bar is currently
-mounted in the PDF reader only, so its settings have no effect in other readers.
-Its item selection is not part of the backup snapshot.
+The default set is time left, remaining pages, and progress. Remaining pages
+counts the pages left in the current chapter. Battery is polled once a minute
+and only when that item is enabled. The status bar is mounted in the EPUB and
+PDF readers. Its item selection is not part of the backup snapshot.
 
 ## Read-aloud
 

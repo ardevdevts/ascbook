@@ -176,8 +176,10 @@ Rounding:
 - An hour or more rounds to ten-minute steps.
 - The result has a five-minute floor and a 999-hour ceiling.
 
-Time left appears in the EPUB top bar, the PDF page indicator and status bar,
-and on book detail. The text reader does not show it.
+Time left appears in the reader status bar and on book detail. The text reader
+does not show it. Open readers refresh the measured pace every 30 seconds and
+on resume, so the estimate follows the user's reading speed while a book is
+open.
 
 ## Backup and restore
 
