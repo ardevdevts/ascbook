@@ -150,6 +150,7 @@ class _ReaderNavigationScreenState extends State<ReaderNavigationScreen>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final bookmarks = _notes.where((note) => note.isBookmark).toList();
     final highlights = _notes.where((note) => note.isHighlight).toList();
     final generalNotes = _notes.where((note) {
@@ -164,22 +165,35 @@ class _ReaderNavigationScreenState extends State<ReaderNavigationScreen>
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          tooltip: AppStrings.back,
-          icon: const Icon(AppIcons.back, size: 20),
-          onPressed: () => Navigator.of(context).maybePop(),
+        leading: Center(
+          child: _TonalIconButton(
+            tooltip: AppStrings.back,
+            icon: AppIcons.back,
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
         ),
         title: Text(_titleForTab(_tabs.index)),
         actions: [
-          IconButton(
+          _TonalIconButton(
             tooltip: AppStrings.close,
-            icon: const Icon(AppIcons.close, size: 20),
+            icon: AppIcons.close,
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],
         bottom: TabBar(
           controller: _tabs,
           isScrollable: true,
+          labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+          dividerColor: Colors.transparent,
+          indicatorSize: TabBarIndicatorSize.label,
+          labelStyle: theme.textTheme.titleSmall?.copyWith(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+          unselectedLabelStyle: theme.textTheme.titleSmall?.copyWith(
+            fontSize: 14,
+            fontWeight: FontWeight.w400,
+          ),
           tabs: const [
             Tab(text: AppStrings.readerTabContents),
             Tab(text: AppStrings.readerTabNotes),
@@ -225,6 +239,37 @@ class _ReaderNavigationScreenState extends State<ReaderNavigationScreen>
   }
 }
 
+/// 36px circular tonal app bar action.
+class _TonalIconButton extends StatelessWidget {
+  const _TonalIconButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+      style: IconButton.styleFrom(
+        shape: const CircleBorder(),
+        backgroundColor: scheme.surfaceContainerHighest,
+        foregroundColor: scheme.onSurface,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      icon: Icon(icon, size: 20, color: scheme.onSurface),
+    );
+  }
+}
+
 /// Grouped panel: 14px radius, hairline border, no tint.
 class _Panel extends StatelessWidget {
   const _Panel({required this.children});
@@ -265,8 +310,8 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 32, color: muted.withValues(alpha: 0.7)),
-            const SizedBox(height: 10),
+            Icon(icon, size: 36, color: muted.withValues(alpha: 0.7)),
+            const SizedBox(height: 12),
             Text(
               message,
               textAlign: TextAlign.center,
@@ -317,7 +362,7 @@ class _ContentsList extends StatelessWidget {
     return CustomScrollView(
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
           sliver: SliverMainAxisGroup(
             slivers: [
               if (hasSummary)
@@ -405,7 +450,7 @@ class _CurrentLocationCard extends StatelessWidget {
     return _Panel(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+          padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -482,9 +527,13 @@ class _ContentsTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return ListTile(
-      dense: true,
       selected: entry.selected,
+      minTileHeight: 48,
+      tileColor: Colors.transparent,
+      selectedTileColor: scheme.primary.withValues(alpha: 0.15),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       contentPadding: EdgeInsetsDirectional.only(
         start: 14.0 + depth * 20,
         end: 14,
@@ -593,7 +642,7 @@ class _NoteList extends StatelessWidget {
     final scheme = theme.colorScheme;
     final hasMenu = onRename != null || onDelete != null;
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       itemCount: notes.length,
       itemBuilder: (context, index) {
         final note = notes[index];
@@ -603,6 +652,11 @@ class _NoteList extends StatelessWidget {
           child: _Panel(
             children: [
               ListTile(
+                minTileHeight: 48,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 leading: Icon(icon, size: 20, color: scheme.onSurfaceVariant),
                 title: Text(
                   _titleFor(note),

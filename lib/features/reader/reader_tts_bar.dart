@@ -9,9 +9,13 @@ import '../../l10n/strings.dart';
 import '../settings/app_settings.dart';
 import '../tts/speech_engine.dart';
 import '../tts/tts_controller.dart';
+import 'reader_ribbon.dart';
 
 /// Height of the read-aloud mini player, not counting the safe area.
 const double readerTtsBarHeight = 44;
+
+/// Total height reserved for the read-aloud bar including its bottom gap.
+const double readerTtsBarTotalHeight = readerTtsBarHeight + readerChromeGap;
 
 /// Turns a speech failure into a message for the reader.
 String speechErrorMessage(SpeechException error) => switch (error.kind) {
@@ -43,9 +47,8 @@ class ReaderTtsBar extends StatelessWidget {
       animation: controller,
       builder: (context, _) {
         final theme = Theme.of(context);
-        final scheme = theme.colorScheme;
-        final fg = scheme.onSurface;
-        final muted = scheme.onSurfaceVariant;
+        final fg = colors.foregroundColor;
+        final muted = fg.withValues(alpha: 0.65);
         final playing = controller.isPlaying;
         final text = controller.currentText;
         final error = controller.error;
@@ -56,118 +59,124 @@ class ReaderTtsBar extends StatelessWidget {
             : playing
             ? AppStrings.speechPlaying
             : AppStrings.speechPaused;
-        return GlassSurface(
-          compact: true,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-          child: SafeArea(
-            top: false,
-            bottom: false,
-            child: SizedBox(
-              height: readerTtsBarHeight,
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final compact = constraints.maxWidth < 480;
-                  final tiny = constraints.maxWidth < 360;
-                  Widget iconButton(
-                    IconData icon,
-                    String tooltip,
-                    VoidCallback? onTap,
-                  ) => IconButton(
-                    tooltip: tooltip,
-                    onPressed: onTap,
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 32,
-                      height: 32,
-                    ),
-                    style: IconButton.styleFrom(
-                      foregroundColor: fg,
-                      disabledForegroundColor: fg.withValues(alpha: 0.3),
-                    ),
-                    icon: Icon(
-                      icon,
-                      size: 18,
-                      color: onTap == null ? fg.withValues(alpha: 0.3) : fg,
-                    ),
-                  );
-                  return Row(
-                    children: [
-                      const SizedBox(width: 10),
-                      Icon(
-                        error != null
-                            ? AppIcons.warning
-                            : playing
-                            ? AppIcons.speech
-                            : AppIcons.headphones,
-                        size: 17,
-                        color: error != null ? scheme.error : muted,
+        return SafeArea(
+          top: false,
+          minimum: const EdgeInsets.only(bottom: readerChromeGap),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: readerChromeInset),
+            child: ReaderChromeSurface(
+              colors: colors,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: SizedBox(
+                height: readerTtsBarHeight,
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final compact = constraints.maxWidth < 480;
+                    final tiny = constraints.maxWidth < 360;
+                    Widget iconButton(
+                      IconData icon,
+                      String tooltip,
+                      VoidCallback? onTap,
+                    ) => IconButton(
+                      tooltip: tooltip,
+                      onPressed: onTap,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 32,
+                        height: 32,
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: error != null ? scheme.error : muted,
-                            fontSize: 12.5,
-                          ),
-                        ),
+                      style: IconButton.styleFrom(
+                        shape: const CircleBorder(),
+                        foregroundColor: fg,
+                        disabledForegroundColor: fg.withValues(alpha: 0.3),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
-                      if (!tiny)
-                        iconButton(
-                          AppIcons.skipPrevious,
-                          AppStrings.speechPrevious,
-                          () => unawaited(controller.previousSentence()),
-                        ),
-                      iconButton(
-                        playing ? AppIcons.pause : AppIcons.play,
-                        playing
-                            ? AppStrings.speechPause
-                            : AppStrings.speechPlay,
-                        error != null
-                            ? () => unawaited(controller.retry())
-                            : playing
-                            ? () => unawaited(controller.pause())
-                            : () => unawaited(controller.resume()),
+                      icon: Icon(
+                        icon,
+                        size: 18,
+                        color: onTap == null ? fg.withValues(alpha: 0.3) : fg,
                       ),
-                      if (!tiny)
-                        iconButton(
-                          AppIcons.skipNext,
-                          AppStrings.speechNext,
-                          () => unawaited(controller.nextSentence()),
+                    );
+                    return Row(
+                      children: [
+                        Icon(
+                          error != null
+                              ? AppIcons.warning
+                              : playing
+                              ? AppIcons.speech
+                              : AppIcons.headphones,
+                          size: 17,
+                          color: error != null ? fg : muted,
                         ),
-                      if (!compact)
-                        TextButton(
-                          onPressed: onSettings,
-                          style: TextButton.styleFrom(
-                            foregroundColor: muted,
-                            minimumSize: const Size(44, 32),
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            visualDensity: VisualDensity.compact,
-                          ),
+                        const SizedBox(width: 8),
+                        Expanded(
                           child: Text(
-                            AppStrings.speechSpeed(controller.settings.rate),
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.labelMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
+                              color: error != null ? fg : muted,
+                              fontSize: 12.5,
                             ),
                           ),
                         ),
-                      iconButton(
-                        AppIcons.stop,
-                        AppStrings.speechStop,
-                        () => unawaited(controller.stop()),
-                      ),
-                      iconButton(
-                        AppIcons.tune,
-                        AppStrings.speechSettings,
-                        onSettings,
-                      ),
-                      const SizedBox(width: 4),
-                    ],
-                  );
-                },
+                        if (!tiny)
+                          iconButton(
+                            AppIcons.skipPrevious,
+                            AppStrings.speechPrevious,
+                            () => unawaited(controller.previousSentence()),
+                          ),
+                        iconButton(
+                          playing ? AppIcons.pause : AppIcons.play,
+                          playing
+                              ? AppStrings.speechPause
+                              : AppStrings.speechPlay,
+                          error != null
+                              ? () => unawaited(controller.retry())
+                              : playing
+                              ? () => unawaited(controller.pause())
+                              : () => unawaited(controller.resume()),
+                        ),
+                        if (!tiny)
+                          iconButton(
+                            AppIcons.skipNext,
+                            AppStrings.speechNext,
+                            () => unawaited(controller.nextSentence()),
+                          ),
+                        if (!compact)
+                          TextButton(
+                            onPressed: onSettings,
+                            style: TextButton.styleFrom(
+                              foregroundColor: muted,
+                              minimumSize: const Size(44, 32),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                              ),
+                              visualDensity: VisualDensity.compact,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Text(
+                              AppStrings.speechSpeed(controller.settings.rate),
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: muted,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        iconButton(
+                          AppIcons.stop,
+                          AppStrings.speechStop,
+                          () => unawaited(controller.stop()),
+                        ),
+                        iconButton(
+                          AppIcons.tune,
+                          AppStrings.speechSettings,
+                          onSettings,
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           ),
@@ -420,7 +429,14 @@ class _TtsSheetState extends State<_TtsSheet> {
                       Expanded(
                         child: Text(
                           AppStrings.speechTitle,
-                          style: theme.dialogTheme.titleTextStyle,
+                          style:
+                              (theme.dialogTheme.titleTextStyle ??
+                                      theme.textTheme.titleLarge)
+                                  ?.copyWith(
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: -0.2,
+                                  ),
                         ),
                       ),
                       TextButton(
@@ -435,6 +451,15 @@ class _TtsSheetState extends State<_TtsSheet> {
                       IconButton(
                         tooltip: AppStrings.close,
                         onPressed: () => Navigator.of(context).pop(),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 40,
+                          height: 40,
+                        ),
+                        style: IconButton.styleFrom(
+                          shape: const CircleBorder(),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
                         icon: const Icon(AppIcons.close, size: 20),
                       ),
                     ],
@@ -442,7 +467,7 @@ class _TtsSheetState extends State<_TtsSheet> {
                 ),
                 Flexible(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       mainAxisSize: MainAxisSize.min,
@@ -740,11 +765,13 @@ class _SettingLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
+      padding: const EdgeInsets.fromLTRB(4, 16, 4, 6),
       child: Text(
         text,
-        style: theme.textTheme.labelLarge?.copyWith(
+        style: theme.textTheme.labelMedium?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );

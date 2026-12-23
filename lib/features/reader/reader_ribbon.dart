@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:battery_plus/battery_plus.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,7 +10,85 @@ import '../../core/glass_surface.dart';
 import '../../l10n/strings.dart';
 import '../settings/app_settings.dart';
 
-/// Full-width bottom bar with page navigation and quick drawers for contents,
+/// Horizontal inset of floating reader chrome from the screen edges.
+const double readerChromeInset = 12;
+
+/// Corner radius of floating reader chrome surfaces.
+const double readerChromeRadius = 14;
+
+/// Gap between floating reader chrome surfaces and the safe area.
+const double readerChromeGap = 8;
+
+/// Height of the floating reader top bar, not counting the safe area.
+const double readerTopBarHeight = 48;
+
+/// Height of the slim status strip at the bottom of a reader, not counting
+/// the device bottom safe area.
+const double readerStatusBarHeight = 28;
+
+/// Total height reserved for the status bar including its bottom gap.
+const double readerStatusBarTotalHeight =
+    readerStatusBarHeight + readerChromeGap;
+
+/// Floating rounded surface shared by the reader chrome.
+///
+/// Uses the reader theme colors instead of the app theme colors so the chrome
+/// stays separate from the app palette.
+class ReaderChromeSurface extends StatelessWidget {
+  const ReaderChromeSurface({
+    super.key,
+    required this.colors,
+    required this.child,
+    this.padding,
+    this.borderRadius = const BorderRadius.all(
+      Radius.circular(readerChromeRadius),
+    ),
+  });
+
+  final ReaderColors colors;
+  final Widget child;
+  final EdgeInsetsGeometry? padding;
+  final BorderRadius borderRadius;
+
+  @override
+  Widget build(BuildContext context) {
+    final content = DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.backgroundColor.withValues(alpha: 0.92),
+        borderRadius: borderRadius,
+        border: Border.all(
+          color: colors.foregroundColor.withValues(alpha: 0.12),
+          width: 0.6,
+        ),
+      ),
+      child: padding == null ? child : Padding(padding: padding!, child: child),
+    );
+    return RepaintBoundary(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: borderRadius,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.22),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: borderRadius,
+          clipBehavior: Clip.antiAlias,
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+            child: content,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Floating bottom bar with page navigation and quick drawers for contents,
 /// theme, layout, and font.
 ///
 /// Shows the reading progress and page position above the buttons when given.
@@ -73,25 +152,27 @@ class ReaderBottomBar extends StatelessWidget {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
-            minimumSize: const Size.fromHeight(56),
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            minimumSize: const Size.fromHeight(44),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             overlayColor: fg.withValues(alpha: 0.08),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(
                 icon,
                 size: 20,
                 color: enabled ? fg : fg.withValues(alpha: 0.3),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 10.5,
                   fontWeight: FontWeight.w500,
                   color: enabled ? fg : fg.withValues(alpha: 0.3),
                 ),
@@ -106,14 +187,17 @@ class ReaderBottomBar extends StatelessWidget {
       return IconButton(
         tooltip: tooltip,
         onPressed: onTap,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 36, height: 36),
         style: IconButton.styleFrom(
           shape: const CircleBorder(),
           foregroundColor: fg,
           disabledForegroundColor: fg.withValues(alpha: 0.3),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
         icon: Icon(
           icon,
-          size: 24,
+          size: 20,
           color: onTap == null ? fg.withValues(alpha: 0.3) : fg,
         ),
       );
@@ -123,13 +207,13 @@ class ReaderBottomBar extends StatelessWidget {
       return IconButton(
         tooltip: tooltip,
         onPressed: onTap,
-        visualDensity: VisualDensity.compact,
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints.tightFor(width: 32, height: 32),
         style: IconButton.styleFrom(
           shape: const CircleBorder(),
           foregroundColor: fg,
           disabledForegroundColor: fg.withValues(alpha: 0.3),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
         icon: Icon(
           icon,
@@ -227,18 +311,18 @@ class ReaderBottomBar extends StatelessWidget {
               ),
           ],
           child: SizedBox(
-            height: 56,
+            height: 44,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(AppIcons.more, size: 20, color: fg),
-                const SizedBox(height: 3),
+                const SizedBox(height: 2),
                 Text(
                   AppStrings.moreSection,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 10.5,
                     fontWeight: FontWeight.w500,
                     color: fg,
                   ),
@@ -258,21 +342,25 @@ class ReaderBottomBar extends StatelessWidget {
         button(AppIcons.font, AppStrings.readerDrawerFont, onFont),
       moreButton(overflow),
     ];
-    return Material(
-      color: colors.backgroundColor,
-      elevation: 0,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: hairline, width: 0.6)),
-        ),
-        child: SafeArea(
-          top: false,
+    final actionRow = <Widget>[];
+    for (var i = 0; i < actions.length; i++) {
+      if (i > 0) actionRow.add(const SizedBox(width: 4));
+      actionRow.add(actions[i]);
+    }
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: readerChromeGap),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: readerChromeInset),
+        child: ReaderChromeSurface(
+          colors: colors,
+          padding: const EdgeInsets.all(8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (showPosition)
+              if (showPosition) ...[
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 2),
+                  padding: const EdgeInsets.fromLTRB(2, 0, 2, 6),
                   child: Row(
                     children: [
                       navButton(
@@ -280,6 +368,7 @@ class ReaderBottomBar extends StatelessWidget {
                         AppStrings.previousPage,
                         onPrevious,
                       ),
+                      const SizedBox(width: 4),
                       Expanded(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
@@ -299,7 +388,7 @@ class ReaderBottomBar extends StatelessWidget {
                                 onFitWidth != null ||
                                 onFitPage != null)
                               Padding(
-                                padding: const EdgeInsets.only(top: 5),
+                                padding: const EdgeInsets.only(top: 4),
                                 child: Row(
                                   children: [
                                     if (onFitWidth != null)
@@ -322,12 +411,15 @@ class ReaderBottomBar extends StatelessWidget {
                                         onFitPage,
                                       ),
                                     if (value != null)
-                                      Text(
-                                        '${(value * 100).round()}%',
-                                        style: TextStyle(
-                                          color: muted,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
+                                      Padding(
+                                        padding: const EdgeInsets.only(left: 4),
+                                        child: Text(
+                                          '${(value * 100).round()}%',
+                                          style: TextStyle(
+                                            color: muted,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                          ),
                                         ),
                                       ),
                                   ],
@@ -336,6 +428,7 @@ class ReaderBottomBar extends StatelessWidget {
                           ],
                         ),
                       ),
+                      const SizedBox(width: 4),
                       navButton(
                         AppIcons.chevronRight,
                         AppStrings.nextPage,
@@ -344,11 +437,11 @@ class ReaderBottomBar extends StatelessWidget {
                     ],
                   ),
                 ),
-              if (showPosition)
                 Divider(height: 0.6, thickness: 0.6, color: hairline),
+              ],
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                child: Row(children: actions),
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(children: actionRow),
               ),
             ],
           ),
@@ -358,7 +451,7 @@ class ReaderBottomBar extends StatelessWidget {
   }
 }
 
-/// Full-width top bar with a back button, the centered book title, and an
+/// Floating top bar with a back button, the centered book title, and an
 /// optional bookmark action on the right.
 /// Uses the reader theme colors, not the app theme colors.
 class ReaderTopBar extends StatelessWidget {
@@ -378,19 +471,35 @@ class ReaderTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = colors.foregroundColor;
-    final hairline = fg.withValues(alpha: 0.12);
     final hasRightSide = trailing != null || onBookmark != null;
-    return Material(
-      color: colors.backgroundColor,
-      elevation: 0,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: hairline, width: 0.6)),
+    Widget iconButton(IconData icon, String tooltip, VoidCallback? onTap) {
+      return IconButton(
+        tooltip: tooltip,
+        onPressed: onTap,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+        style: IconButton.styleFrom(
+          shape: const CircleBorder(),
+          foregroundColor: fg,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
-        child: SafeArea(
-          bottom: false,
+        icon: Icon(icon, size: 20, color: fg),
+      );
+    }
+
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          readerChromeInset,
+          readerChromeGap,
+          readerChromeInset,
+          0,
+        ),
+        child: ReaderChromeSurface(
+          colors: colors,
           child: SizedBox(
-            height: 52,
+            height: readerTopBarHeight,
             child: Stack(
               alignment: Alignment.center,
               children: [
@@ -405,7 +514,7 @@ class ReaderTopBar extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: fg,
-                      fontSize: 18,
+                      fontSize: 16,
                       fontWeight: FontWeight.w600,
                       letterSpacing: -0.2,
                     ),
@@ -415,14 +524,10 @@ class ReaderTopBar extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Padding(
                     padding: const EdgeInsets.only(left: 4),
-                    child: IconButton(
-                      tooltip: AppStrings.back,
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      style: IconButton.styleFrom(
-                        shape: const CircleBorder(),
-                        foregroundColor: fg,
-                      ),
-                      icon: Icon(AppIcons.back, color: fg),
+                    child: iconButton(
+                      AppIcons.back,
+                      AppStrings.back,
+                      () => Navigator.of(context).maybePop(),
                     ),
                   ),
                 ),
@@ -442,21 +547,17 @@ class ReaderTopBar extends StatelessWidget {
                               child: DefaultTextStyle(
                                 style: TextStyle(
                                   color: fg.withValues(alpha: 0.65),
-                                  fontSize: 13,
+                                  fontSize: 12,
                                   fontWeight: FontWeight.w500,
                                 ),
                                 child: trailing!,
                               ),
                             ),
                           if (onBookmark != null)
-                            IconButton(
-                              tooltip: AppStrings.bookmarkAction,
-                              onPressed: onBookmark,
-                              style: IconButton.styleFrom(
-                                shape: const CircleBorder(),
-                                foregroundColor: fg,
-                              ),
-                              icon: Icon(AppIcons.bookmarkAdd, color: fg),
+                            iconButton(
+                              AppIcons.bookmarkAdd,
+                              AppStrings.bookmarkAction,
+                              onBookmark,
                             ),
                         ],
                       ),
@@ -532,7 +633,7 @@ Future<void> showReaderThemeDrawer(
         final hasOverride = bookId != null && settings.hasBookOverrides(bookId);
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -788,7 +889,7 @@ Future<void> showReaderLayoutDrawer(
         );
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -924,6 +1025,15 @@ Future<void> showReaderFontDrawer(
                       IconButton(
                         tooltip: AppStrings.close,
                         onPressed: () => Navigator.of(sheetContext).pop(),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(
+                          width: 40,
+                          height: 40,
+                        ),
+                        style: IconButton.styleFrom(
+                          shape: const CircleBorder(),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
                         icon: const Icon(AppIcons.close, size: 20),
                       ),
                     ],
@@ -931,7 +1041,7 @@ Future<void> showReaderFontDrawer(
                 ),
                 Flexible(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                     child: !isEpub
                         ? Padding(
                             padding: const EdgeInsets.only(top: 8),
@@ -1181,7 +1291,15 @@ class _SheetHeader extends StatelessWidget {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 0, 0, 12),
-      child: Text(title, style: theme.dialogTheme.titleTextStyle),
+      child: Text(
+        title,
+        style: (theme.dialogTheme.titleTextStyle ?? theme.textTheme.titleLarge)
+            ?.copyWith(
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.2,
+            ),
+      ),
     );
   }
 }
@@ -1226,11 +1344,12 @@ class _SettingLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
+      padding: const EdgeInsets.fromLTRB(4, 16, 4, 6),
       child: Text(
         text,
         style: theme.textTheme.labelMedium?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
+          fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -1260,6 +1379,9 @@ class _SegmentedRow<T> extends StatelessWidget {
         ],
         selected: {selected},
         showSelectedIcon: false,
+        style: const ButtonStyle(
+          minimumSize: WidgetStatePropertyAll(Size(0, 36)),
+        ),
         onSelectionChanged: (values) => onSelected(values.first),
       ),
     );
@@ -1295,6 +1417,9 @@ class _ChoiceRow<T> extends StatelessWidget {
         ],
         selected: {selected},
         showSelectedIcon: false,
+        style: const ButtonStyle(
+          minimumSize: WidgetStatePropertyAll(Size(0, 36)),
+        ),
         onSelectionChanged: (values) => onSelected(values.first),
       ),
     );
@@ -1492,8 +1617,13 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
                     child: Text(
                       AppStrings.fontFamilyLabel,
                       style:
-                          theme.dialogTheme.titleTextStyle ??
-                          theme.textTheme.titleLarge,
+                          (theme.dialogTheme.titleTextStyle ??
+                                  theme.textTheme.titleLarge)
+                              ?.copyWith(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -0.2,
+                              ),
                     ),
                   ),
                   TextButton.icon(
@@ -1505,6 +1635,15 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
                     tooltip: AppStrings.close,
                     icon: const Icon(AppIcons.close, size: 20),
                     onPressed: () => Navigator.of(context).pop(),
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 40,
+                      height: 40,
+                    ),
+                    style: IconButton.styleFrom(
+                      shape: const CircleBorder(),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
                   ),
                 ],
               ),
@@ -1631,11 +1770,7 @@ class _ThemeSwatch extends StatelessWidget {
   }
 }
 
-/// Height of the slim status strip at the bottom of a reader, not counting
-/// the device bottom safe area.
-const double readerStatusBarHeight = 28;
-
-/// Always-visible slim strip at the bottom of a reader.
+/// Always-visible slim pill at the bottom of a reader.
 ///
 /// Shows the items selected in [AppSettingsController.statusBarItems]. Tap it
 /// to choose which items are visible.
@@ -1735,43 +1870,49 @@ class _ReaderStatusBarState extends State<ReaderStatusBar> {
     ];
     final fg = widget.colors.foregroundColor;
     final muted = fg.withValues(alpha: 0.65);
-    return Material(
-      color: widget.colors.backgroundColor,
-      elevation: 0,
-      child: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-        child: Tooltip(
-          message: AppStrings.statusBarSettingsTooltip,
-          child: InkWell(
-            onTap: () => unawaited(
-              showReaderStatusBarSheet(context, settings: widget.settings),
-            ),
-            child: SizedBox(
-              height: readerStatusBarHeight,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        labels.join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: muted,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: readerChromeGap),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: readerChromeInset),
+        child: ReaderChromeSurface(
+          colors: widget.colors,
+          child: Tooltip(
+            message: AppStrings.statusBarSettingsTooltip,
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(readerChromeRadius),
+                onTap: () => unawaited(
+                  showReaderStatusBarSheet(context, settings: widget.settings),
+                ),
+                child: SizedBox(
+                  height: readerStatusBarHeight,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            labels.join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: muted,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 8),
+                        Icon(
+                          AppIcons.tune,
+                          size: 13,
+                          color: muted.withValues(alpha: 0.8),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    Icon(
-                      AppIcons.tune,
-                      size: 13,
-                      color: muted.withValues(alpha: 0.8),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),

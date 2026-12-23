@@ -742,7 +742,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final ttsActive = _tts?.isActive == true;
     final chromeBottom =
-        readerStatusBarHeight + (ttsActive ? readerTtsBarHeight : 0);
+        readerStatusBarTotalHeight + (ttsActive ? readerTtsBarTotalHeight : 0);
     final pdfProgress = pageCount == null
         ? null
         : pageCount <= 1
@@ -774,8 +774,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
               padding: EdgeInsets.only(
                 bottom:
                     bottomInset +
-                    readerStatusBarHeight +
-                    (ttsActive ? readerTtsBarHeight : 0),
+                    readerStatusBarTotalHeight +
+                    (ttsActive ? readerTtsBarTotalHeight : 0),
               ),
               child: PdfViewer.file(
                 path,
@@ -918,60 +918,53 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
             left: 0,
             right: 0,
             bottom: chromeBottom,
-            child: MediaQuery.removePadding(
-              context: context,
-              removeBottom: true,
-              child: IgnorePointer(
-                ignoring: !_chromeVisible,
-                child: AnimatedSlide(
-                  offset: _chromeVisible ? Offset.zero : const Offset(0, 1.2),
-                  duration: chromeDuration,
-                  curve: Curves.easeOut,
-                  child: AnimatedOpacity(
-                    opacity: _chromeVisible ? 1 : 0,
-                    duration: fadeDuration,
-                    child: ReaderBottomBar(
-                      colors: colors,
-                      progress: pageCount == null
-                          ? null
-                          : pageCount <= 1
-                          ? 0.0
-                          : ((_pageNumber - 1) / (pageCount - 1)).clamp(
-                              0.0,
-                              1.0,
-                            ),
-                      pageLabel: pageCount == null
-                          ? null
-                          : AppStrings.pageOf(_pageNumber, pageCount),
-                      onPrevious: pageCount == null || _pageNumber <= 1
-                          ? null
-                          : () => _goToPage(_pageNumber - 1),
-                      onNext: pageCount == null || _pageNumber >= pageCount
-                          ? null
-                          : () => _goToPage(_pageNumber + 1),
-                      onContents: _openContents,
-                      onListen: ttsActive
-                          ? null
-                          : () => unawaited(_startListening()),
-                      onTheme: _openThemeDrawer,
-                      onZoomOut: pageCount == null
-                          ? null
-                          : () => unawaited(_zoomOut()),
-                      onZoomIn: pageCount == null
-                          ? null
-                          : () => unawaited(_zoomIn()),
-                      onFitWidth: pageCount == null
-                          ? null
-                          : () => unawaited(_fitWidth()),
-                      onFitPage: pageCount == null
-                          ? null
-                          : () => unawaited(_fitPage()),
-                      onPageJump: pageCount == null
-                          ? null
-                          : () => unawaited(_promptPageJump()),
-                      onTogglePaging: _togglePaging,
-                      pagedMode: _pagedMode,
-                    ),
+            child: IgnorePointer(
+              ignoring: !_chromeVisible,
+              child: AnimatedSlide(
+                offset: _chromeVisible ? Offset.zero : const Offset(0, 1.2),
+                duration: chromeDuration,
+                curve: Curves.easeOut,
+                child: AnimatedOpacity(
+                  opacity: _chromeVisible ? 1 : 0,
+                  duration: fadeDuration,
+                  child: ReaderBottomBar(
+                    colors: colors,
+                    progress: pageCount == null
+                        ? null
+                        : pageCount <= 1
+                        ? 0.0
+                        : ((_pageNumber - 1) / (pageCount - 1)).clamp(0.0, 1.0),
+                    pageLabel: pageCount == null
+                        ? null
+                        : AppStrings.pageOf(_pageNumber, pageCount),
+                    onPrevious: pageCount == null || _pageNumber <= 1
+                        ? null
+                        : () => _goToPage(_pageNumber - 1),
+                    onNext: pageCount == null || _pageNumber >= pageCount
+                        ? null
+                        : () => _goToPage(_pageNumber + 1),
+                    onContents: _openContents,
+                    onListen: ttsActive
+                        ? null
+                        : () => unawaited(_startListening()),
+                    onTheme: _openThemeDrawer,
+                    onZoomOut: pageCount == null
+                        ? null
+                        : () => unawaited(_zoomOut()),
+                    onZoomIn: pageCount == null
+                        ? null
+                        : () => unawaited(_zoomIn()),
+                    onFitWidth: pageCount == null
+                        ? null
+                        : () => unawaited(_fitWidth()),
+                    onFitPage: pageCount == null
+                        ? null
+                        : () => unawaited(_fitPage()),
+                    onPageJump: pageCount == null
+                        ? null
+                        : () => unawaited(_promptPageJump()),
+                    onTogglePaging: _togglePaging,
+                    pagedMode: _pagedMode,
                   ),
                 ),
               ),
@@ -981,7 +974,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
             Positioned(
               left: 0,
               right: 0,
-              bottom: bottomInset + readerStatusBarHeight,
+              bottom: readerStatusBarTotalHeight,
               child: ReaderTtsBar(
                 colors: colors,
                 controller: _tts!,

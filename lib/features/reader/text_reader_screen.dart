@@ -419,22 +419,27 @@ class _TextReaderScreenState extends State<TextReaderScreen>
             backgroundColor: colors.backgroundColor,
             foregroundColor: colors.foregroundColor,
             surfaceTintColor: Colors.transparent,
+            leading: Center(
+              child: _appBarButton(
+                colors,
+                AppIcons.back,
+                AppStrings.back,
+                () => Navigator.of(context).maybePop(),
+              ),
+            ),
             title: Text(
               widget.book.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            actions: _actions(),
+            actions: _actions(colors),
           ),
           body: _body(colors),
           bottomNavigationBar: _ttsActive && _tts != null
-              ? SafeArea(
-                  top: false,
-                  child: ReaderTtsBar(
-                    colors: colors,
-                    controller: _tts!,
-                    onSettings: _openTtsSheet,
-                  ),
+              ? ReaderTtsBar(
+                  colors: colors,
+                  controller: _tts!,
+                  onSettings: _openTtsSheet,
                 )
               : null,
         ),
@@ -442,48 +447,87 @@ class _TextReaderScreenState extends State<TextReaderScreen>
     );
   }
 
-  List<Widget> _actions() {
+  Widget _appBarButton(
+    ReaderColors colors,
+    IconData icon,
+    String tooltip,
+    VoidCallback? onPressed, {
+    Widget? child,
+  }) {
+    final fg = colors.foregroundColor;
+    return IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+      style: IconButton.styleFrom(
+        shape: const CircleBorder(),
+        backgroundColor: fg.withValues(alpha: 0.12),
+        foregroundColor: fg,
+        disabledForegroundColor: fg.withValues(alpha: 0.3),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      icon: child ?? Icon(icon, size: 20, color: fg),
+    );
+  }
+
+  List<Widget> _spacedActions(List<Widget> actions) {
+    final result = <Widget>[];
+    for (var i = 0; i < actions.length; i++) {
+      if (i > 0) result.add(const SizedBox(width: 8));
+      result.add(actions[i]);
+    }
+    return result;
+  }
+
+  List<Widget> _actions(ReaderColors colors) {
     if (_loading || _error != null) return const [];
     if (_editing) {
-      return [
-        IconButton(
-          tooltip: AppStrings.save,
-          icon: _saving
+      return _spacedActions([
+        _appBarButton(
+          colors,
+          AppIcons.check,
+          AppStrings.save,
+          _dirty && !_saving ? _save : null,
+          child: _saving
               ? const SizedBox.square(
                   dimension: 18,
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              : const Icon(AppIcons.check, size: 20),
-          onPressed: _dirty && !_saving ? _save : null,
+              : null,
         ),
-        IconButton(
-          tooltip: AppStrings.cancel,
-          icon: const Icon(AppIcons.close, size: 20),
-          onPressed: _saving ? null : _cancelEditing,
+        _appBarButton(
+          colors,
+          AppIcons.close,
+          AppStrings.cancel,
+          _saving ? null : _cancelEditing,
         ),
-      ];
+      ]);
     }
-    return [
+    return _spacedActions([
       if (_isMarkdown)
-        IconButton(
-          tooltip: _preview
+        _appBarButton(
+          colors,
+          _preview ? AppIcons.code : AppIcons.preview,
+          _preview
               ? AppStrings.textReaderShowSource
               : AppStrings.textReaderShowPreview,
-          icon: Icon(_preview ? AppIcons.code : AppIcons.preview, size: 20),
-          onPressed: () => setState(() => _preview = !_preview),
+          () => setState(() => _preview = !_preview),
         ),
       if (!_ttsActive && _text.trim().isNotEmpty)
-        IconButton(
-          tooltip: AppStrings.listenAction,
-          icon: const Icon(AppIcons.headphones, size: 20),
-          onPressed: () => unawaited(_startListening()),
+        _appBarButton(
+          colors,
+          AppIcons.headphones,
+          AppStrings.listenAction,
+          () => unawaited(_startListening()),
         ),
-      IconButton(
-        tooltip: AppStrings.textReaderEdit,
-        icon: const Icon(AppIcons.edit, size: 20),
-        onPressed: _startEditing,
+      _appBarButton(
+        colors,
+        AppIcons.edit,
+        AppStrings.textReaderEdit,
+        _startEditing,
       ),
-    ];
+    ]);
   }
 
   Widget _body(ReaderColors colors) {

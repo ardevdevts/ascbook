@@ -228,12 +228,28 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
               Expanded(
                 child: Text(
                   AppStrings.bookSearchHint,
-                  style: theme.dialogTheme.titleTextStyle,
+                  style:
+                      (theme.dialogTheme.titleTextStyle ??
+                              theme.textTheme.titleLarge)
+                          ?.copyWith(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: -0.2,
+                          ),
                 ),
               ),
               IconButton(
                 tooltip: AppStrings.close,
                 onPressed: () => Navigator.of(context).pop(),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 40,
+                  height: 40,
+                ),
+                style: IconButton.styleFrom(
+                  shape: const CircleBorder(),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 icon: const Icon(AppIcons.close, size: 20),
               ),
             ],
@@ -290,7 +306,7 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
           child: _hits.isEmpty
               ? const SizedBox.shrink()
               : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                   itemCount: _hits.length,
                   itemBuilder: (context, index) {
                     final hit = _hits[index];

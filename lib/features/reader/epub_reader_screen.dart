@@ -942,7 +942,6 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     final colors = _colors;
     final showTopBar = _chromeVisible || _error != null;
     final ttsActive = _tts?.isActive == true;
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final chromeDuration = reduceMotion
         ? Duration.zero
@@ -980,8 +979,8 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                     child: Padding(
                       padding: EdgeInsets.only(
                         bottom:
-                            readerStatusBarHeight +
-                            (ttsActive ? readerTtsBarHeight : 0),
+                            readerStatusBarTotalHeight +
+                            (ttsActive ? readerTtsBarTotalHeight : 0),
                       ),
                       child: GalleyReader(
                         controller: controller,
@@ -1031,7 +1030,8 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
               left: 0,
               right: 0,
               bottom:
-                  readerStatusBarHeight + (ttsActive ? readerTtsBarHeight : 0),
+                  readerStatusBarTotalHeight +
+                  (ttsActive ? readerTtsBarTotalHeight : 0),
               child: IgnorePointer(
                 ignoring: !_chromeVisible,
                 child: AnimatedSlide(
@@ -1085,7 +1085,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
             Positioned(
               left: 0,
               right: 0,
-              bottom: bottomInset + readerStatusBarHeight,
+              bottom: readerStatusBarTotalHeight,
               child: ReaderTtsBar(
                 colors: colors,
                 controller: _tts!,

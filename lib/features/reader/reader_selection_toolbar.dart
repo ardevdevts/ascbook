@@ -50,45 +50,70 @@ class ReaderSelectionToolbar extends StatelessWidget {
       return const SizedBox.shrink();
     }
     final hasGlass = Theme.of(context).extension<AppSurfaces>() != null;
+    Widget actionButton(IconData icon, String tooltip, VoidCallback onPressed) {
+      return IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+        style: IconButton.styleFrom(
+          shape: const CircleBorder(),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        icon: Icon(icon, size: 20),
+      );
+    }
+
+    final actions = <Widget>[
+      actionButton(
+        AppIcons.highlight,
+        AppStrings.highlightAction,
+        () => onHighlight(selection),
+      ),
+      actionButton(
+        AppIcons.note,
+        AppStrings.noteAction,
+        () => onNote(selection),
+      ),
+      actionButton(
+        AppIcons.dictionary,
+        AppStrings.dictionaryAction,
+        () => onDictionary(selection),
+      ),
+      actionButton(
+        AppIcons.copy,
+        AppStrings.copyAction,
+        () => onCopy(selection.text),
+      ),
+    ];
     return TextSelectionToolbar(
       anchorAbove: selection.anchorRect.topCenter,
       anchorBelow: selection.anchorRect.bottomCenter,
       toolbarBuilder: (context, child) {
+        final content = Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: child,
+        );
         if (!hasGlass) {
           return Material(
             color: Theme.of(context).colorScheme.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(22),
             clipBehavior: Clip.antiAlias,
-            child: child,
+            child: content,
           );
         }
         return GlassSurface(
           compact: true,
           borderRadius: BorderRadius.circular(22),
-          child: child,
+          child: content,
         );
       },
       children: [
-        IconButton(
-          tooltip: AppStrings.highlightAction,
-          onPressed: () => onHighlight(selection),
-          icon: const Icon(AppIcons.highlight, size: 20),
-        ),
-        IconButton(
-          tooltip: AppStrings.noteAction,
-          onPressed: () => onNote(selection),
-          icon: const Icon(AppIcons.note, size: 20),
-        ),
-        IconButton(
-          tooltip: AppStrings.dictionaryAction,
-          onPressed: () => onDictionary(selection),
-          icon: const Icon(AppIcons.dictionary, size: 20),
-        ),
-        IconButton(
-          tooltip: AppStrings.copyAction,
-          onPressed: () => onCopy(selection.text),
-          icon: const Icon(AppIcons.copy, size: 20),
-        ),
+        for (var i = 0; i < actions.length; i++)
+          Padding(
+            padding: EdgeInsets.only(left: i == 0 ? 0 : 4),
+            child: actions[i],
+          ),
       ],
     );
   }
