@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,6 +22,7 @@ import '../stats/reading_stats_screen.dart';
 import '../sync/drive_sync_controller.dart';
 import '../sync/drive_sync_status_button.dart';
 import '../settings/google_drive_settings_screen.dart';
+import '../settings/library_storage_settings_screen.dart';
 import 'book_actions.dart';
 import 'book_detail_screen.dart';
 import 'book_importer.dart';
@@ -50,6 +53,19 @@ const List<(String, String, IconData)> _statusOptions = [
   ('abandoned', AppStrings.statusAbandoned, AppIcons.statusAbandoned),
 ];
 
+const double _navBarItemWidth = 56;
+const double _navBarItemHeight = 44;
+const double _navBarGap = 4;
+const double _navBarPadding = 6;
+const double _navBarHeight = _navBarItemHeight + _navBarPadding * 2;
+const double _navBarPillWidth =
+    _navBarItemWidth * 4 + _navBarGap * 3 + _navBarPadding * 2;
+const double _navBarHorizontalMargin = 16;
+const double _navBarBottomMargin = 12;
+const double _bottomBarGap = 12;
+const double _fabSize = _navBarHeight;
+const double _moreMenuWidth = 300;
+
 /// The home screen: the local library with search, filters, view modes,
 /// import, and open actions.
 class LibraryScreen extends StatefulWidget {
@@ -67,6 +83,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   bool _loading = true;
   bool _importing = false;
   bool _fabMenuOpen = false;
+  bool _moreMenuOpen = false;
   int _importTotal = 0;
   int _importDone = 0;
   StreamSubscription<ExternalImportRequest>? _externalImportsSub;
@@ -445,6 +462,45 @@ class _LibraryScreenState extends State<LibraryScreen> {
   Future<void> _openAbout() async {
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const AboutScreen()));
+  }
+
+  Future<void> _openStorageSettings() async {
+    final store = _store;
+    if (store == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LibraryStorageSettingsScreen(
+          settings: widget.settings,
+          store: store,
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
+  void _selectTab(int index) {
+    setState(() {
+      _tabIndex = index;
+      _fabMenuOpen = false;
+      _moreMenuOpen = false;
+    });
+  }
+
+  void _toggleMoreMenu() {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _fabMenuOpen = false;
+      _moreMenuOpen = !_moreMenuOpen;
+    });
+  }
+
+  void _closeMoreMenu() {
+    if (_moreMenuOpen) setState(() => _moreMenuOpen = false);
+  }
+
+  void _runMoreAction(VoidCallback action) {
+    setState(() => _moreMenuOpen = false);
+    action();
   }
 
   Future<void> _manageAuthors() async {
@@ -1346,7 +1402,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     ];
 
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 96),
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 112),
       itemCount: items.length,
       itemBuilder: (context, index) => items[index](),
     );
@@ -1549,8 +1605,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final title = switch (_tabIndex) {
       0 => AppStrings.libraryTitle,
       1 => AppStrings.searchTab,
-      2 => AppStrings.statistics,
-      _ => AppStrings.moreSection,
+      _ => AppStrings.statistics,
     };
     return AppBar(
       automaticallyImplyLeading: false,
@@ -1558,13 +1613,19 @@ class _LibraryScreenState extends State<LibraryScreen> {
           ? IconButton(
               tooltip: AppStrings.clearSelection,
               icon: const Icon(AppIcons.clear),
-              onPressed: _clearSelection,
+              onPressed: () {
+                _closeMoreMenu();
+                _clearSelection();
+              },
             )
           : (showSidebar && narrow
                 ? IconButton(
                     tooltip: AppStrings.openSidebar,
                     icon: const Icon(AppIcons.sidebar),
-                    onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                    onPressed: () {
+                      _closeMoreMenu();
+                      _scaffoldKey.currentState?.openDrawer();
+                    },
                   )
                 : null),
       backgroundColor: surfaces.surface1,
@@ -1589,6 +1650,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           PopupMenuButton<String>(
             tooltip: AppStrings.bookMenuTooltip,
             icon: const Icon(AppIcons.more),
+            onOpened: _closeMoreMenu,
             onSelected: _runSelectionAction,
             itemBuilder: (context) => [
               PopupMenuItem(
@@ -1657,15 +1719,21 @@ class _LibraryScreenState extends State<LibraryScreen> {
             ],
           ),
         if (!_selectionMode && _sync != null)
-          DriveSyncStatusButton(
-            controller: _sync!,
-            onManage: _openSyncSettings,
+          Listener(
+            onPointerDown: (_) => _closeMoreMenu(),
+            child: DriveSyncStatusButton(
+              controller: _sync!,
+              onManage: _openSyncSettings,
+            ),
           ),
         if (!_selectionMode && _tabIndex == 0 && hasLibrary)
           IconButton(
             tooltip: AppStrings.displayControls,
             icon: const Icon(AppIcons.tune),
-            onPressed: _openDisplaySheet,
+            onPressed: () {
+              _closeMoreMenu();
+              _openDisplaySheet();
+            },
           ),
       ],
       bottom: PreferredSize(
@@ -1920,74 +1988,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  Widget _moreTab(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    Widget tile({
-      required IconData icon,
-      required String label,
-      required VoidCallback onTap,
-    }) {
-      return ListTile(
-        leading: Icon(icon, size: 20),
-        title: Text(label),
-        trailing: Icon(AppIcons.chevronRight, size: 18, color: scheme.outline),
-        onTap: onTap,
-      );
-    }
-
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-          children: [
-            Card(
-              child: Column(
-                children: [
-                  tile(
-                    icon: AppIcons.authors,
-                    label: AppStrings.manageAuthors,
-                    onTap: _manageAuthors,
-                  ),
-                  const Divider(height: 1),
-                  tile(
-                    icon: AppIcons.tags,
-                    label: AppStrings.manageTags,
-                    onTap: _manageTags,
-                  ),
-                  const Divider(height: 1),
-                  tile(
-                    icon: AppIcons.collections,
-                    label: AppStrings.manageCollections,
-                    onTap: _manageCollections,
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            Card(
-              child: Column(
-                children: [
-                  tile(
-                    icon: AppIcons.tune,
-                    label: AppStrings.settings,
-                    onTap: _openSettings,
-                  ),
-                  const Divider(height: 1),
-                  tile(
-                    icon: AppIcons.info,
-                    label: AppStrings.about,
-                    onTap: _openAbout,
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final store = _store;
@@ -2001,7 +2001,21 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final showSidebar = hasLibrary && _tabIndex == 0;
 
     final surfaces = AppSurfaces.of(context);
-    const fabBottom = 16.0;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final bottomBarBottom = bottomInset + _navBarBottomMargin;
+    final showFab = _tabIndex == 0 && store != null;
+    final groupWidth =
+        _navBarPillWidth + (showFab ? _bottomBarGap + _fabSize : 0);
+    final groupLeft = (width - groupWidth) / 2;
+    final pillLeft = groupLeft;
+    final pillRight = pillLeft + _navBarPillWidth;
+    final fabRightOffset = groupLeft;
+    final menuLeftMin = math.min(_navBarHorizontalMargin, pillLeft);
+    final menuWidth = math.max(
+      160.0,
+      math.min(_moreMenuWidth, pillRight - menuLeftMin),
+    );
+    final menuRight = width - pillRight;
 
     return Scaffold(
       key: _scaffoldKey,
@@ -2017,99 +2031,149 @@ class _LibraryScreenState extends State<LibraryScreen> {
               child: SafeArea(child: _sidebar(context, inDrawer: true)),
             )
           : null,
-      body: Stack(
-        children: [
-          GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onTap: () {
-              _searchFocusNode.unfocus();
-              _sidebarFilterFocusNode.unfocus();
-            },
-            child: Row(
-              children: [
-                if (isWide && showSidebar) ...[
-                  SizedBox(
-                    width: 280,
-                    child: Material(
-                      color: surfaces.surface1,
-                      child: _sidebar(context, inDrawer: false),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final menuMaxHeight = math.max(
+            160.0,
+            constraints.maxHeight - bottomBarBottom - 16,
+          );
+          return Stack(
+            children: [
+              GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: () {
+                  _searchFocusNode.unfocus();
+                  _sidebarFilterFocusNode.unfocus();
+                },
+                child: Row(
+                  children: [
+                    if (isWide && showSidebar) ...[
+                      SizedBox(
+                        width: 280,
+                        child: Material(
+                          color: surfaces.surface1,
+                          child: _sidebar(context, inDrawer: false),
+                        ),
+                      ),
+                      VerticalDivider(
+                        width: 1,
+                        thickness: 0.6,
+                        color: scheme.outlineVariant,
+                      ),
+                    ],
+                    Expanded(
+                      child: switch (_tabIndex) {
+                        0 => _libraryTab(context),
+                        1 => _searchTab(context),
+                        _ => _statsTab(context),
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              ValueListenableBuilder<bool>(
+                valueListenable: ExternalImports.dragging,
+                builder: (context, dragging, _) => dragging
+                    ? const Positioned.fill(child: _DropTargetOverlay())
+                    : const SizedBox.shrink(),
+              ),
+              if (_fabMenuOpen)
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => setState(() => _fabMenuOpen = false),
+                  ),
+                ),
+              Positioned(
+                left: pillLeft,
+                bottom: bottomBarBottom,
+                child: RepaintBoundary(
+                  child: _FloatingNavBar(
+                    selectedIndex: _tabIndex,
+                    moreOpen: _moreMenuOpen,
+                    onSelect: _selectTab,
+                    onToggleMore: _toggleMoreMenu,
+                  ),
+                ),
+              ),
+              if (showFab)
+                Positioned(
+                  right: fabRightOffset,
+                  bottom: bottomBarBottom,
+                  child: RepaintBoundary(
+                    child: _LibraryFabMenu(
+                      open: _fabMenuOpen,
+                      onToggle: () {
+                        FocusScope.of(context).unfocus();
+                        setState(() {
+                          _moreMenuOpen = false;
+                          _fabMenuOpen = !_fabMenuOpen;
+                        });
+                      },
+                      onClose: () => setState(() => _fabMenuOpen = false),
+                      enabled: canImport && !_importing,
+                      importing: _importing,
+                      onAddBooks: _addBooks,
+                      onImportFolder: _addFolder,
                     ),
                   ),
-                  VerticalDivider(
-                    width: 1,
-                    thickness: 0.6,
-                    color: scheme.outlineVariant,
-                  ),
-                ],
-                Expanded(
-                  child: switch (_tabIndex) {
-                    0 => _libraryTab(context),
-                    1 => _searchTab(context),
-                    2 => _statsTab(context),
-                    _ => _moreTab(context),
-                  },
                 ),
-              ],
-            ),
-          ),
-          ValueListenableBuilder<bool>(
-            valueListenable: ExternalImports.dragging,
-            builder: (context, dragging, _) => dragging
-                ? const Positioned.fill(child: _DropTargetOverlay())
-                : const SizedBox.shrink(),
-          ),
-          if (_fabMenuOpen)
-            Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() => _fabMenuOpen = false),
+              if (_moreMenuOpen)
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _closeMoreMenu,
+                  ),
+                ),
+              Positioned(
+                right: menuRight,
+                bottom: bottomBarBottom,
+                child: IgnorePointer(
+                  ignoring: !_moreMenuOpen,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    reverseDuration: const Duration(milliseconds: 160),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: ScaleTransition(
+                        scale: Tween<double>(
+                          begin: 0.2,
+                          end: 1,
+                        ).animate(animation),
+                        alignment: Alignment.bottomRight,
+                        child: child,
+                      ),
+                    ),
+                    child: _moreMenuOpen
+                        ? _MoreMenuPanel(
+                            key: const ValueKey('more-menu'),
+                            width: menuWidth,
+                            maxHeight: menuMaxHeight,
+                            selectedTab: _tabIndex,
+                            onSelectTab: _selectTab,
+                            onOpenStorage: () =>
+                                _runMoreAction(_openStorageSettings),
+                            onOpenDisplay: () =>
+                                _runMoreAction(_openDisplaySheet),
+                            onManageAuthors: () =>
+                                _runMoreAction(_manageAuthors),
+                            onManageTags: () => _runMoreAction(_manageTags),
+                            onManageCollections: () =>
+                                _runMoreAction(_manageCollections),
+                            onOpenSettings: () => _runMoreAction(_openSettings),
+                            onOpenAbout: () => _runMoreAction(_openAbout),
+                          )
+                        : const SizedBox.shrink(
+                            key: ValueKey('more-menu-closed'),
+                          ),
+                  ),
+                ),
               ),
-            ),
-          if (_tabIndex == 0 && store != null)
-            Positioned(
-              right: 16,
-              bottom: fabBottom,
-              child: _LibraryFabMenu(
-                open: _fabMenuOpen,
-                onToggle: () {
-                  FocusScope.of(context).unfocus();
-                  setState(() => _fabMenuOpen = !_fabMenuOpen);
-                },
-                onClose: () => setState(() => _fabMenuOpen = false),
-                enabled: canImport && !_importing,
-                importing: _importing,
-                onAddBooks: _addBooks,
-                onImportFolder: _addFolder,
-              ),
-            ),
-        ],
-      ),
-      bottomNavigationBar: RepaintBoundary(
-        child: NavigationBar(
-          selectedIndex: _tabIndex,
-          onDestinationSelected: (index) => setState(() {
-            _tabIndex = index;
-            _fabMenuOpen = false;
-          }),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(AppIcons.library),
-              label: AppStrings.libraryTitle,
-            ),
-            NavigationDestination(
-              icon: Icon(AppIcons.search),
-              label: AppStrings.searchTab,
-            ),
-            NavigationDestination(
-              icon: Icon(AppIcons.graph),
-              label: AppStrings.statistics,
-            ),
-            NavigationDestination(
-              icon: Icon(AppIcons.more),
-              label: AppStrings.moreSection,
-            ),
-          ],
-        ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -2188,6 +2252,397 @@ class _LibraryScreenState extends State<LibraryScreen> {
   void _toggleViewMode() {
     final viewMode = widget.settings.libraryPrefs.viewMode;
     widget.settings.setLibraryViewMode(viewMode == 'grid' ? 'list' : 'grid');
+  }
+}
+
+class _FloatingNavBar extends StatelessWidget {
+  const _FloatingNavBar({
+    required this.selectedIndex,
+    required this.moreOpen,
+    required this.onSelect,
+    required this.onToggleMore,
+  });
+
+  final int selectedIndex;
+  final bool moreOpen;
+  final ValueChanged<int> onSelect;
+  final VoidCallback onToggleMore;
+
+  @override
+  Widget build(BuildContext context) {
+    final surfaces = AppSurfaces.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(_navBarHeight / 2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.18),
+            blurRadius: 28,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(_navBarHeight / 2),
+        child: BackdropFilter(
+          enabled: !moreOpen,
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: surfaces.surface2.withValues(alpha: isDark ? 0.72 : 0.78),
+              borderRadius: BorderRadius.circular(_navBarHeight / 2),
+              border: Border.all(color: surfaces.hairline, width: 0.6),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(_navBarPadding),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _NavBarItem(
+                    icon: AppIcons.library,
+                    tooltip: AppStrings.libraryTitle,
+                    selected: selectedIndex == 0,
+                    onTap: () => onSelect(0),
+                  ),
+                  const SizedBox(width: _navBarGap),
+                  _NavBarItem(
+                    icon: AppIcons.search,
+                    tooltip: AppStrings.searchTab,
+                    selected: selectedIndex == 1,
+                    onTap: () => onSelect(1),
+                  ),
+                  const SizedBox(width: _navBarGap),
+                  _NavBarItem(
+                    icon: AppIcons.graph,
+                    tooltip: AppStrings.statistics,
+                    selected: selectedIndex == 2,
+                    onTap: () => onSelect(2),
+                  ),
+                  const SizedBox(width: _navBarGap),
+                  _NavBarItem(
+                    icon: moreOpen ? AppIcons.unfoldLess : AppIcons.unfoldMore,
+                    tooltip: AppStrings.moreOptions,
+                    selected: moreOpen,
+                    onTap: onToggleMore,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavBarItem extends StatelessWidget {
+  const _NavBarItem({
+    required this.icon,
+    required this.tooltip,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: selected ? scheme.secondaryContainer : Colors.transparent,
+        borderRadius: BorderRadius.circular(_navBarItemHeight / 2),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(_navBarItemHeight / 2),
+          onTap: onTap,
+          hoverColor: scheme.onSurface.withValues(alpha: 0.06),
+          child: SizedBox(
+            width: _navBarItemWidth,
+            height: _navBarItemHeight,
+            child: Icon(
+              icon,
+              size: 22,
+              color: selected
+                  ? scheme.onSurface
+                  : scheme.onSurface.withValues(alpha: 0.78),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MoreMenuPanel extends StatelessWidget {
+  const _MoreMenuPanel({
+    super.key,
+    required this.width,
+    required this.maxHeight,
+    required this.selectedTab,
+    required this.onSelectTab,
+    required this.onOpenStorage,
+    required this.onOpenDisplay,
+    required this.onManageAuthors,
+    required this.onManageTags,
+    required this.onManageCollections,
+    required this.onOpenSettings,
+    required this.onOpenAbout,
+  });
+
+  final double width;
+  final double maxHeight;
+  final int selectedTab;
+  final ValueChanged<int> onSelectTab;
+  final VoidCallback onOpenStorage;
+  final VoidCallback onOpenDisplay;
+  final VoidCallback onManageAuthors;
+  final VoidCallback onManageTags;
+  final VoidCallback onManageCollections;
+  final VoidCallback onOpenSettings;
+  final VoidCallback onOpenAbout;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final panelColor = scheme.surfaceContainerHigh;
+    final radius = BorderRadius.circular(20);
+
+    Widget item({
+      required IconData icon,
+      required String label,
+      required VoidCallback onTap,
+      bool selected = false,
+    }) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+        child: Material(
+          color: selected ? scheme.secondaryContainer : Colors.transparent,
+          borderRadius: BorderRadius.circular(22),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(22),
+            onTap: onTap,
+            hoverColor: scheme.onSurface.withValues(alpha: 0.06),
+            child: SizedBox(
+              height: 44,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Row(
+                  children: [
+                    Icon(icon, size: 20, color: scheme.onSurface),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurface,
+                          fontSize: 15,
+                          fontWeight: selected
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return SizedBox(
+      width: width,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxHeight),
+        child: RepaintBoundary(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.55 : 0.22),
+                  blurRadius: 36,
+                  offset: const Offset(0, 16),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                child: Material(
+                  color: panelColor.withValues(alpha: isDark ? 0.82 : 0.86),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: radius,
+                    side: BorderSide(color: scheme.outlineVariant, width: 0.6),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Tooltip(
+                                message: AppStrings.libraryStorageSection,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(20),
+                                  onTap: onOpenStorage,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                      vertical: 4,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 28,
+                                          height: 28,
+                                          decoration: BoxDecoration(
+                                            color: scheme.primary,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: Icon(
+                                            AppIcons.book,
+                                            size: 16,
+                                            color: scheme.onPrimary,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Flexible(
+                                          child: Text(
+                                            AppStrings.appTitle,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.titleSmall
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 2),
+                                        Icon(
+                                          AppIcons.chevronDown,
+                                          size: 16,
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Tooltip(
+                              message: AppStrings.displayControls,
+                              child: Material(
+                                color: scheme.surfaceContainerHighest,
+                                shape: const CircleBorder(),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  customBorder: const CircleBorder(),
+                                  onTap: onOpenDisplay,
+                                  child: const SizedBox(
+                                    width: 36,
+                                    height: 36,
+                                    child: Icon(AppIcons.sort, size: 18),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Divider(
+                        height: 0.6,
+                        thickness: 0.6,
+                        color: scheme.outlineVariant,
+                      ),
+                      Flexible(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              item(
+                                icon: AppIcons.library,
+                                label: AppStrings.libraryTitle,
+                                selected: selectedTab == 0,
+                                onTap: () => onSelectTab(0),
+                              ),
+                              item(
+                                icon: AppIcons.search,
+                                label: AppStrings.searchTab,
+                                selected: selectedTab == 1,
+                                onTap: () => onSelectTab(1),
+                              ),
+                              item(
+                                icon: AppIcons.graph,
+                                label: AppStrings.statistics,
+                                selected: selectedTab == 2,
+                                onTap: () => onSelectTab(2),
+                              ),
+                              const SizedBox(height: 4),
+                              Divider(
+                                height: 0.6,
+                                thickness: 0.6,
+                                color: scheme.outlineVariant,
+                                indent: 12,
+                                endIndent: 12,
+                              ),
+                              const SizedBox(height: 4),
+                              item(
+                                icon: AppIcons.authors,
+                                label: AppStrings.manageAuthors,
+                                onTap: onManageAuthors,
+                              ),
+                              item(
+                                icon: AppIcons.tags,
+                                label: AppStrings.manageTags,
+                                onTap: onManageTags,
+                              ),
+                              item(
+                                icon: AppIcons.collections,
+                                label: AppStrings.manageCollections,
+                                onTap: onManageCollections,
+                              ),
+                              item(
+                                icon: AppIcons.settings,
+                                label: AppStrings.settings,
+                                onTap: onOpenSettings,
+                              ),
+                              item(
+                                icon: AppIcons.info,
+                                label: AppStrings.about,
+                                onTap: onOpenAbout,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -2538,7 +2993,7 @@ class _BookGrid extends StatelessWidget {
         _gridHorizontalPadding,
         12,
         _gridHorizontalPadding,
-        96,
+        112,
       ),
       sliver: SliverGrid(
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -2730,14 +3185,14 @@ class _BookList extends StatelessWidget {
 
     if (sliver) {
       return SliverPadding(
-        padding: const EdgeInsets.fromLTRB(8, 4, 8, 96),
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 112),
         sliver: SliverList(
           delegate: SliverChildBuilderDelegate(row, childCount: books.length),
         ),
       );
     }
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 96),
+      padding: const EdgeInsets.fromLTRB(8, 4, 8, 112),
       itemCount: books.length,
       itemBuilder: row,
     );
@@ -3278,12 +3733,11 @@ class _FabButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final fill = importing || enabled
-        ? scheme.primary
-        : scheme.primary.withValues(alpha: 0.45);
-    final foreground = enabled
-        ? scheme.onPrimary
-        : scheme.onPrimary.withValues(alpha: 0.55);
+    final surfaces = AppSurfaces.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final foreground = importing || enabled
+        ? scheme.onSurface
+        : scheme.onSurface.withValues(alpha: 0.38);
     final onTap = importing ? null : (enabled ? onPressed : null);
 
     return DecoratedBox(
@@ -3291,48 +3745,62 @@ class _FabButton extends StatelessWidget {
         shape: BoxShape.circle,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.28),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
+            color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.18),
+            blurRadius: 28,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
-      child: Material(
-        color: fill,
-        shape: const CircleBorder(),
-        child: InkWell(
-          customBorder: const CircleBorder(),
-          onTap: onTap,
-          child: SizedBox(
-            width: 44,
-            height: 44,
-            child: importing
-                ? Center(
-                    child: SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(foreground),
+      child: ClipOval(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Material(
+            color: surfaces.surface2.withValues(alpha: isDark ? 0.72 : 0.78),
+            shape: CircleBorder(
+              side: BorderSide(color: surfaces.hairline, width: 0.6),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: SizedBox(
+                width: _fabSize,
+                height: _fabSize,
+                child: importing
+                    ? Center(
+                        child: SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation<Color>(
+                              foreground,
+                            ),
+                          ),
+                        ),
+                      )
+                    : AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 180),
+                        transitionBuilder: (child, animation) =>
+                            RotationTransition(
+                              turns: Tween<double>(
+                                begin: 0.75,
+                                end: 1,
+                              ).animate(animation),
+                              child: FadeTransition(
+                                opacity: animation,
+                                child: child,
+                              ),
+                            ),
+                        child: Icon(
+                          open ? AppIcons.close : AppIcons.add,
+                          key: ValueKey(open),
+                          color: foreground,
+                          size: 24,
+                        ),
                       ),
-                    ),
-                  )
-                : AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 180),
-                    transitionBuilder: (child, animation) => RotationTransition(
-                      turns: Tween<double>(
-                        begin: 0.75,
-                        end: 1,
-                      ).animate(animation),
-                      child: FadeTransition(opacity: animation, child: child),
-                    ),
-                    child: Icon(
-                      open ? AppIcons.close : AppIcons.add,
-                      key: ValueKey(open),
-                      color: foreground,
-                      size: 20,
-                    ),
-                  ),
+              ),
+            ),
           ),
         ),
       ),

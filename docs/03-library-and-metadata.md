@@ -35,14 +35,17 @@ without stopping the rest of the batch.
 
 ## Library UI
 
-`LibraryScreen` is the home screen and hosts four tabs:
+`LibraryScreen` is the home screen and hosts three tabs plus an extra-options menu:
 
 - **Library** — the shelf, with an optional facet sidebar on wide windows and a
-  floating action button for Add books and Import folder.
+  circular glass add-books button to the right of the navigation pill for Add
+  books and Import folder.
 - **Search** — the same filtering over the whole library, focused on the query
   field.
 - **Statistics** — the stats dashboard, embedded without its own app bar.
-- **More** — management dialogs, settings, and about.
+- **Extra options** — a floating menu that grows out of and covers the
+  navigation pill, with Library, Search, Statistics, Manage authors, Manage
+  tags, Manage collections, Settings, and About me.
 
 ### Views
 
@@ -166,7 +169,7 @@ metadata lookup can propose changes without overwriting the reader.
 
 ## Library-wide management
 
-The More tab links to:
+The extra-options menu links to:
 
 - **Authors** — rename or merge author identities.
 - **Tags** — create, rename, merge, delete.

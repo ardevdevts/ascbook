@@ -12,6 +12,8 @@ abstract final class AppIcons {
   static const IconData chevronLeft = Symbols.chevron_left_rounded;
   static const IconData chevronRight = Symbols.chevron_right_rounded;
   static const IconData chevronDown = Symbols.expand_more_rounded;
+  static const IconData unfoldMore = Symbols.unfold_more_rounded;
+  static const IconData unfoldLess = Symbols.unfold_less_rounded;
 
   // Common actions.
   static const IconData close = Symbols.close_rounded;
@@ -71,6 +73,7 @@ abstract final class AppIcons {
   static const IconData contents = Symbols.toc_rounded;
   static const IconData colorFill = Symbols.format_color_fill_rounded;
   static const IconData tune = Symbols.tune_rounded;
+  static const IconData settings = Symbols.settings_rounded;
   static const IconData palette = Symbols.style_rounded;
   static const IconData lightMode = Symbols.light_mode_rounded;
   static const IconData darkMode = Symbols.dark_mode_rounded;

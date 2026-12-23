@@ -45,8 +45,9 @@ runs `AscBookApp` with a single `AppSettingsController`. The controller is a
 `ChangeNotifier`; a `ListenableBuilder` rebuilds `MaterialApp` when settings
 change. There is no provider package, service locator, or router.
 
-`LibraryScreen` is both the root screen and the shell for four tabs: Library,
-Search, Statistics, and More. Screens are pushed with `MaterialPageRoute`
+`LibraryScreen` is both the root screen and the shell for three tabs: Library,
+Search, and Statistics, plus a floating extra-options menu above the navigation
+pill. Screens are pushed with `MaterialPageRoute`
 (settings, about, book detail, readers, management dialogs). The library store
 and repository are created after the storage root resolves and passed down
 explicitly.

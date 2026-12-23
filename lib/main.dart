@@ -232,12 +232,6 @@ class AscBookApp extends StatelessWidget {
           letterSpacing: -0.2,
         ),
       ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: surfaces.surface1,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: scheme.secondaryContainer,
-      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: scheme.primary,
@@ -297,15 +291,6 @@ class AscBookApp extends StatelessWidget {
           foregroundColor: scheme.onSurface,
           shape: const CircleBorder(),
         ),
-      ),
-      floatingActionButtonTheme: FloatingActionButtonThemeData(
-        backgroundColor: scheme.primary,
-        foregroundColor: scheme.onPrimary,
-        elevation: 2,
-        focusElevation: 2,
-        hoverElevation: 2,
-        highlightElevation: 2,
-        shape: const StadiumBorder(),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
