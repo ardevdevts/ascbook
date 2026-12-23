@@ -11,6 +11,7 @@ import '../../core/app_icons.dart';
 import '../../core/app_status_colors.dart';
 import '../../core/app_surfaces.dart';
 import '../../core/external_imports.dart';
+import '../../core/glass_surface.dart';
 import '../../l10n/strings.dart';
 import '../about/about_screen.dart';
 import '../reader/epub_reader_screen.dart';
@@ -1511,6 +1512,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           builder: (context, setSheetState) {
             final prefs = widget.settings.libraryPrefs;
             final isGrid = prefs.viewMode == 'grid';
+            final surfaces = AppSurfaces.of(context);
             final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
             return SafeArea(
               child: Padding(
@@ -1539,6 +1541,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                             ),
                             DropdownButton<String>(
                               value: prefs.sort,
+                              dropdownColor: surfaces.glassPanel,
+                              borderRadius: BorderRadius.circular(14),
                               items: _sortOptions
                                   .map(
                                     (option) => DropdownMenuItem<String>(
@@ -1898,39 +1902,27 @@ class _LibraryScreenState extends State<LibraryScreen> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: Container(
-              color: scheme.surface,
-              child: TextField(
-                controller: _searchController,
-                focusNode: _searchFocusNode,
-                onTapOutside: (_) => _searchFocusNode.unfocus(),
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: AppStrings.searchLibraryHint,
-                  prefixIcon: const Icon(AppIcons.search),
-                  suffixIcon: _searchController.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: AppStrings.clearSearch,
-                          icon: const Icon(AppIcons.clear),
-                          onPressed: _clearSearch,
-                        ),
-                  filled: true,
-                  fillColor: scheme.surfaceContainerHighest,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 12,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-                onChanged: (_) => setState(() {}),
+          child: TextField(
+            controller: _searchController,
+            focusNode: _searchFocusNode,
+            onTapOutside: (_) => _searchFocusNode.unfocus(),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: AppStrings.searchLibraryHint,
+              prefixIcon: const Icon(AppIcons.search),
+              suffixIcon: _searchController.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: AppStrings.clearSearch,
+                      icon: const Icon(AppIcons.clear),
+                      onPressed: _clearSearch,
+                    ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 12,
               ),
             ),
+            onChanged: (_) => setState(() {}),
           ),
         ),
         if (hasQuery && results.isNotEmpty)
@@ -2651,31 +2643,38 @@ class _DropTargetOverlay extends StatelessWidget {
       child: ColoredBox(
         color: scheme.scrim.withValues(alpha: 0.45),
         child: Center(
-          child: Container(
-            margin: const EdgeInsets.all(24),
-            padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHigh,
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: GlassSurface(
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: scheme.primary, width: 2),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(AppIcons.upload, size: 44, color: scheme.primary),
-                const SizedBox(height: 12),
-                Text(
-                  AppStrings.dropToImportTitle,
-                  style: Theme.of(context).textTheme.titleLarge,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 32,
+                  vertical: 28,
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  AppStrings.dropToImportBody,
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: scheme.onSurfaceVariant),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: scheme.primary, width: 2),
                 ),
-              ],
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(AppIcons.upload, size: 44, color: scheme.primary),
+                    const SizedBox(height: 12),
+                    Text(
+                      AppStrings.dropToImportTitle,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      AppStrings.dropToImportBody,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -2812,7 +2811,7 @@ class _ContinueReadingRow extends StatelessWidget {
           decoration: BoxDecoration(
             color: surfaces.surface1,
             border: Border(
-              bottom: BorderSide(color: surfaces.hairline, width: 1),
+              bottom: BorderSide(color: surfaces.hairline, width: 0.6),
             ),
           ),
           child: Padding(
@@ -3358,7 +3357,7 @@ class _BookCard extends StatelessWidget {
                         color: selected
                             ? Theme.of(context).colorScheme.primary
                             : surfaces.hairline,
-                        width: selected ? 2 : 1,
+                        width: selected ? 2 : 0.6,
                       ),
                     ),
                     child: Semantics(
@@ -3816,26 +3815,16 @@ class _FabMenuItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final surfaces = AppSurfaces.of(context);
     final enabled = onPressed != null;
     final foreground = enabled
         ? scheme.onSurface
         : scheme.onSurface.withValues(alpha: 0.38);
 
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.22),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return GlassSurface(
+      compact: true,
+      borderRadius: BorderRadius.circular(28),
       child: Material(
-        color: surfaces.surface3,
-        borderRadius: BorderRadius.circular(28),
+        type: MaterialType.transparency,
         child: InkWell(
           borderRadius: BorderRadius.circular(28),
           onTap: enabled
