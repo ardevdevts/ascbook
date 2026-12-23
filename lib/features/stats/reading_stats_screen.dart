@@ -810,7 +810,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
             const SizedBox(height: 8),
             for (final book in books) ...[
               InkWell(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
                 onTap: widget.onOpenBook == null
                     ? null
                     : () => widget.onOpenBook!(book.bookId),
@@ -942,11 +942,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                     ],
                   ),
                 ),
-                Divider(
-                  height: 1,
-                  thickness: 0.6,
-                  color: scheme.outlineVariant,
-                ),
+                const Divider(height: 1),
               ],
               if (anyFallback) ...[
                 const SizedBox(height: 8),

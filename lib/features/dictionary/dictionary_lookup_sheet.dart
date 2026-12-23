@@ -130,7 +130,9 @@ class _DictionaryLookupSheetState extends State<DictionaryLookupSheet> {
             padding: const EdgeInsets.all(12),
             child: Text(
               error,
-              style: TextStyle(color: theme.colorScheme.error),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.error,
+              ),
             ),
           ),
         Expanded(child: _results(context)),

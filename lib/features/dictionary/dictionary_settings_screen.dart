@@ -149,7 +149,9 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
                       const SizedBox(height: 12),
                       Text(
                         error,
-                        style: TextStyle(color: theme.colorScheme.error),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.error,
+                        ),
                       ),
                     ],
                     const SizedBox(height: 16),

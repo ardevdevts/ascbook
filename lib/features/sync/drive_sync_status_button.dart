@@ -263,7 +263,7 @@ class _SyncPanel extends StatelessWidget {
               Text(AppStrings.googleDriveNoBooksSelected, style: muted),
             ],
             const SizedBox(height: 8),
-            Divider(height: 1, color: scheme.outlineVariant),
+            const Divider(height: 1),
             const SizedBox(height: 4),
             if (controller.syncing)
               ListTile(

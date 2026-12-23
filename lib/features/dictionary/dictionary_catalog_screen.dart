@@ -291,7 +291,7 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                         const SizedBox(height: 12),
                         Text(
                           warning,
-                          style: TextStyle(
+                          style: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
@@ -300,7 +300,9 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                         const SizedBox(height: 12),
                         Text(
                           error,
-                          style: TextStyle(color: theme.colorScheme.error),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.error,
+                          ),
                         ),
                         if (_entries.isEmpty)
                           TextButton(
@@ -381,7 +383,7 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
             ),
       enabled: installed || _downloadingId == null,
       shape: Border(
-        bottom: BorderSide(color: theme.colorScheme.outlineVariant),
+        bottom: BorderSide(color: theme.colorScheme.outlineVariant, width: 0.6),
       ),
     );
   }
