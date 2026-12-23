@@ -4,15 +4,15 @@ import 'package:galley/galley.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_icons.dart';
+import '../../core/glass_surface.dart';
 import '../../l10n/strings.dart';
-import 'reader_ribbon.dart';
 
 /// Searches the open EPUB and returns the chosen hit, or `null` when closed.
 Future<SearchHit?> showBookSearchSheet(
   BuildContext context, {
   required GalleyController reader,
 }) {
-  return showReaderGlassSheet<SearchHit>(
+  return showGlassSheet<SearchHit>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

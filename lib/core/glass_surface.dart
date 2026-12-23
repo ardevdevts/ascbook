@@ -123,3 +123,67 @@ class GlassDialog extends StatelessWidget {
     );
   }
 }
+
+/// Shows a modal bottom sheet on a glass panel with a drag handle.
+Future<T?> showGlassSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool isScrollControlled = false,
+  bool useSafeArea = false,
+  BoxConstraints? constraints,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: isScrollControlled,
+    useSafeArea: useSafeArea,
+    constraints: constraints,
+    backgroundColor: Colors.transparent,
+    elevation: 0,
+    showDragHandle: false,
+    clipBehavior: Clip.none,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
+    ),
+    builder: (sheetContext) => GlassSurface(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _GlassSheetHandle(),
+          Flexible(child: builder(sheetContext)),
+        ],
+      ),
+    ),
+  );
+}
+
+class _GlassSheetHandle extends StatelessWidget {
+  const _GlassSheetHandle();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      container: true,
+      button: true,
+      label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      onTap: () {
+        Navigator.of(context).maybePop();
+      },
+      child: SizedBox(
+        height: 48,
+        child: Center(
+          child: Container(
+            width: 32,
+            height: 4,
+            decoration: BoxDecoration(
+              color: scheme.outline,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

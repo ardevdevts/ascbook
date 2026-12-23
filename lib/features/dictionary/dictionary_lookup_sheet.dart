@@ -4,6 +4,7 @@ import 'package:html_unescape/html_unescape.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_icons.dart';
+import '../../core/glass_surface.dart';
 import '../../l10n/strings.dart';
 import 'dictionary_library.dart';
 
@@ -12,7 +13,7 @@ Future<void> showDictionaryLookupSheet({
   required DictionaryLibrary library,
   required String query,
 }) {
-  return showModalBottomSheet<void>(
+  return showGlassSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

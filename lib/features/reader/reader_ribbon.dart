@@ -9,68 +9,6 @@ import '../../core/glass_surface.dart';
 import '../../l10n/strings.dart';
 import '../settings/app_settings.dart';
 
-/// Shows a modal bottom sheet on a glass panel with a drag handle.
-Future<T?> showReaderGlassSheet<T>({
-  required BuildContext context,
-  required WidgetBuilder builder,
-  bool isScrollControlled = false,
-  bool useSafeArea = false,
-}) {
-  return showModalBottomSheet<T>(
-    context: context,
-    isScrollControlled: isScrollControlled,
-    useSafeArea: useSafeArea,
-    backgroundColor: Colors.transparent,
-    elevation: 0,
-    showDragHandle: false,
-    clipBehavior: Clip.none,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(14)),
-    ),
-    builder: (sheetContext) => GlassSurface(
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const _GlassSheetHandle(),
-          Flexible(child: builder(sheetContext)),
-        ],
-      ),
-    ),
-  );
-}
-
-class _GlassSheetHandle extends StatelessWidget {
-  const _GlassSheetHandle();
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Semantics(
-      container: true,
-      button: true,
-      label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-      onTap: () {
-        Navigator.of(context).maybePop();
-      },
-      child: SizedBox(
-        height: 48,
-        child: Center(
-          child: Container(
-            width: 32,
-            height: 4,
-            decoration: BoxDecoration(
-              color: scheme.outline,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Full-width bottom bar with page navigation and quick drawers for contents,
 /// theme, layout, and font.
 ///
@@ -578,7 +516,7 @@ Future<void> showReaderThemeDrawer(
   required AppSettingsController settings,
   String? bookId,
 }) {
-  return showReaderGlassSheet<void>(
+  return showGlassSheet<void>(
     context: context,
     builder: (sheetContext) => ListenableBuilder(
       listenable: settings,
@@ -803,7 +741,7 @@ Future<void> showReaderLayoutDrawer(
 }) {
   var selectedMode = mode;
   var selectedMargins = margins;
-  return showReaderGlassSheet<void>(
+  return showGlassSheet<void>(
     context: context,
     builder: (sheetContext) => StatefulBuilder(
       builder: (context, setSheetState) {
@@ -925,7 +863,7 @@ Future<void> showReaderFontDrawer(
   required VoidCallback onChanged,
   String? bookId,
 }) {
-  return showReaderGlassSheet<void>(
+  return showGlassSheet<void>(
     context: context,
     isScrollControlled: true,
     builder: (sheetContext) => ListenableBuilder(
@@ -1848,7 +1786,7 @@ Future<void> showReaderStatusBarSheet(
   BuildContext context, {
   required AppSettingsController settings,
 }) {
-  return showReaderGlassSheet<void>(
+  return showGlassSheet<void>(
     context: context,
     builder: (sheetContext) => ListenableBuilder(
       listenable: settings,

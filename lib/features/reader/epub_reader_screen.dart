@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/app_icons.dart';
 import '../../core/device_controls.dart';
+import '../../core/glass_surface.dart';
 import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
 import '../dictionary/dictionary_library.dart';
@@ -263,7 +264,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   }
 
   Future<void> _highlightSelection(ReaderSelection selection) async {
-    final color = await showModalBottomSheet<String>(
+    final color = await showGlassSheet<String>(
       context: context,
       builder: (sheetContext) => SafeArea(
         child: Padding(

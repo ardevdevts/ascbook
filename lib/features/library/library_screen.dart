@@ -1503,10 +1503,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }
 
   Future<void> _openDisplaySheet() async {
-    await showModalBottomSheet<void>(
+    await showGlassSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setSheetState) {

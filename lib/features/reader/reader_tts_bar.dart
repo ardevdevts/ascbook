@@ -9,7 +9,6 @@ import '../../l10n/strings.dart';
 import '../settings/app_settings.dart';
 import '../tts/speech_engine.dart';
 import '../tts/tts_controller.dart';
-import 'reader_ribbon.dart';
 
 /// Height of the read-aloud mini player, not counting the safe area.
 const double readerTtsBarHeight = 44;
@@ -189,7 +188,7 @@ Future<void> showTtsSheet(
   String? bookLanguage,
   bool supportChapterSleep = false,
 }) {
-  return showReaderGlassSheet<void>(
+  return showGlassSheet<void>(
     context: context,
     isScrollControlled: true,
     builder: (_) => _TtsSheet(
