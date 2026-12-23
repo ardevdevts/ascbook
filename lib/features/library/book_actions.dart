@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_icons.dart';
+import '../../core/glass_surface.dart';
 import '../../l10n/strings.dart';
 import '../metadata/metadata_rules.dart';
 import 'book_record.dart';
@@ -126,7 +127,7 @@ Future<String?> showBookStatusDialog(BuildContext context, String current) {
         ('finished', AppStrings.statusFinished, AppIcons.statusFinished),
         ('abandoned', AppStrings.statusAbandoned, AppIcons.statusAbandoned),
       ];
-      return Dialog(
+      return GlassDialog(
         child: SizedBox(
           width: 320,
           child: Column(

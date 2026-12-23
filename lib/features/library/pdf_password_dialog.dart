@@ -77,10 +77,7 @@ class _PdfPasswordDialogState extends State<_PdfPasswordDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text(AppStrings.cancel),
         ),
-        FilledButton(
-          onPressed: _submit,
-          child: const Text(AppStrings.ok),
-        ),
+        FilledButton(onPressed: _submit, child: const Text(AppStrings.ok)),
       ],
     );
   }

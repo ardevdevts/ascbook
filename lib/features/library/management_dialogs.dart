@@ -4,6 +4,7 @@ import '../../l10n/strings.dart';
 import 'collection_detector.dart';
 import 'library_store.dart';
 import '../../core/app_icons.dart';
+import '../../core/glass_surface.dart';
 
 Future<String?> _promptName(
   BuildContext context,
@@ -165,7 +166,7 @@ class _AuthorsDialogState extends State<AuthorsDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Dialog(
+    return GlassDialog(
       child: SizedBox(
         width: 480,
         height: 560,
@@ -330,7 +331,7 @@ class _TagsDialogState extends State<TagsDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Dialog(
+    return GlassDialog(
       child: SizedBox(
         width: 480,
         height: 560,
@@ -564,7 +565,7 @@ class _CollectionsDialogState extends State<CollectionsDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Dialog(
+    return GlassDialog(
       child: SizedBox(
         width: 480,
         height: 560,

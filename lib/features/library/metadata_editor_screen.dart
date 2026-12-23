@@ -5,6 +5,7 @@ import '../metadata/metadata_rules.dart';
 import 'book_details.dart';
 import 'library_store.dart';
 import '../../core/app_icons.dart';
+import '../../core/app_surfaces.dart';
 
 /// Reader edits for the core bibliographic fields (FR-MET-06, FR-MET-07).
 ///
@@ -502,7 +503,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
           width: 160,
           child: DropdownButtonFormField<String>(
             initialValue: draft.role,
-            dropdownColor: Theme.of(context).colorScheme.surfaceContainerHigh,
+            dropdownColor: AppSurfaces.of(context).glassPanel,
             borderRadius: BorderRadius.circular(14),
             decoration: const InputDecoration(labelText: AppStrings.roleLabel),
             items: [

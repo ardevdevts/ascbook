@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/app_icons.dart';
+import '../../core/app_surfaces.dart';
 import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
 import '../stats/reading_pace.dart';
@@ -269,6 +270,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
 
   Widget _header(BuildContext context, BookDetails details, BookRecord? book) {
     final theme = Theme.of(context);
+    final surfaces = AppSurfaces.of(context);
     final coverPath = details.coverRelativePath == null
         ? null
         : p.join(widget.store.rootDirectory.path, details.coverRelativePath!);
@@ -284,15 +286,22 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           child: SizedBox(
             width: 120,
             height: 172,
-            child: hasCover
-                ? Image.file(
-                    File(coverPath),
-                    cacheHeight: (172 * MediaQuery.devicePixelRatioOf(context))
-                        .ceil(),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const _CoverFallback(),
-                  )
-                : const _CoverFallback(),
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: surfaces.coverOutline, width: 1),
+              ),
+              child: hasCover
+                  ? Image.file(
+                      File(coverPath),
+                      cacheHeight:
+                          (172 * MediaQuery.devicePixelRatioOf(context)).ceil(),
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const _CoverFallback(),
+                    )
+                  : const _CoverFallback(),
+            ),
           ),
         ),
         const SizedBox(width: 16),
@@ -941,6 +950,7 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final surfaces = AppSurfaces.of(context);
     final visible = [
       for (final child in children)
         if (child is! SizedBox || child.child != null) child,
@@ -948,9 +958,7 @@ class _Section extends StatelessWidget {
     final rows = <Widget>[];
     for (var i = 0; i < visible.length; i++) {
       if (i > 0) {
-        rows.add(
-          Divider(height: 1, thickness: 0.6, color: scheme.outlineVariant),
-        );
+        rows.add(const Divider(height: 1));
       }
       rows.add(visible[i]);
     }
@@ -971,12 +979,9 @@ class _Section extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
-            color: scheme.surfaceContainerHigh,
+            color: surfaces.surface2,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: scheme.outlineVariant.withValues(alpha: 0.6),
-              width: 0.6,
-            ),
+            border: Border.all(color: surfaces.hairline, width: 0.6),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
