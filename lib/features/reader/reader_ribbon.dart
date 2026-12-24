@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
 
 import 'package:battery_plus/battery_plus.dart';
 import 'package:material_ui/material_ui.dart';
@@ -54,7 +53,7 @@ class ReaderChromeSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final content = DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.backgroundColor.withValues(alpha: 0.92),
+        color: colors.backgroundColor,
         borderRadius: borderRadius,
         border: Border.all(
           color: colors.foregroundColor.withValues(alpha: 0.12),
@@ -78,10 +77,7 @@ class ReaderChromeSurface extends StatelessWidget {
         child: ClipRRect(
           borderRadius: borderRadius,
           clipBehavior: Clip.antiAlias,
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: content,
-          ),
+          child: content,
         ),
       ),
     );
@@ -1871,49 +1867,43 @@ class _ReaderStatusBarState extends State<ReaderStatusBar> {
     ];
     final fg = widget.colors.foregroundColor;
     final muted = fg.withValues(alpha: 0.65);
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.only(bottom: readerChromeGap),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: readerChromeInset),
-        child: ReaderChromeSurface(
-          colors: widget.colors,
-          child: Tooltip(
-            message: AppStrings.statusBarSettingsTooltip,
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(readerChromeRadius),
-                onTap: () => unawaited(
-                  showReaderStatusBarSheet(context, settings: widget.settings),
-                ),
-                child: SizedBox(
-                  height: readerStatusBarHeight,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            labels.join(' · '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: muted,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
+    return Material(
+      color: widget.colors.backgroundColor,
+      elevation: 0,
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: readerChromeGap),
+        child: Tooltip(
+          message: AppStrings.statusBarSettingsTooltip,
+          child: InkWell(
+            onTap: () => unawaited(
+              showReaderStatusBarSheet(context, settings: widget.settings),
+            ),
+            child: SizedBox(
+              height: readerStatusBarHeight,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        labels.join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: muted,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
                         ),
-                        const SizedBox(width: 8),
-                        Icon(
-                          AppIcons.tune,
-                          size: 13,
-                          color: muted.withValues(alpha: 0.8),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 8),
+                    Icon(
+                      AppIcons.tune,
+                      size: 13,
+                      color: muted.withValues(alpha: 0.8),
+                    ),
+                  ],
                 ),
               ),
             ),

@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1929,7 +1928,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
             ),
           ),
-        if (continueReading.isNotEmpty)
+        if (continueReading.isNotEmpty) ...[
           SliverToBoxAdapter(
             child: _ContinueReadingRow(
               books: continueReading,
@@ -1943,6 +1942,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
               onLongPress: _handleLongPressBook,
             ),
           ),
+          const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: Divider(height: 0.6, thickness: 0.6),
+            ),
+          ),
+        ],
         _loading
             ? const SliverFillRemaining(
                 hasScrollBody: false,
@@ -2411,52 +2417,45 @@ class _FloatingNavBar extends StatelessWidget {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(_navBarHeight / 2),
-        child: BackdropFilter(
-          enabled: !moreOpen,
-          filter: ImageFilter.blur(
-            sigmaX: AppSurfaces.glassBlur,
-            sigmaY: AppSurfaces.glassBlur,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: surfaces.glassFill,
+            borderRadius: BorderRadius.circular(_navBarHeight / 2),
+            border: Border.all(color: surfaces.glassBorder, width: 0.6),
           ),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: surfaces.glassFill,
-              borderRadius: BorderRadius.circular(_navBarHeight / 2),
-              border: Border.all(color: surfaces.glassBorder, width: 0.6),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(_navBarPadding),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _NavBarItem(
-                    icon: AppIcons.library,
-                    tooltip: AppStrings.libraryTitle,
-                    selected: selectedIndex == 0,
-                    onTap: () => onSelect(0),
-                  ),
-                  const SizedBox(width: _navBarGap),
-                  _NavBarItem(
-                    icon: AppIcons.search,
-                    tooltip: AppStrings.searchTab,
-                    selected: selectedIndex == 1,
-                    onTap: () => onSelect(1),
-                  ),
-                  const SizedBox(width: _navBarGap),
-                  _NavBarItem(
-                    icon: AppIcons.graph,
-                    tooltip: AppStrings.statistics,
-                    selected: selectedIndex == 2,
-                    onTap: () => onSelect(2),
-                  ),
-                  const SizedBox(width: _navBarGap),
-                  _NavBarItem(
-                    icon: moreOpen ? AppIcons.unfoldLess : AppIcons.unfoldMore,
-                    tooltip: AppStrings.moreOptions,
-                    selected: moreOpen,
-                    onTap: onToggleMore,
-                  ),
-                ],
-              ),
+          child: Padding(
+            padding: const EdgeInsets.all(_navBarPadding),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _NavBarItem(
+                  icon: AppIcons.library,
+                  tooltip: AppStrings.libraryTitle,
+                  selected: selectedIndex == 0,
+                  onTap: () => onSelect(0),
+                ),
+                const SizedBox(width: _navBarGap),
+                _NavBarItem(
+                  icon: AppIcons.search,
+                  tooltip: AppStrings.searchTab,
+                  selected: selectedIndex == 1,
+                  onTap: () => onSelect(1),
+                ),
+                const SizedBox(width: _navBarGap),
+                _NavBarItem(
+                  icon: AppIcons.graph,
+                  tooltip: AppStrings.statistics,
+                  selected: selectedIndex == 2,
+                  onTap: () => onSelect(2),
+                ),
+                const SizedBox(width: _navBarGap),
+                _NavBarItem(
+                  icon: moreOpen ? AppIcons.unfoldLess : AppIcons.unfoldMore,
+                  tooltip: AppStrings.moreOptions,
+                  selected: moreOpen,
+                  onTap: onToggleMore,
+                ),
+              ],
             ),
           ),
         ),
@@ -2602,172 +2601,166 @@ class _MoreMenuPanel extends StatelessWidget {
             ),
             child: ClipRRect(
               borderRadius: radius,
-              child: BackdropFilter(
-                filter: ImageFilter.blur(
-                  sigmaX: AppSurfaces.glassPanelBlur,
-                  sigmaY: AppSurfaces.glassPanelBlur,
-                ),
-                child: Material(
-                  color: surfaces.glassPanel,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: radius,
-                    side: BorderSide(
-                      color: surfaces.glassPanelBorder,
-                      width: 0.6,
-                    ),
+              child: Material(
+                color: surfaces.glassPanel,
+                shape: RoundedRectangleBorder(
+                  borderRadius: radius,
+                  side: BorderSide(
+                    color: surfaces.glassPanelBorder,
+                    width: 0.6,
                   ),
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Tooltip(
-                                message: AppStrings.libraryStorageSection,
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(20),
-                                  onTap: onOpenStorage,
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                      vertical: 4,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          width: 28,
-                                          height: 28,
-                                          decoration: BoxDecoration(
-                                            color: scheme.primary,
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: Icon(
-                                            AppIcons.book,
-                                            size: 16,
-                                            color: scheme.onPrimary,
-                                          ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Tooltip(
+                              message: AppStrings.libraryStorageSection,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(20),
+                                onTap: onOpenStorage,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                    vertical: 4,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 28,
+                                        height: 28,
+                                        decoration: BoxDecoration(
+                                          color: scheme.primary,
+                                          shape: BoxShape.circle,
                                         ),
-                                        const SizedBox(width: 8),
-                                        Flexible(
-                                          child: Text(
-                                            AppStrings.appTitle,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: theme.textTheme.titleSmall
-                                                ?.copyWith(
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 2),
-                                        Icon(
-                                          AppIcons.chevronDown,
+                                        child: Icon(
+                                          AppIcons.book,
                                           size: 16,
-                                          color: scheme.onSurfaceVariant,
+                                          color: scheme.onPrimary,
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Text(
+                                          AppStrings.appTitle,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.titleSmall
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Icon(
+                                        AppIcons.chevronDown,
+                                        size: 16,
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            Tooltip(
-                              message: AppStrings.displayControls,
-                              child: Material(
-                                color: scheme.surfaceContainerHighest,
-                                shape: const CircleBorder(),
-                                clipBehavior: Clip.antiAlias,
-                                child: InkWell(
-                                  customBorder: const CircleBorder(),
-                                  onTap: onOpenDisplay,
-                                  child: SizedBox(
-                                    width: 36,
-                                    height: 36,
-                                    child: Icon(
-                                      AppIcons.sort,
-                                      size: 20,
-                                      color: scheme.onSurface,
-                                    ),
+                          ),
+                          const SizedBox(width: 8),
+                          Tooltip(
+                            message: AppStrings.displayControls,
+                            child: Material(
+                              color: scheme.surfaceContainerHighest,
+                              shape: const CircleBorder(),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: onOpenDisplay,
+                                child: SizedBox(
+                                  width: 36,
+                                  height: 36,
+                                  child: Icon(
+                                    AppIcons.sort,
+                                    size: 20,
+                                    color: scheme.onSurface,
                                   ),
                                 ),
                               ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Divider(
+                      height: 0.6,
+                      thickness: 0.6,
+                      color: scheme.outlineVariant,
+                    ),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            item(
+                              icon: AppIcons.library,
+                              label: AppStrings.libraryTitle,
+                              selected: selectedTab == 0,
+                              onTap: () => onSelectTab(0),
+                            ),
+                            item(
+                              icon: AppIcons.search,
+                              label: AppStrings.searchTab,
+                              selected: selectedTab == 1,
+                              onTap: () => onSelectTab(1),
+                            ),
+                            item(
+                              icon: AppIcons.graph,
+                              label: AppStrings.statistics,
+                              selected: selectedTab == 2,
+                              onTap: () => onSelectTab(2),
+                            ),
+                            const SizedBox(height: 4),
+                            Divider(
+                              height: 0.6,
+                              thickness: 0.6,
+                              color: scheme.outlineVariant,
+                              indent: 12,
+                              endIndent: 12,
+                            ),
+                            const SizedBox(height: 4),
+                            item(
+                              icon: AppIcons.authors,
+                              label: AppStrings.manageAuthors,
+                              onTap: onManageAuthors,
+                            ),
+                            item(
+                              icon: AppIcons.tags,
+                              label: AppStrings.manageTags,
+                              onTap: onManageTags,
+                            ),
+                            item(
+                              icon: AppIcons.collections,
+                              label: AppStrings.manageCollections,
+                              onTap: onManageCollections,
+                            ),
+                            item(
+                              icon: AppIcons.settings,
+                              label: AppStrings.settings,
+                              onTap: onOpenSettings,
+                            ),
+                            item(
+                              icon: AppIcons.info,
+                              label: AppStrings.about,
+                              onTap: onOpenAbout,
                             ),
                           ],
                         ),
                       ),
-                      Divider(
-                        height: 0.6,
-                        thickness: 0.6,
-                        color: scheme.outlineVariant,
-                      ),
-                      Flexible(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              item(
-                                icon: AppIcons.library,
-                                label: AppStrings.libraryTitle,
-                                selected: selectedTab == 0,
-                                onTap: () => onSelectTab(0),
-                              ),
-                              item(
-                                icon: AppIcons.search,
-                                label: AppStrings.searchTab,
-                                selected: selectedTab == 1,
-                                onTap: () => onSelectTab(1),
-                              ),
-                              item(
-                                icon: AppIcons.graph,
-                                label: AppStrings.statistics,
-                                selected: selectedTab == 2,
-                                onTap: () => onSelectTab(2),
-                              ),
-                              const SizedBox(height: 4),
-                              Divider(
-                                height: 0.6,
-                                thickness: 0.6,
-                                color: scheme.outlineVariant,
-                                indent: 12,
-                                endIndent: 12,
-                              ),
-                              const SizedBox(height: 4),
-                              item(
-                                icon: AppIcons.authors,
-                                label: AppStrings.manageAuthors,
-                                onTap: onManageAuthors,
-                              ),
-                              item(
-                                icon: AppIcons.tags,
-                                label: AppStrings.manageTags,
-                                onTap: onManageTags,
-                              ),
-                              item(
-                                icon: AppIcons.collections,
-                                label: AppStrings.manageCollections,
-                                onTap: onManageCollections,
-                              ),
-                              item(
-                                icon: AppIcons.settings,
-                                label: AppStrings.settings,
-                                onTap: onOpenSettings,
-                              ),
-                              item(
-                                icon: AppIcons.info,
-                                label: AppStrings.about,
-                                onTap: onOpenAbout,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -2949,84 +2942,78 @@ class _ContinueReadingRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final surfaces = AppSurfaces.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final cardWidth =
-            ((constraints.maxWidth - 16 * 2 - 12 * 2 - _gridSpacing * 2) / 3)
+            ((constraints.maxWidth -
+                        _gridHorizontalPadding * 2 -
+                        _gridSpacing * 2) /
+                    3)
                 .clamp(88.0, 140.0)
                 .toDouble();
-        final coverHeight = (cardWidth - _cardPadding * 2) * 1.45;
+        final coverHeight = cardWidth * 1.45;
         final cardHeight =
             coverHeight +
-            _cardPadding * 2 +
             (coverOnly ? _cardCoverOnlyTextHeight : _cardTextHeight);
         final coverCacheHeight =
             (coverHeight * MediaQuery.devicePixelRatioOf(context)).ceil();
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: surfaces.surface1,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: surfaces.hairline, width: 0.6),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                _gridHorizontalPadding,
+                12,
+                _gridHorizontalPadding,
+                10,
+              ),
+              child: Row(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-                    child: Row(
-                      children: [
-                        Icon(AppIcons.book, size: 18, color: scheme.primary),
-                        const SizedBox(width: 8),
-                        Text(
-                          AppStrings.continueReading,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: scheme.onSurface,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(
-                    height: cardHeight,
-                    child: ListView.separated(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      scrollDirection: Axis.horizontal,
-                      itemCount: books.length,
-                      separatorBuilder: (_, _) =>
-                          const SizedBox(width: _gridSpacing),
-                      itemBuilder: (context, index) {
-                        final book = books[index];
-                        return SizedBox(
-                          width: cardWidth,
-                          child: _BookCard(
-                            book: book,
-                            rootDirectory: rootDirectory,
-                            coverOnly: coverOnly,
-                            syncStatus: bookSyncStatus(book),
-                            coverCacheHeight: coverCacheHeight,
-                            selected: selectedIds.contains(book.id),
-                            selectionMode: selectedIds.isNotEmpty,
-                            onTap: () => selectedIds.isNotEmpty
-                                ? onToggleSelection?.call(book)
-                                : onOpen(book),
-                            onLongPress: () => onLongPress?.call(book),
-                            onMenu: onMenu,
-                          ),
-                        );
-                      },
+                  Icon(AppIcons.book, size: 18, color: scheme.primary),
+                  const SizedBox(width: 8),
+                  Text(
+                    AppStrings.continueReading,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: scheme.onSurface,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
               ),
             ),
-          ),
+            SizedBox(
+              height: cardHeight,
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: _gridHorizontalPadding,
+                ),
+                scrollDirection: Axis.horizontal,
+                itemCount: books.length,
+                separatorBuilder: (_, _) => const SizedBox(width: _gridSpacing),
+                itemBuilder: (context, index) {
+                  final book = books[index];
+                  return SizedBox(
+                    width: cardWidth,
+                    child: _BookCard(
+                      book: book,
+                      rootDirectory: rootDirectory,
+                      coverOnly: coverOnly,
+                      syncStatus: bookSyncStatus(book),
+                      coverCacheHeight: coverCacheHeight,
+                      selected: selectedIds.contains(book.id),
+                      selectionMode: selectedIds.isNotEmpty,
+                      onTap: () => selectedIds.isNotEmpty
+                          ? onToggleSelection?.call(book)
+                          : onOpen(book),
+                      onLongPress: () => onLongPress?.call(book),
+                      onMenu: onMenu,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         );
       },
     );
@@ -3092,8 +3079,7 @@ const double _gridHorizontalPadding = 16;
 const double _gridSpacing = 12;
 const double _gridMinTileWidth = 96;
 const int _gridMaxColumns = 8;
-const double _cardPadding = 4;
-const double _cardCoverRadius = 10;
+const double _cardCoverRadius = 14;
 const double _cardTextHeight = 114;
 const double _cardCoverOnlyTextHeight = 24;
 
@@ -3143,7 +3129,7 @@ class _BookGrid extends StatelessWidget {
     final actualWidth =
         (width - _gridHorizontalPadding * 2 - (count - 1) * _gridSpacing) /
         count;
-    final coverHeight = (actualWidth - _cardPadding * 2) * 1.45;
+    final coverHeight = actualWidth * 1.45;
     final coverCacheHeight =
         (coverHeight * MediaQuery.devicePixelRatioOf(context)).ceil();
 
@@ -3161,7 +3147,6 @@ class _BookGrid extends StatelessWidget {
           mainAxisSpacing: _gridSpacing,
           mainAxisExtent:
               coverHeight +
-              _cardPadding * 2 +
               (coverOnly ? _cardCoverOnlyTextHeight : _cardTextHeight),
         ),
         delegate: SliverChildBuilderDelegate((context, index) {
@@ -3540,54 +3525,39 @@ class _BookCard extends StatelessWidget {
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
-                      side: BorderSide(
-                        color: selected
-                            ? theme.colorScheme.primary
-                            : surfaces.hairline,
-                        width: selected ? 2 : 0.6,
-                      ),
+                      side: selected
+                          ? BorderSide(
+                              color: theme.colorScheme.primary,
+                              width: 2,
+                            )
+                          : BorderSide.none,
                     ),
                     child: Semantics(
                       button: true,
                       child: InkWell(
                         onTap: onTap,
-                        child: Padding(
-                          padding: const EdgeInsets.all(_cardPadding),
-                          child:
-                              coverPath != null && File(coverPath).existsSync()
-                              ? ClipRRect(
-                                  borderRadius: BorderRadius.circular(
-                                    _cardCoverRadius,
-                                  ),
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(
-                                        _cardCoverRadius,
-                                      ),
-                                      border: Border.all(
-                                        color: surfaces.coverOutline,
-                                        width: 1,
-                                      ),
-                                    ),
-                                    child: Image.file(
-                                      File(coverPath),
-                                      cacheHeight: coverCacheHeight,
-                                      fit: BoxFit.cover,
-                                      width: double.infinity,
-                                      height: double.infinity,
-                                      alignment: Alignment.center,
-                                      errorBuilder: (_, _, _) =>
-                                          const _CoverPlaceholder(),
-                                    ),
-                                  ),
-                                )
-                              : ClipRRect(
-                                  borderRadius: BorderRadius.circular(
-                                    _cardCoverRadius,
-                                  ),
-                                  child: const _CoverPlaceholder(),
+                        child: coverPath != null && File(coverPath).existsSync()
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  _cardCoverRadius,
                                 ),
-                        ),
+                                child: Image.file(
+                                  File(coverPath),
+                                  cacheHeight: coverCacheHeight,
+                                  fit: BoxFit.cover,
+                                  width: double.infinity,
+                                  height: double.infinity,
+                                  alignment: Alignment.center,
+                                  errorBuilder: (_, _, _) =>
+                                      const _CoverPlaceholder(),
+                                ),
+                              )
+                            : ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  _cardCoverRadius,
+                                ),
+                                child: const _CoverPlaceholder(),
+                              ),
                       ),
                     ),
                   ),
@@ -3942,57 +3912,49 @@ class _FabButton extends StatelessWidget {
         boxShadow: surfaces.glassShadow,
       ),
       child: ClipOval(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(
-            sigmaX: AppSurfaces.glassBlur,
-            sigmaY: AppSurfaces.glassBlur,
+        child: Material(
+          color: surfaces.glassFill,
+          shape: CircleBorder(
+            side: BorderSide(color: surfaces.glassBorder, width: 0.6),
           ),
-          child: Material(
-            color: surfaces.glassFill,
-            shape: CircleBorder(
-              side: BorderSide(color: surfaces.glassBorder, width: 0.6),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: onTap,
-              child: SizedBox(
-                width: _fabSize,
-                height: _fabSize,
-                child: importing
-                    ? Center(
-                        child: SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                              foreground,
-                            ),
-                          ),
-                        ),
-                      )
-                    : AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 180),
-                        transitionBuilder: (child, animation) =>
-                            RotationTransition(
-                              turns: Tween<double>(
-                                begin: 0.75,
-                                end: 1,
-                              ).animate(animation),
-                              child: FadeTransition(
-                                opacity: animation,
-                                child: child,
-                              ),
-                            ),
-                        child: Icon(
-                          open ? AppIcons.close : AppIcons.add,
-                          key: ValueKey(open),
-                          color: foreground,
-                          size: 24,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: SizedBox(
+              width: _fabSize,
+              height: _fabSize,
+              child: importing
+                  ? Center(
+                      child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(foreground),
                         ),
                       ),
-              ),
+                    )
+                  : AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 180),
+                      transitionBuilder: (child, animation) =>
+                          RotationTransition(
+                            turns: Tween<double>(
+                              begin: 0.75,
+                              end: 1,
+                            ).animate(animation),
+                            child: FadeTransition(
+                              opacity: animation,
+                              child: child,
+                            ),
+                          ),
+                      child: Icon(
+                        open ? AppIcons.close : AppIcons.add,
+                        key: ValueKey(open),
+                        color: foreground,
+                        size: 24,
+                      ),
+                    ),
             ),
           ),
         ),

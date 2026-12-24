@@ -1,10 +1,8 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:material_ui/material_ui.dart';
 
 import 'app_surfaces.dart';
 
-/// A floating glass surface using the app's glass tokens.
+/// A floating surface using the app's solid floating tokens.
 ///
 /// Use [compact] for small chrome (navigation pill, FAB, floating pills) and
 /// the default panel style for larger surfaces (menus, dialogs, sheets).
@@ -16,11 +14,10 @@ class GlassSurface extends StatelessWidget {
     this.shape = BoxShape.rectangle,
     this.borderRadius,
     this.padding,
-    this.blurEnabled = true,
     this.repaintBoundary = true,
   }) : assert(
          shape == BoxShape.circle || borderRadius != null,
-         'Rounded glass surfaces need a borderRadius.',
+         'Rounded floating surfaces need a borderRadius.',
        );
 
   final Widget child;
@@ -28,7 +25,6 @@ class GlassSurface extends StatelessWidget {
   final BoxShape shape;
   final BorderRadius? borderRadius;
   final EdgeInsetsGeometry? padding;
-  final bool blurEnabled;
   final bool repaintBoundary;
 
   @override
@@ -37,10 +33,9 @@ class GlassSurface extends StatelessWidget {
     final fill = compact ? surfaces.glassFill : surfaces.glassPanel;
     final border = compact ? surfaces.glassBorder : surfaces.glassPanelBorder;
     final shadow = compact ? surfaces.glassShadow : surfaces.glassPanelShadow;
-    final blur = compact ? AppSurfaces.glassBlur : AppSurfaces.glassPanelBlur;
     final radius = shape == BoxShape.circle ? null : borderRadius!;
 
-    Widget content = DecoratedBox(
+    final Widget content = DecoratedBox(
       decoration: BoxDecoration(
         color: fill,
         shape: shape,
@@ -50,17 +45,12 @@ class GlassSurface extends StatelessWidget {
       child: padding == null ? child : Padding(padding: padding!, child: child),
     );
 
-    Widget clipped = BackdropFilter(
-      enabled: blurEnabled,
-      filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-      child: content,
-    );
-    clipped = shape == BoxShape.circle
-        ? ClipOval(child: clipped)
+    final Widget clipped = shape == BoxShape.circle
+        ? ClipOval(child: content)
         : ClipRRect(
             borderRadius: radius!,
             clipBehavior: Clip.antiAlias,
-            child: clipped,
+            child: content,
           );
 
     Widget result = DecoratedBox(
@@ -79,10 +69,10 @@ class GlassSurface extends StatelessWidget {
   }
 }
 
-/// A dialog shell that renders its [child] on a glass panel.
+/// A dialog shell that renders its [child] on a floating panel.
 ///
 /// Use this for custom [Dialog] content. Standard [AlertDialog] and
-/// [SimpleDialog] already inherit the glass panel colors from the theme.
+/// [SimpleDialog] already inherit the floating panel colors from the theme.
 class GlassDialog extends StatelessWidget {
   const GlassDialog({
     super.key,
@@ -124,7 +114,7 @@ class GlassDialog extends StatelessWidget {
   }
 }
 
-/// Shows a modal bottom sheet on a glass panel with a drag handle.
+/// Shows a modal bottom sheet on a floating panel with a drag handle.
 Future<T?> showGlassSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,

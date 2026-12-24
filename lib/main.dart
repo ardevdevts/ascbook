@@ -107,9 +107,8 @@ class AscBookApp extends StatelessWidget {
     surface3: Color(0xFFFFFFFF),
     surface4: Color(0xFFF0F0F0),
     hairline: Color(0x14000000),
-    coverOutline: Color(0x1A000000),
-    glassFill: Color(0xC7FFFFFF),
-    glassPanel: Color(0xDBFFFFFF),
+    glassFill: Color(0xFFFFFFFF),
+    glassPanel: Color(0xFFFFFFFF),
     glassBorder: Color(0x14000000),
     glassPanelBorder: Color(0xFFDEDEDE),
     glassShadow: [
@@ -135,9 +134,8 @@ class AscBookApp extends StatelessWidget {
     surface3: Color(0xFF262626),
     surface4: Color(0xFF303030),
     hairline: Color(0x14FFFFFF),
-    coverOutline: Color(0x17FFFFFF),
-    glassFill: Color(0xB81F1F1F),
-    glassPanel: Color(0xD11F1F1F),
+    glassFill: Color(0xFF1F1F1F),
+    glassPanel: Color(0xFF1F1F1F),
     glassBorder: Color(0x14FFFFFF),
     glassPanelBorder: Color(0xFF2E2E2E),
     glassShadow: [
@@ -222,13 +220,8 @@ class AscBookApp extends StatelessWidget {
                 ? const Color(0xFF30303C)
                 : const Color(0xFFFFFFFF),
             hairline: dynamicHairline,
-            coverOutline: isDark
-                ? Colors.white.withValues(alpha: 0.08)
-                : Colors.black.withValues(alpha: 0.10),
-            glassFill: dynamicSurface2.withValues(alpha: isDark ? 0.72 : 0.78),
-            glassPanel: scheme.surfaceContainerHigh.withValues(
-              alpha: isDark ? 0.82 : 0.86,
-            ),
+            glassFill: dynamicSurface2,
+            glassPanel: scheme.surfaceContainerHigh,
             glassBorder: dynamicHairline,
             glassPanelBorder: scheme.outlineVariant,
             glassShadow: [

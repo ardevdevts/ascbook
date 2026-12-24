@@ -271,7 +271,6 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
 
   Widget _header(BuildContext context, BookDetails details, BookRecord? book) {
     final theme = Theme.of(context);
-    final surfaces = AppSurfaces.of(context);
     final coverPath = details.coverRelativePath == null
         ? null
         : p.join(widget.store.rootDirectory.path, details.coverRelativePath!);
@@ -287,22 +286,15 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           child: SizedBox(
             width: 120,
             height: 172,
-            child: DecoratedBox(
-              position: DecorationPosition.foreground,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: surfaces.coverOutline, width: 1),
-              ),
-              child: hasCover
-                  ? Image.file(
-                      File(coverPath),
-                      cacheHeight:
-                          (172 * MediaQuery.devicePixelRatioOf(context)).ceil(),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const _CoverFallback(),
-                    )
-                  : const _CoverFallback(),
-            ),
+            child: hasCover
+                ? Image.file(
+                    File(coverPath),
+                    cacheHeight: (172 * MediaQuery.devicePixelRatioOf(context))
+                        .ceil(),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const _CoverFallback(),
+                  )
+                : const _CoverFallback(),
           ),
         ),
         const SizedBox(width: 16),
