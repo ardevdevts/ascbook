@@ -7,6 +7,7 @@ library;
 
 import 'package:galley/src/features/layout/domain/document_position.dart';
 import 'package:galley/src/features/layout/domain/geometry.dart';
+import 'package:galley/src/features/layout/domain/image_size.dart';
 import 'package:galley/src/features/layout/domain/inline_paragraph.dart';
 import 'package:galley/src/features/layout/domain/text_measurer.dart';
 import 'package:meta/meta.dart';
@@ -59,7 +60,13 @@ final class TextLinesItem extends PaintItem {
 /// (para a semântica), ou `null`.
 final class ImageItem extends PaintItem {
   /// Cria o item.
-  const ImageItem(this.path, this.rect, this.objectFit, {this.alt});
+  const ImageItem(
+    this.path,
+    this.rect,
+    this.objectFit, {
+    this.alt,
+    this.intrinsicSize,
+  });
 
   /// Caminho do recurso.
   final String path;
@@ -72,6 +79,10 @@ final class ImageItem extends PaintItem {
 
   /// Texto alternativo (`alt`), ou `null`.
   final String? alt;
+
+  /// Dimensões intrínsecas da imagem, quando conhecidas (para pedir a
+  /// decodificação na proporção certa).
+  final ImageSize? intrinsicSize;
 
   @override
   String toString() => 'ImageItem($path, $rect)';

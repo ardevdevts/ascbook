@@ -39,6 +39,8 @@ import 'package:galley/src/features/reader/data/image_cache.dart';
 import 'package:galley/src/features/reading/domain/page_semantics.dart';
 import 'package:galley/src/features/reading/presentation/marks_painter.dart';
 import 'package:galley/src/features/reader/presentation/painting/page_painter.dart';
+import 'package:galley/src/features/style/domain/css_value.dart'
+    show CssKeywords;
 import 'package:meta/meta.dart' show experimental, internal;
 
 /// Identidade interna de uma página: item do spine, página local dentro do
@@ -348,6 +350,11 @@ Set<String> _imagePathsOf(PageContent page) => {
 /// Tamanho físico (px) em que a imagem de [item] é pedida e procurada:
 /// a caixa × [devicePixelRatio], arredondada para cima; `null` se a caixa
 /// não é finita ou é vazia.
+///
+/// Com o tamanho intrínseco conhecido, a proporção é preservada nos
+/// `object-fit` que a preservam (`contain`, `cover`, `none`, `scaleDown`):
+/// `instantiateImageCodec` com largura e altura fixas estica a imagem para
+/// exatamente essas dimensões. Nunca pede acima do intrínseco.
 (int, int)? pageImageSize(ImageItem item, double devicePixelRatio) {
   final r = item.rect;
   final dpr = devicePixelRatio.isFinite && devicePixelRatio > 0
@@ -356,7 +363,29 @@ Set<String> _imagePathsOf(PageContent page) => {
   final w = r.width * dpr;
   final h = r.height * dpr;
   if (!w.isFinite || !h.isFinite || w <= 0 || h <= 0) return null;
-  return (math.max(1, w.ceil()), math.max(1, h.ceil()));
+  final intrinsic = item.intrinsicSize;
+  if (intrinsic == null || intrinsic.width <= 0 || intrinsic.height <= 0) {
+    return (math.max(1, w.ceil()), math.max(1, h.ceil()));
+  }
+  final iw = intrinsic.width;
+  final ih = intrinsic.height;
+  if (item.objectFit == CssKeywords.fill) {
+    return (
+      math.max(1, math.min(w, iw).ceil()),
+      math.max(1, math.min(h, ih).ceil()),
+    );
+  }
+  final scale = switch (item.objectFit) {
+    CssKeywords.cover => math.max(w / iw, h / ih),
+    CssKeywords.none => 1.0,
+    CssKeywords.scaleDown => math.min(1.0, math.min(w / iw, h / ih)),
+    _ => math.min(w / iw, h / ih),
+  };
+  final capped = math.min(scale, 1.0);
+  return (
+    math.max(1, (iw * capped).ceil()),
+    math.max(1, (ih * capped).ceil()),
+  );
 }
 
 /// A busca de imagem de uma página: a de [fallback] (a do contexto do
