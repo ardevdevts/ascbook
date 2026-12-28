@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:battery_plus/battery_plus.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
 import '../../core/m3_surface.dart';
@@ -10,82 +11,52 @@ import '../../l10n/strings.dart';
 import '../settings/app_settings.dart';
 import '../../core/m3_switch_tile.dart';
 
-/// Horizontal inset of floating reader chrome from the screen edges.
-const double readerChromeInset = 12;
-
-/// Corner radius of floating reader chrome surfaces.
-const double readerChromeRadius = 14;
-
-/// Gap between floating reader chrome surfaces and the safe area.
-const double readerChromeGap = 8;
-
-/// Height of the floating reader top bar, not counting the safe area.
-const double readerTopBarHeight = 48;
+/// Height of the docked reader top bar, not counting the top safe area.
+const double readerTopBarHeight = 64;
 
 /// Height of the slim status strip at the bottom of a reader, not counting
 /// the device bottom safe area.
 const double readerStatusBarHeight = 28;
 
-/// Total height reserved for the status bar including its bottom gap.
-const double readerStatusBarTotalHeight =
-    readerStatusBarHeight + readerChromeGap;
+/// Total height reserved for the status bar.
+const double readerStatusBarTotalHeight = readerStatusBarHeight;
 
-/// Floating rounded surface shared by the reader chrome.
+/// Docked full-width reader chrome bar.
 ///
 /// Uses the reader theme colors instead of the app theme colors so the chrome
-/// stays separate from the app palette.
-class ReaderChromeSurface extends StatelessWidget {
-  const ReaderChromeSurface({
+/// stays separate from the app palette. The bar is flush with the screen edges
+/// and has no corner radius, border, or shadow.
+class ReaderChromeBar extends StatelessWidget {
+  const ReaderChromeBar({
     super.key,
     required this.colors,
     required this.child,
-    this.padding,
-    this.borderRadius = const BorderRadius.all(
-      Radius.circular(readerChromeRadius),
-    ),
+    this.dividerTop = false,
   });
 
   final ReaderColors colors;
   final Widget child;
-  final EdgeInsetsGeometry? padding;
-  final BorderRadius borderRadius;
+  final bool dividerTop;
 
   @override
   Widget build(BuildContext context) {
-    final content = DecoratedBox(
-      decoration: BoxDecoration(
-        color: colors.backgroundColor,
-        borderRadius: borderRadius,
-        border: Border.all(
-          color: colors.foregroundColor.withValues(alpha: 0.12),
-          width: 0.6,
-        ),
-      ),
-      child: padding == null ? child : Padding(padding: padding!, child: child),
-    );
-    return RepaintBoundary(
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: borderRadius,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.22),
-              blurRadius: 24,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: borderRadius,
-          clipBehavior: Clip.antiAlias,
-          child: content,
-        ),
+    final hairline = colors.foregroundColor.withValues(alpha: 0.12);
+    return Material(
+      color: colors.backgroundColor,
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (dividerTop) Divider(height: 1, thickness: 1, color: hairline),
+          child,
+        ],
       ),
     );
   }
 }
 
-/// Floating bottom bar with page navigation and quick drawers for contents,
+/// Docked bottom bar with page navigation and quick drawers for contents,
 /// theme, layout, and font.
 ///
 /// Shows the reading progress and page position above the buttons when given.
@@ -336,103 +307,106 @@ class ReaderBottomBar extends StatelessWidget {
       if (i > 0) actionRow.add(const SizedBox(width: 4));
       actionRow.add(actions[i]);
     }
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.only(bottom: readerChromeGap),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: readerChromeInset),
-        child: ReaderChromeSurface(
-          colors: colors,
-          padding: const EdgeInsets.all(8),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (showPosition) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(2, 0, 2, 6),
-                  child: Row(
-                    children: [
-                      navButton(
-                        AppIcons.chevronLeft,
-                        AppStrings.previousPage,
-                        onPrevious,
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (value != null)
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(2),
-                                child: M3EProgressIndicator.linear(
-                                  value: value,
-                                  strokeWidth: 4,
-                                  trackColor: fg.withValues(alpha: 0.12),
-                                  color: fg,
+    return ReaderChromeBar(
+      colors: colors,
+      dividerTop: true,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (showPosition) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(2, 0, 2, 6),
+                    child: Row(
+                      children: [
+                        navButton(
+                          AppIcons.chevronLeft,
+                          AppStrings.previousPage,
+                          onPrevious,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (value != null)
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(2),
+                                  child: M3EProgressIndicator.linear(
+                                    value: value,
+                                    strokeWidth: 4,
+                                    trackColor: fg.withValues(alpha: 0.12),
+                                    color: fg,
+                                  ),
                                 ),
-                              ),
-                            if (pageLabelWidget != null ||
-                                value != null ||
-                                onFitWidth != null ||
-                                onFitPage != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Row(
-                                  children: [
-                                    if (onFitWidth != null)
-                                      miniButton(
-                                        AppIcons.fitWidth,
-                                        AppStrings.fitWidth,
-                                        onFitWidth,
-                                      ),
-                                    Expanded(
-                                      child: Center(
-                                        child:
-                                            pageLabelWidget ??
-                                            const SizedBox.shrink(),
-                                      ),
-                                    ),
-                                    if (onFitPage != null)
-                                      miniButton(
-                                        AppIcons.fitPage,
-                                        AppStrings.fitPage,
-                                        onFitPage,
-                                      ),
-                                    if (value != null)
-                                      Padding(
-                                        padding: const EdgeInsets.only(left: 4),
-                                        child: Text(
-                                          '${(value * 100).round()}%',
-                                          style: TextStyle(
-                                            color: muted,
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
-                                          ),
+                              if (pageLabelWidget != null ||
+                                  value != null ||
+                                  onFitWidth != null ||
+                                  onFitPage != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Row(
+                                    children: [
+                                      if (onFitWidth != null)
+                                        miniButton(
+                                          AppIcons.fitWidth,
+                                          AppStrings.fitWidth,
+                                          onFitWidth,
+                                        ),
+                                      Expanded(
+                                        child: Center(
+                                          child:
+                                              pageLabelWidget ??
+                                              const SizedBox.shrink(),
                                         ),
                                       ),
-                                  ],
+                                      if (onFitPage != null)
+                                        miniButton(
+                                          AppIcons.fitPage,
+                                          AppStrings.fitPage,
+                                          onFitPage,
+                                        ),
+                                      if (value != null)
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            left: 4,
+                                          ),
+                                          child: Text(
+                                            '${(value * 100).round()}%',
+                                            style: TextStyle(
+                                              color: muted,
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 4),
-                      navButton(
-                        AppIcons.chevronRight,
-                        AppStrings.nextPage,
-                        onNext,
-                      ),
-                    ],
+                        const SizedBox(width: 4),
+                        navButton(
+                          AppIcons.chevronRight,
+                          AppStrings.nextPage,
+                          onNext,
+                        ),
+                      ],
+                    ),
                   ),
+                  Divider(height: 1, thickness: 1, color: hairline),
+                ],
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(children: actionRow),
                 ),
-                Divider(height: 0.6, thickness: 0.6, color: hairline),
               ],
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Row(children: actionRow),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -440,7 +414,7 @@ class ReaderBottomBar extends StatelessWidget {
   }
 }
 
-/// Floating top bar with a back button, the centered book title, and an
+/// Docked top bar with a back button, the centered book title, and an
 /// optional bookmark action on the right.
 /// Uses the reader theme colors, not the app theme colors.
 class ReaderTopBar extends StatelessWidget {
@@ -460,101 +434,94 @@ class ReaderTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = colors.foregroundColor;
-    final hasRightSide = trailing != null || onBookmark != null;
+    final theme = Theme.of(context);
     Widget iconButton(IconData icon, String tooltip, VoidCallback? onTap) {
       return M3EIconButton(
         tooltip: tooltip,
         onPressed: onTap,
-        variant: M3EIconButtonVariant.standard,
+        variant: M3EIconButtonVariant.tonal,
         size: M3EIconButtonSize.sm,
         decoration: M3EIconButtonDecoration(
+          backgroundColor: WidgetStatePropertyAll(fg.withValues(alpha: 0.08)),
           foregroundColor: WidgetStatePropertyAll(fg),
         ),
         icon: Icon(icon, size: 20),
       );
     }
 
-    return SafeArea(
-      bottom: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          readerChromeInset,
-          readerChromeGap,
-          readerChromeInset,
-          0,
-        ),
-        child: ReaderChromeSurface(
-          colors: colors,
-          child: SizedBox(
-            height: readerTopBarHeight,
+    final titleStyle = theme.textTheme.titleLarge?.copyWith(
+      color: fg,
+      fontWeight: FontWeight.w600,
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        M3EAppBar.top(
+          backgroundColor: colors.backgroundColor,
+          foregroundColor: fg,
+          elevation: 0,
+          centerTitle: true,
+          toolbarHeight: readerTopBarHeight,
+          leading: Padding(
+            padding: const EdgeInsets.only(left: 12),
+            child: iconButton(
+              AppIcons.back,
+              AppStrings.back,
+              () => Navigator.of(context).maybePop(),
+            ),
+          ),
+          title: SizedBox(
+            width: double.infinity,
             child: Stack(
               alignment: Alignment.center,
               children: [
                 Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: hasRightSide ? 96 : 56,
+                  padding: EdgeInsets.only(
+                    left: 12,
+                    right: trailing != null ? 72 : 12,
                   ),
                   child: Text(
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: fg,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -0.2,
-                    ),
+                    style: titleStyle,
                   ),
                 ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 4),
-                    child: iconButton(
-                      AppIcons.back,
-                      AppStrings.back,
-                      () => Navigator.of(context).maybePop(),
-                    ),
-                  ),
-                ),
-                if (hasRightSide)
+                if (trailing != null)
                   Align(
                     alignment: Alignment.centerRight,
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: 4),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (trailing != null)
-                            Padding(
-                              padding: EdgeInsets.only(
-                                right: onBookmark == null ? 12 : 4,
-                              ),
-                              child: DefaultTextStyle(
-                                style: TextStyle(
-                                  color: fg.withValues(alpha: 0.65),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                child: trailing!,
-                              ),
-                            ),
-                          if (onBookmark != null)
-                            iconButton(
-                              AppIcons.bookmarkAdd,
-                              AppStrings.bookmarkAction,
-                              onBookmark,
-                            ),
-                        ],
-                      ),
+                    child: DefaultTextStyle(
+                      style:
+                          theme.textTheme.labelMedium?.copyWith(
+                            color: fg.withValues(alpha: 0.65),
+                            fontWeight: FontWeight.w500,
+                          ) ??
+                          TextStyle(
+                            color: fg.withValues(alpha: 0.65),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                      child: trailing!,
                     ),
                   ),
               ],
             ),
           ),
+          actions: [
+            if (onBookmark != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: iconButton(
+                  AppIcons.bookmarkAdd,
+                  AppStrings.bookmarkAction,
+                  onBookmark,
+                ),
+              ),
+          ],
         ),
-      ),
+        Divider(height: 1, thickness: 1, color: fg.withValues(alpha: 0.12)),
+      ],
     );
   }
 }
@@ -568,32 +535,33 @@ class _BookOverrideBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: M3ECard(
+        variant: M3ECardVariant.filled,
         color: scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          Icon(AppIcons.book, size: 18, color: scheme.onSecondaryContainer),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              AppStrings.usingBookSettings,
-              style: TextStyle(
-                color: scheme.onSecondaryContainer,
-                fontWeight: FontWeight.w600,
-                fontSize: 13,
+        borderRadius: BorderRadius.circular(16),
+        padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+        child: Row(
+          children: [
+            Icon(AppIcons.book, size: 18, color: scheme.onSecondaryContainer),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                AppStrings.usingBookSettings,
+                style: TextStyle(
+                  color: scheme.onSecondaryContainer,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
               ),
             ),
-          ),
-          M3EButton.text(
-            onPressed: onReset,
-            child: const Text(AppStrings.resetToGlobal),
-          ),
-        ],
+            M3EButton.text(
+              onPressed: onReset,
+              child: const Text(AppStrings.resetToGlobal),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -646,63 +614,62 @@ Future<void> showReaderThemeDrawer(
                             }
                           },
                         ),
-                        const SizedBox(height: 10),
-                        _Panel(
-                          children: [
-                            M3SwitchTile(
-                              secondary: const Icon(
-                                AppIcons.keepAwake,
-                                size: 20,
-                              ),
-                              title: const Text(
-                                AppStrings.readingKeepAwakeLabel,
-                              ),
-                              value: readingPrefs.keepAwake,
-                              onChanged: bookId == null
-                                  ? settings.setKeepAwake
-                                  : (value) => settings.setBookKeepAwake(
-                                      bookId,
-                                      value,
-                                    ),
-                            ),
-                          ],
+                        const SizedBox(height: 8),
+                        M3SwitchTile(
+                          secondary: const Icon(AppIcons.keepAwake, size: 20),
+                          title: const Text(AppStrings.readingKeepAwakeLabel),
+                          value: readingPrefs.keepAwake,
+                          onChanged: bookId == null
+                              ? settings.setKeepAwake
+                              : (value) =>
+                                    settings.setBookKeepAwake(bookId, value),
                         ),
-                        const SizedBox(height: 10),
-                        _Panel(
-                          children: [
-                            for (final preset in settings.readerThemes) ...[
-                              if (preset != settings.readerThemes.first)
-                                Divider(
-                                  height: 0.6,
-                                  thickness: 0.6,
-                                  color: scheme.outlineVariant,
+                        const _SettingLabel(AppStrings.readerDrawerTheme),
+                        for (final preset in settings.readerThemes) ...[
+                          if (preset != settings.readerThemes.first)
+                            const SizedBox(height: 8),
+                          _SheetCard(
+                            selected: selectedThemeId == preset.id,
+                            onTap: () {
+                              if (bookId == null) {
+                                settings.selectReaderTheme(preset.id);
+                              } else {
+                                settings.selectBookReaderTheme(
+                                  bookId,
+                                  preset.id,
+                                );
+                              }
+                              Navigator.of(sheetContext).pop();
+                            },
+                            child: Row(
+                              children: [
+                                _ThemeSwatch(preset: preset),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    preset.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(
+                                          color: selectedThemeId == preset.id
+                                              ? scheme.onPrimaryContainer
+                                              : scheme.onSurface,
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                  ),
                                 ),
-                              ListTile(
-                                leading: _ThemeSwatch(preset: preset),
-                                title: Text(preset.name),
-                                selected: selectedThemeId == preset.id,
-                                trailing: selectedThemeId == preset.id
-                                    ? Icon(
-                                        AppIcons.check,
-                                        size: 20,
-                                        color: scheme.primary,
-                                      )
-                                    : null,
-                                onTap: () {
-                                  if (bookId == null) {
-                                    settings.selectReaderTheme(preset.id);
-                                  } else {
-                                    settings.selectBookReaderTheme(
-                                      bookId,
-                                      preset.id,
-                                    );
-                                  }
-                                  Navigator.of(sheetContext).pop();
-                                },
-                              ),
-                            ],
-                          ],
-                        ),
+                                if (selectedThemeId == preset.id)
+                                  Icon(
+                                    AppIcons.check,
+                                    size: 20,
+                                    color: scheme.onPrimaryContainer,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -855,24 +822,27 @@ Future<void> showReaderLayoutDrawer(
           String label,
           double value,
           ValueChanged<double> onChanged,
-        ) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          child: Row(
-            children: [
-              Expanded(child: Text(label)),
-              SizedBox(
-                width: 112,
-                child: _NumberField(
-                  value: value,
-                  suffix: AppStrings.unitPixels,
-                  min: 0,
-                  max: 1000,
-                  onChanged: (next) {
-                    if (next != null) onChanged(next);
-                  },
+        ) => SizedBox(
+          height: 56,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                Expanded(child: Text(label)),
+                SizedBox(
+                  width: 112,
+                  child: _NumberField(
+                    value: value,
+                    suffix: AppStrings.unitPixels,
+                    min: 0,
+                    max: 1000,
+                    onChanged: (next) {
+                      if (next != null) onChanged(next);
+                    },
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
         return SafeArea(
@@ -908,7 +878,6 @@ Future<void> showReaderLayoutDrawer(
                       onModeChanged(value);
                     },
                   ),
-                  const SizedBox(height: 16),
                   const _SettingLabel(AppStrings.marginsLabel),
                   _Panel(
                     children: [
@@ -987,10 +956,10 @@ Future<void> showReaderFontDrawer(
                       Expanded(
                         child: Text(
                           AppStrings.readerDrawerFont,
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.2,
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.4,
                           ),
                         ),
                       ),
@@ -1046,55 +1015,67 @@ Future<void> showReaderFontDrawer(
                                   },
                                 ),
                               const _SettingLabel(AppStrings.fontFamilyLabel),
-                              _Panel(
-                                children: [
-                                  ListTile(
-                                    title: Text(
-                                      t.fontFamily ??
-                                          AppStrings.publisherDefault,
+                              _SheetCard(
+                                onTap: () async {
+                                  final family = await showDialog<String>(
+                                    context: context,
+                                    builder: (_) => _FontFamilyDialog(
+                                      settings: settings,
+                                      current: t.fontFamily,
                                     ),
-                                    trailing: const Icon(
+                                  );
+                                  if (family == null || !context.mounted) {
+                                    return;
+                                  }
+                                  update(
+                                    t.copyWith(
+                                      fontFamily: family.isEmpty
+                                          ? null
+                                          : family,
+                                    ),
+                                  );
+                                },
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      AppIcons.font,
+                                      size: 20,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        t.fontFamily ??
+                                            AppStrings.publisherDefault,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.titleMedium
+                                            ?.copyWith(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                    ),
+                                    Icon(
                                       AppIcons.chevronDown,
                                       size: 18,
-                                    ),
-                                    onTap: () async {
-                                      final family = await showDialog<String>(
-                                        context: context,
-                                        builder: (_) => _FontFamilyDialog(
-                                          settings: settings,
-                                          current: t.fontFamily,
-                                        ),
-                                      );
-                                      if (family == null || !context.mounted) {
-                                        return;
-                                      }
-                                      update(
-                                        t.copyWith(
-                                          fontFamily: family.isEmpty
-                                              ? null
-                                              : family,
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                  if (t.fontFamily != null) ...[
-                                    Divider(
-                                      height: 0.6,
-                                      thickness: 0.6,
-                                      color: theme.colorScheme.outlineVariant,
-                                    ),
-                                    M3SwitchTile(
-                                      title: const Text(
-                                        AppStrings.preserveHeadingFontsLabel,
-                                      ),
-                                      value: t.preserveHeadingFonts,
-                                      onChanged: (value) => update(
-                                        t.copyWith(preserveHeadingFonts: value),
-                                      ),
+                                      color: theme.colorScheme.onSurfaceVariant,
                                     ),
                                   ],
-                                ],
+                                ),
                               ),
+                              if (t.fontFamily != null) ...[
+                                const SizedBox(height: 8),
+                                M3SwitchTile(
+                                  title: const Text(
+                                    AppStrings.preserveHeadingFontsLabel,
+                                  ),
+                                  value: t.preserveHeadingFonts,
+                                  onChanged: (value) => update(
+                                    t.copyWith(preserveHeadingFonts: value),
+                                  ),
+                                ),
+                              ],
                               const _SettingLabel(AppStrings.fontWeightLabel),
                               _Panel(
                                 padded: true,
@@ -1271,21 +1252,52 @@ class _SheetHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 0, 0, 12),
+      padding: const EdgeInsets.only(bottom: 12),
       child: Text(
         title,
-        style: (theme.dialogTheme.titleTextStyle ?? theme.textTheme.titleLarge)
-            ?.copyWith(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              letterSpacing: -0.2,
-            ),
+        style: theme.textTheme.headlineSmall?.copyWith(
+          fontSize: 24,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.4,
+        ),
       ),
     );
   }
 }
 
-/// Grouped panel inside a sheet: 14px radius, hairline border, no tint.
+/// 56px sheet card matching the More sheet layout.
+class _SheetCard extends StatelessWidget {
+  const _SheetCard({
+    required this.child,
+    required this.onTap,
+    this.selected = false,
+  });
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return M3ECard(
+      variant: M3ECardVariant.filled,
+      color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(16),
+      padding: EdgeInsets.zero,
+      onPressed: onTap,
+      child: SizedBox(
+        height: 56,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// Grouped panel inside a sheet: filled card, 16px radius, no shadow.
 class _Panel extends StatelessWidget {
   const _Panel({required this.children, this.padded = false});
 
@@ -1294,8 +1306,11 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return M3ECard(
       variant: M3ECardVariant.filled,
+      color: scheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(16),
       padding: padded
           ? const EdgeInsets.all(12)
           : const EdgeInsets.symmetric(vertical: 2),
@@ -1317,13 +1332,12 @@ class _SettingLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 16, 4, 6),
+      padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
       child: Text(
         text,
-        style: theme.textTheme.labelMedium?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
+        style: theme.textTheme.titleMedium?.copyWith(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -1587,13 +1601,13 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
                           (theme.dialogTheme.titleTextStyle ??
                                   theme.textTheme.titleLarge)
                               ?.copyWith(
-                                fontSize: 18,
+                                fontSize: 24,
                                 fontWeight: FontWeight.w600,
-                                letterSpacing: -0.2,
                               ),
                     ),
                   ),
-                  M3EButton.icon(style: M3EButtonStyle.text, 
+                  M3EButton.icon(
+                    style: M3EButtonStyle.text,
                     onPressed: _import,
                     icon: const Icon(AppIcons.upload, size: 18),
                     label: const Text(AppStrings.importFont),
@@ -1832,9 +1846,9 @@ class _ReaderStatusBarState extends State<ReaderStatusBar> {
     return Material(
       color: widget.colors.backgroundColor,
       elevation: 0,
+      surfaceTintColor: Colors.transparent,
       child: SafeArea(
         top: false,
-        minimum: const EdgeInsets.only(bottom: readerChromeGap),
         child: M3ETooltip(
           message: AppStrings.statusBarSettingsTooltip,
           child: InkWell(
@@ -1843,29 +1857,34 @@ class _ReaderStatusBarState extends State<ReaderStatusBar> {
             ),
             child: SizedBox(
               height: readerStatusBarHeight,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        labels.join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: muted,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w500,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            labels.join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: muted,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 8),
+                        Icon(
+                          AppIcons.tune,
+                          size: 13,
+                          color: muted.withValues(alpha: 0.8),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                    Icon(
-                      AppIcons.tune,
-                      size: 13,
-                      color: muted.withValues(alpha: 0.8),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -1886,6 +1905,7 @@ Future<void> showReaderStatusBarSheet(
       listenable: settings,
       builder: (context, _) {
         final selected = settings.statusBarItems.toSet();
+        final theme = Theme.of(context);
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -1894,26 +1914,35 @@ Future<void> showReaderStatusBarSheet(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const _SheetHeader(title: AppStrings.statusBarConfigure),
-                const _SettingLabel(AppStrings.statusBarConfigureHint),
-                _Panel(
-                  children: [
-                    for (final item in ReaderStatusItem.values)
-                      M3SwitchTile(
-                        secondary: Icon(_statusBarIcon(item), size: 20),
-                        title: Text(_statusBarLabel(item)),
-                        value: selected.contains(item),
-                        onChanged: (value) {
-                          final next = selected.toSet();
-                          if (value) {
-                            next.add(item);
-                          } else {
-                            next.remove(item);
-                          }
-                          settings.setStatusBarItems(next);
-                        },
-                      ),
-                  ],
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    AppStrings.statusBarConfigureHint,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                      fontSize: 12.5,
+                      height: 1.35,
+                    ),
+                  ),
                 ),
+                for (final item in ReaderStatusItem.values) ...[
+                  if (item != ReaderStatusItem.values.first)
+                    const SizedBox(height: 8),
+                  M3SwitchTile(
+                    secondary: Icon(_statusBarIcon(item), size: 20),
+                    title: Text(_statusBarLabel(item)),
+                    value: selected.contains(item),
+                    onChanged: (value) {
+                      final next = selected.toSet();
+                      if (value) {
+                        next.add(item);
+                      } else {
+                        next.remove(item);
+                      }
+                      settings.setStatusBarItems(next);
+                    },
+                  ),
+                ],
               ],
             ),
           ),

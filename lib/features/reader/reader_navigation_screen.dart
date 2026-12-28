@@ -1,5 +1,6 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
@@ -152,7 +153,6 @@ class _ReaderNavigationScreenState extends State<ReaderNavigationScreen>
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final bookmarks = _notes.where((note) => note.isBookmark).toList();
     final highlights = _notes.where((note) => note.isHighlight).toList();
     final generalNotes = _notes.where((note) {
@@ -168,6 +168,7 @@ class _ReaderNavigationScreenState extends State<ReaderNavigationScreen>
     return Scaffold(
       appBar: M3EAppBar.top(
         leading: const AppBackButton(),
+        centerTitle: true,
         title: Text(_titleForTab(_tabs.index)),
         actions: [
           _TonalIconButton(
@@ -183,16 +184,6 @@ class _ReaderNavigationScreenState extends State<ReaderNavigationScreen>
             controller: _tabs,
             isScrollable: true,
             labelPadding: const EdgeInsets.symmetric(horizontal: 12),
-            dividerColor: Colors.transparent,
-            indicatorSize: TabBarIndicatorSize.label,
-            labelStyle: theme.textTheme.titleSmall?.copyWith(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
-            unselectedLabelStyle: theme.textTheme.titleSmall?.copyWith(
-              fontSize: 14,
-              fontWeight: FontWeight.w400,
-            ),
             tabs: const [
               Tab(text: AppStrings.readerTabContents),
               Tab(text: AppStrings.readerTabNotes),
@@ -204,35 +195,39 @@ class _ReaderNavigationScreenState extends State<ReaderNavigationScreen>
             child: TabBarView(
               controller: _tabs,
               children: [
-          _ContentsList(
-            entries: widget.contents,
-            emptyMessage: widget.emptyContentsMessage,
-            currentTitle: widget.currentTitle,
-            currentPageLabel: widget.currentPageLabel,
-            progress: widget.progress,
-          ),
-          _NoteList(
-            notes: generalNotes,
-            icon: AppIcons.note,
-            emptyMessage: AppStrings.readerNotesEmpty,
-            preferNoteBody: true,
-            onOpen: widget.onOpenNote,
-          ),
-          _NoteList(
-            notes: highlights,
-            icon: AppIcons.highlight,
-            emptyMessage: AppStrings.readerHighlightsEmpty,
-            onOpen: widget.onOpenNote,
-          ),
-          _NoteList(
-            notes: bookmarks,
-            icon: AppIcons.bookmark,
-            emptyMessage: AppStrings.readerBookmarksEmpty,
-            onOpen: widget.onOpenNote,
-            onRename: widget.onUpdateNote == null ? null : _renameBookmark,
-            onDelete: widget.onDeleteNote == null ? null : _deleteBookmark,
-          ),
-        ],
+                _ContentsList(
+                  entries: widget.contents,
+                  emptyMessage: widget.emptyContentsMessage,
+                  currentTitle: widget.currentTitle,
+                  currentPageLabel: widget.currentPageLabel,
+                  progress: widget.progress,
+                ),
+                _NoteList(
+                  notes: generalNotes,
+                  icon: AppIcons.note,
+                  emptyMessage: AppStrings.readerNotesEmpty,
+                  preferNoteBody: true,
+                  onOpen: widget.onOpenNote,
+                ),
+                _NoteList(
+                  notes: highlights,
+                  icon: AppIcons.highlight,
+                  emptyMessage: AppStrings.readerHighlightsEmpty,
+                  onOpen: widget.onOpenNote,
+                ),
+                _NoteList(
+                  notes: bookmarks,
+                  icon: AppIcons.bookmark,
+                  emptyMessage: AppStrings.readerBookmarksEmpty,
+                  onOpen: widget.onOpenNote,
+                  onRename: widget.onUpdateNote == null
+                      ? null
+                      : _renameBookmark,
+                  onDelete: widget.onDeleteNote == null
+                      ? null
+                      : _deleteBookmark,
+                ),
+              ],
             ),
           ),
         ],
@@ -273,8 +268,11 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return M3ECard(
       variant: M3ECardVariant.filled,
+      color: scheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: children,
@@ -377,15 +375,11 @@ class _ContentsList extends StatelessWidget {
                 )
               else
                 SliverClipRRect(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(16),
                   sliver: DecoratedSliver(
                     decoration: BoxDecoration(
                       color: scheme.surfaceContainerHigh,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: scheme.outlineVariant,
-                        width: 0.6,
-                      ),
+                      borderRadius: BorderRadius.circular(16),
                     ),
                     sliver: SliverList.builder(
                       itemCount: rows.length,
@@ -398,8 +392,8 @@ class _ContentsList extends StatelessWidget {
                             children: [
                               if (index > 0)
                                 Divider(
-                                  height: 0.6,
-                                  thickness: 0.6,
+                                  height: 1,
+                                  thickness: 1,
                                   indent: 14 + row.depth * 20,
                                   color: scheme.outlineVariant,
                                 ),
@@ -521,17 +515,18 @@ class _ContentsTile extends StatelessWidget {
       selected: entry.selected,
       minTileHeight: 48,
       tileColor: Colors.transparent,
-      selectedTileColor: scheme.primary.withValues(alpha: 0.15),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      selectedTileColor: scheme.primaryContainer,
+      selectedColor: scheme.onPrimaryContainer,
       contentPadding: EdgeInsetsDirectional.only(
-        start: 14.0 + depth * 20,
-        end: 14,
+        start: 16.0 + depth * 20,
+        end: 16,
       ),
       title: Text(
         entry.title,
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
         style: theme.textTheme.bodyMedium?.copyWith(
+          color: entry.selected ? scheme.onPrimaryContainer : scheme.onSurface,
           fontSize: 15,
           fontWeight: entry.selected ? FontWeight.w600 : FontWeight.w400,
         ),
@@ -547,13 +542,13 @@ class _ContentsTile extends StatelessWidget {
                       vertical: 3,
                     ),
                     decoration: ShapeDecoration(
-                      color: theme.colorScheme.primaryContainer,
+                      color: scheme.primary,
                       shape: const StadiumBorder(),
                     ),
                     child: Text(
                       AppStrings.currentBadge,
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onPrimaryContainer,
+                        color: scheme.onPrimary,
                         fontWeight: FontWeight.w600,
                         fontSize: 11,
                       ),
@@ -565,7 +560,9 @@ class _ContentsTile extends StatelessWidget {
                   Text(
                     entry.trailing!,
                     style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                      color: entry.selected
+                          ? scheme.onPrimaryContainer.withValues(alpha: 0.8)
+                          : scheme.onSurfaceVariant,
                     ),
                   ),
               ],
@@ -646,11 +643,7 @@ class _NoteList extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (note.page == null)
-                  Icon(
-                    AppIcons.chevronRight,
-                    size: 18,
-                    color: scheme.outline,
-                  )
+                  Icon(AppIcons.chevronRight, size: 18, color: scheme.outline)
                 else
                   Text(
                     AppStrings.pageNumberLabel(note.page!),

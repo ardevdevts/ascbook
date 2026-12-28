@@ -4,7 +4,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
 import 'package:uuid/uuid.dart';
@@ -740,6 +741,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     );
     final pageCount = _pageCount;
     final colors = _colors;
+    final topInset = MediaQuery.paddingOf(context).top;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final ttsActive = _tts?.isActive == true;
     final chromeBottom =
@@ -773,6 +775,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
           Positioned.fill(
             child: Padding(
               padding: EdgeInsets.only(
+                top: topInset + readerTopBarHeight + 1,
                 bottom:
                     bottomInset +
                     readerStatusBarTotalHeight +
@@ -838,6 +841,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                                     ? AppStrings.pdfPasswordIncorrect
                                     : AppStrings.passwordProtectedPdf,
                                 textAlign: TextAlign.center,
+                                style: TextStyle(color: colors.foregroundColor),
                               ),
                             ),
                           );
@@ -848,6 +852,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                             child: Text(
                               AppStrings.readerFailed,
                               textAlign: TextAlign.center,
+                              style: TextStyle(color: colors.foregroundColor),
                             ),
                           ),
                         );

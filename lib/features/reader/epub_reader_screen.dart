@@ -4,7 +4,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 import 'package:galley/galley.dart' hide HighlightStyle;
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
@@ -267,52 +268,68 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   Future<void> _highlightSelection(ReaderSelection selection) async {
     final color = await showM3Sheet<String>(
       context: context,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(
-                  AppStrings.chooseHighlightColor,
-                  style: Theme.of(sheetContext).textTheme.titleMedium,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        final scheme = theme.colorScheme;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    AppStrings.chooseHighlightColor,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
                 ),
-              ),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  for (final color in defaultHighlightColors)
-                    InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () => Navigator.of(sheetContext).pop(color),
-                      child: Padding(
-                        padding: const EdgeInsets.all(8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final color in defaultHighlightColors)
+                      M3ECard(
+                        variant: M3ECardVariant.filled,
+                        color: scheme.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(16),
+                        width: 96,
+                        padding: const EdgeInsets.all(12),
+                        onPressed: () => Navigator.of(sheetContext).pop(color),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             CircleAvatar(
+                              radius: 20,
                               backgroundColor: Color(highlightColorArgb(color)),
                               child: Icon(
                                 AppIcons.colorFill,
-                                color: Theme.of(context).colorScheme.onSurface,
+                                size: 20,
+                                color: scheme.onSurface,
                               ),
                             ),
-                            const SizedBox(height: 4),
-                            Text(AppStrings.highlightColorName(color)),
+                            const SizedBox(height: 6),
+                            Text(
+                              AppStrings.highlightColorName(color),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelMedium,
+                            ),
                           ],
                         ),
                       ),
-                    ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
     if (color == null || !mounted) return;
     if (isRangeAlreadyHighlighted(
@@ -962,23 +979,30 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                       child: Text(
                         '${AppStrings.readerFailed}\n$_error',
                         textAlign: TextAlign.center,
+                        style: TextStyle(color: colors.foregroundColor),
                       ),
                     ),
                   )
                 : controller == null
-                ? const Center(
+                ? Center(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        M3EProgressIndicator.circular(),
-                        SizedBox(height: 16),
-                        Text(AppStrings.readerLoading),
+                        M3EProgressIndicator.circular(
+                          color: colors.foregroundColor,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          AppStrings.readerLoading,
+                          style: TextStyle(color: colors.foregroundColor),
+                        ),
                       ],
                     ),
                   )
                 : SafeArea(
                     child: Padding(
                       padding: EdgeInsets.only(
+                        top: readerTopBarHeight + 1,
                         bottom:
                             readerStatusBarTotalHeight +
                             (ttsActive ? readerTtsBarTotalHeight : 0),

@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:galley/galley.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
 import '../../core/m3_surface.dart';
@@ -17,10 +18,8 @@ Future<SearchHit?> showBookSearchSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => FractionallySizedBox(
-      heightFactor: 0.9,
-      child: _BookSearchSheet(reader: reader),
-    ),
+    initialValue: M3EBottomSheetValue.fullScreen,
+    builder: (_) => _BookSearchSheet(reader: reader),
   );
 }
 
@@ -229,14 +228,11 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
               Expanded(
                 child: Text(
                   AppStrings.bookSearchHint,
-                  style:
-                      (theme.dialogTheme.titleTextStyle ??
-                              theme.textTheme.titleLarge)
-                          ?.copyWith(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.2,
-                          ),
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
+                  ),
                 ),
               ),
               M3EIconButton(
@@ -292,18 +288,20 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
                   ),
                 if (progressValue != null) ...[
                   const SizedBox(height: 6),
-                  M3EProgressIndicator.linear(value: progressValue, strokeWidth: 2),
+                  M3EProgressIndicator.linear(
+                    value: progressValue,
+                    strokeWidth: 2,
+                  ),
                 ],
               ],
             ),
           ),
-        const SizedBox(height: 4),
-        const Divider(height: 0.6, thickness: 0.6),
+        const SizedBox(height: 8),
         Expanded(
           child: _hits.isEmpty
               ? const SizedBox.shrink()
               : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   itemCount: _hits.length,
                   itemBuilder: (context, index) {
                     final hit = _hits[index];
@@ -311,21 +309,30 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
                     final title = chapter.isEmpty
                         ? AppStrings.chapterNumber(hit.spineIndex + 1)
                         : chapter;
-                    return ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      title: _excerpt(hit, theme),
-                      subtitle: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: M3ECard(
+                        variant: M3ECardVariant.filled,
+                        color: scheme.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(16),
+                        padding: const EdgeInsets.all(16),
+                        onPressed: () => _select(hit),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _excerpt(hit, theme),
+                            const SizedBox(height: 6),
+                            Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      onTap: () => _select(hit),
                     );
                   },
                 ),
