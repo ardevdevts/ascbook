@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 
 import '../../core/app_icons.dart';
 import '../../core/device_controls.dart';
+import '../../core/m3_motion.dart';
 import '../../l10n/strings.dart';
 import '../library/book_record.dart';
 import '../library/library_repository.dart';
@@ -404,6 +405,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
   @override
   Widget build(BuildContext context) {
     final colors = _colors;
+    final animate = !MediaQuery.disableAnimationsOf(context);
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyS, control: true):
@@ -446,10 +448,16 @@ class _TextReaderScreenState extends State<TextReaderScreen>
           bottomNavigationBar: _ttsActive && _tts != null
               ? SafeArea(
                   top: false,
-                  child: ReaderTtsBar(
-                    colors: colors,
-                    controller: _tts!,
-                    onSettings: _openTtsSheet,
+                  child: SpringSlide(
+                    offset: Offset.zero,
+                    initialOffset: const Offset(0, 1),
+                    spring: M3Motion.spatialDefault,
+                    animate: animate,
+                    child: ReaderTtsBar(
+                      colors: colors,
+                      controller: _tts!,
+                      onSettings: _openTtsSheet,
+                    ),
                   ),
                 )
               : null,

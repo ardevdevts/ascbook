@@ -12,6 +12,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/app_icons.dart';
 import '../../core/device_controls.dart';
+import '../../core/m3_motion.dart';
 import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
@@ -961,12 +962,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     final showTopBar = _chromeVisible || _error != null;
     final ttsActive = _tts?.isActive == true;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final chromeDuration = reduceMotion
-        ? Duration.zero
-        : const Duration(milliseconds: 200);
-    final fadeDuration = reduceMotion
-        ? Duration.zero
-        : const Duration(milliseconds: 150);
+    final animate = !reduceMotion;
     return Scaffold(
       backgroundColor: colors.backgroundColor,
       body: Stack(
@@ -1032,13 +1028,14 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
             right: 0,
             child: IgnorePointer(
               ignoring: !showTopBar,
-              child: AnimatedSlide(
+              child: SpringSlide(
                 offset: showTopBar ? Offset.zero : const Offset(0, -1.2),
-                duration: chromeDuration,
-                curve: Curves.easeOut,
-                child: AnimatedOpacity(
+                spring: M3Motion.spatialFast,
+                animate: animate,
+                child: SpringFade(
                   opacity: showTopBar ? 1 : 0,
-                  duration: fadeDuration,
+                  spring: M3Motion.effectsFast,
+                  animate: animate,
                   child: ReaderTopBar(
                     colors: colors,
                     title: widget.book.title,
@@ -1054,53 +1051,60 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
             Positioned(
               left: 0,
               right: 0,
-              bottom:
-                  readerStatusBarTotalHeight +
-                  (ttsActive ? readerTtsBarTotalHeight : 0),
+              bottom: readerStatusBarTotalHeight + readerTtsBarTotalHeight,
               child: IgnorePointer(
                 ignoring: !_chromeVisible,
-                child: AnimatedSlide(
-                  offset: _chromeVisible ? Offset.zero : const Offset(0, 1.2),
-                  duration: chromeDuration,
-                  curve: Curves.easeOut,
-                  child: AnimatedOpacity(
-                    opacity: _chromeVisible ? 1 : 0,
-                    duration: fadeDuration,
-                    child: AnimatedBuilder(
-                      animation: controller,
-                      builder: (context, _) {
-                        final state = controller.value;
-                        final progress = state.progress.clamp(0.0, 1.0);
-                        final page = state.page;
-                        final total = _displayTotal ?? 0;
-                        return ReaderBottomBar(
-                          colors: colors,
-                          progress: progress,
-                          pageLabel: page == null || total <= 0
-                              ? null
-                              : AppStrings.pageOf(page, total),
-                          onPrevious: state.isFirstPage
-                              ? null
-                              : () {
-                                  unawaited(controller.previous());
-                                  _scheduleAutoHide();
-                                },
-                          onNext: state.isLastPage
-                              ? null
-                              : () {
-                                  unawaited(controller.next());
-                                  _scheduleAutoHide();
-                                },
-                          onContents: _openContents,
-                          onListen: _tts?.isActive == true
-                              ? null
-                              : () => unawaited(_startListening()),
-                          onSearch: _openSearch,
-                          onTheme: _openThemeDrawer,
-                          onLayout: _openLayoutDrawer,
-                          onFont: _openFontDrawer,
-                        );
-                      },
+                child: SpringSlide(
+                  offset: ttsActive
+                      ? Offset.zero
+                      : Offset(0, readerTtsBarTotalHeight),
+                  pixel: true,
+                  spring: M3Motion.spatialDefault,
+                  animate: animate,
+                  child: SpringSlide(
+                    offset: _chromeVisible ? Offset.zero : const Offset(0, 1.2),
+                    spring: M3Motion.spatialFast,
+                    animate: animate,
+                    child: SpringFade(
+                      opacity: _chromeVisible ? 1 : 0,
+                      spring: M3Motion.effectsFast,
+                      animate: animate,
+                      child: AnimatedBuilder(
+                        animation: controller,
+                        builder: (context, _) {
+                          final state = controller.value;
+                          final progress = state.progress.clamp(0.0, 1.0);
+                          final page = state.page;
+                          final total = _displayTotal ?? 0;
+                          return ReaderBottomBar(
+                            colors: colors,
+                            progress: progress,
+                            pageLabel: page == null || total <= 0
+                                ? null
+                                : AppStrings.pageOf(page, total),
+                            onPrevious: state.isFirstPage
+                                ? null
+                                : () {
+                                    unawaited(controller.previous());
+                                    _scheduleAutoHide();
+                                  },
+                            onNext: state.isLastPage
+                                ? null
+                                : () {
+                                    unawaited(controller.next());
+                                    _scheduleAutoHide();
+                                  },
+                            onContents: _openContents,
+                            onListen: _tts?.isActive == true
+                                ? null
+                                : () => unawaited(_startListening()),
+                            onSearch: _openSearch,
+                            onTheme: _openThemeDrawer,
+                            onLayout: _openLayoutDrawer,
+                            onFont: _openFontDrawer,
+                          );
+                        },
+                      ),
                     ),
                   ),
                 ),
@@ -1111,10 +1115,16 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
               left: 0,
               right: 0,
               bottom: readerStatusBarTotalHeight,
-              child: ReaderTtsBar(
-                colors: colors,
-                controller: _tts!,
-                onSettings: _openTtsSheet,
+              child: SpringSlide(
+                offset: Offset.zero,
+                initialOffset: const Offset(0, 1),
+                spring: M3Motion.spatialDefault,
+                animate: animate,
+                child: ReaderTtsBar(
+                  colors: colors,
+                  controller: _tts!,
+                  onSettings: _openTtsSheet,
+                ),
               ),
             ),
           if (controller != null)

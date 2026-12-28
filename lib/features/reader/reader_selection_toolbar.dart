@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
+import '../../core/m3_motion.dart';
 import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
 
@@ -86,11 +87,24 @@ class ReaderSelectionToolbar extends StatelessWidget {
       anchorAbove: selection.anchorRect.topCenter,
       anchorBelow: selection.anchorRect.bottomCenter,
       toolbarBuilder: (context, child) {
-        return M3Surface(
-          compact: true,
-          borderRadius: BorderRadius.circular(16),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          child: child,
+        final animate = !MediaQuery.disableAnimationsOf(context);
+        return SpringFade(
+          opacity: 1,
+          initialOpacity: 0,
+          spring: M3Motion.effectsFast,
+          animate: animate,
+          child: SpringScale(
+            scale: 1,
+            initialScale: 0.9,
+            spring: M3Motion.spatialFast,
+            animate: animate,
+            child: M3Surface(
+              compact: true,
+              borderRadius: BorderRadius.circular(16),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: child,
+            ),
+          ),
         );
       },
       children: [
