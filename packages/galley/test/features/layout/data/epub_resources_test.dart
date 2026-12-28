@@ -116,6 +116,33 @@ void main() {
     expect(loader.loaded, isEmpty);
   });
 
+  test('resourcePrefix: prefixo do recurso; ausente e fechado lançam', () async {
+    final data = Uint8List.fromList(List.generate(100000, (i) => i & 0xFF));
+    final book = await EpubBook.fromBytes(
+      buildEpub({
+        'OEBPS/content.opf': opf3(
+          manifest: '<item id="i" href="a.png" media-type="image/png"/>',
+        ),
+        'OEBPS/a.png': data,
+      }),
+    );
+    expect(
+      await book.resourcePrefix('OEBPS/a.png', 1024),
+      data.sublist(0, 1024),
+    );
+    await expectLater(
+      book.resourcePrefix('OEBPS/nada.png', 1024),
+      throwsA(isA<ResourceNotFoundException>()),
+    );
+    final read = resourcePrefixOver(book.resourcePrefix);
+    expect(await read('OEBPS/nada.png', 1024), isNull);
+    await book.close();
+    await expectLater(
+      read('OEBPS/a.png', 1024),
+      throwsA(isA<BookClosedException>()),
+    );
+  });
+
   test('recurso ausente → null; livro fechado propaga', () async {
     final book = await _book(fixtureFontBytes(kRealFontFiles[kSerif]!));
     final read = epubResourceBytes(book);

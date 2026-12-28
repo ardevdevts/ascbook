@@ -307,6 +307,10 @@ final class ChapterPipeline {
   final Map<String, Uint8List> _css;
   final DiagnosticSink _sink;
 
+  /// Dimensões já lidas das imagens (o tamanho não muda com o estilo nem
+  /// com o layout; um `restyle` ou uma repaginação não relê o cabeçalho).
+  final Map<String, ImageSize> _imageSizes = {};
+
   /// Se alguma folha ou documento do livro cita `prefers-color-scheme`
   /// (`null` = ainda não procurado).
   bool? _usesColorScheme;
@@ -1025,8 +1029,34 @@ final class ChapterPipeline {
       (await _load(spine, retain: false)).document.tree.elementById(id);
 
   /// Dimensões das imagens em [paths].
-  Future<Map<String, ImageSize?>> imageSizes(List<String> paths) =>
-      resolveImageSizes(paths, resourceBytesOver(_book.resource));
+  ///
+  /// Lê só o cabeçalho de cada imagem (o prefixo do recurso) e guarda o que
+  /// já leu: uma repaginação ou uma nota não relê o arquivo.
+  Future<Map<String, ImageSize?>> imageSizes(List<String> paths) async {
+    final result = <String, ImageSize?>{};
+    final missing = <String>[];
+    for (final path in paths) {
+      if (result.containsKey(path)) continue;
+      final cached = _imageSizes[path];
+      if (cached != null) {
+        result[path] = cached;
+      } else {
+        result[path] = null;
+        missing.add(path);
+      }
+    }
+    if (missing.isEmpty) return result;
+    final resolved = await resolveImageSizesFromPrefix(
+      missing,
+      resourcePrefixOver(_book.resourcePrefix),
+    );
+    for (final path in missing) {
+      final size = resolved[path];
+      result[path] = size;
+      if (size != null) _imageSizes[path] = size;
+    }
+    return result;
+  }
 
   /// Bytes de [path] (fontes desofuscadas), ou `null`.
   Future<Uint8List?> resource(String path) =>
@@ -1142,6 +1172,7 @@ final class ChapterPipeline {
   /// Fecha o livro, se é deste worker.
   Future<void> close() async {
     _retained.clear();
+    _imageSizes.clear();
     _clearStatsChapters();
     _noteTarget = null;
     _texts.clear();

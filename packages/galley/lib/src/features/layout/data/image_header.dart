@@ -81,6 +81,48 @@ Future<Map<String, ImageSize?>> resolveImageSizes(
   return result;
 }
 
+/// Prefixo lido para reconhecer o cabeçalho de qualquer imagem (exceto JPEG).
+const int kImageHeaderPrefixBytes = 64 * 1024;
+
+/// Prefixo lido para um JPEG cujo SOF não apareceu nos primeiros
+/// [kImageHeaderPrefixBytes] bytes (EXIF grande).
+const int kImageJpegHeaderBytes = 1024 * 1024;
+
+/// Como [resolveImageSizes], mas lê só o prefixo de cada recurso por
+/// [readPrefix] (o cabeçalho), sem descomprimir a imagem inteira.
+///
+/// Um JPEG cujo SOF não aparece no primeiro prefixo é relido até
+/// [kImageJpegHeaderBytes]. Recurso ausente, ilegível ou que não é imagem
+/// vira `null`; uma `GalleyException` da leitura propaga.
+Future<Map<String, ImageSize?>> resolveImageSizesFromPrefix(
+  Iterable<String> paths,
+  ResourcePrefix readPrefix,
+) async {
+  final result = <String, ImageSize?>{};
+  for (final path in paths) {
+    if (result.containsKey(path)) continue;
+    try {
+      final bytes = await readPrefix(path, kImageHeaderPrefixBytes);
+      var size = bytes == null ? null : readImageSize(bytes);
+      if (size == null &&
+          bytes != null &&
+          _isJpeg(bytes) &&
+          bytes.length >= kImageHeaderPrefixBytes) {
+        final more = await readPrefix(path, kImageJpegHeaderBytes);
+        if (more != null) size = readImageSize(more);
+      }
+      result[path] = size;
+    } on GalleyException {
+      rethrow;
+    } on Object {
+      result[path] = null;
+    }
+  }
+  return result;
+}
+
+bool _isJpeg(Uint8List b) => b.length >= 2 && b[0] == 0xFF && b[1] == 0xD8;
+
 // ---------------------------------------------------------------- utilidades
 
 bool _startsWith(Uint8List b, String s) => _at(b, 0, s);

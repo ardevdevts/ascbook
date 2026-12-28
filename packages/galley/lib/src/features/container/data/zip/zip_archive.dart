@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:galley/src/core/diagnostics/diagnostic.dart';
@@ -113,6 +114,41 @@ final class ZipArchive {
     return result;
   }
 
+  /// Reads at most [maxBytes] uncompressed bytes of [entry] (its prefix).
+  ///
+  /// Unlike [read], it does not decompress the rest of the entry nor verify
+  /// the CRC-32: it is meant for header sniffing (image dimensions). The
+  /// same limits and errors as [read] apply.
+  Future<Uint8List> readPrefix(ZipEntry entry, int maxBytes) async {
+    if (_closed) throw const BookClosedException();
+    if (maxBytes <= 0 || entry.uncompressedSize == 0) return Uint8List(0);
+    if (entry.isEncrypted) {
+      throw DrmProtectedException(['zip-encryption']);
+    }
+    if (entry.method != 0 && entry.method != 8) {
+      throw _corrupt(
+        'método de compressão ${entry.method} não suportado em '
+        '"${entry.name}"',
+      );
+    }
+    _checkLimits(entry);
+
+    try {
+      final dataStart = await _dataStart(entry);
+      if (entry.method == 0) {
+        return await _source.read(
+          dataStart,
+          math.min(entry.compressedSize, maxBytes),
+        );
+      }
+      return await _inflatePrefix(entry, dataStart, maxBytes);
+    } on GalleyException {
+      rethrow;
+    } on Object catch (e) {
+      throw _corrupt('falha ao ler "${entry.name}" ($e)');
+    }
+  }
+
   void _checkLimits(ZipEntry entry) {
     if (entry.method == 0 && entry.compressedSize != entry.uncompressedSize) {
       throw _corrupt('tamanhos de "${entry.name}" divergem no método stored');
@@ -143,6 +179,12 @@ final class ZipArchive {
   }
 
   Future<Uint8List> _readCompressed(ZipEntry entry) async {
+    final dataStart = await _dataStart(entry);
+    return _source.read(dataStart, entry.compressedSize);
+  }
+
+  /// Offset of the entry's compressed data in the source.
+  Future<int> _dataStart(ZipEntry entry) async {
     final total = _source.length;
     final offset = entry.localHeaderOffset;
     if (offset < 0 || total - offset < _localHeaderSize) {
@@ -159,7 +201,51 @@ final class ZipArchive {
     if (dataStart > total || entry.compressedSize > total - dataStart) {
       throw _corrupt('dados de "${entry.name}" ultrapassam a fonte');
     }
-    return _source.read(dataStart, entry.compressedSize);
+    return dataStart;
+  }
+
+  /// Inflates [entry] from [dataStart] only until [maxBytes] output bytes
+  /// are produced, reading the compressed data in chunks.
+  Future<Uint8List> _inflatePrefix(
+    ZipEntry entry,
+    int dataStart,
+    int maxBytes,
+  ) async {
+    final out = _PrefixSink(maxBytes);
+    final input = ZLibDecoder(raw: true).startChunkedConversion(out);
+    var remaining = entry.compressedSize;
+    var pos = dataStart;
+    const chunk = 64 * 1024;
+    var closed = false;
+    try {
+      while (remaining > 0 && !out.full) {
+        final n = math.min(chunk, remaining);
+        final data = await _source.read(pos, n);
+        pos += n;
+        remaining -= n;
+        input.addSlice(data, 0, data.length, false);
+      }
+      if (!out.full) {
+        input.close();
+        closed = true;
+      }
+    } on GalleyException {
+      rethrow;
+    } on Object catch (e) {
+      throw _corrupt('falha ao descomprimir "${entry.name}" ($e)');
+    } finally {
+      // The converter is dropped mid-stream when the prefix is already
+      // full; closing it releases the native filter. A truncated stream
+      // may report an error on close, which does not matter here.
+      if (!closed) {
+        try {
+          input.close();
+        } on Object {
+          // Prefix already produced (or corrupt stream reported above).
+        }
+      }
+    }
+    return out.takeBytes();
   }
 
   Uint8List _storedBytes(ZipEntry entry, Uint8List bytes) {
@@ -203,6 +289,28 @@ final class ZipArchive {
     _closed = true;
     await _source.close();
   }
+}
+
+/// Coletor que guarda só os primeiros [_max] bytes descomprimidos.
+final class _PrefixSink implements Sink<List<int>> {
+  _PrefixSink(this._max);
+
+  final int _max;
+  final BytesBuilder _builder = BytesBuilder(copy: true);
+
+  bool get full => _builder.length >= _max;
+
+  @override
+  void add(List<int> data) {
+    if (full) return;
+    final room = _max - _builder.length;
+    _builder.add(data.length <= room ? data : data.sublist(0, room));
+  }
+
+  @override
+  void close() {}
+
+  Uint8List takeBytes() => _builder.takeBytes();
 }
 
 /// Coletor que recusa saída acima do tamanho declarado (zip bomb).

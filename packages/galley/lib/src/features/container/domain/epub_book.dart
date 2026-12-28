@@ -489,6 +489,34 @@ final class EpubBook {
     }
   }
 
+  /// Reads at most [maxBytes] uncompressed bytes of the resource at [path]
+  /// (its prefix), without decompressing the rest of the entry.
+  ///
+  /// Meant for header sniffing (image dimensions). Throws the same
+  /// exceptions as [resource].
+  Future<Uint8List> resourcePrefix(String path, int maxBytes) async {
+    if (_closed) throw const BookClosedException();
+    try {
+      final entry =
+          _findEntry(_archive, path, _sink) ??
+          (throw ResourceNotFoundException(path));
+      final algorithm = _obfuscated[entry.name] ?? _obfuscated[path];
+      if (algorithm != null) {
+        final bytes = await resource(path);
+        return bytes.length <= maxBytes
+            ? bytes
+            : Uint8List.sublistView(bytes, 0, maxBytes);
+      }
+      return await _archive.readPrefix(entry, maxBytes);
+    } on GalleyException {
+      if (_closed) throw const BookClosedException();
+      rethrow;
+    } catch (e) {
+      if (_closed) throw const BookClosedException();
+      throw CorruptArchiveException('Falha ao ler "$path": $e');
+    }
+  }
+
   /// Reads the whole source (the complete `.epub`) without going through the
   /// zip.
   ///

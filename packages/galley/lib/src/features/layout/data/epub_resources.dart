@@ -31,3 +31,17 @@ ResourceBytes resourceBytesOver(Future<Uint8List> Function(String path) read) =>
         return null;
       }
     };
+
+/// [ResourcePrefix] sobre [read]: só `BookClosedException` escapa; qualquer
+/// outra `Exception` vira `null` (o recurso fica ilegível e o capítulo segue).
+ResourcePrefix resourcePrefixOver(
+  Future<Uint8List> Function(String path, int maxBytes) read,
+) => (path, maxBytes) async {
+  try {
+    return await read(path, maxBytes);
+  } on BookClosedException {
+    rethrow;
+  } on Exception {
+    return null;
+  }
+};
