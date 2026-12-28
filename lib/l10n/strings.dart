@@ -8,6 +8,16 @@ abstract final class AppStrings {
   static const appTitle = 'Mestiora';
   static const libraryTitle = 'Library';
   static const searchTab = 'Search';
+  static const booksTab = 'Books';
+  static const tagsTab = 'Tags';
+  static const collectionsTab = 'Collections';
+  static const seriesTab = 'Series';
+  static const authorsTab = 'Authors';
+  static const noSeries = 'No series yet.';
+  static String tagScope(String name) => 'Tag: $name';
+  static String collectionScope(String name) => 'Collection: $name';
+  static String seriesScope(String name) => 'Series: $name';
+  static String authorScope(String name) => 'Author: $name';
   static const about = 'About me';
   static const aboutTitle = 'Raúl Alejandro Pérez Acosta';
   static const aboutInitials = 'RA';

@@ -3,7 +3,8 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 import 'package:path/path.dart' as p;
 
 import '../../core/app_icons.dart';
@@ -53,8 +54,8 @@ const List<(String, String, IconData)> _statusOptions = [
   ('abandoned', AppStrings.statusAbandoned, AppIcons.statusAbandoned),
 ];
 
-/// The home screen: the local library with search, filters, view modes,
-/// import, and open actions.
+/// The home screen: the local library with books, tags, collections, series,
+/// and authors tabs, plus search, filters, view modes, import, and open actions.
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({super.key, required this.settings});
 
@@ -77,22 +78,59 @@ class _LibraryScreenState extends State<LibraryScreen> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   int _tabIndex = 0;
+  int _libraryTabIndex = 0;
   final ScrollController _libraryScrollController = ScrollController();
   final Set<String> _selectedBookIds = {};
 
   bool get _selectionMode => _selectedBookIds.isNotEmpty;
   String? _statusFilter;
   BookFormat? _formatFilter;
+  ({String id, String name})? _collectionScope;
+  String? _tagScope;
+  String? _authorScope;
+  String? _seriesScope;
 
   LibraryFilter get _filter => LibraryFilter(
     status: _statusFilter,
     format: _formatFilter,
+    collectionId: _collectionScope?.id,
+    tag: _tagScope,
+    author: _authorScope,
+    series: _seriesScope,
   );
 
   /// Lowercase search haystack per book id, computed once per book instance
   /// so every keystroke/filter change reuses it instead of rebuilding strings.
   final Map<String, String> _bookHaystacks = {};
   List<BookRecord>? _haystackSource;
+
+  /// Cached browse entries for the tags, collections, series, and authors
+  /// library tabs, refreshed only when the books list instance changes.
+  List<BookRecord>? _browseSource;
+  List<({String id, String name, int count})>? _tagEntries;
+  List<({String id, String name, int position})>? _collectionEntries;
+  List<({String id, String name, String sortName, int count})>? _authorEntries;
+  List<({String name, int count})>? _seriesEntries;
+
+  void _refreshBrowseEntries(List<BookRecord> books) {
+    if (identical(_browseSource, books)) return;
+    _browseSource = books;
+    final repository = _store?.repository;
+    _tagEntries = repository?.listTags();
+    _collectionEntries = repository?.listCollections();
+    _authorEntries = repository?.listAuthors();
+    final seriesCounts = <String, int>{};
+    for (final book in books) {
+      final series = book.seriesName?.trim();
+      if (series == null || series.isEmpty) continue;
+      seriesCounts.update(series, (count) => count + 1, ifAbsent: () => 1);
+    }
+    final seriesEntries = [
+      for (final entry in seriesCounts.entries)
+        (name: entry.key, count: entry.value),
+    ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    _seriesEntries = seriesEntries;
+  }
 
   void _refreshHaystacks(List<BookRecord> books) {
     if (identical(_haystackSource, books)) return;
@@ -500,14 +538,23 @@ class _LibraryScreenState extends State<LibraryScreen> {
     bool last = false,
     bool radio = false,
     bool showChevron = true,
+    bool dangerous = false,
   }) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final foreground = selected ? scheme.onPrimaryContainer : scheme.onSurface;
-    final iconForeground = selected
+    final foreground = dangerous
+        ? scheme.error
+        : selected
+        ? scheme.onPrimaryContainer
+        : scheme.onSurface;
+    final iconForeground = dangerous
+        ? scheme.error
+        : selected
         ? scheme.onPrimaryContainer
         : scheme.onSurfaceVariant;
-    final trailingColor = selected
+    final trailingColor = dangerous
+        ? scheme.error
+        : selected
         ? scheme.onPrimaryContainer
         : scheme.onSurfaceVariant;
     return M3ECard(
@@ -1269,19 +1316,52 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   void _clearScope() => _selectScope();
 
-  bool get _hasScope => _statusFilter != null || _formatFilter != null;
+  void _selectLibraryTab(int index) {
+    setState(() => _libraryTabIndex = index);
+  }
+
+  /// Opens the books tab narrowed to one tag, collection, series, or author.
+  void _openBrowseScope({
+    ({String id, String name})? collection,
+    String? tag,
+    String? author,
+    String? series,
+  }) {
+    setState(() {
+      _collectionScope = collection;
+      _tagScope = tag;
+      _authorScope = author;
+      _seriesScope = series;
+      _libraryTabIndex = 0;
+    });
+  }
+
+  bool get _hasScope =>
+      _statusFilter != null ||
+      _formatFilter != null ||
+      _collectionScope != null ||
+      _tagScope != null ||
+      _authorScope != null ||
+      _seriesScope != null;
 
   String? _scopeLabel() {
-    if (_statusFilter != null) {
-      return _statusOptions
-          .firstWhere(
-            (option) => option.$1 == _statusFilter,
-            orElse: () => _statusOptions.first,
-          )
-          .$2;
-    }
-    if (_formatFilter != null) return _formatFilter!.label;
-    return null;
+    final labels = <String>[
+      if (_statusFilter != null)
+        _statusOptions
+            .firstWhere(
+              (option) => option.$1 == _statusFilter,
+              orElse: () => _statusOptions.first,
+            )
+            .$2,
+      if (_formatFilter != null) _formatFilter!.label,
+      if (_collectionScope != null)
+        AppStrings.collectionScope(_collectionScope!.name),
+      if (_tagScope != null) AppStrings.tagScope(_tagScope!),
+      if (_authorScope != null) AppStrings.authorScope(_authorScope!),
+      if (_seriesScope != null) AppStrings.seriesScope(_seriesScope!),
+    ];
+    if (labels.isEmpty) return null;
+    return labels.join(' · ');
   }
 
   /// Width the book grid actually lays out in: the window minus the
@@ -1495,8 +1575,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                     selected:
                                         _formatFilter == BookFormat.values[i],
                                     first: i == 0,
-                                    last:
-                                        i == BookFormat.values.length - 1,
+                                    last: i == BookFormat.values.length - 1,
                                     radio: true,
                                     onTap: () => select(
                                       () => _selectScope(
@@ -1514,10 +1593,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                _sheetSectionHeader(
-                                  context,
-                                  AppStrings.sortBy,
-                                ),
+                                _sheetSectionHeader(context, AppStrings.sortBy),
                                 for (
                                   var i = 0;
                                   i < _sortOptions.length;
@@ -1528,8 +1604,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                     context,
                                     icon: AppIcons.sort,
                                     label: _sortOptions[i].$2,
-                                    selected:
-                                        prefs.sort == _sortOptions[i].$1,
+                                    selected: prefs.sort == _sortOptions[i].$1,
                                     first: i == 0,
                                     last: i == _sortOptions.length - 1,
                                     radio: true,
@@ -1757,21 +1832,138 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
+  static int? _badgeCount(List<Object?>? entries) =>
+      entries == null || entries.isEmpty ? null : entries.length;
+
   Widget _libraryTab(BuildContext context) {
-    final theme = Theme.of(context);
     final store = _store;
     final allBooks = store?.books ?? const <BookRecord>[];
+    _refreshHaystacks(allBooks);
+    _refreshBrowseEntries(allBooks);
+
+    return M3ETheme(
+      data: M3ETheme.of(context).copyWith(
+        tabTheme: M3ETheme.of(context).tabTheme.copyWith(labelMaxLines: 1),
+      ),
+      child: CustomScrollView(
+        controller: _libraryScrollController,
+        slivers: [
+          M3ETabs.sliver(
+            variant: M3ETabsVariant.secondary,
+            floating: false,
+            selectedIndex: _libraryTabIndex,
+            onTabSelected: _selectLibraryTab,
+            tabs: [
+              const M3ETab(label: AppStrings.booksTab),
+              M3ETab(
+                label: AppStrings.tagsTab,
+                badgeCount: _badgeCount(_tagEntries),
+              ),
+              M3ETab(
+                label: AppStrings.collectionsTab,
+                badgeCount: _badgeCount(_collectionEntries),
+              ),
+              M3ETab(
+                label: AppStrings.seriesTab,
+                badgeCount: _badgeCount(_seriesEntries),
+              ),
+              M3ETab(
+                label: AppStrings.authorsTab,
+                badgeCount: _badgeCount(_authorEntries),
+              ),
+            ],
+          ),
+          ...switch (_libraryTabIndex) {
+            0 => _booksSlivers(context, books: allBooks),
+            1 => _browseSlivers(
+              context,
+              icon: AppIcons.tags,
+              emptyText: AppStrings.noTags,
+              entries: [
+                for (final tag
+                    in _tagEntries ??
+                        const <({String id, String name, int count})>[])
+                  (
+                    label: tag.name,
+                    count: tag.count,
+                    onTap: () => _openBrowseScope(tag: tag.name),
+                  ),
+              ],
+            ),
+            2 => _browseSlivers(
+              context,
+              icon: AppIcons.collections,
+              emptyText: AppStrings.noCollections,
+              entries: [
+                for (final collection
+                    in _collectionEntries ??
+                        const <({String id, String name, int position})>[])
+                  (
+                    label: collection.name,
+                    count: allBooks
+                        .where(
+                          (book) => book.collectionIds.contains(collection.id),
+                        )
+                        .length,
+                    onTap: () => _openBrowseScope(
+                      collection: (id: collection.id, name: collection.name),
+                    ),
+                  ),
+              ],
+            ),
+            3 => _browseSlivers(
+              context,
+              icon: AppIcons.series,
+              emptyText: AppStrings.noSeries,
+              entries: [
+                for (final series
+                    in _seriesEntries ?? const <({String name, int count})>[])
+                  (
+                    label: series.name,
+                    count: series.count,
+                    onTap: () => _openBrowseScope(series: series.name),
+                  ),
+              ],
+            ),
+            _ => _browseSlivers(
+              context,
+              icon: AppIcons.authors,
+              emptyText: AppStrings.noAuthors,
+              entries: [
+                for (final author
+                    in _authorEntries ??
+                        const <
+                          ({String id, String name, String sortName, int count})
+                        >[])
+                  (
+                    label: author.name,
+                    count: author.count,
+                    onTap: () => _openBrowseScope(author: author.name),
+                  ),
+              ],
+            ),
+          },
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _booksSlivers(
+    BuildContext context, {
+    required List<BookRecord> books,
+  }) {
+    final theme = Theme.of(context);
+    final store = _store;
     final canImport = store != null && !_importing;
     final prefs = widget.settings.libraryPrefs;
-    _refreshHaystacks(allBooks);
     final visible = sortLibraryBooks(
-      applyLibraryFilter(allBooks, _filter, bookHaystacks: _bookHaystacks),
+      applyLibraryFilter(books, _filter, bookHaystacks: _bookHaystacks),
       librarySortFromName(prefs.sort),
     );
-    final hasLibrary = allBooks.isNotEmpty;
+    final hasLibrary = books.isNotEmpty;
     final scopeLabel = _scopeLabel();
     final continueReading = _filter.activeCount == 0
-        ? sortLibraryBooks(allBooks, LibrarySort.recent)
+        ? sortLibraryBooks(books, LibrarySort.recent)
               .where(
                 (book) =>
                     book.status == 'reading' ||
@@ -1781,60 +1973,108 @@ class _LibraryScreenState extends State<LibraryScreen> {
               .toList()
         : const <BookRecord>[];
 
-    return CustomScrollView(
-      controller: _libraryScrollController,
-      slivers: [
-        if (_importing)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  M3EProgressIndicator.linear(
-                    value: _importTotal > 0 ? _importDone / _importTotal : null,
-                    strokeWidth: 4,
+    return [
+      if (_importing)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                M3EProgressIndicator.linear(
+                  value: _importTotal > 0 ? _importDone / _importTotal : null,
+                  strokeWidth: 4,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  AppStrings.importProgress(_importDone, _importTotal),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    AppStrings.importProgress(_importDone, _importTotal),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-        if (hasLibrary && scopeLabel != null)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      scopeLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+        ),
+      if (hasLibrary && scopeLabel != null)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    scopeLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  M3EButton.text(
-                    onPressed: _clearScope,
-                    child: const Text(AppStrings.clear),
-                  ),
-                ],
-              ),
+                ),
+                M3EButton.text(
+                  onPressed: _clearScope,
+                  child: const Text(AppStrings.clear),
+                ),
+              ],
             ),
           ),
-        if (continueReading.isNotEmpty) ...[
-          SliverToBoxAdapter(
-            child: _ContinueReadingRow(
-              books: continueReading,
+        ),
+      if (continueReading.isNotEmpty) ...[
+        SliverToBoxAdapter(
+          child: _ContinueReadingRow(
+            books: continueReading,
+            rootDirectory: store!.rootDirectory,
+            coverOnly: prefs.gridCoverOnly,
+            onOpen: _openBook,
+            onMenu: _showBookMenu,
+            bookSyncStatus: _bookSyncStatus,
+            selectedIds: _selectedBookIds,
+            onToggleSelection: _toggleBookSelection,
+            onLongPress: _handleLongPressBook,
+          ),
+        ),
+        const SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.only(top: 12),
+            child: Divider(height: 0.6, thickness: 0.6),
+          ),
+        ),
+      ],
+      _loading
+          ? const SliverFillRemaining(
+              hasScrollBody: false,
+              child: _LibraryLoading(),
+            )
+          : !hasLibrary
+          ? SliverFillRemaining(
+              hasScrollBody: false,
+              child: _EmptyLibrary(
+                onAdd: canImport ? _addBooks : null,
+                importing: _importing,
+              ),
+            )
+          : visible.isEmpty
+          ? SliverFillRemaining(
+              hasScrollBody: false,
+              child: _NoResults(onClear: _clearFilters),
+            )
+          : prefs.viewMode == 'list'
+          ? _BookList(
+              books: visible,
               rootDirectory: store!.rootDirectory,
+              rowSize: prefs.listSize,
+              onOpen: _openBook,
+              onMenu: _showBookMenu,
+              selectedIds: _selectedBookIds,
+              onToggleSelection: _toggleBookSelection,
+              onLongPress: _handleLongPressBook,
+              sliver: true,
+            )
+          : _BookGrid(
+              books: visible,
+              rootDirectory: store!.rootDirectory,
+              columns: prefs.gridColumns,
               coverOnly: prefs.gridCoverOnly,
               onOpen: _openBook,
               onMenu: _showBookMenu,
@@ -1843,58 +2083,57 @@ class _LibraryScreenState extends State<LibraryScreen> {
               onToggleSelection: _toggleBookSelection,
               onLongPress: _handleLongPressBook,
             ),
-          ),
-          const SliverToBoxAdapter(
-            child: Padding(
-              padding: EdgeInsets.only(top: 12),
-              child: Divider(height: 0.6, thickness: 0.6),
+    ];
+  }
+
+  List<Widget> _browseSlivers(
+    BuildContext context, {
+    required IconData icon,
+    required String emptyText,
+    required List<({String label, int count, VoidCallback onTap})> entries,
+  }) {
+    if (_loading) {
+      return const [
+        SliverFillRemaining(hasScrollBody: false, child: _LibraryLoading()),
+      ];
+    }
+    if (entries.isEmpty) {
+      final scheme = Theme.of(context).colorScheme;
+      return [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: Text(
+              emptyText,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
-        ],
-        _loading
-            ? const SliverFillRemaining(
-                hasScrollBody: false,
-                child: _LibraryLoading(),
-              )
-            : !hasLibrary
-            ? SliverFillRemaining(
-                hasScrollBody: false,
-                child: _EmptyLibrary(
-                  onAdd: canImport ? _addBooks : null,
-                  importing: _importing,
-                ),
-              )
-            : visible.isEmpty
-            ? SliverFillRemaining(
-                hasScrollBody: false,
-                child: _NoResults(onClear: _clearFilters),
-              )
-            : prefs.viewMode == 'list'
-            ? _BookList(
-                books: visible,
-                rootDirectory: store!.rootDirectory,
-                rowSize: prefs.listSize,
-                onOpen: _openBook,
-                onMenu: _showBookMenu,
-                selectedIds: _selectedBookIds,
-                onToggleSelection: _toggleBookSelection,
-                onLongPress: _handleLongPressBook,
-                sliver: true,
-              )
-            : _BookGrid(
-                books: visible,
-                rootDirectory: store!.rootDirectory,
-                columns: prefs.gridColumns,
-                coverOnly: prefs.gridCoverOnly,
-                onOpen: _openBook,
-                onMenu: _showBookMenu,
-                bookSyncStatus: _bookSyncStatus,
-                selectedIds: _selectedBookIds,
-                onToggleSelection: _toggleBookSelection,
-                onLongPress: _handleLongPressBook,
+        ),
+      ];
+    }
+    return [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        sliver: SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (context, index) => Padding(
+              padding: EdgeInsets.only(top: index > 0 ? 8 : 0),
+              child: _sheetCard(
+                context,
+                icon: icon,
+                label: entries[index].label,
+                count: entries[index].count,
+                first: index == 0,
+                last: index == entries.length - 1,
+                onTap: entries[index].onTap,
               ),
-      ],
-    );
+            ),
+            childCount: entries.length,
+          ),
+        ),
+      ),
+    ];
   }
 
   Widget _searchTab(BuildContext context) {
@@ -2152,29 +2391,46 @@ class _LibraryScreenState extends State<LibraryScreen> {
   BookSyncStatus _bookSyncStatus(BookRecord book) =>
       _sync?.bookStatus(book.id) ?? BookSyncStatus.notSelected;
 
-  Future<void> _showBookMenu(
-    BuildContext context,
-    Offset globalPosition,
-    BookRecord book,
-  ) async {
-    final overlay = Overlay.of(context).context.findRenderObject();
-    if (overlay is! RenderBox) return;
-    final local = overlay.globalToLocal(globalPosition);
-    final selected = await showMenu<String>(
-      context: context,
-      position: RelativeRect.fromLTRB(
-        local.dx,
-        local.dy,
-        overlay.size.width - local.dx,
-        overlay.size.height - local.dy,
-      ),
-      items: _bookMenuEntries(
-        synced: _sync?.isBookSelected(book.id) ?? false,
-        cloudOnly: book.cloudOnly,
-      ),
+  Future<void> _showBookMenu(BuildContext context, BookRecord book) async {
+    final entries = _bookMenuEntries(
+      synced: _sync?.isBookSelected(book.id) ?? false,
+      cloudOnly: book.cloudOnly,
     );
-    if (!mounted || selected == null) return;
-    await _runBookAction(selected, book);
+    await showM3Sheet<void>(
+      context: context,
+      builder: (sheetContext) {
+        void closeAnd(String action) {
+          Navigator.of(sheetContext).pop();
+          _runBookAction(action, book);
+        }
+
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _sheetTitle(sheetContext, AppStrings.bookMenuTooltip),
+                for (var i = 0; i < entries.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 8),
+                  _sheetCard(
+                    sheetContext,
+                    icon: entries[i].$2,
+                    label: entries[i].$3,
+                    first: i == 0,
+                    last: i == entries.length - 1,
+                    showChevron: false,
+                    dangerous: entries[i].$4,
+                    onTap: () => closeAnd(entries[i].$1),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _runBookAction(String action, BookRecord book) async {
@@ -2387,7 +2643,7 @@ class _ContinueReadingRow extends StatelessWidget {
   final Directory rootDirectory;
   final bool coverOnly;
   final ValueChanged<BookRecord> onOpen;
-  final Future<void> Function(BuildContext, Offset, BookRecord) onMenu;
+  final Future<void> Function(BuildContext, BookRecord) onMenu;
   final BookSyncStatus Function(BookRecord) bookSyncStatus;
   final Set<String> selectedIds;
   final ValueChanged<BookRecord>? onToggleSelection;
@@ -2512,7 +2768,8 @@ class _EmptyLibrary extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            M3EButton.icon(style: M3EButtonStyle.filled, 
+            M3EButton.icon(
+              style: M3EButtonStyle.filled,
               onPressed: onAdd,
               icon: importing
                   ? const SizedBox(
@@ -2565,7 +2822,7 @@ class _BookGrid extends StatelessWidget {
   final int columns;
   final bool coverOnly;
   final ValueChanged<BookRecord> onOpen;
-  final Future<void> Function(BuildContext, Offset, BookRecord) onMenu;
+  final Future<void> Function(BuildContext, BookRecord) onMenu;
   final BookSyncStatus Function(BookRecord) bookSyncStatus;
   final Set<String> selectedIds;
   final ValueChanged<BookRecord>? onToggleSelection;
@@ -2629,13 +2886,6 @@ class _BookGrid extends StatelessWidget {
 String _authorLabel(BookRecord book) =>
     book.authors.isEmpty ? AppStrings.unknownAuthor : book.displayAuthor;
 
-Offset _menuButtonOffset(BuildContext context) {
-  final box = context.findRenderObject();
-  return box is RenderBox
-      ? box.localToGlobal(box.size.bottomLeft(Offset.zero))
-      : Offset.zero;
-}
-
 class _BookList extends StatelessWidget {
   const _BookList({
     required this.books,
@@ -2653,7 +2903,7 @@ class _BookList extends StatelessWidget {
   final Directory rootDirectory;
   final double rowSize;
   final ValueChanged<BookRecord> onOpen;
-  final Future<void> Function(BuildContext, Offset, BookRecord) onMenu;
+  final Future<void> Function(BuildContext, BookRecord) onMenu;
   final Set<String> selectedIds;
   final ValueChanged<BookRecord>? onToggleSelection;
   final ValueChanged<BookRecord>? onLongPress;
@@ -2679,8 +2929,7 @@ class _BookList extends StatelessWidget {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onLongPressStart: (_) => onLongPress?.call(book),
-            onSecondaryTapDown: (details) =>
-                onMenu(context, details.globalPosition, book),
+            onSecondaryTapDown: (_) => onMenu(context, book),
             child: Semantics(
               button: true,
               child: M3ECard(
@@ -2697,100 +2946,95 @@ class _BookList extends StatelessWidget {
                     ? onToggleSelection?.call(book)
                     : onOpen(book),
                 child: Row(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: SizedBox(
-                          width: height * 0.68,
-                          height: height,
-                          child:
-                              coverPath != null && File(coverPath).existsSync()
-                              ? Image.file(
-                                  File(coverPath),
-                                  cacheHeight: coverCacheHeight,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) =>
-                                      const _CoverPlaceholder(),
-                                )
-                              : const _CoverPlaceholder(),
-                        ),
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: SizedBox(
+                        width: height * 0.68,
+                        height: height,
+                        child: coverPath != null && File(coverPath).existsSync()
+                            ? Image.file(
+                                File(coverPath),
+                                cacheHeight: coverCacheHeight,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) =>
+                                    const _CoverPlaceholder(),
+                              )
+                            : const _CoverPlaceholder(),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              book.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w500,
-                              ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            book.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              _authorLabel(book),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                                fontSize: 12.5,
-                              ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _authorLabel(book),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              fontSize: 12.5,
                             ),
-                            if (book.progress > 0) ...[
-                              const SizedBox(height: 4),
-                              M3EProgressIndicator.linear(
-                                value: book.progress.clamp(0.0, 1.0),
-                                strokeWidth: 3,
-                              ),
-                            ],
+                          ),
+                          if (book.progress > 0) ...[
+                            const SizedBox(height: 4),
+                            M3EProgressIndicator.linear(
+                              value: book.progress.clamp(0.0, 1.0),
+                              strokeWidth: 3,
+                            ),
                           ],
-                        ),
+                        ],
                       ),
-                      const SizedBox(width: 8),
-                      if (selected)
-                        Icon(
-                          AppIcons.checkCircle,
-                          size: 18,
+                    ),
+                    const SizedBox(width: 8),
+                    if (selected)
+                      Icon(
+                        AppIcons.checkCircle,
+                        size: 18,
+                        color: theme.colorScheme.primary,
+                      ),
+                    if (book.cloudOnly) ...[
+                      const SizedBox(width: 4),
+                      M3ETooltip(
+                        message: AppStrings.googleDriveCloudOnly,
+                        child: Icon(
+                          AppIcons.cloudDownload,
+                          size: 16,
                           color: theme.colorScheme.primary,
-                        ),
-                      if (book.cloudOnly) ...[
-                        const SizedBox(width: 4),
-                        M3ETooltip(
-                          message: AppStrings.googleDriveCloudOnly,
-                          child: Icon(
-                            AppIcons.cloudDownload,
-                            size: 16,
-                            color: theme.colorScheme.primary,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(width: 4),
-                      _StatusPill(status: book.status),
-                      const SizedBox(width: 4),
-                      Builder(
-                        builder: (buttonContext) => M3EIconButton(
-                          tooltip: AppStrings.bookMenuTooltip,
-                          icon: const Icon(AppIcons.more, size: 20),
-                          variant: M3EIconButtonVariant.standard,
-                          size: M3EIconButtonSize.xs,
-                          onPressed: () => onMenu(
-                            buttonContext,
-                            _menuButtonOffset(buttonContext),
-                            book,
-                          ),
                         ),
                       ),
                     ],
-                  ),
+                    const SizedBox(width: 4),
+                    _StatusPill(status: book.status),
+                    const SizedBox(width: 4),
+                    Builder(
+                      builder: (buttonContext) => M3EIconButton(
+                        tooltip: AppStrings.bookMenuTooltip,
+                        icon: const Icon(AppIcons.more, size: 20),
+                        variant: M3EIconButtonVariant.standard,
+                        size: M3EIconButtonSize.xs,
+                        onPressed: () => onMenu(buttonContext, book),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
-        );
+        ),
+      );
     }
 
     if (sliver) {
@@ -2809,96 +3053,27 @@ class _BookList extends StatelessWidget {
   }
 }
 
-List<PopupMenuEntry<String>> _bookMenuEntries({
+List<(String, IconData, String, bool)> _bookMenuEntries({
   required bool synced,
   bool cloudOnly = false,
 }) => [
-  const PopupMenuItem(
-    value: 'details',
-    child: ListTile(
-      dense: true,
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(AppIcons.info),
-      title: Text(AppStrings.details),
-    ),
-  ),
+  ('details', AppIcons.info, AppStrings.details, false),
   if (cloudOnly)
-    const PopupMenuItem(
-      value: 'download',
-      child: ListTile(
-        dense: true,
-        contentPadding: EdgeInsets.zero,
-        leading: Icon(AppIcons.download),
-        title: Text(AppStrings.googleDriveDownload),
-      ),
-    ),
-  PopupMenuItem(
-    value: 'edit',
-    child: ListTile(
-      dense: true,
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(AppIcons.edit),
-      title: Text(AppStrings.editMetadata),
-    ),
+    ('download', AppIcons.download, AppStrings.googleDriveDownload, false),
+  ('edit', AppIcons.edit, AppStrings.editMetadata, false),
+  ('status', AppIcons.checkCircle, AppStrings.changeStatus, false),
+  ('collection', AppIcons.collections, AppStrings.addToCollection, false),
+  ('tag', AppIcons.tags, AppStrings.addTagAction, false),
+  ('author', AppIcons.authors, AppStrings.addAuthorAction, false),
+  (
+    'sync',
+    synced ? AppIcons.checkCircle : AppIcons.cloud,
+    synced
+        ? AppStrings.googleDriveSyncBookActionOff
+        : AppStrings.googleDriveSyncBookActionOn,
+    false,
   ),
-  PopupMenuItem(
-    value: 'status',
-    child: ListTile(
-      dense: true,
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(AppIcons.checkCircle),
-      title: Text(AppStrings.changeStatus),
-    ),
-  ),
-  PopupMenuItem(
-    value: 'collection',
-    child: ListTile(
-      dense: true,
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(AppIcons.collections),
-      title: Text(AppStrings.addToCollection),
-    ),
-  ),
-  PopupMenuItem(
-    value: 'tag',
-    child: ListTile(
-      dense: true,
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(AppIcons.tags),
-      title: Text(AppStrings.addTagAction),
-    ),
-  ),
-  const PopupMenuItem(
-    value: 'author',
-    child: ListTile(
-      dense: true,
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(AppIcons.authors),
-      title: Text(AppStrings.addAuthorAction),
-    ),
-  ),
-  PopupMenuItem(
-    value: 'sync',
-    child: ListTile(
-      dense: true,
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(synced ? AppIcons.checkCircle : AppIcons.cloud),
-      title: Text(
-        synced
-            ? AppStrings.googleDriveSyncBookActionOff
-            : AppStrings.googleDriveSyncBookActionOn,
-      ),
-    ),
-  ),
-  const PopupMenuItem(
-    value: 'remove',
-    child: ListTile(
-      dense: true,
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(AppIcons.delete),
-      title: Text(AppStrings.removeBook),
-    ),
-  ),
+  ('remove', AppIcons.delete, AppStrings.removeBook, true),
 ];
 
 class _BookCard extends StatelessWidget {
@@ -2920,7 +3095,7 @@ class _BookCard extends StatelessWidget {
   final bool coverOnly;
   final BookSyncStatus syncStatus;
   final VoidCallback onTap;
-  final Future<void> Function(BuildContext, Offset, BookRecord) onMenu;
+  final Future<void> Function(BuildContext, BookRecord) onMenu;
   final int? coverCacheHeight;
   final bool selected;
   final bool selectionMode;
@@ -2948,11 +3123,10 @@ class _BookCard extends StatelessWidget {
         if (onLongPress != null) {
           onLongPress!();
         } else {
-          onMenu(context, details.globalPosition, book);
+          onMenu(context, book);
         }
       },
-      onSecondaryTapDown: (details) =>
-          onMenu(context, details.globalPosition, book),
+      onSecondaryTapDown: (details) => onMenu(context, book),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2968,10 +3142,7 @@ class _BookCard extends StatelessWidget {
                     padding: EdgeInsets.zero,
                     onPressed: onTap,
                     border: selected
-                        ? BorderSide(
-                            color: theme.colorScheme.primary,
-                            width: 2,
-                          )
+                        ? BorderSide(color: theme.colorScheme.primary, width: 2)
                         : null,
                     child: coverPath != null && File(coverPath).existsSync()
                         ? Image.file(
@@ -3023,11 +3194,7 @@ class _BookCard extends StatelessWidget {
                       icon: const Icon(AppIcons.more, size: 18),
                       variant: M3EIconButtonVariant.tonal,
                       size: M3EIconButtonSize.xs,
-                      onPressed: () => onMenu(
-                        buttonContext,
-                        _menuButtonOffset(buttonContext),
-                        book,
-                      ),
+                      onPressed: () => onMenu(buttonContext, book),
                     ),
                   ),
                 ),

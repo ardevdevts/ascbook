@@ -128,6 +128,21 @@ void main() {
     expect(const LibraryFilter(status: 'reading').isActive, isTrue);
   });
 
+  test('series filter keeps only books in that series', () {
+    final books = [
+      makeBook('1', seriesName: 'Saga', seriesIndex: 1),
+      makeBook('2', seriesName: 'saga', seriesIndex: 2),
+      makeBook('3', seriesName: 'Chronicles'),
+      makeBook('4'),
+    ];
+    final inSaga = applyLibraryFilter(
+      books,
+      const LibraryFilter(series: 'Saga'),
+    );
+    expect(inSaga.map((book) => book.id), ['1', '2']);
+    expect(const LibraryFilter(series: 'Saga').isActive, isTrue);
+  });
+
   test('sorting covers title, series, recent, published, and size', () {
     final a = makeBook(
       'a',

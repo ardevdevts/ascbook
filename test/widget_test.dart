@@ -21,6 +21,32 @@ void main() {
     );
   });
 
+  testWidgets(
+    'library tabs switch between books, tags, collections, series, and authors',
+    (tester) async {
+      await tester.pumpWidget(AscBookApp(settings: AppSettingsController()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      expect(find.text(AppStrings.booksTab), findsOneWidget);
+      expect(find.text(AppStrings.tagsTab), findsOneWidget);
+      expect(find.text(AppStrings.collectionsTab), findsOneWidget);
+      expect(find.text(AppStrings.seriesTab), findsOneWidget);
+      expect(find.text(AppStrings.authorsTab), findsOneWidget);
+      expect(tester.widget<M3ETabs>(find.byType(M3ETabs)).selectedIndex, 0);
+
+      await tester.tap(find.text(AppStrings.collectionsTab));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(tester.widget<M3ETabs>(find.byType(M3ETabs)).selectedIndex, 2);
+
+      await tester.tap(find.text(AppStrings.booksTab));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(tester.widget<M3ETabs>(find.byType(M3ETabs)).selectedIndex, 0);
+    },
+  );
+
   testWidgets('more destination opens the more sheet', (tester) async {
     await tester.pumpWidget(AscBookApp(settings: AppSettingsController()));
     await tester.pump();
@@ -121,17 +147,14 @@ void main() {
 
     expect(find.byType(M3ENavigationBar), findsOneWidget);
     expect(find.byType(M3ENavigationRail), findsNothing);
-    final bar = tester.widget<M3ENavigationBar>(
-      find.byType(M3ENavigationBar),
-    );
+    final bar = tester.widget<M3ENavigationBar>(find.byType(M3ENavigationBar));
     expect(bar.shapeFamily, M3ENavBarShapeFamily.round);
     expect(bar.size, M3ENavBarSize.small);
     expect(bar.destinations.length, 3);
     expect(bar.destinations.last.label, AppStrings.more);
     final barContext = tester.element(find.byType(M3ENavigationBar));
-    final shape = M3ETheme.of(barContext).navigationBarTheme.containerShape(
-      M3ENavBarShapeFamily.round,
-    );
+    final shape = M3ETheme.of(barContext).navigationBarTheme
+        .containerShape(M3ENavBarShapeFamily.round);
     expect(shape, isA<RoundedRectangleBorder>());
     expect(
       (shape as RoundedRectangleBorder).borderRadius,
@@ -152,10 +175,7 @@ void main() {
     );
     expect(rail.type, M3ENavigationRailType.collapsed);
     expect(rail.sections.single.destinations.length, 3);
-    expect(
-      rail.sections.single.destinations.last.label,
-      AppStrings.more,
-    );
+    expect(rail.sections.single.destinations.last.label, AppStrings.more);
 
     tester.view.physicalSize = const Size(1300, 800);
     await tester.pump();

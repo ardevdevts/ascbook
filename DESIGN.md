@@ -122,6 +122,7 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
   - The Sort tab contains Sort by. The Display tab contains list/grid view and size.
 - Navigation:
   - Two real tabs: Library and Search, plus the More destination. Statistics is available from the More sheet. Compact windows use the floating bottom navigation bar; medium and wider windows use the navigation rail. The FAB menu follows the Navigation section above.
+  - Inside the Library tab, a pinned secondary `M3ETabs.sliver` bar switches between Books, Tags, Collections, Series, and Authors. Tags, collections, series, and authors each list their entries as one 56px sheet card per entry; tapping an entry jumps back to Books narrowed to it via the scope label. Tab labels render one line with ellipsis (`tabTheme.copyWith(labelMaxLines: 1)`), and non-empty tabs show their entry count as a badge.
   - Search is a dedicated tab with a search field and results list.
   - Statistics is embedded in its tab without a nested Scaffold, and its most-read books open the book.
   - More opens the M3 Expressive bottom sheet with Library, Search, Statistics, Manage authors, Manage tags, Manage collections, Library storage, Settings, and About me.
