@@ -42,7 +42,7 @@ void main() {
     expect(find.text(AppStrings.settings), findsOneWidget);
     expect(find.text(AppStrings.about), findsOneWidget);
 
-    await tester.tapAt(const Offset(8, 120));
+    await tester.binding.handlePopRoute();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text(AppStrings.manageAuthors), findsNothing);
@@ -60,7 +60,7 @@ void main() {
     );
   });
 
-  testWidgets('more sheet dismisses when tapping outside', (tester) async {
+  testWidgets('more sheet dismisses with back', (tester) async {
     await tester.pumpWidget(AscBookApp(settings: AppSettingsController()));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
@@ -70,7 +70,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text(AppStrings.manageAuthors), findsOneWidget);
 
-    await tester.tapAt(const Offset(8, 120));
+    await tester.binding.handlePopRoute();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text(AppStrings.manageAuthors), findsNothing);
@@ -89,7 +89,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text(AppStrings.manageAuthors), findsOneWidget);
 
-    await tester.tapAt(const Offset(8, 120));
+    await tester.binding.handlePopRoute();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text(AppStrings.manageAuthors), findsNothing);

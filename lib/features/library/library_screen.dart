@@ -478,7 +478,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     await showM3Sheet<void>(
       context: context,
       isScrollControlled: true,
-      initialValue: M3EBottomSheetValue.expanded,
+      initialValue: M3EBottomSheetValue.fullScreen,
       builder: (sheetContext) {
         final theme = Theme.of(sheetContext);
         final scheme = theme.colorScheme;
