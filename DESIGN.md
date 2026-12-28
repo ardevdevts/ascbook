@@ -123,10 +123,10 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 
 ## Icons
 
-- The app uses Phosphor Regular only, through `AppIcons` in `lib/core/app_icons.dart` (`PiconsRegular.*` from `picons`).
-- Never use `Icons.*` (Material) or `PiconsRegular.*` directly in widgets or screens.
-- Add a new icon by adding a constant in `AppIcons` that maps to a `PiconsRegular` value.
-- Keep the regular weight for consistency; do not mix fill, bold, thin, or duotone weights unless the design explicitly calls for it.
+- The app uses **Material Symbols Rounded** from the `material_symbols_icons` package, following the Material 3 icon guidance (https://m3.material.io/styles/icons/overview).
+- All icons go through `AppIcons` in `lib/core/app_icons.dart`. Never use `Icons.*`, `Symbols.*`, or another icon family directly in widgets or screens.
+- Add a new icon by adding a constant in `AppIcons` that maps to a `Symbols.<name>_rounded` value.
+- Keep the rounded style for consistency; do not mix outlined, sharp, filled, or other icon families unless the design explicitly calls for it.
 - Flutter's icon tree shaking keeps only the used glyphs, so no runtime tree-shaking call is needed.
 - Keep small icons (for example 16–20px in the reader ribbon) readable.
 - Navigation icons: `library`, `search`, `graph`, `unfoldMore`. FAB menu: `add`, `library`, `folder`. More sheet: `authors`, `tags`, `collections`, `settings`, `info`.
