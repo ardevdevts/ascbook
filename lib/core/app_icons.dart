@@ -18,6 +18,9 @@ abstract final class AppIcons {
   static const IconData add = Symbols.add_rounded;
   static const IconData check = Symbols.check_rounded;
   static const IconData checkCircle = Symbols.check_circle_rounded;
+  static const IconData radioUnselected =
+      Symbols.radio_button_unchecked_rounded;
+  static const IconData radioSelected = Symbols.radio_button_checked_rounded;
   static const IconData more = Symbols.more_vert_rounded;
   static const IconData edit = Symbols.edit_rounded;
   static const IconData delete = Symbols.delete_rounded;
