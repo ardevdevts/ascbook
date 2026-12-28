@@ -2,6 +2,7 @@ import 'package:ascbook/core/app_icons.dart';
 import 'package:ascbook/features/settings/app_settings.dart';
 import 'package:ascbook/l10n/strings.dart';
 import 'package:ascbook/main.dart';
+import 'package:flutter/painting.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
@@ -126,6 +127,18 @@ void main() {
     expect(bar.shapeFamily, M3ENavBarShapeFamily.round);
     expect(bar.size, M3ENavBarSize.small);
     expect(bar.destinations.length, 3);
+    final barContext = tester.element(find.byType(M3ENavigationBar));
+    final shape = M3ETheme.of(barContext).navigationBarTheme.containerShape(
+      M3ENavBarShapeFamily.round,
+    );
+    expect(shape, isA<RoundedRectangleBorder>());
+    expect(
+      (shape as RoundedRectangleBorder).borderRadius,
+      const BorderRadius.vertical(
+        top: Radius.circular(8),
+        bottom: Radius.circular(24),
+      ),
+    );
 
     tester.view.physicalSize = const Size(800, 800);
     await tester.pump();

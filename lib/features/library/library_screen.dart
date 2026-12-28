@@ -2279,29 +2279,34 @@ class _LibraryScreenState extends State<LibraryScreen> {
               right: false,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: M3ENavigationBar(
-                  autoLayout: false,
-                  layout: M3ENavBarLayout.compact,
-                  size: M3ENavBarSize.small,
-                  shapeFamily: M3ENavBarShapeFamily.round,
-                  elevation: 3,
-                  safeArea: false,
-                  destinations: const [
-                    M3ENavigationBarDestination(
-                      icon: Icon(AppIcons.library),
-                      label: AppStrings.libraryTitle,
-                    ),
-                    M3ENavigationBarDestination(
-                      icon: Icon(AppIcons.search),
-                      label: AppStrings.searchTab,
-                    ),
-                    M3ENavigationBarDestination(
-                      icon: Icon(AppIcons.graph),
-                      label: AppStrings.statistics,
-                    ),
-                  ],
-                  selectedIndex: _tabIndex,
-                  onDestinationSelected: _selectTab,
+                child: M3ETheme(
+                  data: M3ETheme.of(context).copyWith(
+                    navigationBarTheme: const _FloatingNavigationBarTheme(),
+                  ),
+                  child: M3ENavigationBar(
+                    autoLayout: false,
+                    layout: M3ENavBarLayout.compact,
+                    size: M3ENavBarSize.small,
+                    shapeFamily: M3ENavBarShapeFamily.round,
+                    elevation: 3,
+                    safeArea: false,
+                    destinations: const [
+                      M3ENavigationBarDestination(
+                        icon: Icon(AppIcons.library),
+                        label: AppStrings.libraryTitle,
+                      ),
+                      M3ENavigationBarDestination(
+                        icon: Icon(AppIcons.search),
+                        label: AppStrings.searchTab,
+                      ),
+                      M3ENavigationBarDestination(
+                        icon: Icon(AppIcons.graph),
+                        label: AppStrings.statistics,
+                      ),
+                    ],
+                    selectedIndex: _tabIndex,
+                    onDestinationSelected: _selectTab,
+                  ),
                 ),
               ),
             ),
@@ -3389,6 +3394,20 @@ class _StatusPill extends StatelessWidget {
           color: foreground,
           fontWeight: FontWeight.w600,
         ),
+      ),
+    );
+  }
+}
+
+class _FloatingNavigationBarTheme extends M3ENavigationBarTheme {
+  const _FloatingNavigationBarTheme();
+
+  @override
+  ShapeBorder containerShape(M3ENavBarShapeFamily family) {
+    return const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(8),
+        bottom: Radius.circular(24),
       ),
     );
   }
