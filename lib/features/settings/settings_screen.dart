@@ -1,6 +1,8 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
+import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 import '../library/library_store.dart';
@@ -19,9 +21,7 @@ import 'reader_themes_settings_screen.dart';
 import 'settings_widgets.dart';
 import 'speech_settings_screen.dart';
 
-const _categoryDivider = Divider(height: 0.6, thickness: 0.6, indent: 60);
-
-/// Settings hub: one tile per settings category, each opening its own screen.
+/// Settings hub: one card per settings category, each opening its own screen.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
@@ -39,171 +39,217 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  final TextEditingController _searchController = TextEditingController();
+  String _query = '';
+
   AppSettingsController get settings => widget.settings;
   LibraryStore get store => widget.store;
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => _query = '');
+  }
+
+  void _open(Widget screen) {
+    Navigator.of(context)
+        .push<void>(MaterialPageRoute<void>(builder: (_) => screen));
+  }
+
+  List<_SettingsCategory> _categories() => [
+    _SettingsCategory(
+      icon: AppIcons.palette,
+      title: AppStrings.appThemeSection,
+      description: AppStrings.appThemeDescription,
+      tone: SettingsCategoryTone.primary,
+      onTap: () => _open(AppThemeSettingsScreen(settings: settings)),
+    ),
+    _SettingsCategory(
+      icon: AppIcons.rotate,
+      title: AppStrings.readingSettingsSection,
+      description: AppStrings.readingSettingsDescription,
+      tone: SettingsCategoryTone.secondary,
+      onTap: () => _open(ReadingSettingsScreen(settings: settings)),
+    ),
+    _SettingsCategory(
+      icon: AppIcons.headphones,
+      title: AppStrings.speechSection,
+      description: AppStrings.speechSectionDescription,
+      tone: SettingsCategoryTone.tertiary,
+      onTap: () => _open(SpeechSettingsScreen(settings: settings)),
+    ),
+    _SettingsCategory(
+      icon: AppIcons.trending,
+      title: AppStrings.dailyGoalSection,
+      description: AppStrings.dailyGoalDescription,
+      tone: SettingsCategoryTone.primary,
+      onTap: () => _open(DailyGoalSettingsScreen(settings: settings)),
+    ),
+    _SettingsCategory(
+      icon: AppIcons.palette,
+      title: AppStrings.readerThemesSection,
+      description: AppStrings.readerThemesDescription,
+      tone: SettingsCategoryTone.secondary,
+      onTap: () => _open(ReaderThemesSettingsScreen(settings: settings)),
+    ),
+    _SettingsCategory(
+      icon: AppIcons.book,
+      title: AppStrings.dictionarySettingsSection,
+      description: AppStrings.dictionarySettingsDescription,
+      tone: SettingsCategoryTone.tertiary,
+      onTap: () =>
+          _open(DictionarySettingsScreen(rootDirectory: store.rootDirectory)),
+    ),
+    _SettingsCategory(
+      icon: AppIcons.folder,
+      title: AppStrings.libraryStorageSection,
+      description: AppStrings.libraryStorageDescription,
+      tone: SettingsCategoryTone.neutral,
+      onTap: () =>
+          _open(LibraryStorageSettingsScreen(settings: settings, store: store)),
+    ),
+    _SettingsCategory(
+      icon: AppIcons.archive,
+      title: AppStrings.backupSection,
+      description: AppStrings.backupDescription,
+      tone: SettingsCategoryTone.primary,
+      onTap: () =>
+          _open(BackupSettingsScreen(settings: settings, store: store)),
+    ),
+    _SettingsCategory(
+      icon: AppIcons.cloud,
+      title: AppStrings.googleDriveSection,
+      description: AppStrings.googleDriveDescription,
+      tone: SettingsCategoryTone.secondary,
+      onTap: () => _open(
+        GoogleDriveSettingsScreen(
+          settings: settings,
+          store: store,
+          sync: widget.sync,
+        ),
+      ),
+    ),
+    _SettingsCategory(
+      icon: AppIcons.debug,
+      title: AppStrings.debugSection,
+      description: AppStrings.debugSectionDescription,
+      tone: SettingsCategoryTone.neutral,
+      onTap: () => _open(const DebugScreen()),
+    ),
+    _SettingsCategory(
+      icon: AppIcons.delete,
+      title: AppStrings.deleteAllDataSection,
+      description: AppStrings.deleteAllDataDescription,
+      tone: SettingsCategoryTone.error,
+      onTap: () =>
+          _open(DeleteAllDataSettingsScreen(settings: settings, store: store)),
+    ),
+  ];
+
+  @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final query = _query.trim().toLowerCase();
+    final categories = _categories();
+    final visible = query.isEmpty
+        ? categories
+        : categories
+              .where(
+                (category) =>
+                    category.title.toLowerCase().contains(query) ||
+                    category.description.toLowerCase().contains(query),
+              )
+              .toList();
     return Scaffold(
-      appBar: M3EAppBar.top(title: const Text(AppStrings.settings)),
+      appBar: M3EAppBar.top(
+        leading: const AppBackButton(),
+        title: const Text(AppStrings.settings),
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
-              const SettingsSectionHeader(
-                title: AppStrings.settings,
-                description: AppStrings.settingsDescription,
+              M3ESearchBar(
+                controller: _searchController,
+                hintText: AppStrings.searchSettingsHint,
+                leading: const Icon(AppIcons.search, size: 20),
+                trailing: _query.isEmpty
+                    ? null
+                    : [
+                        M3EIconButton(
+                          icon: const Icon(AppIcons.clear, size: 18),
+                          tooltip: AppStrings.clearSearch,
+                          variant: M3EIconButtonVariant.standard,
+                          size: M3EIconButtonSize.xs,
+                          onPressed: _clearSearch,
+                        ),
+                      ],
+                textInputAction: TextInputAction.search,
+                expandOnFocus: false,
+                onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                onChanged: (value) => setState(() => _query = value),
               ),
-              SettingsPanel(
-                children: [
-                  SettingsCategoryTile(
-                    icon: AppIcons.tune,
-                    title: AppStrings.appThemeSection,
-                    description: AppStrings.appThemeDescription,
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute<void>(
-                        builder: (_) =>
-                            AppThemeSettingsScreen(settings: settings),
+              const SizedBox(height: 12),
+              if (visible.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 48),
+                  child: Column(
+                    children: [
+                      Icon(
+                        AppIcons.searchOff,
+                        size: 40,
+                        color: scheme.onSurfaceVariant,
                       ),
-                    ),
-                  ),
-                  _categoryDivider,
-                  SettingsCategoryTile(
-                    icon: AppIcons.rotate,
-                    title: AppStrings.readingSettingsSection,
-                    description: AppStrings.readingSettingsDescription,
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute<void>(
-                        builder: (_) =>
-                            ReadingSettingsScreen(settings: settings),
-                      ),
-                    ),
-                  ),
-                  _categoryDivider,
-                  SettingsCategoryTile(
-                    icon: AppIcons.headphones,
-                    title: AppStrings.speechSection,
-                    description: AppStrings.speechSectionDescription,
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute<void>(
-                        builder: (_) =>
-                            SpeechSettingsScreen(settings: settings),
-                      ),
-                    ),
-                  ),
-                  _categoryDivider,
-                  SettingsCategoryTile(
-                    icon: AppIcons.trending,
-                    title: AppStrings.dailyGoalSection,
-                    description: AppStrings.dailyGoalDescription,
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute<void>(
-                        builder: (_) =>
-                            DailyGoalSettingsScreen(settings: settings),
-                      ),
-                    ),
-                  ),
-                  _categoryDivider,
-                  SettingsCategoryTile(
-                    icon: AppIcons.palette,
-                    title: AppStrings.readerThemesSection,
-                    description: AppStrings.readerThemesDescription,
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute<void>(
-                        builder: (_) =>
-                            ReaderThemesSettingsScreen(settings: settings),
-                      ),
-                    ),
-                  ),
-                  _categoryDivider,
-                  SettingsCategoryTile(
-                    icon: AppIcons.book,
-                    title: AppStrings.dictionarySettingsSection,
-                    description: AppStrings.dictionarySettingsDescription,
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute<void>(
-                        builder: (_) => DictionarySettingsScreen(
-                          rootDirectory: store.rootDirectory,
+                      const SizedBox(height: 12),
+                      Text(
+                        AppStrings.settingsNoResults,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                  _categoryDivider,
+                )
+              else
+                for (var i = 0; i < visible.length; i++) ...[
+                  if (i > 0) const SizedBox(height: 8),
                   SettingsCategoryTile(
-                    icon: AppIcons.folder,
-                    title: AppStrings.libraryStorageSection,
-                    description: AppStrings.libraryStorageDescription,
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute<void>(
-                        builder: (_) => LibraryStorageSettingsScreen(
-                          settings: settings,
-                          store: store,
-                        ),
-                      ),
-                    ),
-                  ),
-                  _categoryDivider,
-                  SettingsCategoryTile(
-                    icon: AppIcons.archive,
-                    title: AppStrings.backupSection,
-                    description: AppStrings.backupDescription,
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute<void>(
-                        builder: (_) => BackupSettingsScreen(
-                          settings: settings,
-                          store: store,
-                        ),
-                      ),
-                    ),
-                  ),
-                  _categoryDivider,
-                  SettingsCategoryTile(
-                    icon: AppIcons.cloud,
-                    title: AppStrings.googleDriveSection,
-                    description: AppStrings.googleDriveDescription,
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute<void>(
-                        builder: (_) => GoogleDriveSettingsScreen(
-                          settings: settings,
-                          store: store,
-                          sync: widget.sync,
-                        ),
-                      ),
-                    ),
-                  ),
-                  _categoryDivider,
-                  SettingsCategoryTile(
-                    icon: AppIcons.debug,
-                    title: AppStrings.debugSection,
-                    description: AppStrings.debugSectionDescription,
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const DebugScreen(),
-                      ),
-                    ),
-                  ),
-                  _categoryDivider,
-                  SettingsCategoryTile(
-                    icon: AppIcons.delete,
-                    title: AppStrings.deleteAllDataSection,
-                    description: AppStrings.deleteAllDataDescription,
-                    onTap: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute<void>(
-                        builder: (_) => DeleteAllDataSettingsScreen(
-                          settings: settings,
-                          store: store,
-                        ),
-                      ),
-                    ),
+                    icon: visible[i].icon,
+                    title: visible[i].title,
+                    description: visible[i].description,
+                    tone: visible[i].tone,
+                    onTap: visible[i].onTap,
                   ),
                 ],
-              ),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+class _SettingsCategory {
+  const _SettingsCategory({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.tone,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+  final SettingsCategoryTone tone;
+  final VoidCallback onTap;
 }

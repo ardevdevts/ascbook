@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
+import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 import '../library/library_location.dart';
@@ -56,12 +57,15 @@ class _LibraryStorageSettingsScreenState
     final scheme = theme.colorScheme;
     final path = store.rootDirectory.path;
     return Scaffold(
-      appBar: M3EAppBar.top(title: const Text(AppStrings.libraryStorageSection)),
+      appBar: M3EAppBar.top(
+        leading: const AppBackButton(),
+        title: const Text(AppStrings.libraryStorageSection),
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
               const SettingsSectionHeader(
                 title: AppStrings.libraryStorageSection,

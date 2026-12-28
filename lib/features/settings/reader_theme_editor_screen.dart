@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygo
 
 import '../../l10n/strings.dart';
 import 'app_settings.dart';
+import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
 import 'settings_widgets.dart';
 
@@ -143,6 +144,7 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
         widget.theme != null && widget.settings.readerThemes.length > 1;
     return Scaffold(
       appBar: M3EAppBar.top(
+        leading: const AppBackButton(),
         title: Text(
           widget.theme == null
               ? AppStrings.newReaderTheme
@@ -168,7 +170,7 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
               children: [
                 TextFormField(
                   controller: _name,
