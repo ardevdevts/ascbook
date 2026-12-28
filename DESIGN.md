@@ -86,7 +86,7 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
   - Compact windows (below 600px) use a floating rounded `M3ENavigationBar` with three destinations: Library, Search, and More. The floating wrapper is an app-specific treatment, not an official M3 navigation bar variant: 16px horizontal margin, 12px bottom gap above the system inset, flexible small size, asymmetric rounded container (8px top radius, 24px bottom radius), and elevation 3.
   - Medium and wider windows (600px and up) use `M3ENavigationRail` with the same three destinations: Library, Search, and More. The rail is collapsed on medium/expanded windows (600–1199px) and expanded on large/extra-large windows (1200px and up). The bottom navigation bar is not shown when the rail is present.
 - The Library tab shows `M3EFabMenu` with Add books and Import folder. The FAB menu is hidden on other tabs and stays inside the content area so it moves clear of the filter side sheet.
-- More opens an `M3EBottomSheet` expanded to its content height, containing the Library, Search, and Statistics destinations plus Manage authors, Manage tags, Manage collections, Library storage, Settings, and About me. The sheet uses a large More title, section headers, and compact 16px-padded cards.
+- More opens an `M3EBottomSheet` fullscreen, containing the Library, Search, and Statistics destinations plus Manage authors, Manage tags, Manage collections, Library storage, Settings, and About me. The sheet uses a large More title, section headers, and compact 16px-padded cards.
 - The floating compact navigation bar is the only floating navigation treatment; there is no separate floating navigation pill, no extra-options panel, and no custom FAB menu.
 - The library filter sidebar is an adaptive `M3ESideSheet` on the end edge:
   - On wide windows (840px and up) it is a standard side sheet, open by default beside the Library tab content.
@@ -113,7 +113,7 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 - Use `Theme.of(context).colorScheme`, `textTheme`, and `AppStatusColors.of(context)`. Do not add local `BorderRadius` or `OutlineInputBorder` overrides except for special cases like the reader editor.
 - Use M3E components for new interactive chrome. Do not add new custom glass, blur, or floating-surface recipes.
 - Dialogs use `AlertDialog` / `M3Dialog` and inherit the theme. Custom dialog content uses `M3Dialog`. Keep dialog content widths near 320–480px.
-- Bottom sheets use `showM3Sheet` from `lib/core/m3_surface.dart` so they get the M3 Expressive sheet treatment. The Library More and Display sheets open expanded so their content is visible without dragging.
+- Bottom sheets use `showM3Sheet` from `lib/core/m3_surface.dart` so they get the M3 Expressive sheet treatment. The Library More sheet opens fullscreen; the Display sheet opens expanded so its content is visible without dragging.
 - Dropdown popups (`DropdownButton`, `DropdownButtonFormField`) must set `dropdownColor` to `scheme.surfaceContainerHigh` and `borderRadius` to 16, because `ThemeData` does not style those popups.
 - Reader chrome (`reader_ribbon.dart` top/bottom/status bars and `reader_tts_bar.dart`) uses the reader theme colors, not the app theme colors.
 - Library navigation and filtering live in the sidebar (`_sidebar` in `library_screen.dart`):
@@ -145,4 +145,4 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 
 - Run `flutter analyze` when you change UI. It must show no errors.
 - Per `AGENTS.md`, leave app launches and visual/UI checks to the user. Run non-GUI checks and report their results.
-- When verifying visually, check light, dark, and dynamic color modes, the floating M3E navigation bar on compact widths, the navigation rail on medium and wider widths, the filter side sheet in standard and modal modes, the FAB menu, the expanded More sheet and its card layout, cards, buttons, dialogs, sheets, and reader chrome.
+- When verifying visually, check light, dark, and dynamic color modes, the floating M3E navigation bar on compact widths, the navigation rail on medium and wider widths, the filter side sheet in standard and modal modes, the FAB menu, the fullscreen More sheet and its card layout, cards, buttons, dialogs, sheets, and reader chrome.
