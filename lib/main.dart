@@ -26,7 +26,7 @@ class AscBookApp extends StatelessWidget {
 
   final AppSettingsController settings;
 
-  static const _readerSeed = Color(0xFF5B4A8A);
+  static const _readerSeed = Color(0xFF0B57D0);
 
   ColorScheme _scheme(Brightness brightness, ColorScheme? dynamicScheme) {
     if (settings.usesDynamicColors && dynamicScheme != null) {
