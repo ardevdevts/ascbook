@@ -2,6 +2,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
+import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
 import 'drive_storage_meter.dart';
 import 'drive_sync_controller.dart';
@@ -23,66 +24,68 @@ class DriveSyncStatusButton extends StatefulWidget {
 }
 
 class _DriveSyncStatusButtonState extends State<DriveSyncStatusButton> {
-  final MenuController _menu = MenuController();
-
-  @override
-  Widget build(BuildContext context) {
+  Future<void> _openPanel(BuildContext context) {
     final controller = widget.controller;
-    return MenuAnchor(
-      controller: _menu,
-      alignmentOffset: const Offset(-280, 4),
-      menuChildren: [
-        ListenableBuilder(
+    return showDialog<void>(
+      context: context,
+      builder: (dialogContext) => M3Dialog(
+        padding: EdgeInsets.zero,
+        child: ListenableBuilder(
           listenable: controller,
           builder: (context, _) => _SyncPanel(
             controller: controller,
             onManage: () {
-              _menu.close();
+              Navigator.of(dialogContext).pop();
               widget.onManage();
             },
           ),
         ),
-      ],
-      builder: (context, menu, _) => ListenableBuilder(
-        listenable: controller,
-        builder: (context, _) {
-          final scheme = Theme.of(context).colorScheme;
-          final Widget icon;
-          if (controller.syncing || controller.connecting) {
-            icon = const SizedBox(
-              width: 18,
-              height: 18,
-              child: M3EProgressIndicator.circular(strokeWidth: 2),
-            );
-          } else {
-            final hasError =
-                controller.lastError != null || controller.connectError != null;
-            final offline = controller.connected && controller.offline;
-            icon = Icon(
-              offline ? AppIcons.cloudOff : AppIcons.cloud,
-              color: hasError
-                  ? scheme.error
-                  : controller.connected && !controller.paused
-                  ? scheme.onSurface
-                  : scheme.onSurfaceVariant,
-            );
-          }
-          final tooltip = controller.connected && controller.offline
-              ? AppStrings.googleDriveOfflineShort
-              : controller.connected && controller.paused
-              ? AppStrings.googleDrivePaused
-              : controller.connected && controller.waitingForWifi
-              ? AppStrings.googleDriveWaitingForWifiShort
-              : AppStrings.googleDriveSection;
-          return M3EIconButton(
-            tooltip: tooltip,
-            icon: icon,
-            onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-            variant: M3EIconButtonVariant.tonal,
-            size: M3EIconButtonSize.sm,
-          );
-        },
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.controller;
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final scheme = Theme.of(context).colorScheme;
+        final Widget icon;
+        if (controller.syncing || controller.connecting) {
+          icon = const SizedBox(
+            width: 18,
+            height: 18,
+            child: M3EProgressIndicator.circular(strokeWidth: 2),
+          );
+        } else {
+          final hasError =
+              controller.lastError != null || controller.connectError != null;
+          final offline = controller.connected && controller.offline;
+          icon = Icon(
+            offline ? AppIcons.cloudOff : AppIcons.cloud,
+            color: hasError
+                ? scheme.error
+                : controller.connected && !controller.paused
+                ? scheme.onSurface
+                : scheme.onSurfaceVariant,
+          );
+        }
+        final tooltip = controller.connected && controller.offline
+            ? AppStrings.googleDriveOfflineShort
+            : controller.connected && controller.paused
+            ? AppStrings.googleDrivePaused
+            : controller.connected && controller.waitingForWifi
+            ? AppStrings.googleDriveWaitingForWifiShort
+            : AppStrings.googleDriveSection;
+        return M3EIconButton(
+          tooltip: tooltip,
+          icon: icon,
+          onPressed: () => _openPanel(context),
+          variant: M3EIconButtonVariant.tonal,
+          size: M3EIconButtonSize.sm,
+        );
+      },
     );
   }
 }
