@@ -1,6 +1,7 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
+import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
@@ -166,13 +167,7 @@ class _ReaderNavigationScreenState extends State<ReaderNavigationScreen>
 
     return Scaffold(
       appBar: M3EAppBar.top(
-        leading: Center(
-          child: _TonalIconButton(
-            tooltip: AppStrings.back,
-            icon: AppIcons.back,
-            onPressed: () => Navigator.of(context).maybePop(),
-          ),
-        ),
+        leading: const AppBackButton(),
         title: Text(_titleForTab(_tabs.index)),
         actions: [
           _TonalIconButton(

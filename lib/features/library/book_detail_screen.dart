@@ -4,6 +4,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 import 'package:path/path.dart' as p;
 
+import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
 import '../../core/app_status_colors.dart';
 import '../../l10n/strings.dart';
@@ -216,6 +217,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     final book = _book;
     return Scaffold(
       appBar: M3EAppBar.top(
+        leading: const AppBackButton(),
         title: Text(
           details?.title ?? AppStrings.details,
           maxLines: 1,

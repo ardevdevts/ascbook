@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
+import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 import 'dictionary_catalog.dart';
@@ -226,13 +227,7 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
       canPop: !_installing,
       child: Scaffold(
         appBar: M3EAppBar.top(
-          leading: M3EIconButton(
-            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-            onPressed: () => Navigator.of(context).maybePop(),
-            variant: M3EIconButtonVariant.tonal,
-            size: M3EIconButtonSize.sm,
-            icon: const Icon(AppIcons.back, size: 20),
-          ),
+          leading: const AppBackButton(),
           title: const Text(AppStrings.dictionaryCatalogTitle),
         ),
         body: Center(

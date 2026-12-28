@@ -5,6 +5,7 @@ import '../../l10n/strings.dart';
 import '../metadata/metadata_rules.dart';
 import 'book_details.dart';
 import 'library_store.dart';
+import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
 
 /// Reader edits for the core bibliographic fields (FR-MET-06, FR-MET-07).
@@ -211,6 +212,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
     final details = _details;
     return Scaffold(
       appBar: M3EAppBar.top(
+        leading: const AppBackButton(),
         title: const Text(AppStrings.editMetadata),
         actions: [
           M3EButton.filled(
