@@ -8,6 +8,7 @@ Use Conventional Commits for every commit.
 - Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`.
 - Keep the summary short and in the imperative mood.
 - Do not add a paragraph body or AI attribution footers.
+- Make small, focused commits instead of one large commit. Split related work into separate commits, each with a single purpose, and do not bundle unrelated changes together.
 - Example: `feat(library): add search, filters, sorting, and view modes`
 
 ## App verification
