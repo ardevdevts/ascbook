@@ -503,6 +503,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
           required String label,
           required VoidCallback onTap,
           bool selected = false,
+          bool first = false,
+          bool last = false,
         }) {
           final foreground = selected
               ? scheme.onPrimaryContainer
@@ -515,7 +517,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
             color: selected
                 ? scheme.primaryContainer
                 : scheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.vertical(
+              top: Radius.circular(first ? 8 : 16),
+              bottom: Radius.circular(last ? 8 : 16),
+            ),
             padding: EdgeInsets.zero,
             onPressed: onTap,
             child: SizedBox(
@@ -585,6 +590,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   icon: AppIcons.library,
                   label: AppStrings.libraryTitle,
                   selected: _tabIndex == 0,
+                  first: true,
                   onTap: () => closeAnd(() => _selectTab(0)),
                 ),
                 const SizedBox(height: 8),
@@ -599,12 +605,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   icon: AppIcons.graph,
                   label: AppStrings.statistics,
                   selected: _tabIndex == 2,
+                  last: true,
                   onTap: () => closeAnd(() => _selectTab(2)),
                 ),
                 sectionHeader(AppStrings.manageSection),
                 card(
                   icon: AppIcons.authors,
                   label: AppStrings.manageAuthors,
+                  first: true,
                   onTap: () => closeAnd(_manageAuthors),
                 ),
                 const SizedBox(height: 8),
@@ -623,18 +631,21 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 card(
                   icon: AppIcons.storage,
                   label: AppStrings.libraryStorageSection,
+                  last: true,
                   onTap: () => closeAnd(_openStorageSettings),
                 ),
                 sectionHeader(AppStrings.appSection),
                 card(
                   icon: AppIcons.settings,
                   label: AppStrings.settings,
+                  first: true,
                   onTap: () => closeAnd(_openSettings),
                 ),
                 const SizedBox(height: 8),
                 card(
                   icon: AppIcons.info,
                   label: AppStrings.about,
+                  last: true,
                   onTap: () => closeAnd(_openAbout),
                 ),
               ],
