@@ -1,7 +1,8 @@
 import 'dart:io';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 import 'package:path/path.dart' as p;
 
 import '../../core/app_back_button.dart';
@@ -14,6 +15,7 @@ import '../sync/drive_sync_controller.dart';
 import 'book_actions.dart';
 import 'book_details.dart';
 import 'book_record.dart';
+import 'cover_hero.dart';
 import 'library_store.dart';
 import 'metadata_editor_screen.dart';
 
@@ -280,25 +282,30 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     final authors = details.displayAuthors.isEmpty
         ? AppStrings.unknownAuthor
         : details.displayAuthors.map((a) => a.name).join(', ');
+    Widget cover = ClipRRect(
+      borderRadius: BorderRadius.circular(10),
+      child: SizedBox(
+        width: 120,
+        height: 172,
+        child: hasCover
+            ? Image.file(
+                File(coverPath),
+                cacheHeight: (172 * MediaQuery.devicePixelRatioOf(context))
+                    .ceil(),
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => const _CoverFallback(),
+              )
+            : const _CoverFallback(),
+      ),
+    );
+    final bookId = book?.id;
+    if (bookId != null) {
+      cover = Hero(tag: bookCoverHeroTag(bookId), child: cover);
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: SizedBox(
-            width: 120,
-            height: 172,
-            child: hasCover
-                ? Image.file(
-                    File(coverPath),
-                    cacheHeight: (172 * MediaQuery.devicePixelRatioOf(context))
-                        .ceil(),
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const _CoverFallback(),
-                  )
-                : const _CoverFallback(),
-          ),
-        ),
+        cover,
         const SizedBox(width: 16),
         Expanded(
           child: Column(
@@ -336,7 +343,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  M3EButton.icon(style: M3EButtonStyle.filled, 
+                  M3EButton.icon(
+                    style: M3EButtonStyle.filled,
                     onPressed: book == null ? null : () => widget.onOpen(book),
                     icon: const Icon(AppIcons.book),
                     label: Text(
@@ -345,7 +353,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                           : AppStrings.read,
                     ),
                   ),
-                  M3EButton.icon(style: M3EButtonStyle.outlined, 
+                  M3EButton.icon(
+                    style: M3EButtonStyle.outlined,
                     onPressed: _editMetadata,
                     icon: const Icon(AppIcons.edit),
                     label: const Text(AppStrings.editMetadata),
@@ -545,7 +554,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                     runSpacing: 8,
                     children: [
                       if (cloudOnly)
-                        M3EButton.icon(style: M3EButtonStyle.tonal, 
+                        M3EButton.icon(
+                          style: M3EButtonStyle.tonal,
                           onPressed: downloading || !sync.connected
                               ? null
                               : _downloadBook,
@@ -564,7 +574,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                                 : AppStrings.googleDriveDownload,
                           ),
                         ),
-                      M3EButton.icon(style: M3EButtonStyle.outlined, 
+                      M3EButton.icon(
+                        style: M3EButtonStyle.outlined,
                         onPressed: _toggleSync,
                         icon: Icon(
                           selected ? AppIcons.close : AppIcons.cloud,
@@ -573,7 +584,8 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                         label: Text(actionLabel),
                       ),
                       if (selected && sync.connected)
-                        M3EButton.icon(style: M3EButtonStyle.tonal, 
+                        M3EButton.icon(
+                          style: M3EButtonStyle.tonal,
                           onPressed: sync.syncing ? null : _syncNow,
                           icon: const Icon(AppIcons.sync, size: 18),
                           label: const Text(AppStrings.googleDriveSyncNow),

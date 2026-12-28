@@ -27,6 +27,7 @@ import 'book_actions.dart';
 import 'book_detail_screen.dart';
 import 'book_importer.dart';
 import 'book_record.dart';
+import 'cover_hero.dart';
 import 'external_document.dart';
 import 'library_browse_screens.dart';
 import 'library_filter.dart';
@@ -2933,28 +2934,34 @@ class BookCard extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                SizedBox(
-                  width: double.infinity,
-                  child: M3ECard(
-                    variant: M3ECardVariant.filled,
-                    borderRadius: BorderRadius.circular(_cardCoverRadius),
-                    padding: EdgeInsets.zero,
-                    onPressed: onTap,
-                    border: selected
-                        ? BorderSide(color: theme.colorScheme.primary, width: 2)
-                        : null,
-                    child: coverPath != null && File(coverPath).existsSync()
-                        ? Image.file(
-                            File(coverPath),
-                            cacheHeight: coverCacheHeight,
-                            fit: BoxFit.cover,
-                            width: double.infinity,
-                            height: double.infinity,
-                            alignment: Alignment.center,
-                            errorBuilder: (_, _, _) =>
-                                const _CoverPlaceholder(),
-                          )
-                        : const _CoverPlaceholder(),
+                Hero(
+                  tag: bookCoverHeroTag(book.id),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: M3ECard(
+                      variant: M3ECardVariant.filled,
+                      borderRadius: BorderRadius.circular(_cardCoverRadius),
+                      padding: EdgeInsets.zero,
+                      onPressed: onTap,
+                      border: selected
+                          ? BorderSide(
+                              color: theme.colorScheme.primary,
+                              width: 2,
+                            )
+                          : null,
+                      child: coverPath != null && File(coverPath).existsSync()
+                          ? Image.file(
+                              File(coverPath),
+                              cacheHeight: coverCacheHeight,
+                              fit: BoxFit.cover,
+                              width: double.infinity,
+                              height: double.infinity,
+                              alignment: Alignment.center,
+                              errorBuilder: (_, _, _) =>
+                                  const _CoverPlaceholder(),
+                            )
+                          : const _CoverPlaceholder(),
+                    ),
                   ),
                 ),
                 if (selected)
