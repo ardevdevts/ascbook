@@ -4,12 +4,12 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:archive/archive.dart';
-import 'package:dict_reader/dict_reader.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../../l10n/strings.dart';
+import 'stardict_reader.dart';
 
 class InstalledDictionary {
   const InstalledDictionary({
@@ -123,7 +123,7 @@ class DictionaryLibrary {
 
   final Directory rootDirectory;
   final List<InstalledDictionary> _dictionaries = [];
-  final Map<String, Future<StarDictReader>> _readers = {};
+  final Map<String, Future<LazyStarDictReader>> _readers = {};
   String? _activeDictionaryId;
   bool _loaded = false;
 
@@ -222,10 +222,12 @@ class DictionaryLibrary {
         if (isZip) return _extractStarDictPackage(package.path, stage.path);
         return _extractStarDictTarXzPackage(package.path, stage.path);
       });
-      final reader = StarDictReader(_resolveBasePath(stage, relativeBasePath));
+      final reader = LazyStarDictReader(
+        _resolveBasePath(stage, relativeBasePath),
+      );
       late final InstalledDictionary dictionary;
       try {
-        await reader.init();
+        await reader.initMetadata();
         final language = reader.ifo['lang']?.trim();
         dictionary = InstalledDictionary(
           id: id,
@@ -320,13 +322,13 @@ class DictionaryLibrary {
     ];
   }
 
-  Future<StarDictReader> _readerFor(InstalledDictionary dictionary) {
+  Future<LazyStarDictReader> _readerFor(InstalledDictionary dictionary) {
     final cached = _readers.remove(dictionary.id);
     if (cached != null) {
       _readers[dictionary.id] = cached;
       return cached;
     }
-    late final Future<StarDictReader> future;
+    late final Future<LazyStarDictReader> future;
     future = () async {
       try {
         return await _openReader(dictionary);
@@ -345,8 +347,8 @@ class DictionaryLibrary {
     return future;
   }
 
-  Future<StarDictReader> _openReader(InstalledDictionary dictionary) async {
-    final reader = StarDictReader(
+  Future<LazyStarDictReader> _openReader(InstalledDictionary dictionary) async {
+    final reader = LazyStarDictReader(
       _resolveBasePath(
         Directory(p.join(_storageDirectory.path, dictionary.id)),
         dictionary.relativeBasePath,
