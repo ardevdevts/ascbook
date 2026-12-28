@@ -202,6 +202,7 @@ abstract final class AppStrings {
   static const searchLibraryHint = 'Search title, author, series, tag';
   static const clearSearch = 'Clear search';
   static const filters = 'Filters';
+  static const filterAndSort = 'Filter & sort';
   static const clearFilters = 'Clear filters';
   static const allBooks = 'All books';
   static const tagsSection = 'Tags';

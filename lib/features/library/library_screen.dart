@@ -74,37 +74,19 @@ class _LibraryScreenState extends State<LibraryScreen> {
   StreamSubscription<ExternalImportRequest>? _externalImportsSub;
   final List<ExternalImportRequest> _queuedExternalImports = [];
 
-  final M3ESideSheetController _filterSheetController =
-      M3ESideSheetController();
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   int _tabIndex = 0;
   final ScrollController _libraryScrollController = ScrollController();
-  final TextEditingController _sidebarFilterController =
-      TextEditingController();
-  final FocusNode _sidebarFilterFocusNode = FocusNode();
-  final Set<String> _expandedSections = {
-    'status',
-    'format',
-    'collections',
-    'tags',
-    'authors',
-  };
   final Set<String> _selectedBookIds = {};
 
   bool get _selectionMode => _selectedBookIds.isNotEmpty;
   String? _statusFilter;
   BookFormat? _formatFilter;
-  String? _collectionFilter;
-  String? _tagFilter;
-  String? _authorFilter;
 
   LibraryFilter get _filter => LibraryFilter(
     status: _statusFilter,
     format: _formatFilter,
-    collectionId: _collectionFilter,
-    tag: _tagFilter,
-    author: _authorFilter,
   );
 
   /// Lowercase search haystack per book id, computed once per book instance
@@ -140,9 +122,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
     _libraryScrollController.dispose();
     _searchController.dispose();
     _searchFocusNode.dispose();
-    _sidebarFilterController.dispose();
-    _sidebarFilterFocusNode.dispose();
-    _filterSheetController.dispose();
     super.dispose();
   }
 
@@ -473,6 +452,138 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   void _closeMoreMenu() {}
 
+  Widget _sheetTitle(BuildContext context, String title) {
+    final theme = Theme.of(context);
+    return Text(
+      title,
+      style: theme.textTheme.headlineSmall?.copyWith(
+        fontSize: 24,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.4,
+      ),
+    );
+  }
+
+  Widget _sheetSectionHeader(
+    BuildContext context,
+    String label, {
+    Widget? trailing,
+  }) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          ?trailing,
+        ],
+      ),
+    );
+  }
+
+  Widget _sheetCard(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    int? count,
+    bool selected = false,
+    bool first = false,
+    bool last = false,
+    bool radio = false,
+    bool showChevron = true,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final foreground = selected ? scheme.onPrimaryContainer : scheme.onSurface;
+    final iconForeground = selected
+        ? scheme.onPrimaryContainer
+        : scheme.onSurfaceVariant;
+    final trailingColor = selected
+        ? scheme.onPrimaryContainer
+        : scheme.onSurfaceVariant;
+    return M3ECard(
+      variant: M3ECardVariant.filled,
+      color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(last ? 8 : 16),
+        bottom: Radius.circular(first ? 8 : 16),
+      ),
+      padding: EdgeInsets.zero,
+      onPressed: onTap,
+      child: SizedBox(
+        height: 56,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? scheme.onPrimaryContainer.withValues(alpha: 0.12)
+                      : scheme.surfaceContainerHighest,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 18, color: iconForeground),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: foreground,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (count != null) ...[
+                const SizedBox(width: 8),
+                Text(
+                  '$count',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: selected
+                        ? scheme.onPrimaryContainer.withValues(alpha: 0.8)
+                        : scheme.onSurfaceVariant,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+              if (radio || selected || showChevron) ...[
+                const SizedBox(width: 8),
+                if (radio)
+                  Icon(
+                    selected
+                        ? AppIcons.radioSelected
+                        : AppIcons.radioUnselected,
+                    size: 18,
+                    color: trailingColor,
+                  )
+                else if (selected)
+                  Icon(AppIcons.check, size: 18, color: trailingColor)
+                else if (showChevron)
+                  Icon(AppIcons.chevronRight, size: 18, color: trailingColor),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _openMoreSheet() async {
     FocusScope.of(context).unfocus();
     await showM3Sheet<void>(
@@ -480,94 +591,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
       isScrollControlled: true,
       initialValue: M3EBottomSheetValue.fullScreen,
       builder: (sheetContext) {
-        final theme = Theme.of(sheetContext);
-        final scheme = theme.colorScheme;
         void closeAnd(VoidCallback action) {
           Navigator.of(sheetContext).pop();
           action();
-        }
-
-        Widget sectionHeader(String label) => Padding(
-          padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
-          child: Text(
-            label,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        );
-
-        Widget card({
-          required IconData icon,
-          required String label,
-          required VoidCallback onTap,
-          bool selected = false,
-          bool first = false,
-          bool last = false,
-        }) {
-          final foreground = selected
-              ? scheme.onPrimaryContainer
-              : scheme.onSurface;
-          final iconForeground = selected
-              ? scheme.onPrimaryContainer
-              : scheme.onSurfaceVariant;
-          return M3ECard(
-            variant: M3ECardVariant.filled,
-            color: selected
-                ? scheme.primaryContainer
-                : scheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.vertical(
-              top: Radius.circular(last ? 8 : 16),
-              bottom: Radius.circular(first ? 8 : 16),
-            ),
-            padding: EdgeInsets.zero,
-            onPressed: onTap,
-            child: SizedBox(
-              height: 56,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? scheme.onPrimaryContainer.withValues(alpha: 0.12)
-                            : scheme.surfaceContainerHighest,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(icon, size: 18, color: iconForeground),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        label,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: foreground,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                    if (selected)
-                      Icon(
-                        AppIcons.check,
-                        size: 18,
-                        color: scheme.onPrimaryContainer,
-                      )
-                    else
-                      Icon(
-                        AppIcons.chevronRight,
-                        size: 18,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          );
         }
 
         return SafeArea(
@@ -577,16 +603,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  AppStrings.more,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.4,
-                  ),
-                ),
-                sectionHeader(AppStrings.libraryTitle),
-                card(
+                _sheetTitle(sheetContext, AppStrings.more),
+                _sheetSectionHeader(sheetContext, AppStrings.libraryTitle),
+                _sheetCard(
+                  sheetContext,
                   icon: AppIcons.library,
                   label: AppStrings.libraryTitle,
                   selected: _tabIndex == 0,
@@ -594,55 +614,63 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   onTap: () => closeAnd(() => _selectTab(0)),
                 ),
                 const SizedBox(height: 8),
-                card(
+                _sheetCard(
+                  sheetContext,
                   icon: AppIcons.search,
                   label: AppStrings.searchTab,
                   selected: _tabIndex == 1,
                   onTap: () => closeAnd(() => _selectTab(1)),
                 ),
                 const SizedBox(height: 8),
-                card(
+                _sheetCard(
+                  sheetContext,
                   icon: AppIcons.graph,
                   label: AppStrings.statistics,
                   selected: _tabIndex == 2,
                   last: true,
                   onTap: () => closeAnd(() => _selectTab(2)),
                 ),
-                sectionHeader(AppStrings.manageSection),
-                card(
+                _sheetSectionHeader(sheetContext, AppStrings.manageSection),
+                _sheetCard(
+                  sheetContext,
                   icon: AppIcons.authors,
                   label: AppStrings.manageAuthors,
                   first: true,
                   onTap: () => closeAnd(_manageAuthors),
                 ),
                 const SizedBox(height: 8),
-                card(
+                _sheetCard(
+                  sheetContext,
                   icon: AppIcons.tags,
                   label: AppStrings.manageTags,
                   onTap: () => closeAnd(_manageTags),
                 ),
                 const SizedBox(height: 8),
-                card(
+                _sheetCard(
+                  sheetContext,
                   icon: AppIcons.collections,
                   label: AppStrings.manageCollections,
                   onTap: () => closeAnd(_manageCollections),
                 ),
                 const SizedBox(height: 8),
-                card(
+                _sheetCard(
+                  sheetContext,
                   icon: AppIcons.storage,
                   label: AppStrings.libraryStorageSection,
                   last: true,
                   onTap: () => closeAnd(_openStorageSettings),
                 ),
-                sectionHeader(AppStrings.appSection),
-                card(
+                _sheetSectionHeader(sheetContext, AppStrings.appSection),
+                _sheetCard(
+                  sheetContext,
                   icon: AppIcons.settings,
                   label: AppStrings.settings,
                   first: true,
                   onTap: () => closeAnd(_openSettings),
                 ),
                 const SizedBox(height: 8),
-                card(
+                _sheetCard(
+                  sheetContext,
                   icon: AppIcons.info,
                   label: AppStrings.about,
                   last: true,
@@ -820,9 +848,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
     setState(() {
       _statusFilter = null;
       _formatFilter = null;
-      _collectionFilter = null;
-      _tagFilter = null;
-      _authorFilter = null;
     });
   }
 
@@ -1235,36 +1260,16 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (mounted) setState(() {});
   }
 
-  void _selectScope({
-    String? status,
-    BookFormat? format,
-    String? collectionId,
-    String? tag,
-    String? author,
-  }) {
+  void _selectScope({String? status, BookFormat? format}) {
     setState(() {
       _statusFilter = status;
       _formatFilter = format;
-      _collectionFilter = collectionId;
-      _tagFilter = tag;
-      _authorFilter = author;
     });
   }
 
   void _clearScope() => _selectScope();
 
-  void _toggleSection(String id) {
-    setState(() {
-      if (!_expandedSections.remove(id)) _expandedSections.add(id);
-    });
-  }
-
-  bool get _hasScope =>
-      _statusFilter != null ||
-      _formatFilter != null ||
-      _collectionFilter != null ||
-      _tagFilter != null ||
-      _authorFilter != null;
+  bool get _hasScope => _statusFilter != null || _formatFilter != null;
 
   String? _scopeLabel() {
     if (_statusFilter != null) {
@@ -1276,314 +1281,16 @@ class _LibraryScreenState extends State<LibraryScreen> {
           .$2;
     }
     if (_formatFilter != null) return _formatFilter!.label;
-    final repository = _store?.repository;
-    if (_collectionFilter != null) {
-      final name = repository
-          ?.listCollections()
-          .where((c) => c.id == _collectionFilter)
-          .map((c) => c.name)
-          .followedBy([AppStrings.collectionFilter])
-          .first;
-      return name;
-    }
-    if (_tagFilter != null) return _tagFilter;
-    if (_authorFilter != null) return _authorFilter;
     return null;
   }
 
-  Widget _sidebar(BuildContext context, {required bool closeOnSelect}) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final allBooks = _store?.books ?? const <BookRecord>[];
-    final repository = _store?.repository;
-    final collections = repository?.listCollections() ?? const [];
-    final tags = repository?.listTags() ?? const [];
-    final authors = repository?.listAuthors() ?? const [];
-    final statusCounts = <String, int>{};
-    final formatCounts = <BookFormat, int>{};
-    final collectionCounts = <String, int>{};
-    final tagCounts = <String, int>{};
-    final authorCounts = <String, int>{};
-    for (final book in allBooks) {
-      statusCounts.update(book.status, (v) => v + 1, ifAbsent: () => 1);
-      formatCounts.update(book.format, (v) => v + 1, ifAbsent: () => 1);
-      for (final id in book.collectionIds.toSet()) {
-        collectionCounts.update(id, (v) => v + 1, ifAbsent: () => 1);
-      }
-      for (final tag in {for (final tag in book.tags) tag.toLowerCase()}) {
-        tagCounts.update(tag, (v) => v + 1, ifAbsent: () => 1);
-      }
-      for (final author in {
-        for (final author in book.authors) author.toLowerCase(),
-      }) {
-        authorCounts.update(author, (v) => v + 1, ifAbsent: () => 1);
-      }
-    }
-
-    void select(VoidCallback change) {
-      change();
-      if (closeOnSelect) _filterSheetController.close();
-    }
-
-    final headerStyle = theme.textTheme.labelMedium?.copyWith(
-      color: scheme.onSurfaceVariant,
-      fontSize: 11,
-      fontWeight: FontWeight.w600,
-    );
-
-    Widget sectionHeader(String label) => Padding(
-      padding: const EdgeInsets.fromLTRB(10, 16, 10, 6),
-      child: Text(label, style: headerStyle),
-    );
-
-    Widget collapsibleHeader(String id, String label) {
-      final expanded = _expandedSections.contains(id);
-      return InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: () => _toggleSection(id),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 16, 10, 6),
-          child: Row(
-            children: [
-              Expanded(child: Text(label, style: headerStyle)),
-              Icon(
-                expanded ? AppIcons.chevronDown : AppIcons.chevronRight,
-                size: 16,
-                color: scheme.onSurfaceVariant,
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    Widget row({
-      required IconData icon,
-      required String label,
-      int? count,
-      bool selected = false,
-      required VoidCallback onTap,
-    }) {
-      return M3ECard(
-        variant: M3ECardVariant.filled,
-        color: selected
-            ? scheme.primary.withValues(alpha: 0.15)
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(12),
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        onPressed: onTap,
-        child: SizedBox(
-          height: 38,
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                size: 18,
-                color: selected ? scheme.primary : scheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: selected ? scheme.primary : scheme.onSurface,
-                    fontSize: 13.5,
-                    fontWeight: selected
-                        ? FontWeight.w600
-                        : FontWeight.w500,
-                  ),
-                ),
-              ),
-              if (count != null) ...[
-                const SizedBox(width: 8),
-                Text(
-                  '$count',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: selected
-                        ? scheme.primary
-                        : scheme.onSurface.withValues(alpha: 0.40),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      );
-    }
-
-    final query = _sidebarFilterController.text.trim().toLowerCase();
-    final searching = query.isNotEmpty;
-    bool matches(String label) =>
-        !searching || label.toLowerCase().contains(query);
-    final visibleStatus = _statusOptions
-        .where((option) => matches(option.$2))
-        .toList();
-    final visibleFormats = BookFormat.values
-        .where((format) => matches(format.label))
-        .toList();
-    final visibleCollections = collections
-        .where((collection) => matches(collection.name))
-        .toList();
-    final visibleTags = tags.where((tag) => matches(tag.name)).toList();
-    final visibleAuthors = authors
-        .where((author) => matches(author.name))
-        .toList();
-    final showAllBooks = matches(AppStrings.allBooks);
-    final noMatches =
-        searching &&
-        visibleStatus.isEmpty &&
-        visibleFormats.isEmpty &&
-        visibleCollections.isEmpty &&
-        visibleTags.isEmpty &&
-        visibleAuthors.isEmpty &&
-        !showAllBooks;
-
-    final items = <Widget Function()>[
-      () => Padding(
-        padding: const EdgeInsets.only(bottom: 4),
-        child: M3ETextField(
-          controller: _sidebarFilterController,
-          focusNode: _sidebarFilterFocusNode,
-          label: AppStrings.filterSidebar,
-          leading: const Icon(AppIcons.search, size: 18),
-          trailing: _sidebarFilterController.text.isEmpty
-              ? null
-              : M3EIconButton(
-                  icon: const Icon(AppIcons.clear, size: 16),
-                  tooltip: AppStrings.clearSearch,
-                  variant: M3EIconButtonVariant.standard,
-                  size: M3EIconButtonSize.xs,
-                  onPressed: () {
-                    _sidebarFilterController.clear();
-                    setState(() {});
-                  },
-                ),
-          density: -3,
-          onTapOutside: (_) => _sidebarFilterFocusNode.unfocus(),
-          onChanged: (_) => setState(() {}),
-        ),
-      ),
-      if (noMatches)
-        () => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 32),
-          child: Center(
-            child: Text(
-              AppStrings.sidebarNoResults,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        ),
-      if (showAllBooks) ...[
-        () => sectionHeader(AppStrings.libraryTitle),
-        () => row(
-          icon: AppIcons.library,
-          label: AppStrings.allBooks,
-          count: allBooks.length,
-          selected: !_hasScope,
-          onTap: () => select(_clearScope),
-        ),
-      ],
-      if (visibleStatus.isNotEmpty) ...[
-        () => searching
-            ? sectionHeader(AppStrings.statusFilter)
-            : collapsibleHeader('status', AppStrings.statusFilter),
-        if (searching || _expandedSections.contains('status'))
-          for (final option in visibleStatus)
-            () => row(
-              icon: option.$3,
-              label: option.$2,
-              count: statusCounts[option.$1] ?? 0,
-              selected: _statusFilter == option.$1,
-              onTap: () => select(() => _selectScope(status: option.$1)),
-            ),
-      ],
-      if (visibleFormats.isNotEmpty) ...[
-        () => searching
-            ? sectionHeader(AppStrings.formatFilter)
-            : collapsibleHeader('format', AppStrings.formatFilter),
-        if (searching || _expandedSections.contains('format'))
-          for (final format in visibleFormats)
-            () => row(
-              icon: switch (format) {
-                BookFormat.epub => AppIcons.formatEpub,
-                BookFormat.pdf => AppIcons.formatPdf,
-                BookFormat.text => AppIcons.formatText,
-              },
-              label: format.label,
-              count: formatCounts[format] ?? 0,
-              selected: _formatFilter == format,
-              onTap: () => select(() => _selectScope(format: format)),
-            ),
-      ],
-      if (visibleCollections.isNotEmpty) ...[
-        () => searching
-            ? sectionHeader(AppStrings.collectionsSection)
-            : collapsibleHeader('collections', AppStrings.collectionsSection),
-        if (searching || _expandedSections.contains('collections'))
-          for (final collection in visibleCollections)
-            () => row(
-              icon: AppIcons.collections,
-              label: collection.name,
-              count: collectionCounts[collection.id] ?? 0,
-              selected: _collectionFilter == collection.id,
-              onTap: () =>
-                  select(() => _selectScope(collectionId: collection.id)),
-            ),
-      ],
-      if (visibleTags.isNotEmpty) ...[
-        () => searching
-            ? sectionHeader(AppStrings.tagsSection)
-            : collapsibleHeader('tags', AppStrings.tagsSection),
-        if (searching || _expandedSections.contains('tags'))
-          for (final tag in visibleTags)
-            () => row(
-              icon: AppIcons.tags,
-              label: tag.name,
-              count: tagCounts[tag.name.toLowerCase()] ?? 0,
-              selected: _tagFilter == tag.name,
-              onTap: () => select(() => _selectScope(tag: tag.name)),
-            ),
-      ],
-      if (visibleAuthors.isNotEmpty) ...[
-        () => searching
-            ? sectionHeader(AppStrings.authorsSection)
-            : collapsibleHeader('authors', AppStrings.authorsSection),
-        if (searching || _expandedSections.contains('authors'))
-          for (final author in visibleAuthors)
-            () => row(
-              icon: AppIcons.authors,
-              label: author.name,
-              count: authorCounts[author.name.toLowerCase()] ?? 0,
-              selected: _authorFilter == author.name,
-              onTap: () => select(() => _selectScope(author: author.name)),
-            ),
-      ],
-    ];
-
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-      itemCount: items.length,
-      itemBuilder: (context, index) => items[index](),
-    );
-  }
-
   /// Width the book grid actually lays out in: the window minus the
-  /// navigation rail and, on wide windows, the open filter side sheet.
+  /// navigation rail when it is shown.
   double _gridContentWidth(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final showSidebar = _tabIndex == 0 && (_store?.books.isNotEmpty ?? false);
     var available = width;
     if (width >= 600) {
       available -= width >= 1200 ? 220 : 96;
-    }
-    if (showSidebar && width >= 840 && _filterSheetController.isOpen) {
-      available -= 280 + 24;
     }
     return available;
   }
@@ -1673,124 +1380,129 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  Future<void> _openDisplaySheet() async {
+  Future<void> _openLibraryOptionsSheet() async {
+    FocusScope.of(context).unfocus();
     await showM3Sheet<void>(
       context: context,
       isScrollControlled: true,
-      initialValue: M3EBottomSheetValue.expanded,
+      initialValue: M3EBottomSheetValue.fullScreen,
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
             final prefs = widget.settings.libraryPrefs;
             final isGrid = prefs.viewMode == 'grid';
-            final theme = Theme.of(context);
-            final scheme = theme.colorScheme;
-            final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+            final allBooks = _store?.books ?? const <BookRecord>[];
+            final statusCounts = <String, int>{};
+            final formatCounts = <BookFormat, int>{};
+            for (final book in allBooks) {
+              statusCounts.update(book.status, (v) => v + 1, ifAbsent: () => 1);
+              formatCounts.update(book.format, (v) => v + 1, ifAbsent: () => 1);
+            }
+            void select(VoidCallback change) {
+              change();
+              setSheetState(() {});
+            }
+
             return SafeArea(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(20, 12, 20, 16 + bottomInset),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(context).height * 0.7,
-                  ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
                       children: [
-                        Text(
-                          AppStrings.displayControls,
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.2,
+                        Expanded(
+                          child: _sheetTitle(
+                            context,
+                            AppStrings.filterAndSort,
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        SizedBox(
-                          height: 48,
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  AppStrings.sortBy,
-                                  style: theme.textTheme.labelLarge,
-                                ),
-                              ),
-                              Container(
-                                height: 40,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: scheme.surfaceContainerHighest,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: DropdownButtonHideUnderline(
-                                  child: DropdownButton<String>(
-                                    value: prefs.sort,
-                                    isDense: true,
-                                    padding: EdgeInsets.zero,
-                                    iconSize: 20,
-                                    iconEnabledColor: scheme.onSurfaceVariant,
-                                    dropdownColor: scheme.surfaceContainerHigh,
-                                    borderRadius: BorderRadius.circular(14),
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: scheme.onSurface,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                    items: _sortOptions
-                                        .map(
-                                          (option) => DropdownMenuItem<String>(
-                                            value: option.$1,
-                                            child: Text(option.$2),
-                                          ),
-                                        )
-                                        .toList(),
-                                    onChanged: (value) {
-                                      if (value == null) return;
-                                      widget.settings.setLibrarySort(value);
-                                      setSheetState(() {});
-                                    },
-                                  ),
-                                ),
-                              ),
-                            ],
+                        if (_hasScope)
+                          M3EButton.text(
+                            onPressed: () => select(_clearScope),
+                            child: const Text(AppStrings.clear),
                           ),
-                        ),
-                        const Divider(height: 16),
-                        ListTile(
-                          minTileHeight: 48,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                          ),
-                          leading: Icon(
-                            isGrid ? AppIcons.viewList : AppIcons.viewGrid,
-                          ),
-                          title: Text(
-                            isGrid ? AppStrings.listView : AppStrings.gridView,
-                          ),
-                          onTap: () {
-                            _toggleViewMode();
-                            setSheetState(() {});
-                          },
-                        ),
-                        ListTile(
-                          minTileHeight: 48,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 4,
-                          ),
-                          leading: const Icon(AppIcons.viewSize),
-                          title: Text(AppStrings.viewSize),
-                          onTap: () {
-                            Navigator.of(sheetContext).pop();
-                            _openSizeDialog();
-                          },
-                        ),
                       ],
                     ),
-                  ),
+                    _sheetSectionHeader(context, AppStrings.statusFilter),
+                    for (var i = 0; i < _statusOptions.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 8),
+                      _sheetCard(
+                        context,
+                        icon: _statusOptions[i].$3,
+                        label: _statusOptions[i].$2,
+                        count: statusCounts[_statusOptions[i].$1] ?? 0,
+                        selected: _statusFilter == _statusOptions[i].$1,
+                        first: i == 0,
+                        last: i == _statusOptions.length - 1,
+                        radio: true,
+                        onTap: () => select(
+                          () => _selectScope(status: _statusOptions[i].$1),
+                        ),
+                      ),
+                    ],
+                    _sheetSectionHeader(context, AppStrings.formatFilter),
+                    for (var i = 0; i < BookFormat.values.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 8),
+                      _sheetCard(
+                        context,
+                        icon: switch (BookFormat.values[i]) {
+                          BookFormat.epub => AppIcons.formatEpub,
+                          BookFormat.pdf => AppIcons.formatPdf,
+                          BookFormat.text => AppIcons.formatText,
+                        },
+                        label: BookFormat.values[i].label,
+                        count: formatCounts[BookFormat.values[i]] ?? 0,
+                        selected: _formatFilter == BookFormat.values[i],
+                        first: i == 0,
+                        last: i == BookFormat.values.length - 1,
+                        radio: true,
+                        onTap: () => select(
+                          () => _selectScope(format: BookFormat.values[i]),
+                        ),
+                      ),
+                    ],
+                    _sheetSectionHeader(context, AppStrings.sortBy),
+                    for (var i = 0; i < _sortOptions.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 8),
+                      _sheetCard(
+                        context,
+                        icon: AppIcons.sort,
+                        label: _sortOptions[i].$2,
+                        selected: prefs.sort == _sortOptions[i].$1,
+                        first: i == 0,
+                        last: i == _sortOptions.length - 1,
+                        radio: true,
+                        onTap: () {
+                          widget.settings.setLibrarySort(_sortOptions[i].$1);
+                          setSheetState(() {});
+                        },
+                      ),
+                    ],
+                    _sheetSectionHeader(context, AppStrings.displaySection),
+                    _sheetCard(
+                      context,
+                      icon: isGrid ? AppIcons.viewList : AppIcons.viewGrid,
+                      label: isGrid ? AppStrings.listView : AppStrings.gridView,
+                      first: true,
+                      onTap: () {
+                        _toggleViewMode();
+                        setSheetState(() {});
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    _sheetCard(
+                      context,
+                      icon: AppIcons.viewSize,
+                      label: AppStrings.viewSize,
+                      last: true,
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        _openSizeDialog();
+                      },
+                    ),
+                  ],
                 ),
               ),
             );
@@ -1827,7 +1539,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   PreferredSizeWidget _appBar(
     BuildContext context, {
-    required bool showSidebar,
     required bool hasLibrary,
   }) {
     final scheme = Theme.of(context).colorScheme;
@@ -1930,22 +1641,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
             onManage: _openSyncSettings,
           ),
         ),
-      if (!_selectionMode && showSidebar)
-        _appBarAction(
-          tooltip: AppStrings.filters,
-          icon: AppIcons.filters,
-          onPressed: () {
-            _closeMoreMenu();
-            _filterSheetController.toggle();
-          },
-        ),
       if (!_selectionMode && _tabIndex == 0 && hasLibrary)
         _appBarAction(
-          tooltip: AppStrings.displayControls,
+          tooltip: AppStrings.filterAndSort,
           icon: AppIcons.tune,
           onPressed: () {
             _closeMoreMenu();
-            _openDisplaySheet();
+            _openLibraryOptionsSheet();
           },
         ),
     ];
@@ -2224,15 +1926,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final width = MediaQuery.sizeOf(context).width;
     final useRail = width >= 600;
     final railExpanded = width >= 1200;
-    final standardSideSheet = width >= 840;
-    final showSidebar = hasLibrary && _tabIndex == 0;
     final showFab = _tabIndex == 0 && store != null;
 
     final tabContent = GestureDetector(
       behavior: HitTestBehavior.translucent,
       onTap: () {
         _searchFocusNode.unfocus();
-        _sidebarFilterFocusNode.unfocus();
       },
       child: Stack(
         children: [
@@ -2309,34 +2008,12 @@ class _LibraryScreenState extends State<LibraryScreen> {
       ],
     );
 
-    final body = showSidebar
-        ? M3ESideSheetLayout(
-            controller: _filterSheetController,
-            mode: standardSideSheet
-                ? M3ESideSheetLayoutMode.standard
-                : M3ESideSheetLayoutMode.modal,
-            initiallyOpen: standardSideSheet,
-            sheet: M3ESideSheet.standard(
-              title: AppStrings.filters,
-              body: _sidebar(context, closeOnSelect: !standardSideSheet),
-              width: 280,
-              edge: M3ESideSheetEdge.end,
-              showEdgeDivider: true,
-            ),
-            body: mainRow,
-          )
-        : mainRow;
-
     return Scaffold(
-      appBar: _appBar(
-        context,
-        showSidebar: showSidebar,
-        hasLibrary: hasLibrary,
-      ),
+      appBar: _appBar(context, hasLibrary: hasLibrary),
       body: Stack(
         fit: StackFit.expand,
         children: [
-          body,
+          mainRow,
           ValueListenableBuilder<bool>(
             valueListenable: ExternalImports.dragging,
             builder: (context, dragging, _) => dragging
