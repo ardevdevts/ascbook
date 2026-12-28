@@ -58,7 +58,7 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 | UI | Use |
 | --- | --- |
 | App bar | `M3EAppBar.top` |
-| Floating bottom navigation (compact) | `M3ENavigationBar` + `M3ENavigationBarDestination` in a rounded floating wrapper |
+| Floating bottom navigation (compact) | `M3ENavigationBar` + `M3ENavigationBarDestination` in an asymmetric rounded floating wrapper |
 | Navigation rail (medium+) | `M3ENavigationRail` + `M3ENavigationRailDestination` |
 | Side sheets | `M3ESideSheetLayout` + `M3ESideSheet.standard` |
 | FAB menu | `M3EFabMenu` |
@@ -83,7 +83,7 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 ## Navigation
 
 - Navigation is responsive:
-  - Compact windows (below 600px) use a floating rounded `M3ENavigationBar` with three destinations: Library, Search, and Statistics. The floating wrapper is an app-specific treatment, not an official M3 navigation bar variant: 16px horizontal margin, 12px bottom gap above the system inset, flexible small size, round shape family, and elevation 3.
+  - Compact windows (below 600px) use a floating rounded `M3ENavigationBar` with three destinations: Library, Search, and Statistics. The floating wrapper is an app-specific treatment, not an official M3 navigation bar variant: 16px horizontal margin, 12px bottom gap above the system inset, flexible small size, asymmetric rounded container (8px top radius, 24px bottom radius), and elevation 3.
   - Medium and wider windows (600px and up) use `M3ENavigationRail` with the same three destinations. The rail is collapsed on medium/expanded windows (600–1199px) and expanded on large/extra-large windows (1200px and up). The bottom navigation bar is not shown when the rail is present.
 - The Library tab shows `M3EFabMenu` with Add books and Import folder. The FAB menu is hidden on other tabs and stays inside the content area so it moves clear of the filter side sheet.
 - The app bar More action opens an `M3EBottomSheet` containing `M3EListItem` actions: Manage authors, Manage tags, Manage collections, Settings, and About me.
@@ -102,7 +102,7 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 - Library: 16px horizontal padding for the grid and list, 12px grid spacing, 8px between list rows, 120px bottom clearance. The continue-reading section uses the same 16px horizontal padding, with a 12px top / 10px bottom header gap and a divider between it and the main library section.
 - Sidebar: 280px wide side sheet, 12px inner padding. The filter field uses `M3ETextField(density: -3)`. Section headers are 11px w600 `onSurfaceVariant`. Rows are 38px tall with an 18px icon, 13.5px label (w500, w600 when selected), and a 12px muted count.
 - Navigation rail: 96px collapsed, 220px expanded. The rail draws a divider on its content edge.
-- Floating bottom navigation: 16px horizontal margin and 12px bottom gap above the system inset; the bar uses the flexible 64px height, round shape family, and elevation 3.
+- Floating bottom navigation: 16px horizontal margin and 12px bottom gap above the system inset; the bar uses the flexible 64px height, 8px top / 24px bottom corner radii, and elevation 3.
 - Settings, stats, dictionary, about, and detail screens use the 760px centered shell with 20px horizontal padding. Settings category rows use `M3EListItem` with an icon, title, description, and chevron.
 - Reader chrome: the top bar, bottom bar, and TTS bar use the reader theme colors, not the app theme colors. They remain floating reader-themed surfaces inset from the edges, with the reader background fill and reader foreground colors. The status bar is a flat full-width strip with no radius, border, or shadow so it blends with the reader. Reader content keeps its reader theme colors and adds bottom padding for the status bar and TTS bar.
 - Reader navigation screen: 16px horizontal padding, `M3ECard` panels, 48px contents rows, and 16px note cards with 8px gaps.
