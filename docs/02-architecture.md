@@ -129,9 +129,10 @@ JSON:
 - **PDF** — `{page, pageCount, zoom, paging}`.
 - **Text** — `{offset}`.
 
-Progress is saved on position changes through the library screen; status moves
-from `unread` to `reading` on the first non-zero progress. There is no
-automatic finish and no furthest-position tracking. See [04](04-readers.md).
+Progress is saved on position changes through the library screen; status
+follows progress automatically (non-zero marks `reading`, full progress marks
+`finished`) and `reading` books become `abandoned` after 7 days without
+reading. There is no furthest-position tracking. See [04](04-readers.md).
 
 ## Read-aloud
 

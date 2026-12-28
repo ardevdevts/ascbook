@@ -20,7 +20,7 @@ Ordered roughly by value, with the prerequisite that makes each one possible.
 | Annotations in the text/Markdown reader | Text reading has no notes at all | Reuse the note model and selection toolbar |
 | Editing and deleting highlights and note bodies | Notes can be created but not maintained from the navigation list | Note edit UI; the storage already supports updates and tombstones |
 | Progress integrity | Flipping back currently lowers progress; there is no furthest position | Decide whether progress is "where I am" or "how far I got"; the `furthest_json` column is reserved |
-| Finish flow | Finishing is manual; there is no finish-on-last-page rule or undo | A read-through model and the finish counter that the schema reserves |
+| Finish undo and read-throughs | Finishing is automatic at full progress, but there is no undo or read-through reset | A read-through model and the finish counter that the schema reserves |
 | Session management and stats export | Statistics cannot be corrected or taken elsewhere | Per-session list/edit/delete plus CSV/JSON export |
 | Metadata lookup | Bad EPUB/PDF metadata is the most visible quality problem | A proposal-and-accept flow on top of provenance and field locks |
 | Edition and work grouping | Two editions currently split progress and stats | Populate `work_id` and add merge/split UI |

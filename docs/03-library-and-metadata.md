@@ -88,7 +88,7 @@ automatically reattached to a future import.
 | Tags | Free-form reader labels. Create, rename, merge, and delete; renaming onto an existing name merges them. |
 | Collections | Reader-created shelves, ordered. Create, rename, merge, and delete. A book can be in many. |
 | Epub collections | The library can scan EPUB package metadata and attach declared collections/sets to each book. |
-| Reading status | `unread`, `reading`, `finished`, `abandoned`. Status is set by the reader; progress changes `unread` to `reading` automatically. |
+| Reading status | `unread`, `reading`, `finished`, `abandoned`. Progress updates status automatically: non-zero progress marks `reading`, full progress marks `finished`, and a `reading` book becomes `abandoned` after 7 days without reading. The reader can still change status manually. |
 
 ## Metadata model
 

@@ -84,9 +84,11 @@ whenever the reader reports a settled position or page change.
 
 - Progress is the most recent position, **not** a furthest-position record.
   Re-reading an earlier part lowers progress.
-- A first non-zero progress changes status from `unread` to `reading`.
-- Finishing is manual. There is no automatic finish at the last page or at a
-  progress threshold, no read-through reset, and no finish counter.
+- Status follows progress automatically: non-zero progress marks the book
+  `reading`, full progress marks it `finished`, and zero progress leaves the
+  current status unchanged.
+- A `reading` book with no reading activity for 7 days becomes `abandoned`.
+- There is no read-through reset and no finish counter.
 - For EPUB and text, the tracker maps progress onto synthetic pages at 300
   words per page. PDF uses real pages. This mapping exists for statistics, not
   for display.
