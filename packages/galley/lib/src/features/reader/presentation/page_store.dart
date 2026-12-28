@@ -276,11 +276,18 @@ final class PageStore {
     List<PageKey> urgentNeighbors = const [],
   }) {
     if (_disposed) return;
-    final wanted = <PageKey, bool>{
-      for (final k in neighbors) k: false,
-      for (final k in urgentNeighbors) k: true,
-      for (final k in current) k: true,
-    };
+    // A vista atual primeiro: as imagens dela são pedidas antes das das
+    // vizinhas (o worker atende um pedido de cada vez).
+    final wanted = <PageKey, bool>{};
+    for (final k in current) {
+      wanted[k] = true;
+    }
+    for (final k in urgentNeighbors) {
+      wanted[k] = true;
+    }
+    for (final k in neighbors) {
+      wanted.putIfAbsent(k, () => false);
+    }
     final offscreen = {
       for (final k in urgentNeighbors)
         if (!current.contains(k)) k,
@@ -311,8 +318,9 @@ final class PageStore {
         ..urgent = value
         ..offscreen = offscreen.contains(key);
     }
-    for (final slot in [..._slots.values]) {
-      _acquire(slot);
+    for (final key in wanted.keys) {
+      final slot = _slots[key];
+      if (slot != null) _acquire(slot);
     }
     // Uma página que saiu pode ter sido a última que a barreira esperava.
     _commitColors();
@@ -414,10 +422,16 @@ final class PageStore {
   void _acquireAll() {
     if (_disposed) return;
     var any = false;
-    for (final slot in [..._slots.values]) {
-      if (slot.content != null || !identical(_slots[slot.key], slot)) continue;
-      _acquire(slot);
-      any = true;
+    // Urgentes (a vista atual e a vizinha puxada) antes das ociosas.
+    for (final urgent in const [true, false]) {
+      for (final slot in [..._slots.values]) {
+        if (slot.urgent != urgent) continue;
+        if (slot.content != null || !identical(_slots[slot.key], slot)) {
+          continue;
+        }
+        _acquire(slot);
+        any = true;
+      }
     }
     if (any) _schedule();
   }
