@@ -103,8 +103,10 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 - Settings hub uses the 760px centered shell with 16px horizontal padding, 8px top padding, and 32px bottom padding. A search field sits at the top, followed by one filled card per category with 8px gaps, 16px inner padding, 16px radius, a 48px circular tonal icon badge with a 24px icon, a 16px w600 title, and a 13px `onSurfaceVariant` description.
 - Settings category screens use the 760px centered shell with 16px horizontal padding, 16px top padding, and 32px bottom padding. Section headers sit flush with the content edge; grouped panels use filled cards with 16px radius and `surfaceContainerHigh`.
 - Stats, dictionary, about, and detail screens use the 760px centered shell with 20px horizontal padding.
-- Reader chrome: the top bar, bottom bar, and TTS bar use the reader theme colors, not the app theme colors. They remain floating reader-themed surfaces inset from the edges, with the reader background fill and reader foreground colors. The status bar is a flat full-width strip with no radius, border, or shadow so it blends with the reader. Reader content keeps its reader theme colors and adds bottom padding for the status bar and TTS bar.
-- Reader navigation screen: 16px horizontal padding, `M3ECard` panels, 48px contents rows, and 16px note cards with 8px gaps.
+- Reader chrome: the top bar, bottom bar, and TTS bar use the reader theme colors, not the app theme colors. They are docked full-width bars flush with the screen edges, with the reader background fill and reader foreground colors, no corner radius, border, or shadow. The top bar uses `M3EAppBar.top` with a centered `titleLarge` w600 title and tonal circular `M3EIconButton` actions; the bottom bar and TTS bar are docked reader-themed bars with a 1px reader-foreground hairline divider. The status bar is a flat full-width strip with no radius, border, or shadow so it blends with the reader. Reader content keeps its reader theme colors and adds top padding for the top bar and bottom padding for the status bar and TTS bar. Do not use floating titlebars or docks in the reader.
+- Reader navigation screen: 16px horizontal padding, `M3ECard` panels with 16px radius and `surfaceContainerHigh`, 48px contents rows, and 16px note cards with 8px gaps.
+- Reader sheets (theme, layout, font, status bar, speech, and search) follow the sheet card layout: 24px title, 16px section headers, 16px-radius `surfaceContainerHigh` cards, and 8px gaps.
+- Reader selection toolbar uses `M3Surface` with a 16px radius and standard `M3EIconButton` actions.
 
 ## Screen rules
 
@@ -114,7 +116,7 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 - Dialogs use `AlertDialog` / `M3Dialog` and inherit the theme. Custom dialog content uses `M3Dialog`. Keep dialog content widths near 320–480px.
 - Bottom sheets use `showM3Sheet` from `lib/core/m3_surface.dart` so they get the M3 Expressive sheet treatment. The Library More sheet and the Filter & sort sheet open fullscreen.
 - Dropdown popups (`DropdownButton`, `DropdownButtonFormField`) must set `dropdownColor` to `scheme.surfaceContainerHigh` and `borderRadius` to 16, because `ThemeData` does not style those popups.
-- Reader chrome (`reader_ribbon.dart` top/bottom/status bars and `reader_tts_bar.dart`) uses the reader theme colors, not the app theme colors.
+- Reader chrome (`reader_ribbon.dart` top/bottom/status bars and `reader_tts_bar.dart`) uses the reader theme colors, not the app theme colors, and is docked rather than floating.
 - Library filtering and sorting live in the Filter & sort sheet (`_openLibraryOptionsSheet` in `library_screen.dart`), opened from the single Filter & sort action in the Library app bar.
   - The sheet has three tabs: Filter, Sort, and Display.
   - The Filter tab has only Status and Format. One filter is active at a time; selecting a filter clears the other. Search combines with the active filter.
