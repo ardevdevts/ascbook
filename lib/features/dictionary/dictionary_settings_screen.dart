@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
-import '../../core/app_surfaces.dart';
 import '../../l10n/strings.dart';
 import 'dictionary_catalog_screen.dart';
 import 'dictionary_library.dart';
@@ -96,11 +96,11 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
         title: const Text(AppStrings.dictionaryRemove),
         content: Text(AppStrings.dictionaryRemoveConfirm(dictionary.name)),
         actions: [
-          TextButton(
+          M3EButton.text(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text(AppStrings.cancel),
           ),
-          TextButton(
+          M3EButton.text(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text(AppStrings.dictionaryRemove),
           ),
@@ -120,23 +120,15 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final surfaces = AppSurfaces.of(context);
     final activeId = _library.activeDictionary?.id;
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
+      appBar: M3EAppBar.top(
+        leading: M3EIconButton(
           tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           onPressed: () => Navigator.of(context).maybePop(),
-          style: IconButton.styleFrom(
-            backgroundColor: scheme.surfaceContainerHighest,
-            foregroundColor: scheme.onSurface,
-            fixedSize: const Size(36, 36),
-            minimumSize: const Size(36, 36),
-            padding: EdgeInsets.zero,
-            shape: const CircleBorder(),
-          ),
-          iconSize: 20,
-          icon: const Icon(AppIcons.back),
+          variant: M3EIconButtonVariant.tonal,
+          size: M3EIconButtonSize.sm,
+          icon: const Icon(AppIcons.back, size: 20),
         ),
         title: const Text(AppStrings.dictionaryManageTitle),
       ),
@@ -144,14 +136,14 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: _loading
-              ? const Center(child: CircularProgressIndicator())
+              ? const Center(child: M3EProgressIndicator.circular())
               : ListView(
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
                   children: [
                     if (_importing) ...[
                       ClipRRect(
                         borderRadius: BorderRadius.circular(2),
-                        child: const LinearProgressIndicator(minHeight: 4),
+                        child: const M3EProgressIndicator.linear(strokeWidth: 4),
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -166,12 +158,12 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
                       spacing: 12,
                       runSpacing: 12,
                       children: [
-                        FilledButton.icon(
+                        M3EButton.icon(style: M3EButtonStyle.filled, 
                           onPressed: _importing ? null : _import,
                           icon: const Icon(AppIcons.add, size: 18),
                           label: const Text(AppStrings.dictionaryAdd),
                         ),
-                        OutlinedButton.icon(
+                        M3EButton.icon(style: M3EButtonStyle.outlined, 
                           onPressed: _importing ? null : _browseCatalog,
                           icon: const Icon(AppIcons.fontDownload, size: 18),
                           label: const Text(AppStrings.dictionaryBrowseCatalog),
@@ -190,19 +182,11 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
                     ],
                     const SizedBox(height: 16),
                     if (_library.dictionaries.isEmpty)
-                      Material(
-                        color: surfaces.surface2,
-                        clipBehavior: Clip.antiAlias,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          side: BorderSide(
-                            color: surfaces.hairline,
-                            width: 0.6,
-                          ),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Center(
+                      M3ECard(
+                        variant: M3ECardVariant.filled,
+                        borderRadius: BorderRadius.circular(16),
+                        padding: const EdgeInsets.all(24),
+                        child: Center(
                             child: Text(
                               AppStrings.dictionaryNoInstalled,
                               textAlign: TextAlign.center,
@@ -211,19 +195,12 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
                               ),
                             ),
                           ),
-                        ),
                       )
                     else
-                      Material(
-                        color: surfaces.surface2,
-                        clipBehavior: Clip.antiAlias,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          side: BorderSide(
-                            color: surfaces.hairline,
-                            width: 0.6,
-                          ),
-                        ),
+                      M3ECard(
+                        variant: M3ECardVariant.filled,
+                        borderRadius: BorderRadius.circular(16),
+                        padding: EdgeInsets.zero,
                         child: Column(
                           children: [
                             for (
@@ -282,18 +259,12 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
         ].join(' · '),
       ),
       onTap: () => _select(dictionary.id),
-      trailing: IconButton(
+      trailing: M3EIconButton(
         tooltip: AppStrings.dictionaryRemove,
         icon: const Icon(AppIcons.delete, size: 18),
         onPressed: _importing ? null : () => _remove(dictionary),
-        style: IconButton.styleFrom(
-          foregroundColor: scheme.onSurfaceVariant,
-          fixedSize: const Size(32, 32),
-          minimumSize: const Size(32, 32),
-          padding: EdgeInsets.zero,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          shape: const CircleBorder(),
-        ),
+        variant: M3EIconButtonVariant.standard,
+        size: M3EIconButtonSize.xs,
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
 import '../../core/performance_monitor.dart';
@@ -50,7 +51,7 @@ class _DebugScreenState extends State<DebugScreen> {
     final scheme = theme.colorScheme;
     final snapshot = _snapshot;
     return Scaffold(
-      appBar: AppBar(title: const Text(AppStrings.debugScreenTitle)),
+      appBar: M3EAppBar.top(title: const Text(AppStrings.debugScreenTitle)),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
@@ -118,7 +119,7 @@ class _DebugScreenState extends State<DebugScreen> {
                 ],
               ),
               const SizedBox(height: 24),
-              OutlinedButton.icon(
+              M3EButton.icon(style: M3EButtonStyle.outlined, 
                 onPressed: _reset,
                 icon: const Icon(AppIcons.rotate, size: 18),
                 label: const Text(AppStrings.debugResetButton),

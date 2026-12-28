@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
@@ -18,7 +19,7 @@ class SpeechSettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text(AppStrings.speechSection)),
+      appBar: M3EAppBar.top(title: const Text(AppStrings.speechSection)),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),

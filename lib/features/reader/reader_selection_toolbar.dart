@@ -1,9 +1,9 @@
 import 'package:galley/galley.dart' show ReaderSelection;
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
-import '../../core/app_surfaces.dart';
-import '../../core/glass_surface.dart';
+import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
 
 /// Floating highlight/note/copy toolbar anchored to an EPUB text selection.
@@ -49,17 +49,12 @@ class ReaderSelectionToolbar extends StatelessWidget {
         selection.anchorRect == Rect.zero) {
       return const SizedBox.shrink();
     }
-    final hasGlass = Theme.of(context).extension<AppSurfaces>() != null;
     Widget actionButton(IconData icon, String tooltip, VoidCallback onPressed) {
-      return IconButton(
+      return M3EIconButton(
         tooltip: tooltip,
         onPressed: onPressed,
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-        style: IconButton.styleFrom(
-          shape: const CircleBorder(),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
+        variant: M3EIconButtonVariant.standard,
+        size: M3EIconButtonSize.sm,
         icon: Icon(icon, size: 20),
       );
     }
@@ -94,15 +89,7 @@ class ReaderSelectionToolbar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: child,
         );
-        if (!hasGlass) {
-          return Material(
-            color: Theme.of(context).colorScheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(22),
-            clipBehavior: Clip.antiAlias,
-            child: content,
-          );
-        }
-        return GlassSurface(
+        return M3Surface(
           compact: true,
           borderRadius: BorderRadius.circular(22),
           child: content,

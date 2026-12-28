@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
@@ -25,7 +26,7 @@ class _AppThemeSettingsScreenState extends State<AppThemeSettingsScreen> {
     return ListenableBuilder(
       listenable: settings,
       builder: (context, _) => Scaffold(
-        appBar: AppBar(title: const Text(AppStrings.appThemeSection)),
+        appBar: M3EAppBar.top(title: const Text(AppStrings.appThemeSection)),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
@@ -43,22 +44,22 @@ class _AppThemeSettingsScreenState extends State<AppThemeSettingsScreen> {
                         horizontal: 16,
                         vertical: 12,
                       ),
-                      child: SegmentedButton<String>(
+                      child: M3ESegmentedButton<String>(
                         segments: const [
-                          ButtonSegment(
+                          M3ESegment(
                             value: 'light',
                             icon: Icon(AppIcons.lightMode, size: 18),
-                            label: Text(AppStrings.themeLight),
+                            label: AppStrings.themeLight,
                           ),
-                          ButtonSegment(
+                          M3ESegment(
                             value: 'dark',
                             icon: Icon(AppIcons.darkMode, size: 18),
-                            label: Text(AppStrings.themeDark),
+                            label: AppStrings.themeDark,
                           ),
-                          ButtonSegment(
+                          M3ESegment(
                             value: 'system',
                             icon: Icon(AppIcons.systemMode, size: 18),
-                            label: Text(AppStrings.themeSystem),
+                            label: AppStrings.themeSystem,
                           ),
                         ],
                         selected: {settings.appThemeMode},
@@ -100,17 +101,17 @@ class _AppThemeSettingsScreenState extends State<AppThemeSettingsScreen> {
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                      child: SegmentedButton<bool>(
+                      child: M3ESegmentedButton<bool>(
                         segments: const [
-                          ButtonSegment(
+                          M3ESegment(
                             value: false,
                             icon: Icon(AppIcons.tune, size: 18),
-                            label: Text(AppStrings.paletteNeutral),
+                            label: AppStrings.paletteNeutral,
                           ),
-                          ButtonSegment(
+                          M3ESegment(
                             value: true,
                             icon: Icon(AppIcons.palette, size: 18),
-                            label: Text(AppStrings.paletteDynamic),
+                            label: AppStrings.paletteDynamic,
                           ),
                         ],
                         selected: {settings.usesDynamicColors},

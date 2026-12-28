@@ -1,10 +1,11 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
 import '../../l10n/strings.dart';
 import 'collection_detector.dart';
 import 'library_store.dart';
 import '../../core/app_icons.dart';
-import '../../core/glass_surface.dart';
+import '../../core/m3_surface.dart';
 
 Future<String?> _promptName(
   BuildContext context,
@@ -18,19 +19,19 @@ Future<String?> _promptName(
       title: Text(title),
       content: SizedBox(
         width: 360,
-        child: TextField(
+        child: M3ETextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(labelText: AppStrings.nameLabel),
+          label: AppStrings.nameLabel,
           onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
         ),
       ),
       actions: [
-        TextButton(
+        M3EButton.text(
           onPressed: () => Navigator.of(dialogContext).pop(),
           child: const Text(AppStrings.cancel),
         ),
-        FilledButton(
+        M3EButton.filled(
           onPressed: () => Navigator.of(dialogContext).pop(controller.text),
           child: const Text(AppStrings.save),
         ),
@@ -86,11 +87,11 @@ Future<bool> _confirm(
       title: Text(title),
       content: Text(body),
       actions: [
-        TextButton(
+        M3EButton.text(
           onPressed: () => Navigator.of(dialogContext).pop(false),
           child: const Text(AppStrings.cancel),
         ),
-        FilledButton(
+        M3EButton.filled(
           onPressed: () => Navigator.of(dialogContext).pop(true),
           child: Text(action),
         ),
@@ -165,7 +166,7 @@ class _AuthorsDialogState extends State<AuthorsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return GlassDialog(
+    return M3Dialog(
       child: SizedBox(
         width: 480,
         height: 560,
@@ -321,7 +322,7 @@ class _TagsDialogState extends State<TagsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return GlassDialog(
+    return M3Dialog(
       child: SizedBox(
         width: 480,
         height: 560,
@@ -336,21 +337,15 @@ class _TagsDialogState extends State<TagsDialog> {
               child: Row(
                 children: [
                   Expanded(
-                    child: TextField(
+                    child: M3ETextField(
                       controller: _newTag,
-                      decoration: const InputDecoration(
-                        hintText: AppStrings.newTagLabel,
-                        isDense: true,
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                      ),
+                      placeholder: AppStrings.newTagLabel,
+                      density: -3,
                       onSubmitted: (_) => _create(),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  FilledButton(
+                  M3EButton.filled(
                     onPressed: _create,
                     child: const Text(AppStrings.create),
                   ),
@@ -551,7 +546,7 @@ class _CollectionsDialogState extends State<CollectionsDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return GlassDialog(
+    return M3Dialog(
       child: SizedBox(
         width: 480,
         height: 560,
@@ -566,21 +561,15 @@ class _CollectionsDialogState extends State<CollectionsDialog> {
               child: Row(
                 children: [
                   Expanded(
-                    child: TextField(
+                    child: M3ETextField(
                       controller: _newCollection,
-                      decoration: const InputDecoration(
-                        hintText: AppStrings.newCollection,
-                        isDense: true,
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                      ),
+                      placeholder: AppStrings.newCollection,
+                      density: -3,
                       onSubmitted: (_) => _create(),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  FilledButton(
+                  M3EButton.filled(
                     onPressed: _create,
                     child: const Text(AppStrings.create),
                   ),
@@ -591,13 +580,13 @@ class _CollectionsDialogState extends State<CollectionsDialog> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: Row(
                 children: [
-                  OutlinedButton.icon(
+                  M3EButton.icon(style: M3EButtonStyle.outlined, 
                     onPressed: _detecting ? null : _detect,
                     icon: _detecting
                         ? const SizedBox(
                             width: 16,
                             height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: M3EProgressIndicator.circular(strokeWidth: 2),
                           )
                         : const Icon(AppIcons.search, size: 18),
                     label: Text(
@@ -710,19 +699,12 @@ class _TonalIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
+    return M3EIconButton(
       icon: Icon(icon, size: 20),
-      style: IconButton.styleFrom(
-        backgroundColor: scheme.surfaceContainerHighest,
-        foregroundColor: scheme.onSurface,
-        fixedSize: const Size(36, 36),
-        minimumSize: const Size(36, 36),
-        padding: EdgeInsets.zero,
-        iconSize: 20,
-      ),
+      tooltip: tooltip,
+      variant: M3EIconButtonVariant.tonal,
+      size: M3EIconButtonSize.sm,
+      onPressed: onPressed,
     );
   }
 }

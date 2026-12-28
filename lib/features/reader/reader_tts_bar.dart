@@ -1,15 +1,16 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
-import '../../core/app_surfaces.dart';
-import '../../core/glass_surface.dart';
+import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
 import '../settings/app_settings.dart';
 import '../tts/speech_engine.dart';
 import '../tts/tts_controller.dart';
 import 'reader_ribbon.dart';
+import '../../core/m3_switch_tile.dart';
 
 /// Height of the read-aloud mini player, not counting the safe area.
 const double readerTtsBarHeight = 44;
@@ -77,25 +78,17 @@ class ReaderTtsBar extends StatelessWidget {
                       IconData icon,
                       String tooltip,
                       VoidCallback? onTap,
-                    ) => IconButton(
+                    ) => M3EIconButton(
                       tooltip: tooltip,
                       onPressed: onTap,
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints.tightFor(
-                        width: 32,
-                        height: 32,
+                      variant: M3EIconButtonVariant.standard,
+                      size: M3EIconButtonSize.xs,
+                      decoration: M3EIconButtonDecoration(
+                        foregroundColor: WidgetStatePropertyAll(
+                          onTap == null ? fg.withValues(alpha: 0.3) : fg,
+                        ),
                       ),
-                      style: IconButton.styleFrom(
-                        shape: const CircleBorder(),
-                        foregroundColor: fg,
-                        disabledForegroundColor: fg.withValues(alpha: 0.3),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      icon: Icon(
-                        icon,
-                        size: 18,
-                        color: onTap == null ? fg.withValues(alpha: 0.3) : fg,
-                      ),
+                      icon: Icon(icon, size: 18),
                     );
                     return Row(
                       children: [
@@ -144,15 +137,15 @@ class ReaderTtsBar extends StatelessWidget {
                             () => unawaited(controller.nextSentence()),
                           ),
                         if (!compact)
-                          TextButton(
+                          M3EButton.text(
                             onPressed: onSettings,
-                            style: TextButton.styleFrom(
-                              foregroundColor: muted,
+                            size: M3EButtonSize.xs,
+                            decoration: M3EButtonDecoration(
+                              foregroundColor: WidgetStatePropertyAll(muted),
                               minimumSize: const Size(44, 32),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 6,
                               ),
-                              visualDensity: VisualDensity.compact,
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
                             child: Text(
@@ -197,7 +190,7 @@ Future<void> showTtsSheet(
   String? bookLanguage,
   bool supportChapterSleep = false,
 }) {
-  return showGlassSheet<void>(
+  return showM3Sheet<void>(
     context: context,
     isScrollControlled: true,
     builder: (_) => _TtsSheet(
@@ -320,7 +313,7 @@ class _TtsSheetState extends State<_TtsSheet> {
               height: 420,
               child: Column(
                 children: [
-                  SwitchListTile(
+                  M3SwitchTile(
                     title: const Text(AppStrings.speechShowAllVoices),
                     value: showAll,
                     onChanged: (value) {
@@ -371,7 +364,7 @@ class _TtsSheetState extends State<_TtsSheet> {
               ),
             ),
             actions: [
-              TextButton(
+              M3EButton.text(
                 onPressed: () => Navigator.of(dialogContext).pop(),
                 child: const Text(AppStrings.cancel),
               ),
@@ -439,7 +432,7 @@ class _TtsSheetState extends State<_TtsSheet> {
                                   ),
                         ),
                       ),
-                      TextButton(
+                      M3EButton.text(
                         onPressed: () {
                           const defaults = TtsSettings();
                           _update(defaults);
@@ -448,18 +441,11 @@ class _TtsSheetState extends State<_TtsSheet> {
                         },
                         child: const Text(AppStrings.resetDefaults),
                       ),
-                      IconButton(
+                      M3EIconButton(
                         tooltip: AppStrings.close,
                         onPressed: () => Navigator.of(context).pop(),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints.tightFor(
-                          width: 40,
-                          height: 40,
-                        ),
-                        style: IconButton.styleFrom(
-                          shape: const CircleBorder(),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
+                        variant: M3EIconButtonVariant.standard,
+                        size: M3EIconButtonSize.sm,
                         icon: const Icon(AppIcons.close, size: 20),
                       ),
                     ],
@@ -605,7 +591,7 @@ class _TtsSheetState extends State<_TtsSheet> {
                         _SettingLabel(AppStrings.speechContentLabel),
                         _Panel(
                           children: [
-                            SwitchListTile(
+                            M3SwitchTile(
                               title: const Text(
                                 AppStrings.speechSkipNotesLabel,
                               ),
@@ -613,13 +599,13 @@ class _TtsSheetState extends State<_TtsSheet> {
                               onChanged: (value) =>
                                   _update(_tts.copyWith(skipNotes: value)),
                             ),
-                            SwitchListTile(
+                            M3SwitchTile(
                               title: const Text(AppStrings.speechSkipRubyLabel),
                               value: _tts.skipRuby,
                               onChanged: (value) =>
                                   _update(_tts.copyWith(skipRuby: value)),
                             ),
-                            SwitchListTile(
+                            M3SwitchTile(
                               title: const Text(
                                 AppStrings.speechReadImageAltLabel,
                               ),
@@ -632,7 +618,7 @@ class _TtsSheetState extends State<_TtsSheet> {
                         _SettingLabel(AppStrings.speechHighlightLabel),
                         _Panel(
                           children: [
-                            SwitchListTile(
+                            M3SwitchTile(
                               title: const Text(
                                 AppStrings.speechHighlightLabel,
                               ),
@@ -641,7 +627,7 @@ class _TtsSheetState extends State<_TtsSheet> {
                                 _tts.copyWith(highlightSentence: value),
                               ),
                             ),
-                            SwitchListTile(
+                            M3SwitchTile(
                               title: const Text(AppStrings.speechFollowLabel),
                               value: _tts.followSpeech,
                               onChanged: (value) =>
@@ -665,10 +651,11 @@ class _TtsSheetState extends State<_TtsSheet> {
                                 if (widget.supportChapterSleep)
                                   ('chapter', AppStrings.speechSleepChapterEnd),
                               ])
-                                ChoiceChip(
-                                  label: Text(option.$2),
+                                M3EChip(
+                                  label: option.$2,
+                                  type: M3EChipType.filter,
                                   selected: _sleepChoice == option.$1,
-                                  onSelected: (_) {
+                                  onPressed: () {
                                     setState(() => _sleepChoice = option.$1);
                                     if (option.$1 == 'chapter') {
                                       controller.setSleepTimer(
@@ -731,12 +718,13 @@ class _SliderRow extends StatelessWidget {
         Expanded(
           child: Semantics(
             value: label,
-            child: Slider(
+            child: M3ESlider(
               value: value.clamp(min, max).toDouble(),
               min: min,
               max: max,
               divisions: divisions,
               label: label,
+              size: M3ESliderSize.s,
               onChanged: onChanged,
             ),
           ),
@@ -787,23 +775,15 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final surfaces = AppSurfaces.of(context);
-    return Material(
-      color: surfaces.surface2,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: surfaces.hairline, width: 0.6),
-      ),
-      child: Padding(
-        padding: padded
-            ? const EdgeInsets.symmetric(horizontal: 12, vertical: 4)
-            : EdgeInsets.zero,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: children,
-        ),
+    return M3ECard(
+      variant: M3ECardVariant.filled,
+      padding: padded
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 4)
+          : EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: children,
       ),
     );
   }

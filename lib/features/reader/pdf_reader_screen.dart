@@ -3,7 +3,8 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
 import 'package:uuid/uuid.dart';
@@ -1042,23 +1043,21 @@ class _PageJumpDialogState extends State<_PageJumpDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text(AppStrings.goToPageTitle),
-      content: TextField(
+      content: M3ETextField(
         controller: _controller,
         autofocus: true,
         keyboardType: TextInputType.number,
         textInputAction: TextInputAction.go,
-        decoration: InputDecoration(
-          hintText: AppStrings.pageNumberHint,
-          errorText: _error,
-        ),
+        placeholder: AppStrings.pageNumberHint,
+        errorText: _error,
         onSubmitted: (_) => _submit(),
       ),
       actions: [
-        TextButton(
+        M3EButton.text(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text(AppStrings.cancel),
         ),
-        TextButton(onPressed: _submit, child: const Text(AppStrings.go)),
+        M3EButton.text(onPressed: _submit, child: const Text(AppStrings.go)),
       ],
     );
   }

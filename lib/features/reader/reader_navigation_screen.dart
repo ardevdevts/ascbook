@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
@@ -125,11 +126,11 @@ class _ReaderNavigationScreenState extends State<ReaderNavigationScreen>
         title: const Text(AppStrings.deleteBookmarkTitle),
         content: const Text(AppStrings.deleteBookmarkBody),
         actions: [
-          TextButton(
+          M3EButton.text(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text(AppStrings.cancel),
           ),
-          TextButton(
+          M3EButton.text(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text(AppStrings.delete),
           ),
@@ -164,7 +165,7 @@ class _ReaderNavigationScreenState extends State<ReaderNavigationScreen>
     }).toList();
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: M3EAppBar.top(
         leading: Center(
           child: _TonalIconButton(
             tooltip: AppStrings.back,
@@ -180,31 +181,34 @@ class _ReaderNavigationScreenState extends State<ReaderNavigationScreen>
             onPressed: () => Navigator.of(context).pop(),
           ),
         ],
-        bottom: TabBar(
-          controller: _tabs,
-          isScrollable: true,
-          labelPadding: const EdgeInsets.symmetric(horizontal: 12),
-          dividerColor: Colors.transparent,
-          indicatorSize: TabBarIndicatorSize.label,
-          labelStyle: theme.textTheme.titleSmall?.copyWith(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
-          unselectedLabelStyle: theme.textTheme.titleSmall?.copyWith(
-            fontSize: 14,
-            fontWeight: FontWeight.w400,
-          ),
-          tabs: const [
-            Tab(text: AppStrings.readerTabContents),
-            Tab(text: AppStrings.readerTabNotes),
-            Tab(text: AppStrings.readerTabHighlights),
-            Tab(text: AppStrings.readerTabBookmarks),
-          ],
-        ),
       ),
-      body: TabBarView(
-        controller: _tabs,
+      body: Column(
         children: [
+          TabBar(
+            controller: _tabs,
+            isScrollable: true,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+            dividerColor: Colors.transparent,
+            indicatorSize: TabBarIndicatorSize.label,
+            labelStyle: theme.textTheme.titleSmall?.copyWith(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+            unselectedLabelStyle: theme.textTheme.titleSmall?.copyWith(
+              fontSize: 14,
+              fontWeight: FontWeight.w400,
+            ),
+            tabs: const [
+              Tab(text: AppStrings.readerTabContents),
+              Tab(text: AppStrings.readerTabNotes),
+              Tab(text: AppStrings.readerTabHighlights),
+              Tab(text: AppStrings.readerTabBookmarks),
+            ],
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabs,
+              children: [
           _ContentsList(
             entries: widget.contents,
             emptyMessage: widget.emptyContentsMessage,
@@ -234,6 +238,9 @@ class _ReaderNavigationScreenState extends State<ReaderNavigationScreen>
             onDelete: widget.onDeleteNote == null ? null : _deleteBookmark,
           ),
         ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -242,35 +249,28 @@ class _ReaderNavigationScreenState extends State<ReaderNavigationScreen>
 /// 36px circular tonal app bar action.
 class _TonalIconButton extends StatelessWidget {
   const _TonalIconButton({
-    required this.tooltip,
     required this.icon,
+    required this.tooltip,
     required this.onPressed,
   });
 
-  final String tooltip;
   final IconData icon;
-  final VoidCallback onPressed;
+  final String tooltip;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return IconButton(
+    return M3EIconButton(
+      icon: Icon(icon, size: 20),
       tooltip: tooltip,
+      variant: M3EIconButtonVariant.tonal,
+      size: M3EIconButtonSize.sm,
       onPressed: onPressed,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-      style: IconButton.styleFrom(
-        shape: const CircleBorder(),
-        backgroundColor: scheme.surfaceContainerHighest,
-        foregroundColor: scheme.onSurface,
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      icon: Icon(icon, size: 20, color: scheme.onSurface),
     );
   }
 }
 
-/// Grouped panel: 14px radius, hairline border, no tint.
+/// Grouped M3 Expressive filled panel.
 class _Panel extends StatelessWidget {
   const _Panel({required this.children});
 
@@ -278,14 +278,8 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: scheme.surfaceContainerHigh,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: scheme.outlineVariant, width: 0.6),
-      ),
+    return M3ECard(
+      variant: M3ECardVariant.filled,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: children,
@@ -502,10 +496,10 @@ class _CurrentLocationCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(2),
-                  child: LinearProgressIndicator(
+                  child: M3EProgressIndicator.linear(
                     value: value,
-                    minHeight: 4,
-                    backgroundColor: scheme.surfaceContainerHighest,
+                    strokeWidth: 4,
+                    trackColor: scheme.surfaceContainerHighest,
                     color: scheme.primary,
                   ),
                 ),
@@ -649,88 +643,69 @@ class _NoteList extends StatelessWidget {
         final subtitle = _subtitleFor(note);
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: _Panel(
-            children: [
-              ListTile(
-                minTileHeight: 48,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                leading: Icon(icon, size: 20, color: scheme.onSurfaceVariant),
-                title: Text(
-                  _titleFor(note),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: subtitle == null
-                    ? null
-                    : Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (note.page == null)
-                      Icon(
-                        AppIcons.chevronRight,
-                        size: 18,
-                        color: scheme.outline,
-                      )
-                    else
-                      Text(
-                        AppStrings.pageNumberLabel(note.page!),
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
+          child: M3EListItem(
+            headline: _titleFor(note),
+            supportingText: subtitle,
+            leading: Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (note.page == null)
+                  Icon(
+                    AppIcons.chevronRight,
+                    size: 18,
+                    color: scheme.outline,
+                  )
+                else
+                  Text(
+                    AppStrings.pageNumberLabel(note.page!),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                if (hasMenu)
+                  PopupMenuButton<_NoteMenuAction>(
+                    tooltip: AppStrings.moreOptions,
+                    icon: Icon(
+                      AppIcons.more,
+                      size: 18,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    onSelected: (action) {
+                      switch (action) {
+                        case _NoteMenuAction.rename:
+                          onRename?.call(note);
+                        case _NoteMenuAction.delete:
+                          onDelete?.call(note);
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      if (onRename != null)
+                        const PopupMenuItem(
+                          value: _NoteMenuAction.rename,
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(AppIcons.edit, size: 18),
+                            title: Text(AppStrings.rename),
+                          ),
                         ),
-                      ),
-                    if (hasMenu)
-                      PopupMenuButton<_NoteMenuAction>(
-                        tooltip: AppStrings.moreOptions,
-                        icon: Icon(
-                          AppIcons.more,
-                          size: 18,
-                          color: scheme.onSurfaceVariant,
+                      if (onDelete != null)
+                        const PopupMenuItem(
+                          value: _NoteMenuAction.delete,
+                          child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(AppIcons.delete, size: 18),
+                            title: Text(AppStrings.delete),
+                          ),
                         ),
-                        onSelected: (action) {
-                          switch (action) {
-                            case _NoteMenuAction.rename:
-                              onRename?.call(note);
-                            case _NoteMenuAction.delete:
-                              onDelete?.call(note);
-                          }
-                        },
-                        itemBuilder: (context) => [
-                          if (onRename != null)
-                            const PopupMenuItem(
-                              value: _NoteMenuAction.rename,
-                              child: ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                leading: Icon(AppIcons.edit, size: 18),
-                                title: Text(AppStrings.rename),
-                              ),
-                            ),
-                          if (onDelete != null)
-                            const PopupMenuItem(
-                              value: _NoteMenuAction.delete,
-                              child: ListTile(
-                                contentPadding: EdgeInsets.zero,
-                                leading: Icon(AppIcons.delete, size: 18),
-                                title: Text(AppStrings.delete),
-                              ),
-                            ),
-                        ],
-                      ),
-                  ],
-                ),
-                onTap: () {
-                  Navigator.of(context).pop();
-                  onOpen(note);
-                },
-              ),
-            ],
+                    ],
+                  ),
+              ],
+            ),
+            onTap: () {
+              Navigator.of(context).pop();
+              onOpen(note);
+            },
           ),
         );
       },
@@ -768,20 +743,18 @@ class _RenameBookmarkDialogState extends State<_RenameBookmarkDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text(AppStrings.renameBookmarkTitle),
-      content: TextField(
+      content: M3ETextField(
         controller: _controller,
         autofocus: true,
-        decoration: const InputDecoration(
-          hintText: AppStrings.readerBookmarkUntitled,
-        ),
+        placeholder: AppStrings.readerBookmarkUntitled,
         onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
       ),
       actions: [
-        TextButton(
+        M3EButton.text(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text(AppStrings.cancel),
         ),
-        TextButton(
+        M3EButton.text(
           onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
           child: const Text(AppStrings.save),
         ),

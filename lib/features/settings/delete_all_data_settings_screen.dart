@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
@@ -34,7 +35,7 @@ class _DeleteAllDataSettingsScreenState
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text(AppStrings.deleteAllDataSection)),
+      appBar: M3EAppBar.top(title: const Text(AppStrings.deleteAllDataSection)),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
@@ -121,14 +122,18 @@ class _DeleteAllDataSettingsScreenState
             ),
           ),
           actions: [
-            TextButton(
+            M3EButton.text(
               onPressed: () => Navigator.of(dialogContext).pop(false),
               child: const Text(AppStrings.cancel),
             ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: theme.colorScheme.error,
-                foregroundColor: theme.colorScheme.onError,
+            M3EButton.filled(
+              decoration: M3EButtonDecoration(
+                backgroundColor: WidgetStatePropertyAll(
+                  theme.colorScheme.error,
+                ),
+                foregroundColor: WidgetStatePropertyAll(
+                  theme.colorScheme.onError,
+                ),
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text(AppStrings.deleteAllData),

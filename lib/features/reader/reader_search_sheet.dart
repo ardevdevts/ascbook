@@ -1,10 +1,11 @@
 import 'dart:async';
 
 import 'package:galley/galley.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
-import '../../core/glass_surface.dart';
+import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
 
 /// Searches the open EPUB and returns the chosen hit, or `null` when closed.
@@ -12,7 +13,7 @@ Future<SearchHit?> showBookSearchSheet(
   BuildContext context, {
   required GalleyController reader,
 }) {
-  return showGlassSheet<SearchHit>(
+  return showM3Sheet<SearchHit>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -238,18 +239,11 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
                           ),
                 ),
               ),
-              IconButton(
+              M3EIconButton(
                 tooltip: AppStrings.close,
                 onPressed: () => Navigator.of(context).pop(),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(
-                  width: 40,
-                  height: 40,
-                ),
-                style: IconButton.styleFrom(
-                  shape: const CircleBorder(),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
+                variant: M3EIconButtonVariant.standard,
+                size: M3EIconButtonSize.sm,
                 icon: const Icon(AppIcons.close, size: 20),
               ),
             ],
@@ -257,24 +251,27 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: TextField(
+          child: M3ESearchBar(
             controller: _query,
-            autofocus: true,
+            autoFocus: true,
             textInputAction: TextInputAction.search,
-            decoration: InputDecoration(
-              prefixIcon: const Icon(AppIcons.search, size: 18),
-              hintText: AppStrings.bookSearchHint,
-              suffixIcon: _query.text.isEmpty
-                  ? null
-                  : IconButton(
+            hintText: AppStrings.bookSearchHint,
+            leading: const Icon(AppIcons.search, size: 18),
+            trailing: _query.text.isEmpty
+                ? null
+                : [
+                    M3EIconButton(
+                      icon: const Icon(AppIcons.clear, size: 18),
                       tooltip: AppStrings.clearSearch,
+                      variant: M3EIconButtonVariant.standard,
+                      size: M3EIconButtonSize.xs,
                       onPressed: () {
                         _query.clear();
                         _onQueryChanged('');
                       },
-                      icon: const Icon(AppIcons.clear, size: 18),
                     ),
-            ),
+                  ],
+            expandOnFocus: false,
             onChanged: _onQueryChanged,
           ),
         ),
@@ -295,7 +292,7 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
                   ),
                 if (progressValue != null) ...[
                   const SizedBox(height: 6),
-                  LinearProgressIndicator(value: progressValue, minHeight: 2),
+                  M3EProgressIndicator.linear(value: progressValue, strokeWidth: 2),
                 ],
               ],
             ),

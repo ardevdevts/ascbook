@@ -1,9 +1,9 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
 import '../../l10n/strings.dart';
 import 'app_settings.dart';
 import '../../core/app_icons.dart';
-import '../../core/app_surfaces.dart';
 import 'settings_widgets.dart';
 
 const List<String> _swatches = [
@@ -111,11 +111,11 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
         title: const Text(AppStrings.deleteTheme),
         content: Text(theme.name),
         actions: [
-          TextButton(
+          M3EButton.text(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text(AppStrings.cancel),
           ),
-          FilledButton(
+          M3EButton.filled(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text(AppStrings.delete),
           ),
@@ -142,7 +142,7 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
     final canDelete =
         widget.theme != null && widget.settings.readerThemes.length > 1;
     return Scaffold(
-      appBar: AppBar(
+      appBar: M3EAppBar.top(
         title: Text(
           widget.theme == null
               ? AppStrings.newReaderTheme
@@ -159,7 +159,7 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
             ),
             const SizedBox(width: 8),
           ],
-          TextButton(onPressed: _save, child: const Text(AppStrings.save)),
+          M3EButton.text(onPressed: _save, child: const Text(AppStrings.save)),
         ],
       ),
       body: Form(
@@ -284,36 +284,12 @@ class _TonalIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final enabled = onPressed != null;
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      label: tooltip,
-      child: Tooltip(
-        message: tooltip,
-        excludeFromSemantics: true,
-        child: Material(
-          color: scheme.surfaceContainerHighest,
-          shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onPressed,
-            customBorder: const CircleBorder(),
-            child: SizedBox(
-              width: 36,
-              height: 36,
-              child: Icon(
-                icon,
-                size: 20,
-                color: enabled
-                    ? scheme.onSurface
-                    : scheme.onSurface.withValues(alpha: 0.38),
-              ),
-            ),
-          ),
-        ),
-      ),
+    return M3EIconButton(
+      icon: Icon(icon, size: 20),
+      tooltip: tooltip,
+      variant: M3EIconButtonVariant.tonal,
+      size: M3EIconButtonSize.sm,
+      onPressed: onPressed,
     );
   }
 }
@@ -350,7 +326,7 @@ class _ColorField extends StatelessWidget {
           runSpacing: 8,
           children: [
             for (final hex in _swatches)
-              Tooltip(
+              M3ETooltip(
                 message: hex,
                 child: InkWell(
                   customBorder: RoundedRectangleBorder(
@@ -411,7 +387,6 @@ class _Preview extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final surfaces = AppSurfaces.of(context);
     final bg = parseHexColor(background, fallback: const Color(0xFFFFFFFF));
     final fg = parseHexColor(foreground, fallback: const Color(0xFF000000));
     return Column(
@@ -433,7 +408,7 @@ class _Preview extends StatelessWidget {
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: surfaces.hairline, width: 0.6),
+            border: Border.all(color: scheme.outlineVariant, width: 0.6),
           ),
           child: Text(
             AppStrings.sampleText,

@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
@@ -51,7 +52,7 @@ class _DriveSyncStatusButtonState extends State<DriveSyncStatusButton> {
             icon = const SizedBox(
               width: 18,
               height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              child: M3EProgressIndicator.circular(strokeWidth: 2),
             );
           } else {
             final hasError =
@@ -73,20 +74,12 @@ class _DriveSyncStatusButtonState extends State<DriveSyncStatusButton> {
               : controller.connected && controller.waitingForWifi
               ? AppStrings.googleDriveWaitingForWifiShort
               : AppStrings.googleDriveSection;
-          return IconButton(
+          return M3EIconButton(
             tooltip: tooltip,
             icon: icon,
             onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-            style: IconButton.styleFrom(
-              backgroundColor: scheme.surfaceContainerHighest,
-              foregroundColor: scheme.onSurface,
-              disabledForegroundColor: scheme.onSurface.withValues(alpha: 0.38),
-              fixedSize: const Size(36, 36),
-              minimumSize: const Size(36, 36),
-              padding: EdgeInsets.zero,
-              shape: const CircleBorder(),
-            ),
-            iconSize: 20,
+            variant: M3EIconButtonVariant.tonal,
+            size: M3EIconButtonSize.sm,
           );
         },
       ),
@@ -120,19 +113,19 @@ class _SyncPanel extends StatelessWidget {
 
     final Widget primaryAction;
     if (controller.syncing) {
-      primaryAction = FilledButton.icon(
+      primaryAction = M3EButton.icon(style: M3EButtonStyle.filled, 
         onPressed: () => controller.pauseSync(),
         icon: const Icon(AppIcons.pause, size: 18),
         label: const Text(AppStrings.googleDrivePause),
       );
     } else if (controller.paused) {
-      primaryAction = FilledButton.icon(
+      primaryAction = M3EButton.icon(style: M3EButtonStyle.filled, 
         onPressed: controller.connected ? () => controller.resumeSync() : null,
         icon: const Icon(AppIcons.play, size: 18),
         label: const Text(AppStrings.googleDriveResume),
       );
     } else {
-      primaryAction = FilledButton.icon(
+      primaryAction = M3EButton.icon(style: M3EButtonStyle.filled, 
         onPressed: controller.canSyncNow ? () => controller.syncNow() : null,
         icon: const Icon(AppIcons.sync, size: 18),
         label: const Text(AppStrings.googleDriveSyncNow),
@@ -183,7 +176,7 @@ class _SyncPanel extends StatelessWidget {
               const SizedBox(height: 10),
               const ClipRRect(
                 borderRadius: BorderRadius.all(Radius.circular(2)),
-                child: LinearProgressIndicator(minHeight: 4),
+                child: M3EProgressIndicator.linear(strokeWidth: 4),
               ),
               const SizedBox(height: 8),
               Text(
@@ -196,7 +189,7 @@ class _SyncPanel extends StatelessWidget {
               const SizedBox(height: 10),
               const ClipRRect(
                 borderRadius: BorderRadius.all(Radius.circular(2)),
-                child: LinearProgressIndicator(minHeight: 4),
+                child: M3EProgressIndicator.linear(strokeWidth: 4),
               ),
               const SizedBox(height: 8),
               Text(
@@ -298,7 +291,7 @@ class _SyncPanel extends StatelessWidget {
             const SizedBox(height: 12),
             primaryAction,
             const SizedBox(height: 8),
-            OutlinedButton.icon(
+            M3EButton.icon(style: M3EButtonStyle.outlined, 
               onPressed: onManage,
               icon: const Icon(AppIcons.tune, size: 18),
               label: const Text(AppStrings.googleDriveManage),

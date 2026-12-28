@@ -1,7 +1,8 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
@@ -55,7 +56,7 @@ class _LibraryStorageSettingsScreenState
     final scheme = theme.colorScheme;
     final path = store.rootDirectory.path;
     return Scaffold(
-      appBar: AppBar(title: const Text(AppStrings.libraryStorageSection)),
+      appBar: M3EAppBar.top(title: const Text(AppStrings.libraryStorageSection)),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
@@ -159,15 +160,15 @@ class _LibraryStorageSettingsScreenState
           ),
         ),
         actions: [
-          TextButton(
+          M3EButton.text(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text(AppStrings.cancel),
           ),
-          TextButton(
+          M3EButton.text(
             onPressed: () => Navigator.of(dialogContext).pop('empty'),
             child: const Text(AppStrings.useEmptyLibrary),
           ),
-          FilledButton(
+          M3EButton.filled(
             onPressed: () => Navigator.of(dialogContext).pop('move'),
             child: const Text(AppStrings.move),
           ),

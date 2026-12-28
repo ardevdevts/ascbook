@@ -5,9 +5,14 @@ import 'package:ascbook/features/reader/reader_ribbon.dart';
 import 'package:ascbook/features/settings/app_settings.dart';
 import 'package:ascbook/l10n/strings.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _colors = ReaderColors(background: '#FFFFFF', foreground: '#111111');
+
+Finder _tooltip(String message) => find.byWidgetPredicate(
+  (widget) => widget is M3ETooltip && widget.message == message,
+);
 
 Future<void> _openScreen(
   WidgetTester tester, {
@@ -122,8 +127,8 @@ void main() {
       ),
     );
 
-    expect(find.byTooltip(AppStrings.bookmarkAction), findsOneWidget);
-    await tester.tap(find.byTooltip(AppStrings.bookmarkAction));
+    expect(_tooltip(AppStrings.bookmarkAction), findsOneWidget);
+    await tester.tap(_tooltip(AppStrings.bookmarkAction));
     expect(bookmarks, 1);
   });
 
@@ -284,14 +289,14 @@ void main() {
     await tester.tap(find.text(AppStrings.readerTabNotes));
     await tester.pumpAndSettle();
     expect(
-      (tester.widget<AppBar>(find.byType(AppBar)).title as Text).data,
+      (tester.widget<M3EAppBar>(find.byType(M3EAppBar)).title as Text).data,
       AppStrings.readerTabNotes,
     );
 
     await tester.tap(find.text(AppStrings.readerTabBookmarks));
     await tester.pumpAndSettle();
     expect(
-      (tester.widget<AppBar>(find.byType(AppBar)).title as Text).data,
+      (tester.widget<M3EAppBar>(find.byType(M3EAppBar)).title as Text).data,
       AppStrings.readerTabBookmarks,
     );
   });
@@ -325,7 +330,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text(AppStrings.rename));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'New start');
+    await tester.enterText(find.byType(M3ETextField), 'New start');
     await tester.tap(find.text(AppStrings.save));
     await tester.pumpAndSettle();
     expect(updated?.id, 'bm');
@@ -369,8 +374,8 @@ void main() {
     expect(find.text(AppStrings.readerDrawerFont), findsNothing);
     expect(find.text(AppStrings.zoomIn), findsNothing);
     expect(find.text(AppStrings.zoomOut), findsNothing);
-    expect(find.byTooltip(AppStrings.fitWidth), findsOneWidget);
-    expect(find.byTooltip(AppStrings.fitPage), findsOneWidget);
+    expect(_tooltip(AppStrings.fitWidth), findsOneWidget);
+    expect(_tooltip(AppStrings.fitPage), findsOneWidget);
     await tester.tap(find.text('Page 2 of 5'));
     expect(jumps, 1);
 

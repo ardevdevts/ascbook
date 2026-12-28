@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
@@ -9,6 +10,7 @@ import '../sync/drive_storage_meter.dart';
 import '../sync/drive_sync_controller.dart';
 import 'app_settings.dart';
 import 'settings_widgets.dart';
+import '../../core/m3_switch_tile.dart';
 
 /// Connect a Google account and sync the selected books through the user's
 /// Drive.
@@ -147,7 +149,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
             children: [
               const ClipRRect(
                 borderRadius: BorderRadius.all(Radius.circular(2)),
-                child: LinearProgressIndicator(),
+                child: M3EProgressIndicator.linear(),
               ),
               const SizedBox(height: 8),
               Text(
@@ -253,7 +255,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
             onTap: _syncNow,
           ),
         divider,
-        SwitchListTile(
+        M3SwitchTile(
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 12,
@@ -272,7 +274,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
               : (value) => unawaited(_sync.setBackgroundSync(value)),
         ),
         divider,
-        SwitchListTile(
+        M3SwitchTile(
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 12,
@@ -285,7 +287,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
           onChanged: (value) => unawaited(_sync.setWifiOnly(value)),
         ),
         divider,
-        SwitchListTile(
+        M3SwitchTile(
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 12,
@@ -370,7 +372,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Align(
             alignment: Alignment.centerRight,
-            child: FilledButton(
+            child: M3EButton.filled(
               onPressed: busy || !_sync.hasClientId ? null : _connect,
               child: const Text(AppStrings.googleDriveConnect),
             ),
@@ -379,7 +381,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
       ],
     ];
     return Scaffold(
-      appBar: AppBar(title: const Text(AppStrings.googleDriveSection)),
+      appBar: M3EAppBar.top(title: const Text(AppStrings.googleDriveSection)),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),

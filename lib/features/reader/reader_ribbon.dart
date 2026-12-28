@@ -1,13 +1,14 @@
 import 'dart:async';
 
 import 'package:battery_plus/battery_plus.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
-import '../../core/app_surfaces.dart';
-import '../../core/glass_surface.dart';
+import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
 import '../settings/app_settings.dart';
+import '../../core/m3_switch_tile.dart';
 
 /// Horizontal inset of floating reader chrome from the screen edges.
 const double readerChromeInset = 12;
@@ -140,18 +141,19 @@ class ReaderBottomBar extends StatelessWidget {
     Widget button(IconData icon, String label, VoidCallback? onTap) {
       final enabled = onTap != null;
       return Expanded(
-        child: TextButton(
+        child: M3EButton.text(
           onPressed: onTap,
-          style: TextButton.styleFrom(
-            foregroundColor: fg,
-            disabledForegroundColor: fg.withValues(alpha: 0.3),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+          shape: M3EButtonShape.square,
+          decoration: M3EButtonDecoration(
+            foregroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.disabled)
+                  ? fg.withValues(alpha: 0.3)
+                  : fg,
             ),
             minimumSize: const Size.fromHeight(44),
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            overlayColor: fg.withValues(alpha: 0.08),
+            overlayColor: WidgetStatePropertyAll(fg.withValues(alpha: 0.08)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -180,42 +182,32 @@ class ReaderBottomBar extends StatelessWidget {
     }
 
     Widget navButton(IconData icon, String tooltip, VoidCallback? onTap) {
-      return IconButton(
+      return M3EIconButton(
         tooltip: tooltip,
         onPressed: onTap,
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-        style: IconButton.styleFrom(
-          shape: const CircleBorder(),
-          foregroundColor: fg,
-          disabledForegroundColor: fg.withValues(alpha: 0.3),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        variant: M3EIconButtonVariant.standard,
+        size: M3EIconButtonSize.sm,
+        decoration: M3EIconButtonDecoration(
+          foregroundColor: WidgetStatePropertyAll(
+            onTap == null ? fg.withValues(alpha: 0.3) : fg,
+          ),
         ),
-        icon: Icon(
-          icon,
-          size: 20,
-          color: onTap == null ? fg.withValues(alpha: 0.3) : fg,
-        ),
+        icon: Icon(icon, size: 20),
       );
     }
 
     Widget miniButton(IconData icon, String tooltip, VoidCallback? onTap) {
-      return IconButton(
+      return M3EIconButton(
         tooltip: tooltip,
         onPressed: onTap,
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints.tightFor(width: 32, height: 32),
-        style: IconButton.styleFrom(
-          shape: const CircleBorder(),
-          foregroundColor: fg,
-          disabledForegroundColor: fg.withValues(alpha: 0.3),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        variant: M3EIconButtonVariant.standard,
+        size: M3EIconButtonSize.xs,
+        decoration: M3EIconButtonDecoration(
+          foregroundColor: WidgetStatePropertyAll(
+            onTap == null ? fg.withValues(alpha: 0.3) : fg,
+          ),
         ),
-        icon: Icon(
-          icon,
-          size: 18,
-          color: onTap == null ? fg.withValues(alpha: 0.3) : fg,
-        ),
+        icon: Icon(icon, size: 18),
       );
     }
 
@@ -373,10 +365,10 @@ class ReaderBottomBar extends StatelessWidget {
                             if (value != null)
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(2),
-                                child: LinearProgressIndicator(
+                                child: M3EProgressIndicator.linear(
                                   value: value,
-                                  minHeight: 4,
-                                  backgroundColor: fg.withValues(alpha: 0.12),
+                                  strokeWidth: 4,
+                                  trackColor: fg.withValues(alpha: 0.12),
                                   color: fg,
                                 ),
                               ),
@@ -470,17 +462,15 @@ class ReaderTopBar extends StatelessWidget {
     final fg = colors.foregroundColor;
     final hasRightSide = trailing != null || onBookmark != null;
     Widget iconButton(IconData icon, String tooltip, VoidCallback? onTap) {
-      return IconButton(
+      return M3EIconButton(
         tooltip: tooltip,
         onPressed: onTap,
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-        style: IconButton.styleFrom(
-          shape: const CircleBorder(),
-          foregroundColor: fg,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        variant: M3EIconButtonVariant.standard,
+        size: M3EIconButtonSize.sm,
+        decoration: M3EIconButtonDecoration(
+          foregroundColor: WidgetStatePropertyAll(fg),
         ),
-        icon: Icon(icon, size: 20, color: fg),
+        icon: Icon(icon, size: 20),
       );
     }
 
@@ -599,7 +589,7 @@ class _BookOverrideBar extends StatelessWidget {
               ),
             ),
           ),
-          TextButton(
+          M3EButton.text(
             onPressed: onReset,
             child: const Text(AppStrings.resetToGlobal),
           ),
@@ -614,7 +604,7 @@ Future<void> showReaderThemeDrawer(
   required AppSettingsController settings,
   String? bookId,
 }) {
-  return showGlassSheet<void>(
+  return showM3Sheet<void>(
     context: context,
     builder: (sheetContext) => ListenableBuilder(
       listenable: settings,
@@ -659,7 +649,7 @@ Future<void> showReaderThemeDrawer(
                         const SizedBox(height: 10),
                         _Panel(
                           children: [
-                            SwitchListTile(
+                            M3SwitchTile(
                               secondary: const Icon(
                                 AppIcons.keepAwake,
                                 size: 20,
@@ -793,11 +783,12 @@ class _DimSliderState extends State<_DimSlider> {
                 const Icon(AppIcons.brightness, size: 20),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Slider(
+                  child: M3ESlider(
                     value: _value,
                     min: 0,
                     max: 0.7,
                     divisions: 14,
+                    size: M3ESliderSize.s,
                     onChanged: _schedule,
                   ),
                 ),
@@ -839,7 +830,7 @@ Future<void> showReaderLayoutDrawer(
 }) {
   var selectedMode = mode;
   var selectedMargins = margins;
-  return showGlassSheet<void>(
+  return showM3Sheet<void>(
     context: context,
     builder: (sheetContext) => StatefulBuilder(
       builder: (context, setSheetState) {
@@ -961,7 +952,7 @@ Future<void> showReaderFontDrawer(
   required VoidCallback onChanged,
   String? bookId,
 }) {
-  return showGlassSheet<void>(
+  return showM3Sheet<void>(
     context: context,
     isScrollControlled: true,
     builder: (sheetContext) => ListenableBuilder(
@@ -1004,7 +995,7 @@ Future<void> showReaderFontDrawer(
                         ),
                       ),
                       if (isEpub)
-                        TextButton(
+                        M3EButton.text(
                           onPressed: () {
                             if (bookId == null) {
                               settings.resetTypography();
@@ -1019,18 +1010,11 @@ Future<void> showReaderFontDrawer(
                                 : AppStrings.resetToGlobal,
                           ),
                         ),
-                      IconButton(
+                      M3EIconButton(
                         tooltip: AppStrings.close,
                         onPressed: () => Navigator.of(sheetContext).pop(),
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints.tightFor(
-                          width: 40,
-                          height: 40,
-                        ),
-                        style: IconButton.styleFrom(
-                          shape: const CircleBorder(),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
+                        variant: M3EIconButtonVariant.standard,
+                        size: M3EIconButtonSize.sm,
                         icon: const Icon(AppIcons.close, size: 20),
                       ),
                     ],
@@ -1099,7 +1083,7 @@ Future<void> showReaderFontDrawer(
                                       thickness: 0.6,
                                       color: theme.colorScheme.outlineVariant,
                                     ),
-                                    SwitchListTile(
+                                    M3SwitchTile(
                                       title: const Text(
                                         AppStrings.preserveHeadingFontsLabel,
                                       ),
@@ -1310,23 +1294,15 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final surfaces = AppSurfaces.of(context);
-    return Material(
-      color: surfaces.surface2,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: surfaces.hairline, width: 0.6),
-      ),
-      child: Padding(
-        padding: padded
-            ? const EdgeInsets.all(12)
-            : const EdgeInsets.symmetric(vertical: 2),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: children,
-        ),
+    return M3ECard(
+      variant: M3ECardVariant.filled,
+      padding: padded
+          ? const EdgeInsets.all(12)
+          : const EdgeInsets.symmetric(vertical: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: children,
       ),
     );
   }
@@ -1369,16 +1345,13 @@ class _SegmentedRow<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      child: SegmentedButton<T>(
+      child: M3ESegmentedButton<T>(
         segments: [
           for (final option in options)
-            ButtonSegment<T>(value: option.$1, label: Text(option.$2)),
+            M3ESegment<T>(value: option.$1, label: option.$2),
         ],
         selected: {selected},
         showSelectedIcon: false,
-        style: const ButtonStyle(
-          minimumSize: WidgetStatePropertyAll(Size(0, 36)),
-        ),
         onSelectionChanged: (values) => onSelected(values.first),
       ),
     );
@@ -1407,16 +1380,13 @@ class _ChoiceRow<T> extends StatelessWidget {
     }
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      child: SegmentedButton<T>(
+      child: M3ESegmentedButton<T>(
         segments: [
           for (final option in options)
-            ButtonSegment<T>(value: option.$1, label: Text(option.$2)),
+            M3ESegment<T>(value: option.$1, label: option.$2),
         ],
         selected: {selected},
         showSelectedIcon: false,
-        style: const ButtonStyle(
-          minimumSize: WidgetStatePropertyAll(Size(0, 36)),
-        ),
         onSelectionChanged: (values) => onSelected(values.first),
       ),
     );
@@ -1505,7 +1475,7 @@ class _NumberFieldState extends State<_NumberField> {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    return M3ETextField(
       controller: _controller,
       keyboardType: const TextInputType.numberWithOptions(
         decimal: true,
@@ -1513,24 +1483,24 @@ class _NumberFieldState extends State<_NumberField> {
       ),
       textInputAction: TextInputAction.done,
       onChanged: _onChanged,
-      decoration: InputDecoration(
-        hintText: widget.hint,
-        suffixText: widget.suffix,
-        errorText: _invalid ? AppStrings.invalidNumber : null,
-        suffixIcon: widget.allowEmpty && widget.value != null
-            ? IconButton(
-                tooltip: AppStrings.resetDefaults,
-                icon: const Icon(AppIcons.close, size: 18),
-                onPressed: () {
-                  setState(() {
-                    _invalid = false;
-                    _controller.text = '';
-                  });
-                  widget.onChanged(null);
-                },
-              )
-            : null,
-      ),
+      placeholder: widget.hint,
+      suffixText: widget.suffix,
+      errorText: _invalid ? AppStrings.invalidNumber : null,
+      trailing: widget.allowEmpty && widget.value != null
+          ? M3EIconButton(
+              tooltip: AppStrings.resetDefaults,
+              icon: const Icon(AppIcons.close, size: 18),
+              variant: M3EIconButtonVariant.standard,
+              size: M3EIconButtonSize.xs,
+              onPressed: () {
+                setState(() {
+                  _invalid = false;
+                  _controller.text = '';
+                });
+                widget.onChanged(null);
+              },
+            )
+          : null,
     );
   }
 }
@@ -1599,7 +1569,7 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
       if (system.isEmpty && imported.isEmpty && query.isNotEmpty)
         (kind: 5, text: AppStrings.noFontsFound),
     ];
-    return GlassDialog(
+    return M3Dialog(
       child: SizedBox(
         width: 440,
         height: 560,
@@ -1623,42 +1593,34 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
                               ),
                     ),
                   ),
-                  TextButton.icon(
+                  M3EButton.icon(style: M3EButtonStyle.text, 
                     onPressed: _import,
                     icon: const Icon(AppIcons.upload, size: 18),
                     label: const Text(AppStrings.importFont),
                   ),
-                  IconButton(
+                  M3EIconButton(
                     tooltip: AppStrings.close,
                     icon: const Icon(AppIcons.close, size: 20),
                     onPressed: () => Navigator.of(context).pop(),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 40,
-                      height: 40,
-                    ),
-                    style: IconButton.styleFrom(
-                      shape: const CircleBorder(),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
+                    variant: M3EIconButtonVariant.standard,
+                    size: M3EIconButtonSize.sm,
                   ),
                 ],
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: TextField(
+              child: M3ESearchBar(
                 controller: _search,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(AppIcons.search, size: 18),
-                  hintText: AppStrings.searchFontsHint,
-                ),
+                leading: const Icon(AppIcons.search, size: 18),
+                hintText: AppStrings.searchFontsHint,
+                expandOnFocus: false,
                 onChanged: (_) => setState(() {}),
               ),
             ),
             Expanded(
               child: _loading
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const Center(child: M3EProgressIndicator.circular())
                   : ListView.builder(
                       padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                       itemCount: rows.length,
@@ -1873,7 +1835,7 @@ class _ReaderStatusBarState extends State<ReaderStatusBar> {
       child: SafeArea(
         top: false,
         minimum: const EdgeInsets.only(bottom: readerChromeGap),
-        child: Tooltip(
+        child: M3ETooltip(
           message: AppStrings.statusBarSettingsTooltip,
           child: InkWell(
             onTap: () => unawaited(
@@ -1918,7 +1880,7 @@ Future<void> showReaderStatusBarSheet(
   BuildContext context, {
   required AppSettingsController settings,
 }) {
-  return showGlassSheet<void>(
+  return showM3Sheet<void>(
     context: context,
     builder: (sheetContext) => ListenableBuilder(
       listenable: settings,
@@ -1936,7 +1898,7 @@ Future<void> showReaderStatusBarSheet(
                 _Panel(
                   children: [
                     for (final item in ReaderStatusItem.values)
-                      SwitchListTile(
+                      M3SwitchTile(
                         secondary: Icon(_statusBarIcon(item), size: 20),
                         title: Text(_statusBarLabel(item)),
                         value: selected.contains(item),

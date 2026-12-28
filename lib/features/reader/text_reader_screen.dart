@@ -3,7 +3,8 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 import 'package:path/path.dart' as p;
 
 import '../../core/app_icons.dart';
@@ -329,16 +330,16 @@ class _TextReaderScreenState extends State<TextReaderScreen>
         title: const Text(AppStrings.textReaderUnsavedTitle),
         content: const Text(AppStrings.textReaderUnsavedBody),
         actions: [
-          TextButton(
+          M3EButton.text(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text(AppStrings.cancel),
           ),
-          TextButton(
+          M3EButton.text(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(_UnsavedAction.discard),
             child: const Text(AppStrings.textReaderDiscard),
           ),
-          FilledButton(
+          M3EButton.filled(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(_UnsavedAction.save),
             child: const Text(AppStrings.save),
@@ -415,10 +416,9 @@ class _TextReaderScreenState extends State<TextReaderScreen>
         onPopInvokedWithResult: _onPopInvoked,
         child: Scaffold(
           backgroundColor: colors.backgroundColor,
-          appBar: AppBar(
+          appBar: M3EAppBar.top(
             backgroundColor: colors.backgroundColor,
             foregroundColor: colors.foregroundColor,
-            surfaceTintColor: Colors.transparent,
             leading: Center(
               child: _appBarButton(
                 colors,
@@ -455,19 +455,18 @@ class _TextReaderScreenState extends State<TextReaderScreen>
     Widget? child,
   }) {
     final fg = colors.foregroundColor;
-    return IconButton(
+    return M3EIconButton(
       tooltip: tooltip,
       onPressed: onPressed,
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(width: 36, height: 36),
-      style: IconButton.styleFrom(
-        shape: const CircleBorder(),
-        backgroundColor: fg.withValues(alpha: 0.12),
-        foregroundColor: fg,
-        disabledForegroundColor: fg.withValues(alpha: 0.3),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      variant: M3EIconButtonVariant.standard,
+      size: M3EIconButtonSize.sm,
+      decoration: M3EIconButtonDecoration(
+        backgroundColor: WidgetStatePropertyAll(fg.withValues(alpha: 0.12)),
+        foregroundColor: WidgetStatePropertyAll(
+          onPressed == null ? fg.withValues(alpha: 0.3) : fg,
+        ),
       ),
-      icon: child ?? Icon(icon, size: 20, color: fg),
+      icon: child ?? Icon(icon, size: 20),
     );
   }
 
@@ -492,7 +491,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
           child: _saving
               ? const SizedBox.square(
                   dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: M3EProgressIndicator.circular(strokeWidth: 2),
                 )
               : null,
         ),
@@ -533,7 +532,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
   Widget _body(ReaderColors colors) {
     if (_loading) {
       return Center(
-        child: CircularProgressIndicator(color: colors.foregroundColor),
+        child: M3EProgressIndicator.circular(color: colors.foregroundColor),
       );
     }
     if (_error != null) {

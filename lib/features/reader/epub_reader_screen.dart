@@ -3,14 +3,15 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 import 'package:galley/galley.dart' hide HighlightStyle;
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
 import '../../core/app_icons.dart';
 import '../../core/device_controls.dart';
-import '../../core/glass_surface.dart';
+import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
 import '../dictionary/dictionary_library.dart';
@@ -264,7 +265,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   }
 
   Future<void> _highlightSelection(ReaderSelection selection) async {
-    final color = await showGlassSheet<String>(
+    final color = await showM3Sheet<String>(
       context: context,
       builder: (sheetContext) => SafeArea(
         child: Padding(
@@ -969,7 +970,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        CircularProgressIndicator(),
+                        M3EProgressIndicator.circular(),
                         SizedBox(height: 16),
                         Text(AppStrings.readerLoading),
                       ],
@@ -1171,22 +1172,22 @@ class _NoteDialogState extends State<_NoteDialog> {
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
-            TextField(
+            M3ETextField(
               controller: _controller,
               autofocus: true,
               minLines: 3,
               maxLines: 6,
-              decoration: const InputDecoration(hintText: AppStrings.noteHint),
+              placeholder: AppStrings.noteHint,
             ),
           ],
         ),
       ),
       actions: [
-        TextButton(
+        M3EButton.text(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text(AppStrings.cancel),
         ),
-        TextButton(
+        M3EButton.text(
           onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
           child: const Text(AppStrings.save),
         ),

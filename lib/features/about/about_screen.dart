@@ -1,8 +1,8 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_icons.dart';
-import '../../core/app_surfaces.dart';
 import '../../l10n/strings.dart';
 
 class AboutScreen extends StatelessWidget {
@@ -34,20 +34,13 @@ class AboutScreen extends StatelessWidget {
     final scheme = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        leading: IconButton(
+      appBar: M3EAppBar.top(
+        leading: M3EIconButton(
           tooltip: MaterialLocalizations.of(context).backButtonTooltip,
           onPressed: () => Navigator.of(context).maybePop(),
-          style: IconButton.styleFrom(
-            backgroundColor: scheme.surfaceContainerHighest,
-            foregroundColor: scheme.onSurface,
-            fixedSize: const Size(36, 36),
-            minimumSize: const Size(36, 36),
-            padding: EdgeInsets.zero,
-            shape: const CircleBorder(),
-          ),
-          iconSize: 20,
-          icon: const Icon(AppIcons.back),
+          variant: M3EIconButtonVariant.tonal,
+          size: M3EIconButtonSize.sm,
+          icon: const Icon(AppIcons.back, size: 20),
         ),
         title: const Text(AppStrings.about),
       ),
@@ -200,7 +193,7 @@ class AboutScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    TextButton.icon(
+                    M3EButton.icon(style: M3EButtonStyle.text, 
                       onPressed: () => showLicensePage(
                         context: context,
                         applicationName: AppStrings.appTitle,
@@ -246,7 +239,7 @@ class AboutScreen extends StatelessWidget {
     BuildContext context, {
     required String label,
     required Uri url,
-  }) => OutlinedButton.icon(
+  }) => M3EButton.icon(style: M3EButtonStyle.outlined, 
     onPressed: () => _openLink(context, url),
     icon: const Icon(AppIcons.externalLink, size: 18),
     label: Text(label),
@@ -287,15 +280,10 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final surfaces = AppSurfaces.of(context);
-    return Material(
-      color: surfaces.surface2,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: surfaces.hairline, width: 0.6),
-      ),
-      child: Padding(padding: padding, child: child),
+    return M3ECard(
+      variant: M3ECardVariant.filled,
+      padding: padding,
+      child: child,
     );
   }
 }

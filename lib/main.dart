@@ -1,10 +1,10 @@
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/services.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 import 'package:pdfrx/pdfrx.dart';
 
 import 'core/app_status_colors.dart';
-import 'core/app_surfaces.dart';
 import 'core/performance_monitor.dart';
 import 'features/library/library_screen.dart';
 import 'features/settings/app_settings.dart';
@@ -28,165 +28,17 @@ class AscBookApp extends StatelessWidget {
 
   static const _readerSeed = Color(0xFF5B4A8A);
 
-  static const _neutralLightScheme = ColorScheme(
-    brightness: Brightness.light,
-    primary: Color(0xFF111111),
-    onPrimary: Color(0xFFFFFFFF),
-    primaryContainer: Color(0xFFE8E8E8),
-    onPrimaryContainer: Color(0xFF111111),
-    secondary: Color(0xFF525252),
-    onSecondary: Color(0xFFFFFFFF),
-    secondaryContainer: Color(0xFFE8E8E8),
-    onSecondaryContainer: Color(0xFF171717),
-    tertiary: Color(0xFF404040),
-    onTertiary: Color(0xFFFFFFFF),
-    tertiaryContainer: Color(0xFFEBEBEB),
-    onTertiaryContainer: Color(0xFF171717),
-    error: Color(0xFFD93025),
-    onError: Color(0xFFFFFFFF),
-    errorContainer: Color(0xFFFCE3E0),
-    onErrorContainer: Color(0xFF6B120E),
-    surface: Color(0xFFFFFFFF),
-    onSurface: Color(0xFF111111),
-    surfaceContainerLowest: Color(0xFFFFFFFF),
-    surfaceContainerLow: Color(0xFFFAFAFA),
-    surfaceContainer: Color(0xFFF7F7F7),
-    surfaceContainerHigh: Color(0xFFFFFFFF),
-    surfaceContainerHighest: Color(0xFFECECEC),
-    onSurfaceVariant: Color(0xFF6B6B6B),
-    outline: Color(0xFFC7C7C7),
-    outlineVariant: Color(0xFFDEDEDE),
-    shadow: Color(0xFF000000),
-    scrim: Color(0xFF000000),
-    inverseSurface: Color(0xFF2E2E2E),
-    onInverseSurface: Color(0xFFF5F5F5),
-    inversePrimary: Color(0xFFFFFFFF),
-    surfaceTint: Colors.transparent,
-  );
+  ColorScheme _scheme(Brightness brightness, ColorScheme? dynamicScheme) {
+    if (settings.usesDynamicColors && dynamicScheme != null) {
+      return dynamicScheme.harmonized();
+    }
+    return ColorScheme.fromSeed(seedColor: _readerSeed, brightness: brightness);
+  }
 
-  static const _neutralDarkScheme = ColorScheme(
-    brightness: Brightness.dark,
-    primary: Color(0xFFFFFFFF),
-    onPrimary: Color(0xFF0A0A0A),
-    primaryContainer: Color(0xFF2A2A2A),
-    onPrimaryContainer: Color(0xFFFFFFFF),
-    secondary: Color(0xFFA3A3A3),
-    onSecondary: Color(0xFF0A0A0A),
-    secondaryContainer: Color(0xFF262626),
-    onSecondaryContainer: Color(0xFFF5F5F5),
-    tertiary: Color(0xFFE5E5E5),
-    onTertiary: Color(0xFF0A0A0A),
-    tertiaryContainer: Color(0xFF303030),
-    onTertiaryContainer: Color(0xFFF5F5F5),
-    error: Color(0xFFFF453A),
-    onError: Color(0xFF2B0000),
-    errorContainer: Color(0xFF3A1D1B),
-    onErrorContainer: Color(0xFFFFDAD6),
-    surface: Color(0xFF0D0D0D),
-    onSurface: Color(0xFFF5F5F5),
-    surfaceContainerLowest: Color(0xFF080808),
-    surfaceContainerLow: Color(0xFF0D0D0D),
-    surfaceContainer: Color(0xFF151515),
-    surfaceContainerHigh: Color(0xFF1F1F1F),
-    surfaceContainerHighest: Color(0xFF262626),
-    onSurfaceVariant: Color(0xFFA3A3A3),
-    outline: Color(0xFF525252),
-    outlineVariant: Color(0xFF2E2E2E),
-    shadow: Color(0xFF000000),
-    scrim: Color(0xFF000000),
-    inverseSurface: Color(0xFF2E2E2E),
-    onInverseSurface: Color(0xFFF5F5F5),
-    inversePrimary: Color(0xFFFFFFFF),
-    surfaceTint: Colors.transparent,
-  );
-
-  static const _neutralLightSurfaces = AppSurfaces(
-    bg: Color(0xFFF5F5F5),
-    surface1: Color(0xFFFFFFFF),
-    surface2: Color(0xFFFFFFFF),
-    surface3: Color(0xFFFFFFFF),
-    surface4: Color(0xFFF0F0F0),
-    hairline: Color(0x14000000),
-    glassFill: Color(0xFFFFFFFF),
-    glassPanel: Color(0xFFFFFFFF),
-    glassBorder: Color(0x14000000),
-    glassPanelBorder: Color(0xFFDEDEDE),
-    glassShadow: [
-      BoxShadow(
-        color: Color(0x2E000000),
-        blurRadius: 28,
-        offset: Offset(0, 10),
-      ),
-    ],
-    glassPanelShadow: [
-      BoxShadow(
-        color: Color(0x38000000),
-        blurRadius: 36,
-        offset: Offset(0, 16),
-      ),
-    ],
-  );
-
-  static const _neutralDarkSurfaces = AppSurfaces(
-    bg: Color(0xFF171717),
-    surface1: Color(0xFF0D0D0D),
-    surface2: Color(0xFF1F1F1F),
-    surface3: Color(0xFF262626),
-    surface4: Color(0xFF303030),
-    hairline: Color(0x14FFFFFF),
-    glassFill: Color(0xFF1F1F1F),
-    glassPanel: Color(0xFF1F1F1F),
-    glassBorder: Color(0x14FFFFFF),
-    glassPanelBorder: Color(0xFF2E2E2E),
-    glassShadow: [
-      BoxShadow(
-        color: Color(0x80000000),
-        blurRadius: 28,
-        offset: Offset(0, 10),
-      ),
-    ],
-    glassPanelShadow: [
-      BoxShadow(
-        color: Color(0x8C000000),
-        blurRadius: 36,
-        offset: Offset(0, 16),
-      ),
-    ],
-  );
-
-  ColorScheme _appScheme(Brightness brightness, ColorScheme? dynamicScheme) {
-    final base = settings.usesDynamicColors && dynamicScheme != null
-        ? dynamicScheme
-        : ColorScheme.fromSeed(seedColor: _readerSeed, brightness: brightness);
-    final isDark = base.brightness == Brightness.dark;
-    final surfaceTone = isDark ? 0.46 : 0.07;
-    final accentTone = isDark ? 0.16 : 0.10;
-    final accentContainerTone = isDark ? 0.24 : 0.16;
-    final outlineTone = isDark ? 0.12 : 0.05;
-    Color shade(Color color, double amount) =>
-        Color.lerp(color, Colors.black, amount)!;
-
-    return base.copyWith(
-      primary: shade(base.primary, accentTone),
-      primaryContainer: shade(base.primaryContainer, accentContainerTone),
-      secondary: shade(base.secondary, accentTone),
-      secondaryContainer: shade(base.secondaryContainer, accentContainerTone),
-      tertiary: shade(base.tertiary, accentTone),
-      tertiaryContainer: shade(base.tertiaryContainer, accentContainerTone),
-      error: shade(base.error, accentTone),
-      errorContainer: shade(base.errorContainer, accentContainerTone),
-      surface: shade(base.surface, surfaceTone),
-      surfaceDim: shade(base.surfaceDim, surfaceTone),
-      surfaceBright: shade(base.surfaceBright, surfaceTone),
-      surfaceContainerLowest: shade(base.surfaceContainerLowest, surfaceTone),
-      surfaceContainerLow: shade(base.surfaceContainerLow, surfaceTone),
-      surfaceContainer: shade(base.surfaceContainer, surfaceTone),
-      surfaceContainerHigh: shade(base.surfaceContainerHigh, surfaceTone),
-      surfaceContainerHighest: shade(base.surfaceContainerHighest, surfaceTone),
-      outline: shade(base.outline, outlineTone),
-      outlineVariant: shade(base.outlineVariant, outlineTone),
-      inversePrimary: shade(base.inversePrimary, accentTone),
-      surfaceTint: Colors.transparent,
+  M3EThemeData _m3eTheme(ColorScheme scheme) {
+    return M3EThemeData(
+      colorScheme: M3EColorScheme.fromColorScheme(scheme),
+      typography: M3ETypography.material3().apply(fontFamily: 'Google Sans'),
     );
   }
 
@@ -194,68 +46,12 @@ class AscBookApp extends StatelessWidget {
     Brightness brightness, {
     required ColorScheme dynamicScheme,
   }) {
-    final neutral = !settings.usesDynamicColors;
-    final isDark = brightness == Brightness.dark;
-    final scheme = neutral
-        ? (isDark ? _neutralDarkScheme : _neutralLightScheme)
-        : _appScheme(brightness, dynamicScheme);
-    final dynamicSurface2 = isDark
-        ? const Color(0xFF1F1F28)
-        : const Color(0xFFF2F2F7);
-    final dynamicHairline = isDark
-        ? Colors.white.withValues(alpha: 0.07)
-        : Colors.black.withValues(alpha: 0.07);
-    final surfaces = neutral
-        ? (isDark ? _neutralDarkSurfaces : _neutralLightSurfaces)
-        : AppSurfaces(
-            bg: isDark ? const Color(0xFF0E0E12) : const Color(0xFFF2F2F7),
-            surface1: isDark
-                ? const Color(0xFF17171D)
-                : const Color(0xFFFFFFFF),
-            surface2: dynamicSurface2,
-            surface3: isDark
-                ? const Color(0xFF282832)
-                : const Color(0xFFFFFFFF),
-            surface4: isDark
-                ? const Color(0xFF30303C)
-                : const Color(0xFFFFFFFF),
-            hairline: dynamicHairline,
-            glassFill: dynamicSurface2,
-            glassPanel: scheme.surfaceContainerHigh,
-            glassBorder: dynamicHairline,
-            glassPanelBorder: scheme.outlineVariant,
-            glassShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.18),
-                blurRadius: 28,
-                offset: const Offset(0, 10),
-              ),
-            ],
-            glassPanelShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.55 : 0.22),
-                blurRadius: 36,
-                offset: const Offset(0, 16),
-              ),
-            ],
-          );
+    final scheme = _scheme(brightness, dynamicScheme);
     final base = ThemeData(
       colorScheme: scheme,
       useMaterial3: true,
       fontFamily: 'Google Sans',
-    );
-    final fill = scheme.surfaceContainerHighest;
-    final panel = scheme.surfaceContainerHigh;
-    final hairline = BorderSide(color: scheme.outlineVariant, width: 0.6);
-    final panelShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(14),
-      side: hairline,
-    );
-    final buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-    );
-    final controlShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(10),
+      typography: Typography.material2025(colorScheme: scheme),
     );
     final textTheme = base.textTheme.apply(
       bodyColor: scheme.onSurface,
@@ -263,87 +59,65 @@ class AscBookApp extends StatelessWidget {
     );
 
     return base.copyWith(
-      scaffoldBackgroundColor: surfaces.bg,
+      scaffoldBackgroundColor: scheme.surface,
       extensions: [
-        surfaces,
-        isDark ? AppStatusColors.dark : AppStatusColors.light,
+        brightness == Brightness.dark
+            ? AppStatusColors.dark
+            : AppStatusColors.light,
       ],
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
-        backgroundColor: surfaces.surface1,
+        backgroundColor: scheme.surface,
         foregroundColor: scheme.onSurface,
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         centerTitle: true,
-        toolbarHeight: 56,
-        leadingWidth: 56,
+        toolbarHeight: 64,
+        leadingWidth: 64,
         titleSpacing: 16,
         actionsPadding: const EdgeInsets.only(right: 12),
-        iconTheme: IconThemeData(size: 20, color: scheme.onSurface),
-        actionsIconTheme: IconThemeData(size: 20, color: scheme.onSurface),
+        iconTheme: IconThemeData(size: 24, color: scheme.onSurface),
+        actionsIconTheme: IconThemeData(size: 24, color: scheme.onSurface),
         titleTextStyle: textTheme.titleLarge?.copyWith(
           color: scheme.onSurface,
-          fontSize: 18,
           fontWeight: FontWeight.w600,
-          letterSpacing: -0.2,
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
+        variant: StyleVariant.material3Expressive,
         style: FilledButton.styleFrom(
-          backgroundColor: scheme.primary,
-          foregroundColor: scheme.onPrimary,
-          elevation: 0,
           minimumSize: const Size(0, 40),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          shape: buttonShape,
-          textStyle: textTheme.labelLarge?.copyWith(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          shape: const StadiumBorder(),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
+        variant: StyleVariant.material3Expressive,
         style: ElevatedButton.styleFrom(
-          backgroundColor: panel,
-          foregroundColor: scheme.primary,
-          elevation: 0,
           minimumSize: const Size(0, 40),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          shape: buttonShape,
-          textStyle: textTheme.labelLarge?.copyWith(
-            fontSize: 15,
-            fontWeight: FontWeight.w500,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          shape: const StadiumBorder(),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
+        variant: StyleVariant.material3Expressive,
         style: OutlinedButton.styleFrom(
-          foregroundColor: scheme.primary,
-          backgroundColor: panel,
           minimumSize: const Size(0, 40),
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          shape: buttonShape,
-          side: hairline,
-          textStyle: textTheme.labelLarge?.copyWith(
-            fontSize: 15,
-            fontWeight: FontWeight.w500,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          shape: const StadiumBorder(),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
+        variant: StyleVariant.material3Expressive,
         style: TextButton.styleFrom(
-          foregroundColor: scheme.primary,
-          minimumSize: const Size(0, 36),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          shape: controlShape,
-          textStyle: textTheme.labelLarge?.copyWith(
-            fontSize: 15,
-            fontWeight: FontWeight.w500,
-          ),
+          minimumSize: const Size(0, 40),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          shape: const StadiumBorder(),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
+        variant: StyleVariant.material3Expressive,
         style: IconButton.styleFrom(
           foregroundColor: scheme.onSurface,
           shape: const CircleBorder(),
@@ -351,9 +125,14 @@ class AscBookApp extends StatelessWidget {
           padding: const EdgeInsets.all(8),
         ),
       ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        variant: StyleVariant.material3Expressive,
+        backgroundColor: scheme.primaryContainer,
+        foregroundColor: scheme.onPrimaryContainer,
+      ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: fill,
+        fillColor: scheme.surfaceContainerHighest,
         hintStyle: textTheme.bodyMedium?.copyWith(
           color: scheme.onSurfaceVariant,
         ),
@@ -361,194 +140,142 @@ class AscBookApp extends StatelessWidget {
           color: scheme.onSurfaceVariant,
         ),
         floatingLabelStyle: textTheme.bodyMedium?.copyWith(
-          color: scheme.onSurfaceVariant,
+          color: scheme.primary,
         ),
         prefixIconColor: scheme.onSurfaceVariant,
         suffixIconColor: scheme.onSurfaceVariant,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 12,
+          horizontal: 16,
+          vertical: 14,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(4),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(4),
           borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: scheme.outline, width: 1),
+          borderRadius: BorderRadius.circular(4),
+          borderSide: BorderSide(color: scheme.primary, width: 2),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(4),
           borderSide: BorderSide(color: scheme.error, width: 1),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: scheme.error, width: 1.2),
+          borderRadius: BorderRadius.circular(4),
+          borderSide: BorderSide(color: scheme.error, width: 2),
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: surfaces.glassPanel,
+        backgroundColor: scheme.surfaceContainerHigh,
         surfaceTintColor: Colors.transparent,
-        elevation: 8,
-        shadowColor: surfaces.glassPanelShadow.first.color,
-        shape: panelShape,
-        clipBehavior: Clip.antiAlias,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
-        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-        titleTextStyle: textTheme.titleLarge?.copyWith(
+        elevation: 3,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        titleTextStyle: textTheme.headlineSmall?.copyWith(
           color: scheme.onSurface,
-          fontSize: 18,
           fontWeight: FontWeight.w600,
-          letterSpacing: -0.2,
         ),
         contentTextStyle: textTheme.bodyMedium?.copyWith(
           color: scheme.onSurfaceVariant,
-          fontSize: 14,
-          height: 1.35,
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: surfaces.glassPanel,
+        color: scheme.surfaceContainer,
         surfaceTintColor: Colors.transparent,
-        elevation: 8,
-        shadowColor: surfaces.glassPanelShadow.first.color,
-        shape: panelShape,
-        menuPadding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
-        textStyle: textTheme.bodyMedium?.copyWith(
-          color: scheme.onSurface,
-          fontSize: 15,
-        ),
+        elevation: 3,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        textStyle: textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
       ),
       menuTheme: MenuThemeData(
         style: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(surfaces.glassPanel),
+          backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainer),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-          shadowColor: WidgetStatePropertyAll(
-            surfaces.glassPanelShadow.first.color,
-          ),
-          elevation: const WidgetStatePropertyAll(8),
-          shape: WidgetStatePropertyAll(panelShape),
-          padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(vertical: 6, horizontal: 6),
+          elevation: const WidgetStatePropertyAll(3),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           ),
         ),
       ),
       menuBarTheme: MenuBarThemeData(
         style: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(surfaces.glassPanel),
+          backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainer),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
           elevation: const WidgetStatePropertyAll(0),
-          shape: WidgetStatePropertyAll(panelShape),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          ),
         ),
       ),
       dropdownMenuTheme: DropdownMenuThemeData(
-        textStyle: textTheme.bodyMedium?.copyWith(
-          color: scheme.onSurface,
-          fontSize: 15,
-        ),
+        textStyle: textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: fill,
+          fillColor: scheme.surfaceContainerHighest,
           contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 12,
+            horizontal: 16,
+            vertical: 14,
           ),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(4),
             borderSide: BorderSide.none,
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(4),
             borderSide: BorderSide.none,
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: scheme.outline, width: 1),
+            borderRadius: BorderRadius.circular(4),
+            borderSide: BorderSide(color: scheme.primary, width: 2),
           ),
         ),
         menuStyle: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(surfaces.glassPanel),
+          backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainer),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-          shadowColor: WidgetStatePropertyAll(
-            surfaces.glassPanelShadow.first.color,
-          ),
-          elevation: const WidgetStatePropertyAll(8),
-          shape: WidgetStatePropertyAll(panelShape),
-          padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(vertical: 6, horizontal: 6),
+          elevation: const WidgetStatePropertyAll(3),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           ),
         ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           ),
-          side: const WidgetStatePropertyAll(BorderSide.none),
-          elevation: const WidgetStatePropertyAll(0),
-          minimumSize: const WidgetStatePropertyAll(Size(0, 36)),
+          minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
           padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(horizontal: 12),
-          ),
-          backgroundColor: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.selected)
-                ? scheme.secondaryContainer
-                : fill,
-          ),
-          foregroundColor: WidgetStateProperty.resolveWith(
-            (states) => states.contains(WidgetState.selected)
-                ? scheme.onSecondaryContainer
-                : scheme.onSurfaceVariant,
-          ),
-          textStyle: WidgetStateProperty.resolveWith(
-            (states) => textTheme.labelLarge?.copyWith(
-              fontSize: 14,
-              fontWeight: states.contains(WidgetState.selected)
-                  ? FontWeight.w600
-                  : FontWeight.w500,
-            ),
-          ),
-          overlayColor: WidgetStatePropertyAll(
-            scheme.onSurface.withValues(alpha: 0.06),
+            EdgeInsets.symmetric(horizontal: 16),
           ),
         ),
       ),
       chipTheme: ChipThemeData(
         brightness: brightness,
-        backgroundColor: fill,
-        selectedColor: scheme.primary,
-        disabledColor: fill.withValues(alpha: 0.5),
+        backgroundColor: scheme.surfaceContainerLow,
+        selectedColor: scheme.secondaryContainer,
+        disabledColor: scheme.surfaceContainerLow.withValues(alpha: 0.5),
         shadowColor: Colors.transparent,
         selectedShadowColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         pressElevation: 0,
         showCheckmark: false,
-        checkmarkColor: scheme.onPrimary,
-        side: BorderSide.none,
-        shape: const StadiumBorder(),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        labelPadding: const EdgeInsets.symmetric(horizontal: 2),
-        labelStyle: textTheme.labelLarge?.copyWith(
-          color: scheme.onSurface,
-          fontSize: 13,
-          fontWeight: FontWeight.w500,
-        ),
+        checkmarkColor: scheme.onSecondaryContainer,
+        side: BorderSide(color: scheme.outlineVariant),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        labelStyle: textTheme.labelLarge?.copyWith(color: scheme.onSurface),
         secondaryLabelStyle: textTheme.labelLarge?.copyWith(
-          color: scheme.onPrimary,
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
+          color: scheme.onSecondaryContainer,
         ),
       ),
       checkboxTheme: CheckboxThemeData(
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(5)),
+          borderRadius: BorderRadius.all(Radius.circular(2)),
         ),
-        side: BorderSide(color: scheme.outline, width: 1.5),
+        side: BorderSide(color: scheme.outline, width: 2),
         fillColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? scheme.primary
@@ -557,63 +284,47 @@ class AscBookApp extends StatelessWidget {
         checkColor: WidgetStatePropertyAll(scheme.onPrimary),
       ),
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.disabled)) {
-            return scheme.onSurface.withValues(alpha: 0.38);
-          }
-          return states.contains(WidgetState.selected)
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
               ? scheme.onPrimary
-              : scheme.outline;
-        }),
-        trackColor: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.disabled)) {
-            return fill.withValues(alpha: 0.6);
-          }
-          return states.contains(WidgetState.selected) ? scheme.primary : fill;
-        }),
-        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
-        overlayColor: WidgetStatePropertyAll(
-          scheme.primary.withValues(alpha: 0.08),
+              : scheme.outline,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? scheme.primary
+              : scheme.surfaceContainerHighest,
+        ),
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? Colors.transparent
+              : scheme.outline,
         ),
       ),
       sliderTheme: SliderThemeData(
-        trackHeight: 4,
+        trackHeight: 16,
         activeTrackColor: scheme.primary,
-        inactiveTrackColor: fill,
+        inactiveTrackColor: scheme.secondaryContainer,
         thumbColor: scheme.primary,
         overlayColor: scheme.primary.withValues(alpha: 0.14),
-        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
         showValueIndicator: ShowValueIndicator.never,
       ),
       listTileTheme: ListTileThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         tileColor: Colors.transparent,
-        selectedTileColor: fill,
+        selectedTileColor: scheme.secondaryContainer,
         textColor: scheme.onSurface,
         iconColor: scheme.onSurfaceVariant,
-        selectedColor: scheme.onSurface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-        minTileHeight: 48,
-        minVerticalPadding: 8,
-        horizontalTitleGap: 12,
-        minLeadingWidth: 24,
-        titleTextStyle: textTheme.bodyLarge?.copyWith(
-          color: scheme.onSurface,
-          fontSize: 15,
-          fontWeight: FontWeight.w500,
-        ),
-        subtitleTextStyle: textTheme.bodySmall?.copyWith(
+        selectedColor: scheme.onSecondaryContainer,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+        minTileHeight: 56,
+        titleTextStyle: textTheme.bodyLarge?.copyWith(color: scheme.onSurface),
+        subtitleTextStyle: textTheme.bodyMedium?.copyWith(
           color: scheme.onSurfaceVariant,
-          fontSize: 12.5,
-        ),
-        leadingAndTrailingTextStyle: textTheme.labelMedium?.copyWith(
-          color: scheme.onSurfaceVariant,
-          fontSize: 12.5,
         ),
       ),
       dividerTheme: DividerThemeData(
         color: scheme.outlineVariant,
-        thickness: 0.6,
+        thickness: 1,
         space: 16,
       ),
       tabBarTheme: TabBarThemeData(
@@ -622,28 +333,21 @@ class AscBookApp extends StatelessWidget {
         indicatorColor: scheme.primary,
         indicatorSize: TabBarIndicatorSize.label,
         dividerColor: Colors.transparent,
-        overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         labelStyle: textTheme.titleSmall?.copyWith(
-          fontSize: 14,
           fontWeight: FontWeight.w600,
         ),
-        unselectedLabelStyle: textTheme.titleSmall?.copyWith(
-          fontSize: 14,
-          fontWeight: FontWeight.w400,
-        ),
+        unselectedLabelStyle: textTheme.titleSmall,
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: surfaces.glassPanel,
-        modalBackgroundColor: surfaces.glassPanel,
+        backgroundColor: scheme.surfaceContainerLow,
+        modalBackgroundColor: scheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
-        shadowColor: surfaces.glassPanelShadow.first.color,
-        elevation: 8,
-        modalElevation: 8,
+        elevation: 1,
+        modalElevation: 1,
         showDragHandle: true,
-        dragHandleColor: scheme.outline,
-        shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-          side: hairline,
+        dragHandleColor: scheme.onSurfaceVariant,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
         clipBehavior: Clip.antiAlias,
       ),
@@ -652,10 +356,9 @@ class AscBookApp extends StatelessWidget {
         backgroundColor: scheme.inverseSurface,
         contentTextStyle: textTheme.bodyMedium?.copyWith(
           color: scheme.onInverseSurface,
-          fontSize: 14,
         ),
         actionTextColor: scheme.inversePrimary,
-        elevation: 0,
+        elevation: 3,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       tooltipTheme: TooltipThemeData(
@@ -668,16 +371,16 @@ class AscBookApp extends StatelessWidget {
           fontSize: 12,
           fontWeight: FontWeight.w500,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         waitDuration: const Duration(milliseconds: 400),
       ),
       cardTheme: CardThemeData(
-        color: panel,
+        color: scheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
-        shape: panelShape,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       textSelectionTheme: TextSelectionThemeData(
         cursorColor: scheme.primary,
@@ -686,15 +389,15 @@ class AscBookApp extends StatelessWidget {
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: scheme.primary,
-        linearTrackColor: fill,
-        circularTrackColor: Colors.transparent,
+        linearTrackColor: scheme.secondaryContainer,
+        circularTrackColor: scheme.secondaryContainer,
         linearMinHeight: 4,
       ),
       scrollbarTheme: ScrollbarThemeData(
-        thickness: const WidgetStatePropertyAll(6),
+        thickness: const WidgetStatePropertyAll(8),
         radius: const Radius.circular(4),
         thumbColor: WidgetStatePropertyAll(
-          scheme.outline.withValues(alpha: 0.5),
+          scheme.outline.withValues(alpha: 0.7),
         ),
       ),
     );
@@ -723,28 +426,32 @@ class AscBookApp extends StatelessWidget {
             title: AppStrings.appTitle,
             debugShowCheckedModeBanner: false,
             builder: (context, child) {
-              final isDark = Theme.of(context).brightness == Brightness.dark;
-              final background = AppSurfaces.of(context).bg;
-              return AnnotatedRegion<SystemUiOverlayStyle>(
-                value: SystemUiOverlayStyle(
-                  statusBarColor: Colors.transparent,
-                  statusBarIconBrightness: isDark
-                      ? Brightness.light
-                      : Brightness.dark,
-                  statusBarBrightness: isDark
-                      ? Brightness.dark
-                      : Brightness.light,
-                  systemNavigationBarColor: Colors.transparent,
-                  systemNavigationBarDividerColor: Colors.transparent,
-                  systemNavigationBarIconBrightness: isDark
-                      ? Brightness.light
-                      : Brightness.dark,
-                  systemStatusBarContrastEnforced: false,
-                  systemNavigationBarContrastEnforced: false,
-                ),
-                child: ColoredBox(
-                  color: background,
-                  child: child ?? const SizedBox.shrink(),
+              final theme = Theme.of(context);
+              final isDark = theme.brightness == Brightness.dark;
+              final background = theme.colorScheme.surface;
+              return M3ETheme(
+                data: _m3eTheme(theme.colorScheme),
+                child: AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: SystemUiOverlayStyle(
+                    statusBarColor: Colors.transparent,
+                    statusBarIconBrightness: isDark
+                        ? Brightness.light
+                        : Brightness.dark,
+                    statusBarBrightness: isDark
+                        ? Brightness.dark
+                        : Brightness.light,
+                    systemNavigationBarColor: Colors.transparent,
+                    systemNavigationBarDividerColor: Colors.transparent,
+                    systemNavigationBarIconBrightness: isDark
+                        ? Brightness.light
+                        : Brightness.dark,
+                    systemStatusBarContrastEnforced: false,
+                    systemNavigationBarContrastEnforced: false,
+                  ),
+                  child: ColoredBox(
+                    color: background,
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 ),
               );
             },

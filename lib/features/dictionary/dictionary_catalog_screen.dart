@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
-import '../../core/app_surfaces.dart';
 import '../../l10n/strings.dart';
 import 'dictionary_catalog.dart';
 import 'dictionary_library.dart';
@@ -198,11 +198,11 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
           ),
         ),
         actions: [
-          TextButton(
+          M3EButton.text(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text(AppStrings.cancel),
           ),
-          FilledButton(
+          M3EButton.filled(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text(AppStrings.dictionaryDownload),
           ),
@@ -225,20 +225,13 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
     return PopScope(
       canPop: !_installing,
       child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
+        appBar: M3EAppBar.top(
+          leading: M3EIconButton(
             tooltip: MaterialLocalizations.of(context).backButtonTooltip,
             onPressed: () => Navigator.of(context).maybePop(),
-            style: IconButton.styleFrom(
-              backgroundColor: scheme.surfaceContainerHighest,
-              foregroundColor: scheme.onSurface,
-              fixedSize: const Size(36, 36),
-              minimumSize: const Size(36, 36),
-              padding: EdgeInsets.zero,
-              shape: const CircleBorder(),
-            ),
-            iconSize: 20,
-            icon: const Icon(AppIcons.back),
+            variant: M3EIconButtonVariant.tonal,
+            size: M3EIconButtonSize.sm,
+            icon: const Icon(AppIcons.back, size: 20),
           ),
           title: const Text(AppStrings.dictionaryCatalogTitle),
         ),
@@ -252,7 +245,7 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const CircularProgressIndicator(),
+                          const M3EProgressIndicator.circular(),
                           const SizedBox(height: 12),
                           Text(
                             AppStrings.dictionaryCatalogLoading,
@@ -275,55 +268,35 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      TextField(
+                      M3ESearchBar(
                         controller: _searchController,
                         onChanged: (_) => setState(() {}),
                         textInputAction: TextInputAction.search,
-                        style: theme.textTheme.bodyMedium,
-                        decoration: InputDecoration(
-                          hintText: AppStrings.dictionaryCatalogSearchHint,
-                          prefixIcon: const Icon(AppIcons.search, size: 18),
-                          prefixIconConstraints: const BoxConstraints(
-                            minWidth: 40,
-                            minHeight: 40,
-                          ),
-                          suffixIconConstraints: const BoxConstraints(
-                            minWidth: 40,
-                            minHeight: 40,
-                          ),
-                          suffixIcon: _searchController.text.isEmpty
-                              ? null
-                              : IconButton(
+                        hintText: AppStrings.dictionaryCatalogSearchHint,
+                        leading: const Icon(AppIcons.search, size: 18),
+                        trailing: _searchController.text.isEmpty
+                            ? null
+                            : [
+                                M3EIconButton(
+                                  icon: const Icon(AppIcons.clear, size: 18),
                                   tooltip: AppStrings.clearSearch,
+                                  variant: M3EIconButtonVariant.standard,
+                                  size: M3EIconButtonSize.xs,
                                   onPressed: () {
                                     _searchController.clear();
                                     setState(() {});
                                   },
-                                  style: IconButton.styleFrom(
-                                    fixedSize: const Size(32, 32),
-                                    minimumSize: const Size(32, 32),
-                                    padding: EdgeInsets.zero,
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    shape: const CircleBorder(),
-                                  ),
-                                  iconSize: 18,
-                                  icon: const Icon(AppIcons.clear),
                                 ),
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                        ),
+                              ],
+                        expandOnFocus: false,
                       ),
                       if (_downloadingId != null) ...[
                         const SizedBox(height: 12),
                         ClipRRect(
                           borderRadius: BorderRadius.circular(2),
-                          child: LinearProgressIndicator(
+                          child: M3EProgressIndicator.linear(
                             value: _downloadProgress,
-                            minHeight: 4,
+                            strokeWidth: 4,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -342,7 +315,7 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                                 ),
                               ),
                             ),
-                            TextButton(
+                            M3EButton.text(
                               onPressed: _installing ? null : _cancelDownload,
                               child: const Text(AppStrings.cancel),
                             ),
@@ -369,7 +342,7 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                           ),
                         ),
                         if (_entries.isEmpty)
-                          TextButton(
+                          M3EButton.text(
                             onPressed: _loadCatalog,
                             child: const Text(AppStrings.retry),
                           ),
@@ -422,7 +395,6 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
   Widget _catalogTile(DictionaryCatalogEntry entry, {required bool installed}) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final surfaces = AppSurfaces.of(context);
     final isDownloading = _downloadingId == entry.id;
     final muted = theme.textTheme.bodySmall?.copyWith(
       fontSize: 12.5,
@@ -463,36 +435,23 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
         ),
         child: const Padding(
           padding: EdgeInsets.all(10),
-          child: CircularProgressIndicator(strokeWidth: 2),
+          child: M3EProgressIndicator.circular(strokeWidth: 2),
         ),
       );
     } else {
-      trailing = IconButton(
+      trailing = M3EIconButton(
         tooltip: AppStrings.dictionaryDownload,
         onPressed: _downloadingId != null ? null : () => _download(entry),
-        style: IconButton.styleFrom(
-          backgroundColor: scheme.surfaceContainerHighest,
-          foregroundColor: scheme.onSurface,
-          disabledForegroundColor: scheme.onSurface.withValues(alpha: 0.38),
-          fixedSize: const Size(40, 40),
-          minimumSize: const Size(40, 40),
-          padding: EdgeInsets.zero,
-          shape: const CircleBorder(),
-        ),
-        iconSize: 20,
-        icon: const Icon(AppIcons.fontDownload),
+        variant: M3EIconButtonVariant.tonal,
+        size: M3EIconButtonSize.sm,
+        icon: const Icon(AppIcons.fontDownload, size: 20),
       );
     }
-    return Material(
-      color: surfaces.surface2,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: surfaces.hairline, width: 0.6),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+    return M3ECard(
+      variant: M3ECardVariant.filled,
+      borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.all(16),
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -525,7 +484,6 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
             const SizedBox(height: 10),
             Text(metadata, style: muted),
           ],
-        ),
       ),
     );
   }

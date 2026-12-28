@@ -1,10 +1,11 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
-import '../../core/app_surfaces.dart';
 import '../../l10n/strings.dart';
 import 'app_settings.dart';
 import 'settings_widgets.dart';
+import '../../core/m3_switch_tile.dart';
 
 /// Reading settings: orientation, keep awake, auto-hide controls, and page dimming.
 class ReadingSettingsScreen extends StatefulWidget {
@@ -23,14 +24,13 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final surfaces = AppSurfaces.of(context);
     final prefs = settings.readingPrefs;
     final autoHideOptions = <int>{0, 3, 5, 10, prefs.autoHideSeconds}.toList()
       ..sort();
     return ListenableBuilder(
       listenable: settings,
       builder: (context, _) => Scaffold(
-        appBar: AppBar(title: const Text(AppStrings.readingSettingsSection)),
+        appBar: M3EAppBar.top(title: const Text(AppStrings.readingSettingsSection)),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
@@ -59,25 +59,19 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                             ),
                           ),
                           const SizedBox(height: 10),
-                          SegmentedButton<String>(
+                          M3ESegmentedButton<String>(
                             segments: const [
-                              ButtonSegment(
+                              M3ESegment(
                                 value: 'system',
-                                label: Text(
-                                  AppStrings.readingOrientationSystem,
-                                ),
+                                label: AppStrings.readingOrientationSystem,
                               ),
-                              ButtonSegment(
+                              M3ESegment(
                                 value: 'portrait',
-                                label: Text(
-                                  AppStrings.readingOrientationPortrait,
-                                ),
+                                label: AppStrings.readingOrientationPortrait,
                               ),
-                              ButtonSegment(
+                              M3ESegment(
                                 value: 'landscape',
-                                label: Text(
-                                  AppStrings.readingOrientationLandscape,
-                                ),
+                                label: AppStrings.readingOrientationLandscape,
                               ),
                             ],
                             selected: {prefs.orientation},
@@ -95,7 +89,7 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                       indent: 16,
                       color: scheme.outlineVariant,
                     ),
-                    SwitchListTile(
+                    M3SwitchTile(
                       secondary: const Icon(AppIcons.keepAwake, size: 20),
                       title: const Text(AppStrings.readingKeepAwakeLabel),
                       subtitle: const Text(
@@ -157,7 +151,7 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                             child: DropdownButton<int>(
                               value: prefs.autoHideSeconds,
                               isDense: true,
-                              dropdownColor: surfaces.glassPanel,
+                              dropdownColor: scheme.surfaceContainerHigh,
                               borderRadius: BorderRadius.circular(14),
                               underline: const SizedBox.shrink(),
                               icon: Icon(
@@ -231,12 +225,12 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                             ],
                           ),
                           const SizedBox(height: 4),
-                          Slider(
+                          M3ESlider(
                             value: prefs.dimLevel,
                             min: 0,
                             max: 0.7,
                             divisions: 14,
-                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            size: M3ESliderSize.s,
                             onChanged: settings.setReaderDim,
                           ),
                           const SizedBox(height: 4),

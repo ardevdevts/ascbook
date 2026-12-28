@@ -1,11 +1,11 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
 import '../../l10n/strings.dart';
 import '../metadata/metadata_rules.dart';
 import 'book_details.dart';
 import 'library_store.dart';
 import '../../core/app_icons.dart';
-import '../../core/app_surfaces.dart';
 
 /// Reader edits for the core bibliographic fields (FR-MET-06, FR-MET-07).
 ///
@@ -210,17 +210,17 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
   Widget build(BuildContext context) {
     final details = _details;
     return Scaffold(
-      appBar: AppBar(
+      appBar: M3EAppBar.top(
         title: const Text(AppStrings.editMetadata),
         actions: [
-          FilledButton(
+          M3EButton.filled(
             onPressed: _saving || details == null ? null : _save,
             child: const Text(AppStrings.save),
           ),
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: M3EProgressIndicator.circular())
           : details == null
           ? const Center(
               child: Padding(
@@ -239,7 +239,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                       if (details.locks.isNotEmpty) ...[
                         Align(
                           alignment: Alignment.centerRight,
-                          child: TextButton.icon(
+                          child: M3EButton.icon(style: M3EButtonStyle.text, 
                             onPressed: _unlockAll,
                             icon: const Icon(AppIcons.lockOpen, size: 18),
                             label: const Text(AppStrings.unlockAll),
@@ -287,7 +287,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                                       ),
                                 ),
                               ),
-                              TextButton.icon(
+                              M3EButton.icon(style: M3EButtonStyle.text, 
                                 onPressed: _addAuthor,
                                 icon: const Icon(AppIcons.add, size: 18),
                                 label: const Text(AppStrings.addAuthor),
@@ -446,8 +446,9 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                                         b.toLowerCase(),
                                       ),
                                     ))
-                                  InputChip(
-                                    label: Text(tag),
+                                  M3EChip(
+                                    label: tag,
+                                    type: M3EChipType.input,
                                     onDeleted: () => setState(() {
                                       _tags.remove(tag);
                                     }),
@@ -459,22 +460,16 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                           Row(
                             children: [
                               Expanded(
-                                child: TextField(
+                                child: M3ETextField(
                                   controller: _tagInput,
-                                  decoration: const InputDecoration(
-                                    hintText: AppStrings.tagHint,
-                                    isDense: true,
-                                    contentPadding: EdgeInsets.symmetric(
-                                      horizontal: 14,
-                                      vertical: 10,
-                                    ),
-                                  ),
+                                  placeholder: AppStrings.tagHint,
+                                  density: -3,
                                   onSubmitted: (_) => _addTag(),
                                   onChanged: (_) => setState(() {}),
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              FilledButton(
+                              M3EButton.filled(
                                 onPressed: _addTag,
                                 child: const Text(AppStrings.addTag),
                               ),
@@ -518,8 +513,9 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
         runSpacing: 8,
         children: [
           for (final tag in matches)
-            ActionChip(
-              label: Text('${tag.name} (${tag.count})'),
+            M3EChip(
+              label: '${tag.name} (${tag.count})',
+              type: M3EChipType.assist,
               onPressed: () => _addTag(tag.name),
             ),
         ],
@@ -549,7 +545,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
           width: 160,
           child: DropdownButtonFormField<String>(
             initialValue: draft.role,
-            dropdownColor: AppSurfaces.of(context).glassPanel,
+            dropdownColor: Theme.of(context).colorScheme.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(14),
             decoration: const InputDecoration(labelText: AppStrings.roleLabel),
             items: [
@@ -608,7 +604,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
           ),
           if (locked) ...[
             const SizedBox(width: 8),
-            TextButton(
+            M3EButton.text(
               onPressed: () => _unlock(unlockFields),
               child: const Text(AppStrings.unlockField),
             ),
@@ -619,15 +615,10 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
   }
 
   Widget _panel(BuildContext context, {required List<Widget> children}) {
-    final surfaces = AppSurfaces.of(context);
-    return Container(
-      width: double.infinity,
+    return M3ECard(
+      variant: M3ECardVariant.filled,
+      borderRadius: BorderRadius.circular(16),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: surfaces.surface2,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: surfaces.hairline, width: 0.6),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: children,
@@ -649,19 +640,12 @@ class _TonalIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
+    return M3EIconButton(
       icon: Icon(icon, size: 20),
-      style: IconButton.styleFrom(
-        backgroundColor: scheme.surfaceContainerHighest,
-        foregroundColor: scheme.onSurface,
-        fixedSize: const Size(36, 36),
-        minimumSize: const Size(36, 36),
-        padding: EdgeInsets.zero,
-        iconSize: 20,
-      ),
+      tooltip: tooltip,
+      variant: M3EIconButtonVariant.tonal,
+      size: M3EIconButtonSize.sm,
+      onPressed: onPressed,
     );
   }
 }

@@ -1,11 +1,11 @@
 import 'dart:io';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 import 'package:path/path.dart' as p;
 
 import '../../core/app_icons.dart';
 import '../../core/app_status_colors.dart';
-import '../../core/app_surfaces.dart';
 import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
 import '../stats/reading_pace.dart';
@@ -215,7 +215,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     final details = _details;
     final book = _book;
     return Scaffold(
-      appBar: AppBar(
+      appBar: M3EAppBar.top(
         title: Text(
           details?.title ?? AppStrings.details,
           maxLines: 1,
@@ -334,7 +334,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  FilledButton.icon(
+                  M3EButton.icon(style: M3EButtonStyle.filled, 
                     onPressed: book == null ? null : () => widget.onOpen(book),
                     icon: const Icon(AppIcons.book),
                     label: Text(
@@ -343,7 +343,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                           : AppStrings.read,
                     ),
                   ),
-                  OutlinedButton.icon(
+                  M3EButton.icon(style: M3EButtonStyle.outlined, 
                     onPressed: _editMetadata,
                     icon: const Icon(AppIcons.edit),
                     label: const Text(AppStrings.editMetadata),
@@ -488,7 +488,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                     const SizedBox(height: 10),
                     const ClipRRect(
                       borderRadius: BorderRadius.all(Radius.circular(2)),
-                      child: LinearProgressIndicator(),
+                      child: M3EProgressIndicator.linear(),
                     ),
                     const SizedBox(height: 6),
                     Text(
@@ -543,7 +543,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                     runSpacing: 8,
                     children: [
                       if (cloudOnly)
-                        FilledButton.tonalIcon(
+                        M3EButton.icon(style: M3EButtonStyle.tonal, 
                           onPressed: downloading || !sync.connected
                               ? null
                               : _downloadBook,
@@ -551,7 +551,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                               ? const SizedBox(
                                   width: 16,
                                   height: 16,
-                                  child: CircularProgressIndicator(
+                                  child: M3EProgressIndicator.circular(
                                     strokeWidth: 2,
                                   ),
                                 )
@@ -562,7 +562,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                                 : AppStrings.googleDriveDownload,
                           ),
                         ),
-                      OutlinedButton.icon(
+                      M3EButton.icon(style: M3EButtonStyle.outlined, 
                         onPressed: _toggleSync,
                         icon: Icon(
                           selected ? AppIcons.close : AppIcons.cloud,
@@ -571,7 +571,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                         label: Text(actionLabel),
                       ),
                       if (selected && sync.connected)
-                        FilledButton.tonalIcon(
+                        M3EButton.icon(style: M3EButtonStyle.tonal, 
                           onPressed: sync.syncing ? null : _syncNow,
                           icon: const Icon(AppIcons.sync, size: 18),
                           label: const Text(AppStrings.googleDriveSyncNow),
@@ -875,7 +875,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             Wrap(
               spacing: 6,
               runSpacing: 6,
-              children: [for (final chip in chips) Chip(label: Text(chip))],
+              children: [for (final chip in chips) M3EChip(label: chip)],
             )
           else
             Text(
@@ -952,7 +952,6 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final surfaces = AppSurfaces.of(context);
     final visible = [
       for (final child in children)
         if (child is! SizedBox || child.child != null) child,
@@ -978,14 +977,9 @@ class _Section extends StatelessWidget {
             ),
           ),
         ),
-        Container(
-          width: double.infinity,
+        M3ECard(
+          variant: M3ECardVariant.filled,
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(
-            color: surfaces.surface2,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: surfaces.hairline, width: 0.6),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: rows,
@@ -1112,19 +1106,12 @@ class _TonalIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
+    return M3EIconButton(
       icon: Icon(icon, size: 20),
-      style: IconButton.styleFrom(
-        backgroundColor: scheme.surfaceContainerHighest,
-        foregroundColor: scheme.onSurface,
-        fixedSize: const Size(36, 36),
-        minimumSize: const Size(36, 36),
-        padding: EdgeInsets.zero,
-        iconSize: 20,
-      ),
+      tooltip: tooltip,
+      variant: M3EIconButtonVariant.tonal,
+      size: M3EIconButtonSize.sm,
+      onPressed: onPressed,
     );
   }
 }

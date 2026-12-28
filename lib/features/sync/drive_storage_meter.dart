@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
@@ -30,28 +31,20 @@ class DriveStorageMeter extends StatelessWidget {
     );
     final quota = controller.quota;
     final refresh = showRefresh
-        ? IconButton(
+        ? M3EIconButton(
             tooltip: AppStrings.googleDriveStorageRefresh,
             icon: controller.storageRefreshing
                 ? const SizedBox(
                     width: 16,
                     height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: M3EProgressIndicator.circular(strokeWidth: 2),
                   )
                 : const Icon(AppIcons.sync, size: 18),
             onPressed: controller.storageRefreshing || !controller.connected
                 ? null
                 : () => controller.refreshStorageQuota(),
-            style: IconButton.styleFrom(
-              backgroundColor: scheme.surfaceContainerHighest,
-              foregroundColor: scheme.onSurface,
-              disabledForegroundColor: scheme.onSurface.withValues(alpha: 0.38),
-              fixedSize: const Size(32, 32),
-              minimumSize: const Size(32, 32),
-              padding: EdgeInsets.zero,
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: const CircleBorder(),
-            ),
+            variant: M3EIconButtonVariant.tonal,
+            size: M3EIconButtonSize.xs,
           )
         : null;
     if (quota == null) {
@@ -87,7 +80,7 @@ class DriveStorageMeter extends StatelessWidget {
         if (fraction != null)
           ClipRRect(
             borderRadius: const BorderRadius.all(Radius.circular(2)),
-            child: LinearProgressIndicator(value: fraction, minHeight: 4),
+            child: M3EProgressIndicator.linear(value: fraction, strokeWidth: 4),
           ),
         if (fraction != null) const SizedBox(height: 8),
         Row(

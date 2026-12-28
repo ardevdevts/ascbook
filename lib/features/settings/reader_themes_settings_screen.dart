@@ -1,4 +1,5 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
@@ -63,13 +64,11 @@ class _ReaderThemesSettingsScreenState
                   child: Icon(AppIcons.check, size: 20, color: scheme.primary),
                 ),
               if (preset.id != AppSettingsController.dynamicThemeId)
-                IconButton(
+                M3EIconButton(
                   tooltip: AppStrings.editReaderTheme,
-                  icon: Icon(
-                    AppIcons.edit,
-                    size: 20,
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  icon: const Icon(AppIcons.edit, size: 20),
+                  variant: M3EIconButtonVariant.standard,
+                  size: M3EIconButtonSize.xs,
                   onPressed: () => _openEditor(context, preset),
                 ),
             ],
@@ -111,7 +110,7 @@ class _ReaderThemesSettingsScreenState
     return ListenableBuilder(
       listenable: settings,
       builder: (context, _) => Scaffold(
-        appBar: AppBar(title: const Text(AppStrings.readerThemesSection)),
+        appBar: M3EAppBar.top(title: const Text(AppStrings.readerThemesSection)),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
