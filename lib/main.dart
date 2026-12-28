@@ -1,7 +1,8 @@
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/services.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 import 'package:pdfrx/pdfrx.dart';
 
 import 'core/app_status_colors.dart';
@@ -52,6 +53,16 @@ class AscBookApp extends StatelessWidget {
       useMaterial3: true,
       fontFamily: 'Google Sans',
       typography: Typography.material2025(colorScheme: scheme),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.iOS: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
+          TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
+        },
+      ),
     );
     final textTheme = base.textTheme.apply(
       bodyColor: scheme.onSurface,
@@ -333,9 +344,7 @@ class AscBookApp extends StatelessWidget {
         indicatorColor: scheme.primary,
         indicatorSize: TabBarIndicatorSize.label,
         dividerColor: Colors.transparent,
-        labelStyle: textTheme.titleSmall?.copyWith(
-          fontWeight: FontWeight.w600,
-        ),
+        labelStyle: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
         unselectedLabelStyle: textTheme.titleSmall,
       ),
       bottomSheetTheme: BottomSheetThemeData(
