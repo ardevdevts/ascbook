@@ -1404,103 +1404,176 @@ class _LibraryScreenState extends State<LibraryScreen> {
             }
 
             return SafeArea(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: DefaultTabController(
+                length: 2,
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _sheetTitle(
-                            context,
-                            AppStrings.filterAndSort,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _sheetTitle(
+                              context,
+                              AppStrings.filterAndSort,
+                            ),
                           ),
-                        ),
-                        if (_hasScope)
-                          M3EButton.text(
-                            onPressed: () => select(_clearScope),
-                            child: const Text(AppStrings.clear),
-                          ),
+                          if (_hasScope)
+                            M3EButton.text(
+                              onPressed: () => select(_clearScope),
+                              child: const Text(AppStrings.clear),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    TabBar(
+                      tabs: const [
+                        Tab(text: AppStrings.filterTab),
+                        Tab(text: AppStrings.sortTab),
                       ],
                     ),
-                    _sheetSectionHeader(context, AppStrings.statusFilter),
-                    for (var i = 0; i < _statusOptions.length; i++) ...[
-                      if (i > 0) const SizedBox(height: 8),
-                      _sheetCard(
-                        context,
-                        icon: _statusOptions[i].$3,
-                        label: _statusOptions[i].$2,
-                        count: statusCounts[_statusOptions[i].$1] ?? 0,
-                        selected: _statusFilter == _statusOptions[i].$1,
-                        first: i == 0,
-                        last: i == _statusOptions.length - 1,
-                        radio: true,
-                        onTap: () => select(
-                          () => _selectScope(status: _statusOptions[i].$1),
-                        ),
+                    Expanded(
+                      child: TabBarView(
+                        children: [
+                          SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _sheetSectionHeader(
+                                  context,
+                                  AppStrings.statusFilter,
+                                ),
+                                for (
+                                  var i = 0;
+                                  i < _statusOptions.length;
+                                  i++
+                                ) ...[
+                                  if (i > 0) const SizedBox(height: 8),
+                                  _sheetCard(
+                                    context,
+                                    icon: _statusOptions[i].$3,
+                                    label: _statusOptions[i].$2,
+                                    count:
+                                        statusCounts[_statusOptions[i].$1] ?? 0,
+                                    selected:
+                                        _statusFilter == _statusOptions[i].$1,
+                                    first: i == 0,
+                                    last: i == _statusOptions.length - 1,
+                                    radio: true,
+                                    onTap: () => select(
+                                      () => _selectScope(
+                                        status: _statusOptions[i].$1,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                                _sheetSectionHeader(
+                                  context,
+                                  AppStrings.formatFilter,
+                                ),
+                                for (
+                                  var i = 0;
+                                  i < BookFormat.values.length;
+                                  i++
+                                ) ...[
+                                  if (i > 0) const SizedBox(height: 8),
+                                  _sheetCard(
+                                    context,
+                                    icon: switch (BookFormat.values[i]) {
+                                      BookFormat.epub => AppIcons.formatEpub,
+                                      BookFormat.pdf => AppIcons.formatPdf,
+                                      BookFormat.text => AppIcons.formatText,
+                                    },
+                                    label: BookFormat.values[i].label,
+                                    count:
+                                        formatCounts[BookFormat.values[i]] ?? 0,
+                                    selected:
+                                        _formatFilter == BookFormat.values[i],
+                                    first: i == 0,
+                                    last:
+                                        i == BookFormat.values.length - 1,
+                                    radio: true,
+                                    onTap: () => select(
+                                      () => _selectScope(
+                                        format: BookFormat.values[i],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _sheetSectionHeader(
+                                  context,
+                                  AppStrings.sortBy,
+                                ),
+                                for (
+                                  var i = 0;
+                                  i < _sortOptions.length;
+                                  i++
+                                ) ...[
+                                  if (i > 0) const SizedBox(height: 8),
+                                  _sheetCard(
+                                    context,
+                                    icon: AppIcons.sort,
+                                    label: _sortOptions[i].$2,
+                                    selected:
+                                        prefs.sort == _sortOptions[i].$1,
+                                    first: i == 0,
+                                    last: i == _sortOptions.length - 1,
+                                    radio: true,
+                                    onTap: () {
+                                      widget.settings.setLibrarySort(
+                                        _sortOptions[i].$1,
+                                      );
+                                      setSheetState(() {});
+                                    },
+                                  ),
+                                ],
+                                _sheetSectionHeader(
+                                  context,
+                                  AppStrings.displaySection,
+                                ),
+                                _sheetCard(
+                                  context,
+                                  icon: isGrid
+                                      ? AppIcons.viewList
+                                      : AppIcons.viewGrid,
+                                  label: isGrid
+                                      ? AppStrings.listView
+                                      : AppStrings.gridView,
+                                  first: true,
+                                  onTap: () {
+                                    _toggleViewMode();
+                                    setSheetState(() {});
+                                  },
+                                ),
+                                const SizedBox(height: 8),
+                                _sheetCard(
+                                  context,
+                                  icon: AppIcons.viewSize,
+                                  label: AppStrings.viewSize,
+                                  last: true,
+                                  onTap: () {
+                                    Navigator.of(sheetContext).pop();
+                                    _openSizeDialog();
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                    _sheetSectionHeader(context, AppStrings.formatFilter),
-                    for (var i = 0; i < BookFormat.values.length; i++) ...[
-                      if (i > 0) const SizedBox(height: 8),
-                      _sheetCard(
-                        context,
-                        icon: switch (BookFormat.values[i]) {
-                          BookFormat.epub => AppIcons.formatEpub,
-                          BookFormat.pdf => AppIcons.formatPdf,
-                          BookFormat.text => AppIcons.formatText,
-                        },
-                        label: BookFormat.values[i].label,
-                        count: formatCounts[BookFormat.values[i]] ?? 0,
-                        selected: _formatFilter == BookFormat.values[i],
-                        first: i == 0,
-                        last: i == BookFormat.values.length - 1,
-                        radio: true,
-                        onTap: () => select(
-                          () => _selectScope(format: BookFormat.values[i]),
-                        ),
-                      ),
-                    ],
-                    _sheetSectionHeader(context, AppStrings.sortBy),
-                    for (var i = 0; i < _sortOptions.length; i++) ...[
-                      if (i > 0) const SizedBox(height: 8),
-                      _sheetCard(
-                        context,
-                        icon: AppIcons.sort,
-                        label: _sortOptions[i].$2,
-                        selected: prefs.sort == _sortOptions[i].$1,
-                        first: i == 0,
-                        last: i == _sortOptions.length - 1,
-                        radio: true,
-                        onTap: () {
-                          widget.settings.setLibrarySort(_sortOptions[i].$1);
-                          setSheetState(() {});
-                        },
-                      ),
-                    ],
-                    _sheetSectionHeader(context, AppStrings.displaySection),
-                    _sheetCard(
-                      context,
-                      icon: isGrid ? AppIcons.viewList : AppIcons.viewGrid,
-                      label: isGrid ? AppStrings.listView : AppStrings.gridView,
-                      first: true,
-                      onTap: () {
-                        _toggleViewMode();
-                        setSheetState(() {});
-                      },
-                    ),
-                    const SizedBox(height: 8),
-                    _sheetCard(
-                      context,
-                      icon: AppIcons.viewSize,
-                      label: AppStrings.viewSize,
-                      last: true,
-                      onTap: () {
-                        Navigator.of(sheetContext).pop();
-                        _openSizeDialog();
-                      },
                     ),
                   ],
                 ),

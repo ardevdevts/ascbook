@@ -203,6 +203,8 @@ abstract final class AppStrings {
   static const clearSearch = 'Clear search';
   static const filters = 'Filters';
   static const filterAndSort = 'Filter & sort';
+  static const filterTab = 'Filter';
+  static const sortTab = 'Sort';
   static const clearFilters = 'Clear filters';
   static const allBooks = 'All books';
   static const tagsSection = 'Tags';
