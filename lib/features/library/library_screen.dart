@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import '../../core/app_icons.dart';
 import '../../core/app_status_colors.dart';
 import '../../core/external_imports.dart';
+import '../../core/m3_motion.dart';
 import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
 import '../about/about_screen.dart';
@@ -1868,55 +1869,62 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ),
                 child: ColoredBox(
                   color: scheme.surface,
-                  child: CustomScrollView(
-                    controller: _libraryScrollController,
-                    slivers: [
-                      if (_loading || store == null)
-                        const SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: _LibraryLoading(),
-                        )
-                      else
-                        ...switch (_libraryTabIndex) {
-                          0 => _booksSlivers(context, books: allBooks),
-                          1 => _browsePage(
-                            TagsBrowseScreen(
-                              store: store,
-                              prefs: widget.settings.libraryPrefs,
-                              bookSyncStatus: _bookSyncStatus,
-                              onOpen: _openBook,
-                              onMenu: _showBookMenu,
+                  child: SpringFadeThrough(
+                    transitionKey: ValueKey(
+                      '$_libraryTabIndex|'
+                      '${widget.settings.libraryPrefs.viewMode}',
+                    ),
+                    animate: !MediaQuery.disableAnimationsOf(context),
+                    child: CustomScrollView(
+                      controller: _libraryScrollController,
+                      slivers: [
+                        if (_loading || store == null)
+                          const SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: _LibraryLoading(),
+                          )
+                        else
+                          ...switch (_libraryTabIndex) {
+                            0 => _booksSlivers(context, books: allBooks),
+                            1 => _browsePage(
+                              TagsBrowseScreen(
+                                store: store,
+                                prefs: widget.settings.libraryPrefs,
+                                bookSyncStatus: _bookSyncStatus,
+                                onOpen: _openBook,
+                                onMenu: _showBookMenu,
+                              ),
                             ),
-                          ),
-                          2 => _browsePage(
-                            CollectionsBrowseScreen(
-                              store: store,
-                              prefs: widget.settings.libraryPrefs,
-                              bookSyncStatus: _bookSyncStatus,
-                              onOpen: _openBook,
-                              onMenu: _showBookMenu,
+                            2 => _browsePage(
+                              CollectionsBrowseScreen(
+                                store: store,
+                                prefs: widget.settings.libraryPrefs,
+                                bookSyncStatus: _bookSyncStatus,
+                                onOpen: _openBook,
+                                onMenu: _showBookMenu,
+                              ),
                             ),
-                          ),
-                          3 => _browsePage(
-                            SeriesBrowseScreen(
-                              store: store,
-                              prefs: widget.settings.libraryPrefs,
-                              bookSyncStatus: _bookSyncStatus,
-                              onOpen: _openBook,
-                              onMenu: _showBookMenu,
+                            3 => _browsePage(
+                              SeriesBrowseScreen(
+                                store: store,
+                                prefs: widget.settings.libraryPrefs,
+                                bookSyncStatus: _bookSyncStatus,
+                                onOpen: _openBook,
+                                onMenu: _showBookMenu,
+                              ),
                             ),
-                          ),
-                          _ => _browsePage(
-                            AuthorsBrowseScreen(
-                              store: store,
-                              prefs: widget.settings.libraryPrefs,
-                              bookSyncStatus: _bookSyncStatus,
-                              onOpen: _openBook,
-                              onMenu: _showBookMenu,
+                            _ => _browsePage(
+                              AuthorsBrowseScreen(
+                                store: store,
+                                prefs: widget.settings.libraryPrefs,
+                                bookSyncStatus: _bookSyncStatus,
+                                onOpen: _openBook,
+                                onMenu: _showBookMenu,
+                              ),
                             ),
-                          ),
-                        },
-                    ],
+                          },
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -2156,11 +2164,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
       child: Stack(
         children: [
           Positioned.fill(
-            child: switch (_tabIndex) {
-              0 => _libraryTab(context),
-              1 => _searchTab(context),
-              _ => _statsTab(context),
-            },
+            child: SpringFadeThrough(
+              transitionKey: ValueKey(_tabIndex),
+              animate: !MediaQuery.disableAnimationsOf(context),
+              child: switch (_tabIndex) {
+                0 => _libraryTab(context),
+                1 => _searchTab(context),
+                _ => _statsTab(context),
+              },
+            ),
           ),
           if (showFab)
             Positioned(
