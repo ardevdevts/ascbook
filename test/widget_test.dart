@@ -2,6 +2,7 @@ import 'package:ascbook/core/app_icons.dart';
 import 'package:ascbook/features/settings/app_settings.dart';
 import 'package:ascbook/l10n/strings.dart';
 import 'package:ascbook/main.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
@@ -102,5 +103,41 @@ void main() {
       findsOneWidget,
     );
     expect(find.byIcon(AppIcons.unfoldMore), findsOneWidget);
+  });
+
+  testWidgets('navigation switches from bar to rail at the medium breakpoint', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(500, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(AscBookApp(settings: AppSettingsController()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(find.byType(M3ENavigationBar), findsOneWidget);
+    expect(find.byType(M3ENavigationRail), findsNothing);
+
+    tester.view.physicalSize = const Size(800, 800);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(find.byType(M3ENavigationBar), findsNothing);
+    expect(find.byType(M3ENavigationRail), findsOneWidget);
+    expect(
+      tester.widget<M3ENavigationRail>(find.byType(M3ENavigationRail)).type,
+      M3ENavigationRailType.collapsed,
+    );
+
+    tester.view.physicalSize = const Size(1300, 800);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(
+      tester.widget<M3ENavigationRail>(find.byType(M3ENavigationRail)).type,
+      M3ENavigationRailType.expanded,
+    );
   });
 }

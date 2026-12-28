@@ -7,7 +7,6 @@ import 'package:material_symbols_icons/symbols.dart';
 /// change icon family or style from one place.
 abstract final class AppIcons {
   // Navigation and chevrons.
-  static const IconData sidebar = Symbols.view_sidebar_rounded;
   static const IconData back = Symbols.arrow_back_rounded;
   static const IconData chevronLeft = Symbols.chevron_left_rounded;
   static const IconData chevronRight = Symbols.chevron_right_rounded;

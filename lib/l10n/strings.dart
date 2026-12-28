@@ -207,7 +207,6 @@ abstract final class AppStrings {
   static const tagsSection = 'Tags';
   static const authorsSection = 'Authors';
   static const clear = 'Clear';
-  static const openSidebar = 'Open sidebar';
   static const displaySection = 'Display';
   static const moreSection = 'More';
   static const filterSidebar = 'Filter sidebar';

@@ -74,7 +74,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
   StreamSubscription<ExternalImportRequest>? _externalImportsSub;
   final List<ExternalImportRequest> _queuedExternalImports = [];
 
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  final M3ESideSheetController _filterSheetController =
+      M3ESideSheetController();
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   int _tabIndex = 0;
@@ -141,6 +142,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     _searchFocusNode.dispose();
     _sidebarFilterController.dispose();
     _sidebarFilterFocusNode.dispose();
+    _filterSheetController.dispose();
     super.dispose();
   }
 
@@ -1213,7 +1215,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     return null;
   }
 
-  Widget _sidebar(BuildContext context, {required bool inDrawer}) {
+  Widget _sidebar(BuildContext context, {required bool closeOnSelect}) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final allBooks = _store?.books ?? const <BookRecord>[];
@@ -1244,7 +1246,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
     void select(VoidCallback change) {
       change();
-      if (inDrawer) Navigator.of(context).pop();
+      if (closeOnSelect) _filterSheetController.close();
     }
 
     final headerStyle = theme.textTheme.labelMedium?.copyWith(
@@ -1489,19 +1491,25 @@ class _LibraryScreenState extends State<LibraryScreen> {
     ];
 
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 120),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
       itemCount: items.length,
       itemBuilder: (context, index) => items[index](),
     );
   }
 
-  /// Width the book grid actually lays out in: the window minus the wide
-  /// sidebar when it is shown.
+  /// Width the book grid actually lays out in: the window minus the
+  /// navigation rail and, on wide windows, the open filter side sheet.
   double _gridContentWidth(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
-    final showSidebar =
-        width >= 900 && _tabIndex == 0 && (_store?.books.isNotEmpty ?? false);
-    return width - (showSidebar ? 280 : 0);
+    final showSidebar = _tabIndex == 0 && (_store?.books.isNotEmpty ?? false);
+    var available = width;
+    if (width >= 600) {
+      available -= width >= 1200 ? 220 : 96;
+    }
+    if (showSidebar && width >= 840 && _filterSheetController.isOpen) {
+      available -= 280 + 24;
+    }
+    return available;
   }
 
   Future<void> _openSizeDialog() async {
@@ -1745,7 +1753,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
     required bool showSidebar,
     required bool hasLibrary,
   }) {
-    final narrow = MediaQuery.sizeOf(context).width < 900;
     final scheme = Theme.of(context).colorScheme;
     final title = switch (_tabIndex) {
       0 => AppStrings.libraryTitle,
@@ -1846,6 +1853,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
             onManage: _openSyncSettings,
           ),
         ),
+      if (!_selectionMode && showSidebar)
+        _appBarAction(
+          tooltip: AppStrings.filters,
+          icon: AppIcons.filters,
+          onPressed: () {
+            _closeMoreMenu();
+            _filterSheetController.toggle();
+          },
+        ),
       if (!_selectionMode && _tabIndex == 0 && hasLibrary)
         _appBarAction(
           tooltip: AppStrings.displayControls,
@@ -1867,16 +1883,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 _clearSelection();
               },
             )
-          : (showSidebar && narrow
-                ? _appBarAction(
-                    tooltip: AppStrings.openSidebar,
-                    icon: AppIcons.sidebar,
-                    onPressed: () {
-                      _closeMoreMenu();
-                      _scaffoldKey.currentState?.openDrawer();
-                    },
-                  )
-                : null),
+          : null,
       backgroundColor: scheme.surface,
       title: Text(
         _selectionMode
@@ -2138,132 +2145,165 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final canImport = store != null && !_importing;
     final hasLibrary = allBooks.isNotEmpty;
     final width = MediaQuery.sizeOf(context).width;
-    final isWide = width >= 900;
+    final useRail = width >= 600;
+    final railExpanded = width >= 1200;
+    final standardSideSheet = width >= 840;
     final showSidebar = hasLibrary && _tabIndex == 0;
-    final scheme = Theme.of(context).colorScheme;
     final showFab = _tabIndex == 0 && store != null;
 
+    final tabContent = GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () {
+        _searchFocusNode.unfocus();
+        _sidebarFilterFocusNode.unfocus();
+      },
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: switch (_tabIndex) {
+              0 => _libraryTab(context),
+              1 => _searchTab(context),
+              _ => _statsTab(context),
+            },
+          ),
+          if (showFab)
+            Positioned(
+              right: 16,
+              bottom: 16,
+              child: M3EFabMenu(
+                expandIcon: const Icon(AppIcons.add),
+                collapseIcon: const Icon(AppIcons.close),
+                items: [
+                  M3EFabMenuItem(
+                    icon: const Icon(AppIcons.folder),
+                    label: AppStrings.importFolder,
+                    onPressed: canImport ? _addFolder : null,
+                  ),
+                  M3EFabMenuItem(
+                    icon: const Icon(AppIcons.add),
+                    label: AppStrings.addBooks,
+                    onPressed: canImport ? _addBooks : null,
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+
+    final mainRow = Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (useRail)
+          M3ENavigationRail(
+            type: railExpanded
+                ? M3ENavigationRailType.expanded
+                : M3ENavigationRailType.collapsed,
+            modality: M3ENavigationRailModality.standard,
+            sections: const [
+              M3ENavigationRailSection(
+                destinations: [
+                  M3ENavigationRailDestination(
+                    icon: Icon(AppIcons.library),
+                    label: AppStrings.libraryTitle,
+                  ),
+                  M3ENavigationRailDestination(
+                    icon: Icon(AppIcons.search),
+                    label: AppStrings.searchTab,
+                  ),
+                  M3ENavigationRailDestination(
+                    icon: Icon(AppIcons.graph),
+                    label: AppStrings.statistics,
+                  ),
+                  M3ENavigationRailDestination(
+                    icon: Icon(AppIcons.unfoldMore),
+                    label: AppStrings.moreOptions,
+                  ),
+                ],
+              ),
+            ],
+            selectedIndex: _tabIndex,
+            onDestinationSelected: (index) {
+              if (index == 3) {
+                _openMoreSheet();
+              } else {
+                _selectTab(index);
+              }
+            },
+            showDivider: true,
+          ),
+        Expanded(child: tabContent),
+      ],
+    );
+
+    final body = showSidebar
+        ? M3ESideSheetLayout(
+            controller: _filterSheetController,
+            mode: standardSideSheet
+                ? M3ESideSheetLayoutMode.standard
+                : M3ESideSheetLayoutMode.modal,
+            initiallyOpen: standardSideSheet,
+            sheet: M3ESideSheet.standard(
+              title: AppStrings.filters,
+              body: _sidebar(context, closeOnSelect: !standardSideSheet),
+              width: 280,
+              edge: M3ESideSheetEdge.end,
+              showEdgeDivider: true,
+            ),
+            body: mainRow,
+          )
+        : mainRow;
+
     return Scaffold(
-      key: _scaffoldKey,
       appBar: _appBar(
         context,
         showSidebar: showSidebar,
         hasLibrary: hasLibrary,
       ),
-      drawer: showSidebar && !isWide
-          ? Drawer(
-              width: 300,
-              backgroundColor: scheme.surfaceContainerLow,
-              surfaceTintColor: Colors.transparent,
-              elevation: 0,
-              clipBehavior: Clip.antiAlias,
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.horizontal(
-                  right: Radius.circular(16),
-                ),
-              ),
-              child: SafeArea(child: _sidebar(context, inDrawer: true)),
-            )
-          : null,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          return Stack(
-            children: [
-              GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: () {
-                  _searchFocusNode.unfocus();
-                  _sidebarFilterFocusNode.unfocus();
-                },
-                child: Row(
-                  children: [
-                    if (isWide && showSidebar)
-                      SizedBox(
-                        width: 280,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: scheme.surfaceContainerLow,
-                            border: Border(
-                              right: BorderSide(
-                                color: scheme.outlineVariant,
-                                width: 1,
-                              ),
-                            ),
-                          ),
-                          child: Material(
-                            type: MaterialType.transparency,
-                            child: _sidebar(context, inDrawer: false),
-                          ),
-                        ),
-                      ),
-                    Expanded(
-                      child: switch (_tabIndex) {
-                        0 => _libraryTab(context),
-                        1 => _searchTab(context),
-                        _ => _statsTab(context),
-                      },
-                    ),
-                  ],
-                ),
-              ),
-              ValueListenableBuilder<bool>(
-                valueListenable: ExternalImports.dragging,
-                builder: (context, dragging, _) => dragging
-                    ? const Positioned.fill(child: _DropTargetOverlay())
-                    : const SizedBox.shrink(),
-              ),
-            ],
-          );
-        },
-      ),
-      bottomNavigationBar: M3ENavigationBar(
-        autoLayout: false,
-        layout: M3ENavBarLayout.compact,
-        destinations: const [
-          M3ENavigationBarDestination(
-            icon: Icon(AppIcons.library),
-            label: AppStrings.libraryTitle,
-          ),
-          M3ENavigationBarDestination(
-            icon: Icon(AppIcons.search),
-            label: AppStrings.searchTab,
-          ),
-          M3ENavigationBarDestination(
-            icon: Icon(AppIcons.graph),
-            label: AppStrings.statistics,
-          ),
-          M3ENavigationBarDestination(
-            icon: Icon(AppIcons.unfoldMore),
-            label: AppStrings.moreOptions,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          body,
+          ValueListenableBuilder<bool>(
+            valueListenable: ExternalImports.dragging,
+            builder: (context, dragging, _) => dragging
+                ? const Positioned.fill(child: _DropTargetOverlay())
+                : const SizedBox.shrink(),
           ),
         ],
-        selectedIndex: _tabIndex,
-        onDestinationSelected: (index) {
-          if (index == 3) {
-            _openMoreSheet();
-          } else {
-            _selectTab(index);
-          }
-        },
       ),
-      floatingActionButton: showFab
-          ? M3EFabMenu(
-              expandIcon: const Icon(AppIcons.add),
-              collapseIcon: const Icon(AppIcons.close),
-              items: [
-                M3EFabMenuItem(
-                  icon: const Icon(AppIcons.folder),
-                  label: AppStrings.importFolder,
-                  onPressed: canImport ? _addFolder : null,
+      bottomNavigationBar: useRail
+          ? null
+          : M3ENavigationBar(
+              autoLayout: false,
+              layout: M3ENavBarLayout.compact,
+              destinations: const [
+                M3ENavigationBarDestination(
+                  icon: Icon(AppIcons.library),
+                  label: AppStrings.libraryTitle,
                 ),
-                M3EFabMenuItem(
-                  icon: const Icon(AppIcons.add),
-                  label: AppStrings.addBooks,
-                  onPressed: canImport ? _addBooks : null,
+                M3ENavigationBarDestination(
+                  icon: Icon(AppIcons.search),
+                  label: AppStrings.searchTab,
+                ),
+                M3ENavigationBarDestination(
+                  icon: Icon(AppIcons.graph),
+                  label: AppStrings.statistics,
+                ),
+                M3ENavigationBarDestination(
+                  icon: Icon(AppIcons.unfoldMore),
+                  label: AppStrings.moreOptions,
                 ),
               ],
-            )
-          : null,
+              selectedIndex: _tabIndex,
+              onDestinationSelected: (index) {
+                if (index == 3) {
+                  _openMoreSheet();
+                } else {
+                  _selectTab(index);
+                }
+              },
+            ),
     );
   }
 
