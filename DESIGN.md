@@ -2,7 +2,7 @@
 
 This file records the visual rules for AscBook. Follow it when you add or change UI.
 
-AscBook uses **Material 3** with **M3 Expressive** components. M3 Expressive is not in Flutter core yet, so the app uses the community `material_3_expressive` package (`^1.2.5`) on top of `material_ui`. The previous custom neutral/glass frontend is retired: do not reintroduce `AppSurfaces`, glass tokens, floating pills, or custom floating-surface recipes.
+AscBook uses **Material 3** with **M3 Expressive** components. M3 Expressive is not in Flutter core yet, so the app uses the community `material_3_expressive` package (`^1.2.5`) on top of `material_ui`. The previous custom neutral/glass frontend is retired: do not reintroduce `AppSurfaces`, glass tokens, custom glass floating pills, or custom floating-surface recipes.
 
 ## Where the style lives
 
@@ -83,11 +83,11 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 ## Navigation
 
 - Navigation is responsive:
-  - Compact windows (below 600px) use a floating rounded `M3ENavigationBar` with four destinations: Library, Search, Statistics, and More. The floating wrapper is an app-specific treatment, not an official M3 navigation bar variant: 16px horizontal margin, 12px bottom gap above the system inset, flexible small size, round shape family, and elevation 3.
-  - Medium and wider windows (600px and up) use `M3ENavigationRail` with the same four destinations. The rail is collapsed on medium/expanded windows (600–1199px) and expanded on large/extra-large windows (1200px and up). The bottom navigation bar is not shown when the rail is present.
+  - Compact windows (below 600px) use a floating rounded `M3ENavigationBar` with three destinations: Library, Search, and Statistics. The floating wrapper is an app-specific treatment, not an official M3 navigation bar variant: 16px horizontal margin, 12px bottom gap above the system inset, flexible small size, round shape family, and elevation 3.
+  - Medium and wider windows (600px and up) use `M3ENavigationRail` with the same three destinations. The rail is collapsed on medium/expanded windows (600–1199px) and expanded on large/extra-large windows (1200px and up). The bottom navigation bar is not shown when the rail is present.
 - The Library tab shows `M3EFabMenu` with Add books and Import folder. The FAB menu is hidden on other tabs and stays inside the content area so it moves clear of the filter side sheet.
-- More opens an `M3EBottomSheet` containing `M3EListItem` actions: Manage authors, Manage tags, Manage collections, Settings, and About me.
-- There is no floating navigation pill, no extra-options panel, and no custom FAB menu.
+- The app bar More action opens an `M3EBottomSheet` containing `M3EListItem` actions: Manage authors, Manage tags, Manage collections, Settings, and About me.
+- The floating compact navigation bar is the only floating navigation treatment; there is no separate floating navigation pill, no extra-options panel, and no custom FAB menu.
 - The library filter sidebar is an adaptive `M3ESideSheet` on the end edge:
   - On wide windows (840px and up) it is a standard side sheet, open by default beside the Library tab content.
   - On compact and medium windows (below 840px) it is a modal side sheet, opened from the Filters action in the Library app bar. Selecting a filter closes the modal sheet.
@@ -121,11 +121,11 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
   - The active scope shows its name and a Clear button above the books.
   - A filter field at the top of the sidebar filters sidebar sections and rows by name. While filtering, matching sections open and show only matching rows, and empty sections are hidden.
 - Navigation:
-  - Three real tabs: Library, Search, and Statistics, plus the More destination. Compact windows use the floating bottom navigation bar; medium and wider windows use the navigation rail. The FAB menu follows the Navigation section above.
+  - Three real tabs: Library, Search, and Statistics. Compact windows use the floating bottom navigation bar; medium and wider windows use the navigation rail. More is an app bar action that opens the More sheet. The FAB menu follows the Navigation section above.
   - Search is a dedicated tab with a search field and results list.
   - Statistics is embedded in its tab without a nested Scaffold, and its most-read books open the book.
   - More opens the M3 Expressive bottom sheet with Manage authors, Manage tags, Manage collections, Settings, and About me.
-- The Library app bar shows the Library title, a Filters action when the library has books, and a Display action for list/grid view and size.
+- The Library app bar shows the Library title, a Filters action when the library has books, a Display action for list/grid view and size, and a More action that opens the More sheet.
 - Book cards and rows expose a visible three-dot actions button with the Book actions tooltip; long-press and secondary-click open the same menu: details, edit metadata, change status, add to collection, add tag, add author, and remove.
 - Book cards use `M3ECard(variant: filled)` with a 14px cover radius. Book list rows use `M3ECard(variant: filled)` with a 16px radius. The actions button is `M3EIconButton`.
 - Status pills use fixed semantic colors only (`AppStatusColors`): reading = muted blue, finished = green, abandoned = red, unread = neutral gray. These stay stable under dynamic color. Do not derive pill colors from the color scheme.
@@ -138,7 +138,7 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 - Keep the rounded style for consistency; do not mix outlined, sharp, filled, or other icon families unless the design explicitly calls for it.
 - Flutter's icon tree shaking keeps only the used glyphs, so no runtime tree-shaking call is needed.
 - Keep small icons (for example 16–20px in the reader ribbon) readable.
-- Navigation icons: `library`, `search`, `graph`, `unfoldMore`. Filter side sheet action: `filters`. FAB menu: `add`, `folder`. More sheet: `authors`, `tags`, `collections`, `settings`, `info`.
+- Navigation icons: `library`, `search`, `graph`. App bar More action: `more`. Filter side sheet action: `filters`. FAB menu: `add`, `folder`. More sheet: `authors`, `tags`, `collections`, `settings`, `info`.
 
 ## Verification
 
