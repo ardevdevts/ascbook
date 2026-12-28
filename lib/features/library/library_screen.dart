@@ -1871,15 +1871,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
             _openDisplaySheet();
           },
         ),
-      if (!_selectionMode)
-        _appBarAction(
-          tooltip: AppStrings.moreOptions,
-          icon: AppIcons.more,
-          onPressed: () {
-            _closeMoreMenu();
-            _openMoreSheet();
-          },
-        ),
     ];
     return M3EAppBar.top(
       automaticallyImplyLeading: false,
@@ -2221,14 +2212,20 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     label: AppStrings.searchTab,
                   ),
                   M3ENavigationRailDestination(
-                    icon: Icon(AppIcons.graph),
-                    label: AppStrings.statistics,
+                    icon: Icon(AppIcons.unfoldMore),
+                    label: AppStrings.moreOptions,
                   ),
                 ],
               ),
             ],
             selectedIndex: _tabIndex,
-            onDestinationSelected: _selectTab,
+            onDestinationSelected: (index) {
+              if (index == 2) {
+                _openMoreSheet();
+              } else {
+                _selectTab(index);
+              }
+            },
             showDivider: true,
           ),
         Expanded(child: tabContent),
@@ -2300,12 +2297,18 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         label: AppStrings.searchTab,
                       ),
                       M3ENavigationBarDestination(
-                        icon: Icon(AppIcons.graph),
-                        label: AppStrings.statistics,
+                        icon: Icon(AppIcons.unfoldMore),
+                        label: AppStrings.moreOptions,
                       ),
                     ],
                     selectedIndex: _tabIndex,
-                    onDestinationSelected: _selectTab,
+                    onDestinationSelected: (index) {
+                      if (index == 2) {
+                        _openMoreSheet();
+                      } else {
+                        _selectTab(index);
+                      }
+                    },
                   ),
                 ),
               ),

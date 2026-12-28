@@ -21,21 +21,21 @@ void main() {
     );
   });
 
-  testWidgets('more action opens the more sheet', (tester) async {
+  testWidgets('more destination opens the more sheet', (tester) async {
     await tester.pumpWidget(AscBookApp(settings: AppSettingsController()));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
     expect(find.text(AppStrings.libraryTitle), findsWidgets);
     expect(find.text(AppStrings.searchTab), findsOneWidget);
-    expect(find.text(AppStrings.statistics), findsOneWidget);
-    expect(find.text(AppStrings.moreOptions), findsNothing);
-    expect(find.byIcon(AppIcons.more), findsOneWidget);
+    expect(find.text(AppStrings.moreOptions), findsOneWidget);
+    expect(find.text(AppStrings.statistics), findsNothing);
 
-    await tester.tap(find.byIcon(AppIcons.more));
+    await tester.tap(find.text(AppStrings.moreOptions));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
+    expect(find.text(AppStrings.statistics), findsOneWidget);
     expect(find.text(AppStrings.manageAuthors), findsOneWidget);
     expect(find.text(AppStrings.manageTags), findsOneWidget);
     expect(find.text(AppStrings.manageCollections), findsOneWidget);
@@ -65,7 +65,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
-    await tester.tap(find.byIcon(AppIcons.more));
+    await tester.tap(find.text(AppStrings.moreOptions));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text(AppStrings.manageAuthors), findsOneWidget);
@@ -83,8 +83,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
-    expect(find.byIcon(AppIcons.more), findsOneWidget);
-    await tester.tap(find.byIcon(AppIcons.more));
+    expect(find.byIcon(AppIcons.unfoldMore), findsOneWidget);
+    await tester.tap(find.text(AppStrings.moreOptions));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text(AppStrings.manageAuthors), findsOneWidget);
@@ -94,17 +94,17 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text(AppStrings.manageAuthors), findsNothing);
 
-    await tester.tap(find.text(AppStrings.statistics));
+    await tester.tap(find.text(AppStrings.searchTab));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(
       find.descendant(
         of: find.byType(M3EAppBar),
-        matching: find.text(AppStrings.statistics),
+        matching: find.text(AppStrings.searchTab),
       ),
       findsOneWidget,
     );
-    expect(find.byIcon(AppIcons.more), findsOneWidget);
+    expect(find.byIcon(AppIcons.unfoldMore), findsOneWidget);
   });
 
   testWidgets('navigation switches from bar to rail at the medium breakpoint', (
@@ -127,6 +127,7 @@ void main() {
     expect(bar.shapeFamily, M3ENavBarShapeFamily.round);
     expect(bar.size, M3ENavBarSize.small);
     expect(bar.destinations.length, 3);
+    expect(bar.destinations.last.label, AppStrings.moreOptions);
     final barContext = tester.element(find.byType(M3ENavigationBar));
     final shape = M3ETheme.of(barContext).navigationBarTheme.containerShape(
       M3ENavBarShapeFamily.round,
@@ -151,6 +152,10 @@ void main() {
     );
     expect(rail.type, M3ENavigationRailType.collapsed);
     expect(rail.sections.single.destinations.length, 3);
+    expect(
+      rail.sections.single.destinations.last.label,
+      AppStrings.moreOptions,
+    );
 
     tester.view.physicalSize = const Size(1300, 800);
     await tester.pump();
