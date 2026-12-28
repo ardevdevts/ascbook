@@ -51,6 +51,16 @@ Do not hardcode colors, corner radii, borders, or shadows in screens when a them
 - Tooltips: 8px radius, `inverseSurface`.
 - Dividers: `outlineVariant`, 1px.
 
+## Motion
+
+- Motion follows the Material 3 physics system (https://m3.material.io/styles/motion/overview/how-it-works): spatial springs move elements, and effects springs (no overshoot) animate opacity and color.
+- Springs come from `M3Motion` in `lib/core/m3_motion.dart`, which maps the `material_3_expressive` `M3EMotion` tokens. Do not hardcode stiffness/damping values or use `Curves` + durations for new motion.
+- Use the helpers in `lib/core/m3_motion.dart` instead of `AnimatedSlide`, `AnimatedOpacity`, or `AnimatedContainer` for custom animation: `SpringSlide` (movement, fractional like `AnimatedSlide` or `pixel: true`), `SpringFade` (opacity), `SpringScale` (scale), `SpringAnimated` (any animated double through a builder), and `SpringFadeThrough` (tab and content swaps: outgoing fades out, incoming fades in with a slight scale-up). Every helper takes `animate:`; pass `!MediaQuery.disableAnimationsOf(context)` so reduced motion snaps to the target.
+- Speeds: `M3Motion.spatialFast` for small elements such as reader chrome bars and the selection toolbar; `M3Motion.spatialDefault` for partial-screen movement such as the read-aloud bar and swapped tab content; `effectsFast` for small-element opacity and `effectsDefault` for content opacity.
+- Route transitions use the M3 fade-forwards builder on all platforms (set once in `main.dart`), and book covers fly from the library grid into the details screen through a `Hero` with `bookCoverHeroTag`.
+- The reader page turn (galley) settles on springs: `kTurnSpring` for tap- and app-triggered turns, and `kPageTurnSpring` seeded with the release velocity for drags; catches mid-turn inherit the turn's velocity.
+- Keep springs out of the reading surface itself: page content, pagination, and the PDF viewer never animate with springs; only chrome, overlays, and app screens do.
+
 ## Component mapping
 
 Prefer M3 Expressive components for interactive chrome. Material 3 components are allowed when they are themed and no M3E equivalent fits.
