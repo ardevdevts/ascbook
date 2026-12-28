@@ -87,16 +87,16 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 - The Library tab shows `M3EFabMenu` with Add books and Import folder. The FAB menu is hidden on other tabs and stays inside the content area.
 - More opens an `M3EBottomSheet` fullscreen, containing the Library, Search, and Statistics destinations plus Manage authors, Manage tags, Manage collections, Library storage, Settings, and About me. The sheet uses a large More title, section headers, and compact 16px-padded cards.
 - The floating compact navigation bar is the only floating navigation treatment; there is no separate floating navigation pill, no extra-options panel, and no custom FAB menu.
-- Library filtering and sorting share one fullscreen Filter & sort sheet, opened from the single Filter & sort action in the Library app bar. It uses the same card layout as the More sheet and has two tabs: Filter and Sort.
+- Library filtering and sorting share one fullscreen Filter & sort sheet, opened from the single Filter & sort action in the Library app bar. It uses the same card layout as the More sheet and has three tabs: Filter, Sort, and Display.
   - The Filter tab contains only Status and Format. Collections, tags, and authors are managed from the More sheet and book details instead.
-  - The Sort tab contains Sort by and Display (list/grid view and size).
+  - The Sort tab contains Sort by. The Display tab contains list/grid view and size.
 
 ## Layout and spacing
 
 - Screen content is centered with a maximum width of 760px. Use 20px horizontal padding, 16px top padding, and 32px bottom padding. Tab screens add 120px bottom clearance for the navigation bar on compact windows.
 - Use 24px between sections, 12px between cards or panels, and 8px between rows.
 - Library: 16px horizontal padding for the grid and list, 12px grid spacing, 8px between list rows, 120px bottom clearance. The continue-reading section uses the same 16px horizontal padding, with a 12px top / 10px bottom header gap and a divider between it and the main library section.
-- Filter & sort sheet: same 16px horizontal padding, 24px title, 16px section headers with 16px top gaps, 56px cards with 16px inner padding, and 8px card gaps as the More sheet. A two-tab `TabBar` (Filter and Sort) sits below the title; each tab scrolls independently. Filter and sort cards use radio indicators and show counts; display actions use chevrons. The first card in each section uses an 8px bottom radius and the last card an 8px top radius; other corners are 16px.
+- Filter & sort sheet: same 16px horizontal padding, 24px title, 16px section headers with 16px top gaps, 56px cards with 16px inner padding, and 8px card gaps as the More sheet. A three-tab `TabBar` (Filter, Sort, and Display) sits below the title; each tab scrolls independently. Filter and sort cards use radio indicators and show counts; display actions use chevrons. The first card in each section uses an 8px bottom radius and the last card an 8px top radius; other corners are 16px.
 - Navigation rail: 96px collapsed, 220px expanded. The rail draws a divider on its content edge.
 - Floating bottom navigation: 16px horizontal margin and 12px bottom gap above the system inset; the bar uses the flexible 64px height, 8px top / 24px bottom corner radii, and elevation 3.
 - More sheet: 16px horizontal padding, 24px title, 16px section headers with 16px top gaps, 56px cards with 16px inner padding, and 8px card gaps. The first card in each section uses an 8px bottom radius and the last card an 8px top radius; other corners are 16px. Selected destinations use `primaryContainer`; actions use `surfaceContainerHigh` with a trailing chevron.
@@ -116,10 +116,10 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 - Dropdown popups (`DropdownButton`, `DropdownButtonFormField`) must set `dropdownColor` to `scheme.surfaceContainerHigh` and `borderRadius` to 16, because `ThemeData` does not style those popups.
 - Reader chrome (`reader_ribbon.dart` top/bottom/status bars and `reader_tts_bar.dart`) uses the reader theme colors, not the app theme colors.
 - Library filtering and sorting live in the Filter & sort sheet (`_openLibraryOptionsSheet` in `library_screen.dart`), opened from the single Filter & sort action in the Library app bar.
-  - The sheet has two tabs: Filter and Sort.
+  - The sheet has three tabs: Filter, Sort, and Display.
   - The Filter tab has only Status and Format. One filter is active at a time; selecting a filter clears the other. Search combines with the active filter.
   - The active filter shows its name and a Clear button above the books. The sheet also shows Clear in its title row while a filter is active.
-  - The Sort tab contains Sort by and Display (list/grid view and size).
+  - The Sort tab contains Sort by. The Display tab contains list/grid view and size.
 - Navigation:
   - Two real tabs: Library and Search, plus the More destination. Statistics is available from the More sheet. Compact windows use the floating bottom navigation bar; medium and wider windows use the navigation rail. The FAB menu follows the Navigation section above.
   - Search is a dedicated tab with a search field and results list.
@@ -144,4 +144,4 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 
 - Run `flutter analyze` when you change UI. It must show no errors.
 - Per `AGENTS.md`, leave app launches and visual/UI checks to the user. Run non-GUI checks and report their results.
-- When verifying visually, check light, dark, and dynamic color modes, the floating M3E navigation bar on compact widths, the navigation rail on medium and wider widths, the fullscreen Filter & sort sheet with its Filter and Sort tabs and card layout, the FAB menu, the fullscreen More sheet and its card layout, cards, buttons, dialogs, sheets, and reader chrome.
+- When verifying visually, check light, dark, and dynamic color modes, the floating M3E navigation bar on compact widths, the navigation rail on medium and wider widths, the fullscreen Filter & sort sheet with its Filter, Sort, and Display tabs and card layout, the FAB menu, the fullscreen More sheet and its card layout, cards, buttons, dialogs, sheets, and reader chrome.
