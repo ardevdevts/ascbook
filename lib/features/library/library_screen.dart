@@ -2197,6 +2197,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               right: 16,
               bottom: 16,
               child: M3EFabMenu(
+                size: M3EFabSize.regular,
                 expandIcon: const Icon(AppIcons.add),
                 collapseIcon: const Icon(AppIcons.close),
                 items: [
