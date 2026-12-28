@@ -205,6 +205,7 @@ abstract final class AppStrings {
   static const filterAndSort = 'Filter & sort';
   static const filterTab = 'Filter';
   static const sortTab = 'Sort';
+  static const displayTab = 'Display';
   static const clearFilters = 'Clear filters';
   static const allBooks = 'All books';
   static const tagsSection = 'Tags';

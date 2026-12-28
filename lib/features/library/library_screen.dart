@@ -1405,7 +1405,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
             return SafeArea(
               child: DefaultTabController(
-                length: 2,
+                length: 3,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -1432,6 +1432,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       tabs: const [
                         Tab(text: AppStrings.filterTab),
                         Tab(text: AppStrings.sortTab),
+                        Tab(text: AppStrings.displayTab),
                       ],
                     ),
                     Expanded(
@@ -1540,10 +1541,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                     },
                                   ),
                                 ],
-                                _sheetSectionHeader(
-                                  context,
-                                  AppStrings.displaySection,
-                                ),
+                              ],
+                            ),
+                          ),
+                          SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
                                 _sheetCard(
                                   context,
                                   icon: isGrid
