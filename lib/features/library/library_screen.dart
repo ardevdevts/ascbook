@@ -28,6 +28,7 @@ import 'book_detail_screen.dart';
 import 'book_importer.dart';
 import 'book_record.dart';
 import 'external_document.dart';
+import 'library_browse_screens.dart';
 import 'library_filter.dart';
 import 'library_location.dart';
 import 'library_store.dart';
@@ -85,51 +86,37 @@ class _LibraryScreenState extends State<LibraryScreen> {
   bool get _selectionMode => _selectedBookIds.isNotEmpty;
   String? _statusFilter;
   BookFormat? _formatFilter;
-  ({String id, String name})? _collectionScope;
-  String? _tagScope;
-  String? _authorScope;
-  String? _seriesScope;
 
-  LibraryFilter get _filter => LibraryFilter(
-    status: _statusFilter,
-    format: _formatFilter,
-    collectionId: _collectionScope?.id,
-    tag: _tagScope,
-    author: _authorScope,
-    series: _seriesScope,
-  );
+  LibraryFilter get _filter =>
+      LibraryFilter(status: _statusFilter, format: _formatFilter);
 
   /// Lowercase search haystack per book id, computed once per book instance
   /// so every keystroke/filter change reuses it instead of rebuilding strings.
   final Map<String, String> _bookHaystacks = {};
   List<BookRecord>? _haystackSource;
 
-  /// Cached browse entries for the tags, collections, series, and authors
-  /// library tabs, refreshed only when the books list instance changes.
+  /// Entry counts for the browse tab badges, refreshed only when the books
+  /// list instance changes; the browse screens load their own data.
   List<BookRecord>? _browseSource;
-  List<({String id, String name, int count})>? _tagEntries;
-  List<({String id, String name, int position})>? _collectionEntries;
-  List<({String id, String name, String sortName, int count})>? _authorEntries;
-  List<({String name, int count})>? _seriesEntries;
+  int _tagCount = 0;
+  int _collectionCount = 0;
+  int _seriesCount = 0;
+  int _authorCount = 0;
 
-  void _refreshBrowseEntries(List<BookRecord> books) {
+  void _refreshBrowseCounts(List<BookRecord> books) {
     if (identical(_browseSource, books)) return;
     _browseSource = books;
     final repository = _store?.repository;
-    _tagEntries = repository?.listTags();
-    _collectionEntries = repository?.listCollections();
-    _authorEntries = repository?.listAuthors();
-    final seriesCounts = <String, int>{};
+    _tagCount = repository?.listTags().length ?? 0;
+    _collectionCount = repository?.listCollections().length ?? 0;
+    _authorCount = repository?.listAuthors().length ?? 0;
+    final seriesNames = <String>{};
     for (final book in books) {
       final series = book.seriesName?.trim();
       if (series == null || series.isEmpty) continue;
-      seriesCounts.update(series, (count) => count + 1, ifAbsent: () => 1);
+      seriesNames.add(series);
     }
-    final seriesEntries = [
-      for (final entry in seriesCounts.entries)
-        (name: entry.key, count: entry.value),
-    ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    _seriesEntries = seriesEntries;
+    _seriesCount = seriesNames.length;
   }
 
   void _refreshHaystacks(List<BookRecord> books) {
@@ -1320,48 +1307,19 @@ class _LibraryScreenState extends State<LibraryScreen> {
     setState(() => _libraryTabIndex = index);
   }
 
-  /// Opens the books tab narrowed to one tag, collection, series, or author.
-  void _openBrowseScope({
-    ({String id, String name})? collection,
-    String? tag,
-    String? author,
-    String? series,
-  }) {
-    setState(() {
-      _collectionScope = collection;
-      _tagScope = tag;
-      _authorScope = author;
-      _seriesScope = series;
-      _libraryTabIndex = 0;
-    });
-  }
-
-  bool get _hasScope =>
-      _statusFilter != null ||
-      _formatFilter != null ||
-      _collectionScope != null ||
-      _tagScope != null ||
-      _authorScope != null ||
-      _seriesScope != null;
+  bool get _hasScope => _statusFilter != null || _formatFilter != null;
 
   String? _scopeLabel() {
-    final labels = <String>[
-      if (_statusFilter != null)
-        _statusOptions
-            .firstWhere(
-              (option) => option.$1 == _statusFilter,
-              orElse: () => _statusOptions.first,
-            )
-            .$2,
-      if (_formatFilter != null) _formatFilter!.label,
-      if (_collectionScope != null)
-        AppStrings.collectionScope(_collectionScope!.name),
-      if (_tagScope != null) AppStrings.tagScope(_tagScope!),
-      if (_authorScope != null) AppStrings.authorScope(_authorScope!),
-      if (_seriesScope != null) AppStrings.seriesScope(_seriesScope!),
-    ];
-    if (labels.isEmpty) return null;
-    return labels.join(' · ');
+    if (_statusFilter != null) {
+      return _statusOptions
+          .firstWhere(
+            (option) => option.$1 == _statusFilter,
+            orElse: () => _statusOptions.first,
+          )
+          .$2;
+    }
+    if (_formatFilter != null) return _formatFilter!.label;
+    return null;
   }
 
   /// Width the book grid actually lays out in: the window minus the
@@ -1842,19 +1800,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
   }
 
-  static int? _badgeCount(List<Object?>? entries) =>
-      entries == null || entries.isEmpty ? null : entries.length;
+  static int? _badgeCount(int count) => count > 0 ? count : null;
 
   Widget _libraryTabBar(BuildContext context) {
     final tabs = [
       (label: AppStrings.booksTab, count: null),
-      (label: AppStrings.tagsTab, count: _badgeCount(_tagEntries)),
-      (
-        label: AppStrings.collectionsTab,
-        count: _badgeCount(_collectionEntries),
-      ),
-      (label: AppStrings.seriesTab, count: _badgeCount(_seriesEntries)),
-      (label: AppStrings.authorsTab, count: _badgeCount(_authorEntries)),
+      (label: AppStrings.tagsTab, count: _badgeCount(_tagCount)),
+      (label: AppStrings.collectionsTab, count: _badgeCount(_collectionCount)),
+      (label: AppStrings.seriesTab, count: _badgeCount(_seriesCount)),
+      (label: AppStrings.authorsTab, count: _badgeCount(_authorCount)),
     ];
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -1895,7 +1849,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final allBooks = store?.books ?? const <BookRecord>[];
     final scheme = Theme.of(context).colorScheme;
     _refreshHaystacks(allBooks);
-    _refreshBrowseEntries(allBooks);
+    _refreshBrowseCounts(allBooks);
 
     return M3ETheme(
       data: M3ETheme.of(context).copyWith(
@@ -1916,99 +1870,51 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   child: CustomScrollView(
                     controller: _libraryScrollController,
                     slivers: [
-                      ...switch (_libraryTabIndex) {
-                        0 => _booksSlivers(context, books: allBooks),
-                        1 => _browseSlivers(
-                          context,
-                          icon: AppIcons.tags,
-                          emptyText: AppStrings.noTags,
-                          entries: [
-                            for (final tag
-                                in _tagEntries ??
-                                    const <
-                                      ({String id, String name, int count})
-                                    >[])
-                              (
-                                label: tag.name,
-                                count: tag.count,
-                                onTap: () => _openBrowseScope(tag: tag.name),
-                              ),
-                          ],
-                        ),
-                        2 => _browseSlivers(
-                          context,
-                          icon: AppIcons.collections,
-                          emptyText: AppStrings.noCollections,
-                          entries: [
-                            for (final collection
-                                in _collectionEntries ??
-                                    const <
-                                      ({
-                                        String id,
-                                        String name,
-                                        int position,
-                                      })
-                                    >[])
-                              (
-                                label: collection.name,
-                                count: allBooks
-                                    .where(
-                                      (book) => book.collectionIds.contains(
-                                        collection.id,
-                                      ),
-                                    )
-                                    .length,
-                                onTap: () => _openBrowseScope(
-                                  collection: (
-                                    id: collection.id,
-                                    name: collection.name,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        3 => _browseSlivers(
-                          context,
-                          icon: AppIcons.series,
-                          emptyText: AppStrings.noSeries,
-                          entries: [
-                            for (final series
-                                in _seriesEntries ??
-                                    const <({String name, int count})>[])
-                              (
-                                label: series.name,
-                                count: series.count,
-                                onTap: () => _openBrowseScope(
-                                  series: series.name,
-                                ),
-                              ),
-                          ],
-                        ),
-                        _ => _browseSlivers(
-                          context,
-                          icon: AppIcons.authors,
-                          emptyText: AppStrings.noAuthors,
-                          entries: [
-                            for (final author
-                                in _authorEntries ??
-                                    const <
-                                      ({
-                                        String id,
-                                        String name,
-                                        String sortName,
-                                        int count,
-                                      })
-                                    >[])
-                              (
-                                label: author.name,
-                                count: author.count,
-                                onTap: () => _openBrowseScope(
-                                  author: author.name,
-                                ),
-                              ),
-                          ],
-                        ),
-                      },
+                      if (_loading || store == null)
+                        const SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: _LibraryLoading(),
+                        )
+                      else
+                        ...switch (_libraryTabIndex) {
+                          0 => _booksSlivers(context, books: allBooks),
+                          1 => _browsePage(
+                            TagsBrowseScreen(
+                              store: store,
+                              prefs: widget.settings.libraryPrefs,
+                              bookSyncStatus: _bookSyncStatus,
+                              onOpen: _openBook,
+                              onMenu: _showBookMenu,
+                            ),
+                          ),
+                          2 => _browsePage(
+                            CollectionsBrowseScreen(
+                              store: store,
+                              prefs: widget.settings.libraryPrefs,
+                              bookSyncStatus: _bookSyncStatus,
+                              onOpen: _openBook,
+                              onMenu: _showBookMenu,
+                            ),
+                          ),
+                          3 => _browsePage(
+                            SeriesBrowseScreen(
+                              store: store,
+                              prefs: widget.settings.libraryPrefs,
+                              bookSyncStatus: _bookSyncStatus,
+                              onOpen: _openBook,
+                              onMenu: _showBookMenu,
+                            ),
+                          ),
+                          _ => _browsePage(
+                            AuthorsBrowseScreen(
+                              store: store,
+                              prefs: widget.settings.libraryPrefs,
+                              bookSyncStatus: _bookSyncStatus,
+                              onOpen: _openBook,
+                              onMenu: _showBookMenu,
+                            ),
+                          ),
+                        },
                     ],
                   ),
                 ),
@@ -2019,6 +1925,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
       ),
     );
   }
+
+  List<Widget> _browsePage(Widget screen) => [
+    SliverFillRemaining(hasScrollBody: true, child: screen),
+  ];
 
   List<Widget> _booksSlivers(
     BuildContext context, {
@@ -2143,7 +2053,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               onLongPress: _handleLongPressBook,
               sliver: true,
             )
-          : _BookGrid(
+          : BookGrid(
               books: visible,
               rootDirectory: store!.rootDirectory,
               columns: prefs.gridColumns,
@@ -2155,56 +2065,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
               onToggleSelection: _toggleBookSelection,
               onLongPress: _handleLongPressBook,
             ),
-    ];
-  }
-
-  List<Widget> _browseSlivers(
-    BuildContext context, {
-    required IconData icon,
-    required String emptyText,
-    required List<({String label, int count, VoidCallback onTap})> entries,
-  }) {
-    if (_loading) {
-      return const [
-        SliverFillRemaining(hasScrollBody: false, child: _LibraryLoading()),
-      ];
-    }
-    if (entries.isEmpty) {
-      final scheme = Theme.of(context).colorScheme;
-      return [
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: Center(
-            child: Text(
-              emptyText,
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ),
-        ),
-      ];
-    }
-    return [
-      SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        sliver: SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (context, index) => Padding(
-              padding: EdgeInsets.only(top: index > 0 ? 8 : 0),
-              child: _sheetCard(
-                context,
-                icon: icon,
-                label: entries[index].label,
-                count: entries[index].count,
-                first: index == 0,
-                last: index == entries.length - 1,
-                onTap: entries[index].onTap,
-              ),
-            ),
-            childCount: entries.length,
-          ),
-        ),
-      ),
     ];
   }
 
@@ -2778,7 +2638,7 @@ class _ContinueReadingRow extends StatelessWidget {
                   final book = books[index];
                   return SizedBox(
                     width: cardWidth,
-                    child: _BookCard(
+                    child: BookCard(
                       book: book,
                       rootDirectory: rootDirectory,
                       coverOnly: coverOnly,
@@ -2875,8 +2735,9 @@ int _maxGridColumnsForWidth(double width) {
   return fit.clamp(1, _gridMaxColumns);
 }
 
-class _BookGrid extends StatelessWidget {
-  const _BookGrid({
+class BookGrid extends StatelessWidget {
+  const BookGrid({
+    super.key,
     required this.books,
     required this.rootDirectory,
     required this.columns,
@@ -2935,7 +2796,7 @@ class _BookGrid extends StatelessWidget {
         ),
         delegate: SliverChildBuilderDelegate((context, index) {
           final book = books[index];
-          return _BookCard(
+          return BookCard(
             book: book,
             rootDirectory: rootDirectory,
             coverOnly: coverOnly,
@@ -3148,8 +3009,9 @@ List<(String, IconData, String, bool)> _bookMenuEntries({
   ('remove', AppIcons.delete, AppStrings.removeBook, true),
 ];
 
-class _BookCard extends StatelessWidget {
-  const _BookCard({
+class BookCard extends StatelessWidget {
+  const BookCard({
+    super.key,
     required this.book,
     required this.rootDirectory,
     required this.coverOnly,

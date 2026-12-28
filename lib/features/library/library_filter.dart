@@ -33,7 +33,6 @@ class LibraryFilter {
     this.collectionId,
     this.tag,
     this.author,
-    this.series,
   });
 
   final String query;
@@ -42,7 +41,6 @@ class LibraryFilter {
   final String? collectionId;
   final String? tag;
   final String? author;
-  final String? series;
 
   bool get isActive => activeCount > 0;
 
@@ -53,7 +51,6 @@ class LibraryFilter {
     collectionId != null,
     tag != null,
     author != null,
-    series != null,
   ].where((value) => value).length;
 
   LibraryFilter copyWith({
@@ -63,13 +60,11 @@ class LibraryFilter {
     String? collectionId,
     String? tag,
     String? author,
-    String? series,
     bool clearStatus = false,
     bool clearFormat = false,
     bool clearCollection = false,
     bool clearTag = false,
     bool clearAuthor = false,
-    bool clearSeries = false,
   }) => LibraryFilter(
     query: query ?? this.query,
     status: clearStatus ? null : status ?? this.status,
@@ -77,7 +72,6 @@ class LibraryFilter {
     collectionId: clearCollection ? null : collectionId ?? this.collectionId,
     tag: clearTag ? null : tag ?? this.tag,
     author: clearAuthor ? null : author ?? this.author,
-    series: clearSeries ? null : series ?? this.series,
   );
 }
 
@@ -108,11 +102,6 @@ List<BookRecord> applyLibraryFilter(
         !book.authors.any(
           (author) => author.toLowerCase() == filter.author!.toLowerCase(),
         )) {
-      return false;
-    }
-    if (filter.series != null &&
-        (book.seriesName?.toLowerCase() ?? '') !=
-            filter.series!.toLowerCase()) {
       return false;
     }
     if (query.isNotEmpty) {
