@@ -85,6 +85,7 @@ Future<T?> showM3Sheet<T>({
   bool isScrollControlled = false,
   bool useSafeArea = false,
   BoxConstraints? constraints,
+  M3EBottomSheetValue initialValue = M3EBottomSheetValue.collapsed,
 }) {
   return M3EBottomSheet.show<T>(
     context,
@@ -93,5 +94,6 @@ Future<T?> showM3Sheet<T>({
       child: builder(sheetContext),
     ),
     expandToFullScreen: isScrollControlled,
+    initialValue: initialValue,
   );
 }

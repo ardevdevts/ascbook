@@ -478,6 +478,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     await showM3Sheet<void>(
       context: context,
       isScrollControlled: true,
+      initialValue: M3EBottomSheetValue.expanded,
       builder: (sheetContext) {
         final theme = Theme.of(sheetContext);
         final scheme = theme.colorScheme;
@@ -486,90 +487,154 @@ class _LibraryScreenState extends State<LibraryScreen> {
           action();
         }
 
-        return SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
+        Widget sectionHeader(String label) => Padding(
+          padding: const EdgeInsets.fromLTRB(0, 28, 0, 12),
+          child: Text(
+            label,
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        );
+
+        Widget card({
+          required IconData icon,
+          required String label,
+          required VoidCallback onTap,
+          bool selected = false,
+        }) {
+          final foreground = selected
+              ? scheme.onPrimaryContainer
+              : scheme.onSurface;
+          final iconForeground = selected
+              ? scheme.onPrimaryContainer
+              : scheme.onSurfaceVariant;
+          return M3ECard(
+            variant: M3ECardVariant.filled,
+            color: selected
+                ? scheme.primaryContainer
+                : scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(24),
+            padding: EdgeInsets.zero,
+            onPressed: onTap,
+            child: SizedBox(
+              height: 72,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Row(
                   children: [
-                    CircleAvatar(
-                      radius: 16,
-                      backgroundColor: scheme.primary,
-                      child: Icon(
-                        AppIcons.book,
-                        size: 18,
-                        color: scheme.onPrimary,
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? scheme.onPrimaryContainer.withValues(alpha: 0.12)
+                            : scheme.surfaceContainerHighest,
+                        shape: BoxShape.circle,
                       ),
+                      child: Icon(icon, size: 22, color: iconForeground),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 16),
                     Expanded(
                       child: Text(
-                        AppStrings.appTitle,
+                        label,
                         style: theme.textTheme.titleMedium?.copyWith(
+                          color: foreground,
+                          fontSize: 18,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
-                    M3EIconButton(
-                      icon: const Icon(AppIcons.tune),
-                      tooltip: AppStrings.displayControls,
-                      variant: M3EIconButtonVariant.tonal,
-                      onPressed: () => closeAnd(_openDisplaySheet),
-                    ),
+                    if (selected)
+                      Icon(
+                        AppIcons.check,
+                        size: 20,
+                        color: scheme.onPrimaryContainer,
+                      )
+                    else
+                      Icon(
+                        AppIcons.chevronRight,
+                        size: 20,
+                        color: scheme.onSurfaceVariant,
+                      ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                const M3EDivider(),
-                M3EListItem(
-                  headline: AppStrings.libraryTitle,
-                  leading: const Icon(AppIcons.library),
+              ),
+            ),
+          );
+        }
+
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  AppStrings.more,
+                  style: theme.textTheme.headlineSmall?.copyWith(
+                    fontSize: 30,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
+                  ),
+                ),
+                sectionHeader(AppStrings.libraryTitle),
+                card(
+                  icon: AppIcons.library,
+                  label: AppStrings.libraryTitle,
                   selected: _tabIndex == 0,
                   onTap: () => closeAnd(() => _selectTab(0)),
                 ),
-                M3EListItem(
-                  headline: AppStrings.searchTab,
-                  leading: const Icon(AppIcons.search),
+                const SizedBox(height: 12),
+                card(
+                  icon: AppIcons.search,
+                  label: AppStrings.searchTab,
                   selected: _tabIndex == 1,
                   onTap: () => closeAnd(() => _selectTab(1)),
                 ),
-                M3EListItem(
-                  headline: AppStrings.statistics,
-                  leading: const Icon(AppIcons.graph),
+                const SizedBox(height: 12),
+                card(
+                  icon: AppIcons.graph,
+                  label: AppStrings.statistics,
                   selected: _tabIndex == 2,
                   onTap: () => closeAnd(() => _selectTab(2)),
                 ),
-                const M3EDivider(),
-                M3EListItem(
-                  headline: AppStrings.manageAuthors,
-                  leading: const Icon(AppIcons.authors),
+                sectionHeader(AppStrings.manageSection),
+                card(
+                  icon: AppIcons.authors,
+                  label: AppStrings.manageAuthors,
                   onTap: () => closeAnd(_manageAuthors),
                 ),
-                M3EListItem(
-                  headline: AppStrings.manageTags,
-                  leading: const Icon(AppIcons.tags),
+                const SizedBox(height: 12),
+                card(
+                  icon: AppIcons.tags,
+                  label: AppStrings.manageTags,
                   onTap: () => closeAnd(_manageTags),
                 ),
-                M3EListItem(
-                  headline: AppStrings.manageCollections,
-                  leading: const Icon(AppIcons.collections),
+                const SizedBox(height: 12),
+                card(
+                  icon: AppIcons.collections,
+                  label: AppStrings.manageCollections,
                   onTap: () => closeAnd(_manageCollections),
                 ),
-                M3EListItem(
-                  headline: AppStrings.libraryStorageSection,
-                  leading: const Icon(AppIcons.storage),
+                const SizedBox(height: 12),
+                card(
+                  icon: AppIcons.storage,
+                  label: AppStrings.libraryStorageSection,
                   onTap: () => closeAnd(_openStorageSettings),
                 ),
-                M3EListItem(
-                  headline: AppStrings.settings,
-                  leading: const Icon(AppIcons.settings),
+                sectionHeader(AppStrings.appSection),
+                card(
+                  icon: AppIcons.settings,
+                  label: AppStrings.settings,
                   onTap: () => closeAnd(_openSettings),
                 ),
-                M3EListItem(
-                  headline: AppStrings.about,
-                  leading: const Icon(AppIcons.info),
+                const SizedBox(height: 12),
+                card(
+                  icon: AppIcons.info,
+                  label: AppStrings.about,
                   onTap: () => closeAnd(_openAbout),
                 ),
               ],
@@ -1601,6 +1666,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     await showM3Sheet<void>(
       context: context,
       isScrollControlled: true,
+      initialValue: M3EBottomSheetValue.expanded,
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
@@ -2212,8 +2278,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     label: AppStrings.searchTab,
                   ),
                   M3ENavigationRailDestination(
-                    icon: Icon(AppIcons.unfoldMore),
-                    label: AppStrings.moreOptions,
+                    icon: Icon(AppIcons.more),
+                    label: AppStrings.more,
                   ),
                 ],
               ),
@@ -2297,8 +2363,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                         label: AppStrings.searchTab,
                       ),
                       M3ENavigationBarDestination(
-                        icon: Icon(AppIcons.unfoldMore),
-                        label: AppStrings.moreOptions,
+                        icon: Icon(AppIcons.more),
+                        label: AppStrings.more,
                       ),
                     ],
                     selectedIndex: _tabIndex,

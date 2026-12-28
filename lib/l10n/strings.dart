@@ -209,6 +209,9 @@ abstract final class AppStrings {
   static const clear = 'Clear';
   static const displaySection = 'Display';
   static const moreSection = 'More';
+  static const more = 'More';
+  static const manageSection = 'Manage';
+  static const appSection = 'App';
   static const filterSidebar = 'Filter sidebar';
   static const searchEmptyTitle = 'Search your library';
   static const searchEmptyBody = 'Find books by title, author, series, or tag.';

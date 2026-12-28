@@ -28,10 +28,10 @@ void main() {
 
     expect(find.text(AppStrings.libraryTitle), findsWidgets);
     expect(find.text(AppStrings.searchTab), findsOneWidget);
-    expect(find.text(AppStrings.moreOptions), findsOneWidget);
+    expect(find.text(AppStrings.more), findsOneWidget);
     expect(find.text(AppStrings.statistics), findsNothing);
 
-    await tester.tap(find.text(AppStrings.moreOptions));
+    await tester.tap(find.text(AppStrings.more));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
@@ -65,7 +65,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
-    await tester.tap(find.text(AppStrings.moreOptions));
+    await tester.tap(find.text(AppStrings.more));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text(AppStrings.manageAuthors), findsOneWidget);
@@ -83,8 +83,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
-    expect(find.byIcon(AppIcons.unfoldMore), findsOneWidget);
-    await tester.tap(find.text(AppStrings.moreOptions));
+    expect(find.byIcon(AppIcons.more), findsOneWidget);
+    await tester.tap(find.text(AppStrings.more));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text(AppStrings.manageAuthors), findsOneWidget);
@@ -104,7 +104,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.byIcon(AppIcons.unfoldMore), findsOneWidget);
+    expect(find.byIcon(AppIcons.more), findsOneWidget);
   });
 
   testWidgets('navigation switches from bar to rail at the medium breakpoint', (
@@ -127,7 +127,7 @@ void main() {
     expect(bar.shapeFamily, M3ENavBarShapeFamily.round);
     expect(bar.size, M3ENavBarSize.small);
     expect(bar.destinations.length, 3);
-    expect(bar.destinations.last.label, AppStrings.moreOptions);
+    expect(bar.destinations.last.label, AppStrings.more);
     final barContext = tester.element(find.byType(M3ENavigationBar));
     final shape = M3ETheme.of(barContext).navigationBarTheme.containerShape(
       M3ENavBarShapeFamily.round,
@@ -154,7 +154,7 @@ void main() {
     expect(rail.sections.single.destinations.length, 3);
     expect(
       rail.sections.single.destinations.last.label,
-      AppStrings.moreOptions,
+      AppStrings.more,
     );
 
     tester.view.physicalSize = const Size(1300, 800);

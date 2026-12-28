@@ -11,7 +11,6 @@ abstract final class AppIcons {
   static const IconData chevronLeft = Symbols.chevron_left_rounded;
   static const IconData chevronRight = Symbols.chevron_right_rounded;
   static const IconData chevronDown = Symbols.expand_more_rounded;
-  static const IconData unfoldMore = Symbols.unfold_more_rounded;
 
   // Common actions.
   static const IconData close = Symbols.close_rounded;
