@@ -1,10 +1,12 @@
 import 'dart:io';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
+import '../../core/m3_motion.dart';
 import '../../l10n/strings.dart';
 import '../library/library_repository.dart';
 import '../settings/app_settings.dart';
@@ -361,46 +363,55 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              if (_period == _StatsPeriod.today) ...[
-                _goalCard(context, todaySeconds, _goalForDay(today)),
-                const SizedBox(height: 12),
-              ],
-              _metricGrid(
-                context,
-                _summary,
-                period: _period,
-                booksFinished: _booksFinished,
-                currentStreak: currentReadingStreak(_daily, today),
-                longestStreak: _longestStreak,
+              SpringFadeThrough(
+                transitionKey: ValueKey(_period),
+                animate: !MediaQuery.disableAnimationsOf(context),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_period == _StatsPeriod.today) ...[
+                      _goalCard(context, todaySeconds, _goalForDay(today)),
+                      const SizedBox(height: 12),
+                    ],
+                    _metricGrid(
+                      context,
+                      _summary,
+                      period: _period,
+                      booksFinished: _booksFinished,
+                      currentStreak: currentReadingStreak(_daily, today),
+                      longestStreak: _longestStreak,
+                    ),
+                    if (_period != _StatsPeriod.today) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        AppStrings.statsStreakRule,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    if (_summary.totalSeconds == 0) ...[
+                      _emptyState(context),
+                      const SizedBox(height: 12),
+                    ] else ...[
+                      _mostReadCard(context, _summary.topBooks),
+                      const SizedBox(height: 12),
+                    ],
+                    _breakdownCard(context, groups),
+                    if (calendarWindow != null) ...[
+                      const SizedBox(height: 12),
+                      _calendarCard(
+                        context,
+                        _daily,
+                        today,
+                        _firstDay,
+                        calendarWindow,
+                      ),
+                    ],
+                  ],
+                ),
               ),
-              if (_period != _StatsPeriod.today) ...[
-                const SizedBox(height: 8),
-                Text(
-                  AppStrings.statsStreakRule,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              if (_summary.totalSeconds == 0) ...[
-                _emptyState(context),
-                const SizedBox(height: 12),
-              ] else ...[
-                _mostReadCard(context, _summary.topBooks),
-                const SizedBox(height: 12),
-              ],
-              _breakdownCard(context, groups),
-              if (calendarWindow != null) ...[
-                const SizedBox(height: 12),
-                _calendarCard(
-                  context,
-                  _daily,
-                  today,
-                  _firstDay,
-                  calendarWindow,
-                ),
-              ],
             ],
           ),
         ),
@@ -457,9 +468,18 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
               ],
             ),
             const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(2),
-              child: M3EProgressIndicator.linear(value: progress, strokeWidth: 4),
+            SpringAnimated(
+              value: progress,
+              initialValue: 0,
+              spring: M3Motion.effectsDefault,
+              animate: !MediaQuery.disableAnimationsOf(context),
+              builder: (context, value, _) => ClipRRect(
+                borderRadius: BorderRadius.circular(2),
+                child: M3EProgressIndicator.linear(
+                  value: value,
+                  strokeWidth: 4,
+                ),
+              ),
             ),
             const SizedBox(height: 8),
             Text(
@@ -931,71 +951,82 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            if (groups.isEmpty)
-              Text(
-                AppStrings.statsBreakdownEmpty,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              )
-            else ...[
-              for (final group in groups) ...[
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
+            SpringFadeThrough(
+              transitionKey: ValueKey(_dimension),
+              animate: !MediaQuery.disableAnimationsOf(context),
+              child: groups.isEmpty
+                  ? Text(
+                      AppStrings.statsBreakdownEmpty,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                group.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  fontWeight: FontWeight.w500,
-                                ),
+                        for (final group in groups) ...[
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
                               ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${AppStrings.statsBooksFinishedShort(group.booksFinished)} · '
-                                '${AppStrings.statsPaceRefPages(group.referencePagesPerHour.round())}',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          group.label,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.bodyMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${AppStrings.statsBooksFinishedShort(group.booksFinished)} · '
+                                          '${AppStrings.statsPaceRefPages(group.referencePagesPerHour.round())}',
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color: scheme.onSurfaceVariant,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Text(
+                                    _formatDuration(group.seconds),
+                                    style: theme.textTheme.labelMedium
+                                        ?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Text(
-                          _formatDuration(group.seconds),
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                          const Divider(height: 1),
+                        ],
+                        if (anyFallback) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            AppStrings.statsPaceFallback,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
-                  ),
-                ),
-                const Divider(height: 1),
-              ],
-              if (anyFallback) ...[
-                const SizedBox(height: 8),
-                Text(
-                  AppStrings.statsPaceFallback,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ],
+            ),
           ],
         ),
       ),
