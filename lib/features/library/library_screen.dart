@@ -488,11 +488,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
         }
 
         Widget sectionHeader(String label) => Padding(
-          padding: const EdgeInsets.fromLTRB(0, 28, 0, 12),
+          padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
           child: Text(
             label,
             style: theme.textTheme.titleMedium?.copyWith(
-              fontSize: 20,
+              fontSize: 16,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -515,33 +515,33 @@ class _LibraryScreenState extends State<LibraryScreen> {
             color: selected
                 ? scheme.primaryContainer
                 : scheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(16),
             padding: EdgeInsets.zero,
             onPressed: onTap,
             child: SizedBox(
-              height: 72,
+              height: 56,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
                   children: [
                     Container(
-                      width: 40,
-                      height: 40,
+                      width: 32,
+                      height: 32,
                       decoration: BoxDecoration(
                         color: selected
                             ? scheme.onPrimaryContainer.withValues(alpha: 0.12)
                             : scheme.surfaceContainerHighest,
                         shape: BoxShape.circle,
                       ),
-                      child: Icon(icon, size: 22, color: iconForeground),
+                      child: Icon(icon, size: 18, color: iconForeground),
                     ),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         label,
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: foreground,
-                          fontSize: 18,
+                          fontSize: 15,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -549,13 +549,13 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     if (selected)
                       Icon(
                         AppIcons.check,
-                        size: 20,
+                        size: 18,
                         color: scheme.onPrimaryContainer,
                       )
                     else
                       Icon(
                         AppIcons.chevronRight,
-                        size: 20,
+                        size: 18,
                         color: scheme.onSurfaceVariant,
                       ),
                   ],
@@ -567,7 +567,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
         return SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -575,7 +575,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 Text(
                   AppStrings.more,
                   style: theme.textTheme.headlineSmall?.copyWith(
-                    fontSize: 30,
+                    fontSize: 24,
                     fontWeight: FontWeight.w700,
                     letterSpacing: -0.4,
                   ),
@@ -587,14 +587,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   selected: _tabIndex == 0,
                   onTap: () => closeAnd(() => _selectTab(0)),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 card(
                   icon: AppIcons.search,
                   label: AppStrings.searchTab,
                   selected: _tabIndex == 1,
                   onTap: () => closeAnd(() => _selectTab(1)),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 card(
                   icon: AppIcons.graph,
                   label: AppStrings.statistics,
@@ -607,19 +607,19 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   label: AppStrings.manageAuthors,
                   onTap: () => closeAnd(_manageAuthors),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 card(
                   icon: AppIcons.tags,
                   label: AppStrings.manageTags,
                   onTap: () => closeAnd(_manageTags),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 card(
                   icon: AppIcons.collections,
                   label: AppStrings.manageCollections,
                   onTap: () => closeAnd(_manageCollections),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 card(
                   icon: AppIcons.storage,
                   label: AppStrings.libraryStorageSection,
@@ -631,7 +631,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   label: AppStrings.settings,
                   onTap: () => closeAnd(_openSettings),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 card(
                   icon: AppIcons.info,
                   label: AppStrings.about,
