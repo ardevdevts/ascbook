@@ -461,6 +461,20 @@ void main() {
     });
   });
 
+  testWidgets('mesma imagem em dois tamanhos lê os bytes 1 vez', (t) async {
+    await t.runAsync(() async {
+      var reads = 0;
+      final c = make({'a.png': _png(4, 4)}, onRead: (_) => reads++);
+      expect(await c.request('a.png', 2, 2), isNotNull);
+      expect(await c.request('a.png', 4, 4), isNotNull);
+      expect(reads, 1);
+      c.clear();
+      expect(await c.request('a.png', 2, 2), isNotNull);
+      expect(reads, 2);
+      c.dispose();
+    });
+  });
+
   testWidgets('SVG: null, 1 layout.unsupported, sem ler nem decodificar', (
     t,
   ) async {

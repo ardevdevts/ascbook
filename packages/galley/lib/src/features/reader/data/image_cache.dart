@@ -16,6 +16,10 @@ import 'package:meta/meta.dart';
 /// Default cache ceiling for decoded images (`w × h × 4` bytes).
 const int kImageCacheMaxBytes = 32 * 1024 * 1024;
 
+/// Default cache ceiling for the compressed bytes of images already read
+/// (so a new decode size or an evicted image does not go back to the book).
+const int kImageBytesCacheMaxBytes = 16 * 1024 * 1024;
+
 /// Default largest decoded side, in physical pixels.
 const int kMaxDecodeSide = 2048;
 
@@ -79,6 +83,7 @@ final class DecodedImageCache {
     DiagnosticSink? sink,
     this.maxBytes = kImageCacheMaxBytes,
     this.maxDecodeSide = kMaxDecodeSide,
+    this.maxRawBytes = kImageBytesCacheMaxBytes,
     this._decoderTimeout = kImageDecoderTimeout,
     @visibleForTesting this.instantiateCodec = ui.instantiateImageCodec,
   }) : _sink = sink ?? const NullDiagnosticSink();
@@ -90,6 +95,9 @@ final class DecodedImageCache {
 
   /// Cache ceiling in bytes (`w × h × 4` per stored image).
   final int maxBytes;
+
+  /// Cache ceiling in bytes for the compressed bytes of images already read.
+  final int maxRawBytes;
 
   /// Largest decoded side, in physical pixels.
   final int maxDecodeSide;
@@ -113,6 +121,10 @@ final class DecodedImageCache {
   final StreamController<String> _arrivals =
       StreamController<String>.broadcast();
   int _bytes = 0;
+
+  /// Bytes comprimidos já lidos, do menos ao mais recente (LRU por bytes).
+  final LinkedHashMap<String, Uint8List> _raw = LinkedHashMap();
+  int _rawBytes = 0;
   bool _disposed = false;
 
   /// Caminho de cada imagem que entrou no cache.
@@ -190,14 +202,24 @@ final class DecodedImageCache {
         return null;
       }
       final Uint8List? bytes;
-      try {
-        bytes = await _read(path);
-      } on Object catch (e) {
-        // E/S passageira: não marca o caminho como falho para sempre.
-        return _fail(path, 'leitura falhou: $e', permanent: false);
+      final cachedBytes = _raw.remove(path);
+      if (cachedBytes != null) {
+        _raw[path] = cachedBytes;
+        bytes = cachedBytes;
+      } else {
+        try {
+          bytes = await _read(path);
+        } on Object catch (e) {
+          // E/S passageira: não marca o caminho como falho para sempre.
+          return _fail(path, 'leitura falhou: $e', permanent: false);
+        }
+        if (_disposed) return null;
+        if (bytes == null || bytes.isEmpty) {
+          return _fail(path, 'recurso ausente');
+        }
+        _rememberBytes(path, bytes);
       }
       if (_disposed) return null;
-      if (bytes == null || bytes.isEmpty) return _fail(path, 'recurso ausente');
       ui.Image? image;
       final hook = _decoder;
       var hookHandles = false;
@@ -322,6 +344,7 @@ final class DecodedImageCache {
 
   ui.Image? _fail(String path, String detail, {bool permanent = true}) {
     if (_disposed) return null;
+    _forgetBytes(path);
     if (permanent) _failed.add(path);
     _report(
       _reportedUnreadable,
@@ -357,6 +380,23 @@ final class DecodedImageCache {
 
   static int _sizeOf(ui.Image i) => i.width * i.height * 4;
 
+  void _rememberBytes(String path, Uint8List bytes) {
+    if (maxRawBytes <= 0 || bytes.length > maxRawBytes) return;
+    final old = _raw.remove(path);
+    if (old != null) _rawBytes -= old.length;
+    _raw[path] = bytes;
+    _rawBytes += bytes.length;
+    while (_rawBytes > maxRawBytes && _raw.isNotEmpty) {
+      final oldest = _raw.remove(_raw.keys.first)!;
+      _rawBytes -= oldest.length;
+    }
+  }
+
+  void _forgetBytes(String path) {
+    final old = _raw.remove(path);
+    if (old != null) _rawBytes -= old.length;
+  }
+
   void _insert(_Key key, ui.Image image) {
     final old = _images.remove(key);
     if (old != null) {
@@ -382,6 +422,8 @@ final class DecodedImageCache {
     }
     _images.clear();
     _bytes = 0;
+    _raw.clear();
+    _rawBytes = 0;
     _failed.clear();
   }
 
