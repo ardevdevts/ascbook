@@ -88,7 +88,10 @@ Future<T?> showM3Sheet<T>({
 }) {
   return M3EBottomSheet.show<T>(
     context,
-    builder: builder,
+    builder: (sheetContext) => Material(
+      type: MaterialType.transparency,
+      child: builder(sheetContext),
+    ),
     expandToFullScreen: isScrollControlled,
   );
 }

@@ -473,8 +473,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   Future<void> _openMoreSheet() async {
     FocusScope.of(context).unfocus();
-    await M3EBottomSheet.show<void>(
-      context,
+    await showM3Sheet<void>(
+      context: context,
+      isScrollControlled: true,
       builder: (sheetContext) {
         final theme = Theme.of(sheetContext);
         final scheme = theme.colorScheme;
