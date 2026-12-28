@@ -60,7 +60,6 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 | App bar | `M3EAppBar.top` |
 | Floating bottom navigation (compact) | `M3ENavigationBar` + `M3ENavigationBarDestination` in an asymmetric rounded floating wrapper |
 | Navigation rail (medium+) | `M3ENavigationRail` + `M3ENavigationRailDestination` |
-| Side sheets | `M3ESideSheetLayout` + `M3ESideSheet.standard` |
 | FAB menu | `M3EFabMenu` |
 | Cards and panels | `M3ECard(variant: M3ECardVariant.filled)` or `M3Surface` |
 | Buttons | `M3EButton.filled`, `.tonal`, `.outlined`, `.text`, `.elevated`, `M3EButton.icon` |
@@ -85,22 +84,19 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 - Navigation is responsive:
   - Compact windows (below 600px) use a floating rounded `M3ENavigationBar` with three destinations: Library, Search, and More. The floating wrapper is an app-specific treatment, not an official M3 navigation bar variant: 16px horizontal margin, 12px bottom gap above the system inset, flexible small size, asymmetric rounded container (8px top radius, 24px bottom radius), and elevation 3.
   - Medium and wider windows (600px and up) use `M3ENavigationRail` with the same three destinations: Library, Search, and More. The rail is collapsed on medium/expanded windows (600–1199px) and expanded on large/extra-large windows (1200px and up). The bottom navigation bar is not shown when the rail is present.
-- The Library tab shows `M3EFabMenu` with Add books and Import folder. The FAB menu is hidden on other tabs and stays inside the content area so it moves clear of the filter side sheet.
+- The Library tab shows `M3EFabMenu` with Add books and Import folder. The FAB menu is hidden on other tabs and stays inside the content area.
 - More opens an `M3EBottomSheet` fullscreen, containing the Library, Search, and Statistics destinations plus Manage authors, Manage tags, Manage collections, Library storage, Settings, and About me. The sheet uses a large More title, section headers, and compact 16px-padded cards.
 - The floating compact navigation bar is the only floating navigation treatment; there is no separate floating navigation pill, no extra-options panel, and no custom FAB menu.
-- The library filter sidebar is an adaptive `M3ESideSheet` on the end edge:
-  - On wide windows (840px and up) it is a standard side sheet, open by default beside the Library tab content.
-  - On compact and medium windows (below 840px) it is a modal side sheet, opened from the Filters action in the Library app bar. Selecting a filter closes the modal sheet.
-  - The Filters app bar action toggles the side sheet on every size. The sheet uses `M3ESideSheetLayout` so it can morph between standard and modal when the window crosses the breakpoint.
-- Sidebar rows are compact `M3ECard` rows (38px tall, 12px radius) with an icon, label, and count. The active scope uses a primary-tinted fill with primary icon and text.
-- Sidebar filter sections (Status, Format, Collections, Tags, Authors) are collapsible and start expanded. A filter field at the top filters sections and rows by name.
+- Library filtering and sorting share one fullscreen Filter & sort sheet, opened from the single Filter & sort action in the Library app bar. It uses the same card layout as the More sheet.
+  - The filter section contains only Status and Format. Collections, tags, and authors are managed from the More sheet and book details instead.
+  - Sort by and Display (list/grid view and size) live in the same sheet.
 
 ## Layout and spacing
 
 - Screen content is centered with a maximum width of 760px. Use 20px horizontal padding, 16px top padding, and 32px bottom padding. Tab screens add 120px bottom clearance for the navigation bar on compact windows.
 - Use 24px between sections, 12px between cards or panels, and 8px between rows.
 - Library: 16px horizontal padding for the grid and list, 12px grid spacing, 8px between list rows, 120px bottom clearance. The continue-reading section uses the same 16px horizontal padding, with a 12px top / 10px bottom header gap and a divider between it and the main library section.
-- Sidebar: 280px wide side sheet, 12px inner padding. The filter field uses `M3ETextField(density: -3)`. Section headers are 11px w600 `onSurfaceVariant`. Rows are 38px tall with an 18px icon, 13.5px label (w500, w600 when selected), and a 12px muted count.
+- Filter & sort sheet: same 16px horizontal padding, 24px title, 16px section headers with 16px top gaps, 56px cards with 16px inner padding, and 8px card gaps as the More sheet. Filter and sort cards use radio indicators and show counts; display actions use chevrons. The first card in each section uses an 8px bottom radius and the last card an 8px top radius; other corners are 16px.
 - Navigation rail: 96px collapsed, 220px expanded. The rail draws a divider on its content edge.
 - Floating bottom navigation: 16px horizontal margin and 12px bottom gap above the system inset; the bar uses the flexible 64px height, 8px top / 24px bottom corner radii, and elevation 3.
 - More sheet: 16px horizontal padding, 24px title, 16px section headers with 16px top gaps, 56px cards with 16px inner padding, and 8px card gaps. The first card in each section uses an 8px bottom radius and the last card an 8px top radius; other corners are 16px. Selected destinations use `primaryContainer`; actions use `surfaceContainerHigh` with a trailing chevron.
@@ -116,20 +112,19 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 - Use M3E components for new interactive chrome. Do not add new custom glass, blur, or floating-surface recipes.
 - Every pushed screen uses `AppBackButton` (a tonal circular `M3EIconButton`) as the app bar leading action. `M3EAppBar.top` does not imply a leading button by default, so pass it explicitly.
 - Dialogs use `AlertDialog` / `M3Dialog` and inherit the theme. Custom dialog content uses `M3Dialog`. Keep dialog content widths near 320–480px.
-- Bottom sheets use `showM3Sheet` from `lib/core/m3_surface.dart` so they get the M3 Expressive sheet treatment. The Library More sheet opens fullscreen; the Display sheet opens expanded so its content is visible without dragging.
+- Bottom sheets use `showM3Sheet` from `lib/core/m3_surface.dart` so they get the M3 Expressive sheet treatment. The Library More sheet and the Filter & sort sheet open fullscreen.
 - Dropdown popups (`DropdownButton`, `DropdownButtonFormField`) must set `dropdownColor` to `scheme.surfaceContainerHigh` and `borderRadius` to 16, because `ThemeData` does not style those popups.
 - Reader chrome (`reader_ribbon.dart` top/bottom/status bars and `reader_tts_bar.dart`) uses the reader theme colors, not the app theme colors.
-- Library navigation and filtering live in the sidebar (`_sidebar` in `library_screen.dart`):
-  - The sidebar is an adaptive side sheet: standard on wide windows (840px and up), modal on compact and medium windows (below 840px). The Filters action in the Library app bar toggles it.
-  - One scope is active at a time: all books, status, format, collection, tag, or author. Search combines with the active scope.
-  - The active scope shows its name and a Clear button above the books.
-  - A filter field at the top of the sidebar filters sidebar sections and rows by name. While filtering, matching sections open and show only matching rows, and empty sections are hidden.
+- Library filtering and sorting live in the Filter & sort sheet (`_openLibraryOptionsSheet` in `library_screen.dart`), opened from the single Filter & sort action in the Library app bar.
+  - The filter section has only Status and Format. One filter is active at a time; selecting a filter clears the other. Search combines with the active filter.
+  - The active filter shows its name and a Clear button above the books. The sheet also shows Clear in its title row while a filter is active.
+  - Sort by and Display (list/grid view and size) live in the same sheet.
 - Navigation:
   - Two real tabs: Library and Search, plus the More destination. Statistics is available from the More sheet. Compact windows use the floating bottom navigation bar; medium and wider windows use the navigation rail. The FAB menu follows the Navigation section above.
   - Search is a dedicated tab with a search field and results list.
   - Statistics is embedded in its tab without a nested Scaffold, and its most-read books open the book.
   - More opens the M3 Expressive bottom sheet with Library, Search, Statistics, Manage authors, Manage tags, Manage collections, Library storage, Settings, and About me.
-- The Library app bar shows the Library title, a Filters action when the library has books, and a Display action for list/grid view and size.
+- The Library app bar shows the Library title and a single Filter & sort action when the library has books.
 - Book cards and rows expose a visible three-dot actions button with the Book actions tooltip; long-press and secondary-click open the same menu: details, edit metadata, change status, add to collection, add tag, add author, and remove.
 - Book cards use `M3ECard(variant: filled)` with a 14px cover radius. Book list rows use `M3ECard(variant: filled)` with a 16px radius. The actions button is `M3EIconButton`.
 - Status pills use fixed semantic colors only (`AppStatusColors`): reading = muted blue, finished = green, abandoned = red, unread = neutral gray. These stay stable under dynamic color. Do not derive pill colors from the color scheme.
@@ -142,10 +137,10 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 - Keep the rounded style for consistency; do not mix outlined, sharp, filled, or other icon families unless the design explicitly calls for it.
 - Flutter's icon tree shaking keeps only the used glyphs, so no runtime tree-shaking call is needed.
 - Keep small icons (for example 16–20px in the reader ribbon) readable.
-- Navigation icons: `library`, `search`, `more`. Filter side sheet action: `filters`. FAB menu: `add`, `folder`. More sheet: `library`, `search`, `graph`, `authors`, `tags`, `collections`, `storage`, `settings`, `info`.
+- Navigation icons: `library`, `search`, `more`. Filter & sort action: `tune`. Filter and sort radio cards: `radioSelected`, `radioUnselected`. FAB menu: `add`, `folder`. More sheet: `library`, `search`, `graph`, `authors`, `tags`, `collections`, `storage`, `settings`, `info`.
 
 ## Verification
 
 - Run `flutter analyze` when you change UI. It must show no errors.
 - Per `AGENTS.md`, leave app launches and visual/UI checks to the user. Run non-GUI checks and report their results.
-- When verifying visually, check light, dark, and dynamic color modes, the floating M3E navigation bar on compact widths, the navigation rail on medium and wider widths, the filter side sheet in standard and modal modes, the FAB menu, the fullscreen More sheet and its card layout, cards, buttons, dialogs, sheets, and reader chrome.
+- When verifying visually, check light, dark, and dynamic color modes, the floating M3E navigation bar on compact widths, the navigation rail on medium and wider widths, the fullscreen Filter & sort sheet and its card layout, the FAB menu, the fullscreen More sheet and its card layout, cards, buttons, dialogs, sheets, and reader chrome.
