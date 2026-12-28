@@ -2274,35 +2274,47 @@ class _LibraryScreenState extends State<LibraryScreen> {
       ),
       bottomNavigationBar: useRail
           ? null
-          : M3ENavigationBar(
-              autoLayout: false,
-              layout: M3ENavBarLayout.compact,
-              destinations: const [
-                M3ENavigationBarDestination(
-                  icon: Icon(AppIcons.library),
-                  label: AppStrings.libraryTitle,
+          : SafeArea(
+              top: false,
+              left: false,
+              right: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: M3ENavigationBar(
+                  autoLayout: false,
+                  layout: M3ENavBarLayout.compact,
+                  size: M3ENavBarSize.small,
+                  shapeFamily: M3ENavBarShapeFamily.round,
+                  elevation: 3,
+                  safeArea: false,
+                  destinations: const [
+                    M3ENavigationBarDestination(
+                      icon: Icon(AppIcons.library),
+                      label: AppStrings.libraryTitle,
+                    ),
+                    M3ENavigationBarDestination(
+                      icon: Icon(AppIcons.search),
+                      label: AppStrings.searchTab,
+                    ),
+                    M3ENavigationBarDestination(
+                      icon: Icon(AppIcons.graph),
+                      label: AppStrings.statistics,
+                    ),
+                    M3ENavigationBarDestination(
+                      icon: Icon(AppIcons.unfoldMore),
+                      label: AppStrings.moreOptions,
+                    ),
+                  ],
+                  selectedIndex: _tabIndex,
+                  onDestinationSelected: (index) {
+                    if (index == 3) {
+                      _openMoreSheet();
+                    } else {
+                      _selectTab(index);
+                    }
+                  },
                 ),
-                M3ENavigationBarDestination(
-                  icon: Icon(AppIcons.search),
-                  label: AppStrings.searchTab,
-                ),
-                M3ENavigationBarDestination(
-                  icon: Icon(AppIcons.graph),
-                  label: AppStrings.statistics,
-                ),
-                M3ENavigationBarDestination(
-                  icon: Icon(AppIcons.unfoldMore),
-                  label: AppStrings.moreOptions,
-                ),
-              ],
-              selectedIndex: _tabIndex,
-              onDestinationSelected: (index) {
-                if (index == 3) {
-                  _openMoreSheet();
-                } else {
-                  _selectTab(index);
-                }
-              },
+              ),
             ),
     );
   }

@@ -119,6 +119,11 @@ void main() {
 
     expect(find.byType(M3ENavigationBar), findsOneWidget);
     expect(find.byType(M3ENavigationRail), findsNothing);
+    final bar = tester.widget<M3ENavigationBar>(
+      find.byType(M3ENavigationBar),
+    );
+    expect(bar.shapeFamily, M3ENavBarShapeFamily.round);
+    expect(bar.size, M3ENavBarSize.small);
 
     tester.view.physicalSize = const Size(800, 800);
     await tester.pump();
