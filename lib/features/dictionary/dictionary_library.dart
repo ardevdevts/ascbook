@@ -561,13 +561,15 @@ bool _isSafeRelativePath(String value) {
 
 String _extractStarDictPackage(String archivePath, String destinationPath) {
   final input = InputFileStream(archivePath);
-  late final Archive archive;
   try {
-    archive = ZipDecoder().decodeStream(input, verify: true);
+    final archive = ZipDecoder().decodeStream(input, verify: true);
+    return _extractStarDictArchive(archive, destinationPath);
   } finally {
     input.closeSync();
   }
+}
 
+String _extractStarDictArchive(Archive archive, String destinationPath) {
   if (archive.length > DictionaryLibrary._maxPackageEntries) {
     throw const DictionaryImportException(AppStrings.dictionaryPackageInvalid);
   }
