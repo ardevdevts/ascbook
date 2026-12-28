@@ -20,7 +20,7 @@ void main() {
     );
   });
 
-  testWidgets('navigation bar opens the more sheet', (tester) async {
+  testWidgets('more action opens the more sheet', (tester) async {
     await tester.pumpWidget(AscBookApp(settings: AppSettingsController()));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
@@ -28,9 +28,10 @@ void main() {
     expect(find.text(AppStrings.libraryTitle), findsWidgets);
     expect(find.text(AppStrings.searchTab), findsOneWidget);
     expect(find.text(AppStrings.statistics), findsOneWidget);
-    expect(find.text(AppStrings.moreOptions), findsOneWidget);
+    expect(find.text(AppStrings.moreOptions), findsNothing);
+    expect(find.byIcon(AppIcons.more), findsOneWidget);
 
-    await tester.tap(find.text(AppStrings.moreOptions));
+    await tester.tap(find.byIcon(AppIcons.more));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
@@ -63,7 +64,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
-    await tester.tap(find.text(AppStrings.moreOptions));
+    await tester.tap(find.byIcon(AppIcons.more));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text(AppStrings.manageAuthors), findsOneWidget);
@@ -74,15 +75,15 @@ void main() {
     expect(find.text(AppStrings.manageAuthors), findsNothing);
   });
 
-  testWidgets('navigation bar switches tabs and opens the more sheet', (
+  testWidgets('navigation switches tabs and opens the more sheet', (
     tester,
   ) async {
     await tester.pumpWidget(AscBookApp(settings: AppSettingsController()));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
-    expect(find.byIcon(AppIcons.unfoldMore), findsOneWidget);
-    await tester.tap(find.text(AppStrings.moreOptions));
+    expect(find.byIcon(AppIcons.more), findsOneWidget);
+    await tester.tap(find.byIcon(AppIcons.more));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(find.text(AppStrings.manageAuthors), findsOneWidget);
@@ -102,7 +103,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.byIcon(AppIcons.unfoldMore), findsOneWidget);
+    expect(find.byIcon(AppIcons.more), findsOneWidget);
   });
 
   testWidgets('navigation switches from bar to rail at the medium breakpoint', (
@@ -124,6 +125,7 @@ void main() {
     );
     expect(bar.shapeFamily, M3ENavBarShapeFamily.round);
     expect(bar.size, M3ENavBarSize.small);
+    expect(bar.destinations.length, 3);
 
     tester.view.physicalSize = const Size(800, 800);
     await tester.pump();
@@ -131,10 +133,11 @@ void main() {
 
     expect(find.byType(M3ENavigationBar), findsNothing);
     expect(find.byType(M3ENavigationRail), findsOneWidget);
-    expect(
-      tester.widget<M3ENavigationRail>(find.byType(M3ENavigationRail)).type,
-      M3ENavigationRailType.collapsed,
+    final rail = tester.widget<M3ENavigationRail>(
+      find.byType(M3ENavigationRail),
     );
+    expect(rail.type, M3ENavigationRailType.collapsed);
+    expect(rail.sections.single.destinations.length, 3);
 
     tester.view.physicalSize = const Size(1300, 800);
     await tester.pump();
