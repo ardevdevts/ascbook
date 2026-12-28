@@ -104,7 +104,9 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 - Navigation rail: 96px collapsed, 220px expanded. The rail draws a divider on its content edge.
 - Floating bottom navigation: 16px horizontal margin and 12px bottom gap above the system inset; the bar uses the flexible 64px height, 8px top / 24px bottom corner radii, and elevation 3.
 - More sheet: 16px horizontal padding, 24px title, 16px section headers with 16px top gaps, 56px cards with 16px inner padding, and 8px card gaps. The first card in each section uses an 8px bottom radius and the last card an 8px top radius; other corners are 16px. Selected destinations use `primaryContainer`; actions use `surfaceContainerHigh` with a trailing chevron.
-- Settings, stats, dictionary, about, and detail screens use the 760px centered shell with 20px horizontal padding. Settings category rows use `M3EListItem` with an icon, title, description, and chevron.
+- Settings hub uses the 760px centered shell with 16px horizontal padding, 8px top padding, and 32px bottom padding. A search field sits at the top, followed by one filled card per category with 8px gaps, 16px inner padding, 16px radius, a 48px circular tonal icon badge with a 24px icon, a 16px w600 title, and a 13px `onSurfaceVariant` description.
+- Settings category screens use the 760px centered shell with 16px horizontal padding, 16px top padding, and 32px bottom padding. Section headers sit flush with the content edge; grouped panels use filled cards with 16px radius and `surfaceContainerHigh`.
+- Stats, dictionary, about, and detail screens use the 760px centered shell with 20px horizontal padding.
 - Reader chrome: the top bar, bottom bar, and TTS bar use the reader theme colors, not the app theme colors. They remain floating reader-themed surfaces inset from the edges, with the reader background fill and reader foreground colors. The status bar is a flat full-width strip with no radius, border, or shadow so it blends with the reader. Reader content keeps its reader theme colors and adds bottom padding for the status bar and TTS bar.
 - Reader navigation screen: 16px horizontal padding, `M3ECard` panels, 48px contents rows, and 16px note cards with 8px gaps.
 
@@ -112,6 +114,7 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 
 - Use `Theme.of(context).colorScheme`, `textTheme`, and `AppStatusColors.of(context)`. Do not add local `BorderRadius` or `OutlineInputBorder` overrides except for special cases like the reader editor.
 - Use M3E components for new interactive chrome. Do not add new custom glass, blur, or floating-surface recipes.
+- Every pushed screen uses `AppBackButton` (a tonal circular `M3EIconButton`) as the app bar leading action. `M3EAppBar.top` does not imply a leading button by default, so pass it explicitly.
 - Dialogs use `AlertDialog` / `M3Dialog` and inherit the theme. Custom dialog content uses `M3Dialog`. Keep dialog content widths near 320–480px.
 - Bottom sheets use `showM3Sheet` from `lib/core/m3_surface.dart` so they get the M3 Expressive sheet treatment. The Library More sheet opens fullscreen; the Display sheet opens expanded so its content is visible without dragging.
 - Dropdown popups (`DropdownButton`, `DropdownButtonFormField`) must set `dropdownColor` to `scheme.surfaceContainerHigh` and `borderRadius` to 16, because `ThemeData` does not style those popups.
