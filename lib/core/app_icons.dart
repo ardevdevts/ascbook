@@ -33,7 +33,7 @@ abstract final class AppIcons {
   static const IconData lockOpen = Symbols.lock_open_rounded;
 
   // Library, books, and sidebar sections.
-  static const IconData library = Symbols.library_books_rounded;
+  static const IconData library = Symbols.book_rounded;
   static const IconData statusUnread = Symbols.circle_rounded;
   static const IconData statusReading = Symbols.auto_stories_rounded;
   static const IconData statusFinished = Symbols.check_circle_rounded;
@@ -45,6 +45,7 @@ abstract final class AppIcons {
   static const IconData authors = Symbols.group_rounded;
   static const IconData book = Symbols.menu_book_rounded;
   static const IconData collections = Symbols.collections_bookmark_rounded;
+  static const IconData series = Symbols.stacks_rounded;
   static const IconData bookmark = Symbols.bookmark_rounded;
   static const IconData bookmarkAdd = Symbols.bookmark_add_rounded;
   static const IconData highlight = Symbols.format_ink_highlighter_rounded;
