@@ -1686,8 +1686,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
       tooltip: tooltip,
       onPressed: onPressed,
       variant: M3EIconButtonVariant.tonal,
-      size: M3EIconButtonSize.sm,
-      icon: Icon(icon, size: 20),
+      size: M3EIconButtonSize.md,
+      icon: Icon(icon, size: 24),
     );
   }
 
@@ -1695,12 +1695,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
     BuildContext context, {
     required bool hasLibrary,
   }) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final title = switch (_tabIndex) {
       0 => AppStrings.libraryTitle,
       1 => AppStrings.searchTab,
       _ => AppStrings.statistics,
     };
+    final isLibraryTab = _tabIndex == 0 && !_selectionMode;
     final actions = <Widget>[
       if (_importing && _tabIndex == 0)
         const SizedBox(
@@ -1817,11 +1819,19 @@ class _LibraryScreenState extends State<LibraryScreen> {
               },
             )
           : null,
-      backgroundColor: scheme.surface,
+      backgroundColor: _tabIndex == 0
+          ? scheme.surfaceContainerHigh
+          : scheme.surface,
       title: Text(
         _selectionMode
             ? AppStrings.selectedBooksCount(_selectedBookIds.length)
             : title,
+        style: isLibraryTab
+            ? theme.textTheme.headlineLarge?.copyWith(
+                color: scheme.primary,
+                fontWeight: FontWeight.w700,
+              )
+            : null,
       ),
       actions: [
         for (var i = 0; i < actions.length; i++) ...[
@@ -1835,9 +1845,55 @@ class _LibraryScreenState extends State<LibraryScreen> {
   static int? _badgeCount(List<Object?>? entries) =>
       entries == null || entries.isEmpty ? null : entries.length;
 
+  Widget _libraryTabBar(BuildContext context) {
+    final tabs = [
+      (label: AppStrings.booksTab, count: null),
+      (label: AppStrings.tagsTab, count: _badgeCount(_tagEntries)),
+      (
+        label: AppStrings.collectionsTab,
+        count: _badgeCount(_collectionEntries),
+      ),
+      (label: AppStrings.seriesTab, count: _badgeCount(_seriesEntries)),
+      (label: AppStrings.authorsTab, count: _badgeCount(_authorEntries)),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Row(
+        children: [
+          for (var i = 0; i < tabs.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            M3EButton.filled(
+              onPressed: () => _selectLibraryTab(i),
+              isSelected: _libraryTabIndex == i,
+              size: M3EButtonSize.sm,
+              label: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(tabs[i].label),
+                  if (tabs[i].count != null) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      '${tabs[i].count}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _libraryTab(BuildContext context) {
     final store = _store;
     final allBooks = store?.books ?? const <BookRecord>[];
+    final scheme = Theme.of(context).colorScheme;
     _refreshHaystacks(allBooks);
     _refreshBrowseEntries(allBooks);
 
@@ -1845,105 +1901,121 @@ class _LibraryScreenState extends State<LibraryScreen> {
       data: M3ETheme.of(context).copyWith(
         tabTheme: M3ETheme.of(context).tabTheme.copyWith(labelMaxLines: 1),
       ),
-      child: CustomScrollView(
-        controller: _libraryScrollController,
-        slivers: [
-          M3ETabs.sliver(
-            variant: M3ETabsVariant.secondary,
-            floating: false,
-            selectedIndex: _libraryTabIndex,
-            onTabSelected: _selectLibraryTab,
-            tabs: [
-              const M3ETab(label: AppStrings.booksTab),
-              M3ETab(
-                label: AppStrings.tagsTab,
-                badgeCount: _badgeCount(_tagEntries),
-              ),
-              M3ETab(
-                label: AppStrings.collectionsTab,
-                badgeCount: _badgeCount(_collectionEntries),
-              ),
-              M3ETab(
-                label: AppStrings.seriesTab,
-                badgeCount: _badgeCount(_seriesEntries),
-              ),
-              M3ETab(
-                label: AppStrings.authorsTab,
-                badgeCount: _badgeCount(_authorEntries),
-              ),
-            ],
-          ),
-          ...switch (_libraryTabIndex) {
-            0 => _booksSlivers(context, books: allBooks),
-            1 => _browseSlivers(
-              context,
-              icon: AppIcons.tags,
-              emptyText: AppStrings.noTags,
-              entries: [
-                for (final tag
-                    in _tagEntries ??
-                        const <({String id, String name, int count})>[])
-                  (
-                    label: tag.name,
-                    count: tag.count,
-                    onTap: () => _openBrowseScope(tag: tag.name),
+      child: ColoredBox(
+        color: scheme.surfaceContainerHigh,
+        child: Column(
+          children: [
+            _libraryTabBar(context),
+            Expanded(
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
+                child: ColoredBox(
+                  color: scheme.surface,
+                  child: CustomScrollView(
+                    controller: _libraryScrollController,
+                    slivers: [
+                      ...switch (_libraryTabIndex) {
+                        0 => _booksSlivers(context, books: allBooks),
+                        1 => _browseSlivers(
+                          context,
+                          icon: AppIcons.tags,
+                          emptyText: AppStrings.noTags,
+                          entries: [
+                            for (final tag
+                                in _tagEntries ??
+                                    const <
+                                      ({String id, String name, int count})
+                                    >[])
+                              (
+                                label: tag.name,
+                                count: tag.count,
+                                onTap: () => _openBrowseScope(tag: tag.name),
+                              ),
+                          ],
+                        ),
+                        2 => _browseSlivers(
+                          context,
+                          icon: AppIcons.collections,
+                          emptyText: AppStrings.noCollections,
+                          entries: [
+                            for (final collection
+                                in _collectionEntries ??
+                                    const <
+                                      ({
+                                        String id,
+                                        String name,
+                                        int position,
+                                      })
+                                    >[])
+                              (
+                                label: collection.name,
+                                count: allBooks
+                                    .where(
+                                      (book) => book.collectionIds.contains(
+                                        collection.id,
+                                      ),
+                                    )
+                                    .length,
+                                onTap: () => _openBrowseScope(
+                                  collection: (
+                                    id: collection.id,
+                                    name: collection.name,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        3 => _browseSlivers(
+                          context,
+                          icon: AppIcons.series,
+                          emptyText: AppStrings.noSeries,
+                          entries: [
+                            for (final series
+                                in _seriesEntries ??
+                                    const <({String name, int count})>[])
+                              (
+                                label: series.name,
+                                count: series.count,
+                                onTap: () => _openBrowseScope(
+                                  series: series.name,
+                                ),
+                              ),
+                          ],
+                        ),
+                        _ => _browseSlivers(
+                          context,
+                          icon: AppIcons.authors,
+                          emptyText: AppStrings.noAuthors,
+                          entries: [
+                            for (final author
+                                in _authorEntries ??
+                                    const <
+                                      ({
+                                        String id,
+                                        String name,
+                                        String sortName,
+                                        int count,
+                                      })
+                                    >[])
+                              (
+                                label: author.name,
+                                count: author.count,
+                                onTap: () => _openBrowseScope(
+                                  author: author.name,
+                                ),
+                              ),
+                          ],
+                        ),
+                      },
+                    ],
                   ),
-              ],
+                ),
+              ),
             ),
-            2 => _browseSlivers(
-              context,
-              icon: AppIcons.collections,
-              emptyText: AppStrings.noCollections,
-              entries: [
-                for (final collection
-                    in _collectionEntries ??
-                        const <({String id, String name, int position})>[])
-                  (
-                    label: collection.name,
-                    count: allBooks
-                        .where(
-                          (book) => book.collectionIds.contains(collection.id),
-                        )
-                        .length,
-                    onTap: () => _openBrowseScope(
-                      collection: (id: collection.id, name: collection.name),
-                    ),
-                  ),
-              ],
-            ),
-            3 => _browseSlivers(
-              context,
-              icon: AppIcons.series,
-              emptyText: AppStrings.noSeries,
-              entries: [
-                for (final series
-                    in _seriesEntries ?? const <({String name, int count})>[])
-                  (
-                    label: series.name,
-                    count: series.count,
-                    onTap: () => _openBrowseScope(series: series.name),
-                  ),
-              ],
-            ),
-            _ => _browseSlivers(
-              context,
-              icon: AppIcons.authors,
-              emptyText: AppStrings.noAuthors,
-              entries: [
-                for (final author
-                    in _authorEntries ??
-                        const <
-                          ({String id, String name, String sortName, int count})
-                        >[])
-                  (
-                    label: author.name,
-                    count: author.count,
-                    onTap: () => _openBrowseScope(author: author.name),
-                  ),
-              ],
-            ),
-          },
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -33,17 +33,47 @@ void main() {
       expect(find.text(AppStrings.collectionsTab), findsOneWidget);
       expect(find.text(AppStrings.seriesTab), findsOneWidget);
       expect(find.text(AppStrings.authorsTab), findsOneWidget);
-      expect(tester.widget<M3ETabs>(find.byType(M3ETabs)).selectedIndex, 0);
+      expect(
+        tester
+            .widget<M3EButton>(
+              find.ancestor(
+                of: find.text(AppStrings.booksTab),
+                matching: find.byType(M3EButton),
+              ),
+            )
+            .isSelected,
+        isTrue,
+      );
 
       await tester.tap(find.text(AppStrings.collectionsTab));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
-      expect(tester.widget<M3ETabs>(find.byType(M3ETabs)).selectedIndex, 2);
+      expect(
+        tester
+            .widget<M3EButton>(
+              find.ancestor(
+                of: find.text(AppStrings.collectionsTab),
+                matching: find.byType(M3EButton),
+              ),
+            )
+            .isSelected,
+        isTrue,
+      );
 
       await tester.tap(find.text(AppStrings.booksTab));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
-      expect(tester.widget<M3ETabs>(find.byType(M3ETabs)).selectedIndex, 0);
+      expect(
+        tester
+            .widget<M3EButton>(
+              find.ancestor(
+                of: find.text(AppStrings.booksTab),
+                matching: find.byType(M3EButton),
+              ),
+            )
+            .isSelected,
+        isTrue,
+      );
     },
   );
 

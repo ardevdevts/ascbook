@@ -83,7 +83,7 @@ class _DriveSyncStatusButtonState extends State<DriveSyncStatusButton> {
           icon: icon,
           onPressed: () => _openPanel(context),
           variant: M3EIconButtonVariant.tonal,
-          size: M3EIconButtonSize.sm,
+          size: M3EIconButtonSize.md,
         );
       },
     );
