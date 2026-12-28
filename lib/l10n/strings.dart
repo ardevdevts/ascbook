@@ -117,7 +117,6 @@ abstract final class AppStrings {
   static const metadataSection = 'Metadata';
   static const fileSection = 'File';
   static const readingSection = 'Reading';
-  static const continueReading = 'Continue reading';
   static const notStarted = 'Not started';
   static const pagesReadLabel = 'Pages read';
   static String importProgress(int done, int total) =>

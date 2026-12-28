@@ -24,8 +24,9 @@ import 'package:galley/src/features/reader/presentation/selection/selection_hand
 /// In paged mode, dragging turns the page with the [transition]; [edgeTaps] enables taps on
 /// the edges (`null` disables them) and [onTap] receives the taps outside
 /// them, at the local position (in continuous scroll every tap goes to
-/// [onTap]). [overlays] paints the app's layers on each page, and
-/// [turnDuration] is the duration of a turn triggered by a tap or by the app.
+/// [onTap]). [overlays] paints the app's layers on each page, and turns
+/// settle on springs: `kTurnSpring` for a tap or the app, `kPageTurnSpring`
+/// seeded with the release velocity for drags.
 /// `rtl` books reverse the gestures, transitions, edges and the side-by-side
 /// pair.
 ///
@@ -47,7 +48,6 @@ class GalleyReader extends StatefulWidget {
     this.edgeTaps,
     this.onTap,
     this.overlays = const [],
-    this.turnDuration = const Duration(milliseconds: 280),
     this.selectionColor,
     this.enableSelection = true,
   });
@@ -66,9 +66,6 @@ class GalleyReader extends StatefulWidget {
 
   /// Layers painted on each page.
   final List<PageOverlay> overlays;
-
-  /// The duration of a page turn triggered by a tap or by the app.
-  final Duration turnDuration;
 
   /// The selection color, or `null` for the one from `DefaultSelectionStyle`
   /// (falling back to `Color(0x662196F3)`).
@@ -255,7 +252,6 @@ class _GalleyReaderState extends State<GalleyReader>
         edgeTaps: widget.edgeTaps,
         onTap: widget.onTap,
         overlays: widget.overlays,
-        turnDuration: widget.turnDuration,
         selection: _selection,
       );
     },

@@ -121,7 +121,7 @@ Files opened through the OS "open with" path are shown as transient records
 ## Readers
 
 All three readers are pushed from the library with the resolved `BookRecord`
-and share the reader chrome: top bar, bottom ribbon, theme and font drawers,
+and share the reader chrome: docked top bar, docked bottom bar, theme and font drawers,
 dim overlay, keep-awake, and orientation. Positions are stored as per-format
 JSON:
 

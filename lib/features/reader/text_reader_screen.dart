@@ -4,11 +4,13 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 import 'package:path/path.dart' as p;
 
 import '../../core/app_icons.dart';
 import '../../core/device_controls.dart';
+import '../../core/m3_motion.dart';
 import '../../l10n/strings.dart';
 import '../library/book_record.dart';
 import '../library/library_repository.dart';
@@ -403,6 +405,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
   @override
   Widget build(BuildContext context) {
     final colors = _colors;
+    final animate = !MediaQuery.disableAnimationsOf(context);
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyS, control: true):
@@ -419,7 +422,10 @@ class _TextReaderScreenState extends State<TextReaderScreen>
           appBar: M3EAppBar.top(
             backgroundColor: colors.backgroundColor,
             foregroundColor: colors.foregroundColor,
-            leading: Center(
+            elevation: 0,
+            centerTitle: true,
+            leading: Padding(
+              padding: const EdgeInsets.only(left: 8),
               child: _appBarButton(
                 colors,
                 AppIcons.back,
@@ -431,15 +437,28 @@ class _TextReaderScreenState extends State<TextReaderScreen>
               widget.book.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                color: colors.foregroundColor,
+                fontWeight: FontWeight.w600,
+              ),
             ),
             actions: _actions(colors),
           ),
           body: _body(colors),
           bottomNavigationBar: _ttsActive && _tts != null
-              ? ReaderTtsBar(
-                  colors: colors,
-                  controller: _tts!,
-                  onSettings: _openTtsSheet,
+              ? SafeArea(
+                  top: false,
+                  child: SpringSlide(
+                    offset: Offset.zero,
+                    initialOffset: const Offset(0, 1),
+                    spring: M3Motion.spatialDefault,
+                    animate: animate,
+                    child: ReaderTtsBar(
+                      colors: colors,
+                      controller: _tts!,
+                      onSettings: _openTtsSheet,
+                    ),
+                  ),
                 )
               : null,
         ),
@@ -458,10 +477,10 @@ class _TextReaderScreenState extends State<TextReaderScreen>
     return M3EIconButton(
       tooltip: tooltip,
       onPressed: onPressed,
-      variant: M3EIconButtonVariant.standard,
+      variant: M3EIconButtonVariant.tonal,
       size: M3EIconButtonSize.sm,
       decoration: M3EIconButtonDecoration(
-        backgroundColor: WidgetStatePropertyAll(fg.withValues(alpha: 0.12)),
+        backgroundColor: WidgetStatePropertyAll(fg.withValues(alpha: 0.08)),
         foregroundColor: WidgetStatePropertyAll(
           onPressed == null ? fg.withValues(alpha: 0.3) : fg,
         ),
@@ -621,30 +640,39 @@ class _TextReaderScreenState extends State<TextReaderScreen>
 
   Widget _editorBody(ReaderColors colors) {
     final base = _baseStyle(colors);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-      child: TextField(
-        controller: _editor,
-        focusNode: _editorFocus,
-        maxLines: null,
-        expands: true,
-        textAlignVertical: TextAlignVertical.top,
-        cursorColor: colors.foregroundColor,
-        style: base.copyWith(
-          fontSize: math.min(base.fontSize ?? 17, 16),
-          height: 1.5,
-          fontFamily: monospaceFontFamily,
-          fontFamilyFallback: const ['Consolas', 'Menlo', 'DejaVu Sans Mono'],
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: TextField(
+            controller: _editor,
+            focusNode: _editorFocus,
+            maxLines: null,
+            expands: true,
+            textAlignVertical: TextAlignVertical.top,
+            cursorColor: colors.foregroundColor,
+            style: base.copyWith(
+              fontSize: math.min(base.fontSize ?? 17, 16),
+              height: 1.5,
+              fontFamily: monospaceFontFamily,
+              fontFamilyFallback: const [
+                'Consolas',
+                'Menlo',
+                'DejaVu Sans Mono',
+              ],
+            ),
+            decoration: const InputDecoration(
+              hintText: AppStrings.textReaderEmptyHint,
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              contentPadding: EdgeInsets.zero,
+            ),
+            onChanged: (_) => setState(() {}),
+          ),
         ),
-        decoration: const InputDecoration(
-          hintText: AppStrings.textReaderEmptyHint,
-          filled: false,
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          focusedBorder: InputBorder.none,
-          contentPadding: EdgeInsets.zero,
-        ),
-        onChanged: (_) => setState(() {}),
       ),
     );
   }

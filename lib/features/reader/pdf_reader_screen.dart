@@ -4,12 +4,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 import 'package:path/path.dart' as p;
 import 'package:pdfrx/pdfrx.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/device_controls.dart';
+import '../../core/m3_motion.dart';
 import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
 import '../dictionary/dictionary_library.dart';
@@ -740,10 +742,10 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     );
     final pageCount = _pageCount;
     final colors = _colors;
+    final topInset = MediaQuery.paddingOf(context).top;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final ttsActive = _tts?.isActive == true;
-    final chromeBottom =
-        readerStatusBarTotalHeight + (ttsActive ? readerTtsBarTotalHeight : 0);
+    final chromeBottom = readerStatusBarTotalHeight + readerTtsBarTotalHeight;
     final pdfProgress = pageCount == null
         ? null
         : pageCount <= 1
@@ -760,12 +762,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
             pace: pace,
           );
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final chromeDuration = reduceMotion
-        ? Duration.zero
-        : const Duration(milliseconds: 200);
-    final fadeDuration = reduceMotion
-        ? Duration.zero
-        : const Duration(milliseconds: 150);
+    final animate = !reduceMotion;
     return Scaffold(
       backgroundColor: colors.backgroundColor,
       body: Stack(
@@ -773,6 +770,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
           Positioned.fill(
             child: Padding(
               padding: EdgeInsets.only(
+                top: topInset + readerTopBarHeight + 1,
                 bottom:
                     bottomInset +
                     readerStatusBarTotalHeight +
@@ -838,6 +836,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                                     ? AppStrings.pdfPasswordIncorrect
                                     : AppStrings.passwordProtectedPdf,
                                 textAlign: TextAlign.center,
+                                style: TextStyle(color: colors.foregroundColor),
                               ),
                             ),
                           );
@@ -848,6 +847,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                             child: Text(
                               AppStrings.readerFailed,
                               textAlign: TextAlign.center,
+                              style: TextStyle(color: colors.foregroundColor),
                             ),
                           ),
                         );
@@ -894,13 +894,14 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
             right: 0,
             child: IgnorePointer(
               ignoring: !_chromeVisible,
-              child: AnimatedSlide(
+              child: SpringSlide(
                 offset: _chromeVisible ? Offset.zero : const Offset(0, -1.2),
-                duration: chromeDuration,
-                curve: Curves.easeOut,
-                child: AnimatedOpacity(
+                spring: M3Motion.spatialFast,
+                animate: animate,
+                child: SpringFade(
                   opacity: _chromeVisible ? 1 : 0,
-                  duration: fadeDuration,
+                  spring: M3Motion.effectsFast,
+                  animate: animate,
                   child: ReaderTopBar(
                     colors: colors,
                     title: widget.book.title,
@@ -921,51 +922,63 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
             bottom: chromeBottom,
             child: IgnorePointer(
               ignoring: !_chromeVisible,
-              child: AnimatedSlide(
-                offset: _chromeVisible ? Offset.zero : const Offset(0, 1.2),
-                duration: chromeDuration,
-                curve: Curves.easeOut,
-                child: AnimatedOpacity(
-                  opacity: _chromeVisible ? 1 : 0,
-                  duration: fadeDuration,
-                  child: ReaderBottomBar(
-                    colors: colors,
-                    progress: pageCount == null
-                        ? null
-                        : pageCount <= 1
-                        ? 0.0
-                        : ((_pageNumber - 1) / (pageCount - 1)).clamp(0.0, 1.0),
-                    pageLabel: pageCount == null
-                        ? null
-                        : AppStrings.pageOf(_pageNumber, pageCount),
-                    onPrevious: pageCount == null || _pageNumber <= 1
-                        ? null
-                        : () => _goToPage(_pageNumber - 1),
-                    onNext: pageCount == null || _pageNumber >= pageCount
-                        ? null
-                        : () => _goToPage(_pageNumber + 1),
-                    onContents: _openContents,
-                    onListen: ttsActive
-                        ? null
-                        : () => unawaited(_startListening()),
-                    onTheme: _openThemeDrawer,
-                    onZoomOut: pageCount == null
-                        ? null
-                        : () => unawaited(_zoomOut()),
-                    onZoomIn: pageCount == null
-                        ? null
-                        : () => unawaited(_zoomIn()),
-                    onFitWidth: pageCount == null
-                        ? null
-                        : () => unawaited(_fitWidth()),
-                    onFitPage: pageCount == null
-                        ? null
-                        : () => unawaited(_fitPage()),
-                    onPageJump: pageCount == null
-                        ? null
-                        : () => unawaited(_promptPageJump()),
-                    onTogglePaging: _togglePaging,
-                    pagedMode: _pagedMode,
+              child: SpringSlide(
+                offset: ttsActive
+                    ? Offset.zero
+                    : Offset(0, readerTtsBarTotalHeight),
+                pixel: true,
+                spring: M3Motion.spatialDefault,
+                animate: animate,
+                child: SpringSlide(
+                  offset: _chromeVisible ? Offset.zero : const Offset(0, 1.2),
+                  spring: M3Motion.spatialFast,
+                  animate: animate,
+                  child: SpringFade(
+                    opacity: _chromeVisible ? 1 : 0,
+                    spring: M3Motion.effectsFast,
+                    animate: animate,
+                    child: ReaderBottomBar(
+                      colors: colors,
+                      progress: pageCount == null
+                          ? null
+                          : pageCount <= 1
+                          ? 0.0
+                          : ((_pageNumber - 1) / (pageCount - 1)).clamp(
+                              0.0,
+                              1.0,
+                            ),
+                      pageLabel: pageCount == null
+                          ? null
+                          : AppStrings.pageOf(_pageNumber, pageCount),
+                      onPrevious: pageCount == null || _pageNumber <= 1
+                          ? null
+                          : () => _goToPage(_pageNumber - 1),
+                      onNext: pageCount == null || _pageNumber >= pageCount
+                          ? null
+                          : () => _goToPage(_pageNumber + 1),
+                      onContents: _openContents,
+                      onListen: ttsActive
+                          ? null
+                          : () => unawaited(_startListening()),
+                      onTheme: _openThemeDrawer,
+                      onZoomOut: pageCount == null
+                          ? null
+                          : () => unawaited(_zoomOut()),
+                      onZoomIn: pageCount == null
+                          ? null
+                          : () => unawaited(_zoomIn()),
+                      onFitWidth: pageCount == null
+                          ? null
+                          : () => unawaited(_fitWidth()),
+                      onFitPage: pageCount == null
+                          ? null
+                          : () => unawaited(_fitPage()),
+                      onPageJump: pageCount == null
+                          ? null
+                          : () => unawaited(_promptPageJump()),
+                      onTogglePaging: _togglePaging,
+                      pagedMode: _pagedMode,
+                    ),
                   ),
                 ),
               ),
@@ -976,10 +989,16 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
               left: 0,
               right: 0,
               bottom: readerStatusBarTotalHeight,
-              child: ReaderTtsBar(
-                colors: colors,
-                controller: _tts!,
-                onSettings: _openTtsSheet,
+              child: SpringSlide(
+                offset: Offset.zero,
+                initialOffset: const Offset(0, 1),
+                spring: M3Motion.spatialDefault,
+                animate: animate,
+                child: ReaderTtsBar(
+                  colors: colors,
+                  controller: _tts!,
+                  onSettings: _openTtsSheet,
+                ),
               ),
             ),
           Positioned(

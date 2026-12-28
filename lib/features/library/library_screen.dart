@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import '../../core/app_icons.dart';
 import '../../core/app_status_colors.dart';
 import '../../core/external_imports.dart';
+import '../../core/m3_motion.dart';
 import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
 import '../about/about_screen.dart';
@@ -27,6 +28,7 @@ import 'book_actions.dart';
 import 'book_detail_screen.dart';
 import 'book_importer.dart';
 import 'book_record.dart';
+import 'cover_hero.dart';
 import 'external_document.dart';
 import 'library_browse_screens.dart';
 import 'library_filter.dart';
@@ -1879,55 +1881,62 @@ class _LibraryScreenState extends State<LibraryScreen>
                 ),
                 child: ColoredBox(
                   color: scheme.surface,
-                  child: CustomScrollView(
-                    controller: _libraryScrollController,
-                    slivers: [
-                      if (_loading || store == null)
-                        const SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: _LibraryLoading(),
-                        )
-                      else
-                        ...switch (_libraryTabIndex) {
-                          0 => _booksSlivers(context, books: allBooks),
-                          1 => _browsePage(
-                            TagsBrowseScreen(
-                              store: store,
-                              prefs: widget.settings.libraryPrefs,
-                              bookSyncStatus: _bookSyncStatus,
-                              onOpen: _openBook,
-                              onMenu: _showBookMenu,
+                  child: SpringFadeThrough(
+                    transitionKey: ValueKey(
+                      '$_libraryTabIndex|'
+                      '${widget.settings.libraryPrefs.viewMode}',
+                    ),
+                    animate: !MediaQuery.disableAnimationsOf(context),
+                    child: CustomScrollView(
+                      controller: _libraryScrollController,
+                      slivers: [
+                        if (_loading || store == null)
+                          const SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: _LibraryLoading(),
+                          )
+                        else
+                          ...switch (_libraryTabIndex) {
+                            0 => _booksSlivers(context, books: allBooks),
+                            1 => _browsePage(
+                              TagsBrowseScreen(
+                                store: store,
+                                prefs: widget.settings.libraryPrefs,
+                                bookSyncStatus: _bookSyncStatus,
+                                onOpen: _openBook,
+                                onMenu: _showBookMenu,
+                              ),
                             ),
-                          ),
-                          2 => _browsePage(
-                            CollectionsBrowseScreen(
-                              store: store,
-                              prefs: widget.settings.libraryPrefs,
-                              bookSyncStatus: _bookSyncStatus,
-                              onOpen: _openBook,
-                              onMenu: _showBookMenu,
+                            2 => _browsePage(
+                              CollectionsBrowseScreen(
+                                store: store,
+                                prefs: widget.settings.libraryPrefs,
+                                bookSyncStatus: _bookSyncStatus,
+                                onOpen: _openBook,
+                                onMenu: _showBookMenu,
+                              ),
                             ),
-                          ),
-                          3 => _browsePage(
-                            SeriesBrowseScreen(
-                              store: store,
-                              prefs: widget.settings.libraryPrefs,
-                              bookSyncStatus: _bookSyncStatus,
-                              onOpen: _openBook,
-                              onMenu: _showBookMenu,
+                            3 => _browsePage(
+                              SeriesBrowseScreen(
+                                store: store,
+                                prefs: widget.settings.libraryPrefs,
+                                bookSyncStatus: _bookSyncStatus,
+                                onOpen: _openBook,
+                                onMenu: _showBookMenu,
+                              ),
                             ),
-                          ),
-                          _ => _browsePage(
-                            AuthorsBrowseScreen(
-                              store: store,
-                              prefs: widget.settings.libraryPrefs,
-                              bookSyncStatus: _bookSyncStatus,
-                              onOpen: _openBook,
-                              onMenu: _showBookMenu,
+                            _ => _browsePage(
+                              AuthorsBrowseScreen(
+                                store: store,
+                                prefs: widget.settings.libraryPrefs,
+                                bookSyncStatus: _bookSyncStatus,
+                                onOpen: _openBook,
+                                onMenu: _showBookMenu,
+                              ),
                             ),
-                          ),
-                        },
-                    ],
+                          },
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1956,16 +1965,6 @@ class _LibraryScreenState extends State<LibraryScreen>
     );
     final hasLibrary = books.isNotEmpty;
     final scopeLabel = _scopeLabel();
-    final continueReading = _filter.activeCount == 0
-        ? sortLibraryBooks(books, LibrarySort.recent)
-              .where(
-                (book) =>
-                    book.status == 'reading' ||
-                    (book.progress > 0 && book.progress < 1),
-              )
-              .take(3)
-              .toList()
-        : const <BookRecord>[];
 
     return [
       if (_importing)
@@ -2014,27 +2013,6 @@ class _LibraryScreenState extends State<LibraryScreen>
             ),
           ),
         ),
-      if (continueReading.isNotEmpty) ...[
-        SliverToBoxAdapter(
-          child: _ContinueReadingRow(
-            books: continueReading,
-            rootDirectory: store!.rootDirectory,
-            coverOnly: prefs.gridCoverOnly,
-            onOpen: _openBook,
-            onMenu: _showBookMenu,
-            bookSyncStatus: _bookSyncStatus,
-            selectedIds: _selectedBookIds,
-            onToggleSelection: _toggleBookSelection,
-            onLongPress: _handleLongPressBook,
-          ),
-        ),
-        const SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.only(top: 12),
-            child: Divider(height: 0.6, thickness: 0.6),
-          ),
-        ),
-      ],
       _loading
           ? const SliverFillRemaining(
               hasScrollBody: false,
@@ -2198,11 +2176,15 @@ class _LibraryScreenState extends State<LibraryScreen>
       child: Stack(
         children: [
           Positioned.fill(
-            child: switch (_tabIndex) {
-              0 => _libraryTab(context),
-              1 => _searchTab(context),
-              _ => _statsTab(context),
-            },
+            child: SpringFadeThrough(
+              transitionKey: ValueKey(_tabIndex),
+              animate: !MediaQuery.disableAnimationsOf(context),
+              child: switch (_tabIndex) {
+                0 => _libraryTab(context),
+                1 => _searchTab(context),
+                _ => _statsTab(context),
+              },
+            ),
           ),
           if (showFab)
             Positioned(
@@ -2571,111 +2553,6 @@ class _SearchMessage extends StatelessWidget {
   }
 }
 
-class _ContinueReadingRow extends StatelessWidget {
-  const _ContinueReadingRow({
-    required this.books,
-    required this.rootDirectory,
-    required this.coverOnly,
-    required this.onOpen,
-    required this.onMenu,
-    required this.bookSyncStatus,
-    this.selectedIds = const <String>{},
-    this.onToggleSelection,
-    this.onLongPress,
-  });
-
-  final List<BookRecord> books;
-  final Directory rootDirectory;
-  final bool coverOnly;
-  final ValueChanged<BookRecord> onOpen;
-  final Future<void> Function(BuildContext, BookRecord) onMenu;
-  final BookSyncStatus Function(BookRecord) bookSyncStatus;
-  final Set<String> selectedIds;
-  final ValueChanged<BookRecord>? onToggleSelection;
-  final ValueChanged<BookRecord>? onLongPress;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final cardWidth =
-            ((constraints.maxWidth -
-                        _gridHorizontalPadding * 2 -
-                        _gridSpacing * 2) /
-                    3)
-                .clamp(88.0, 140.0)
-                .toDouble();
-        final coverHeight = cardWidth * 1.45;
-        final cardHeight =
-            coverHeight +
-            (coverOnly ? _cardCoverOnlyTextHeight : _cardTextHeight);
-        final coverCacheHeight =
-            (coverHeight * MediaQuery.devicePixelRatioOf(context)).ceil();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                _gridHorizontalPadding,
-                12,
-                _gridHorizontalPadding,
-                10,
-              ),
-              child: Row(
-                children: [
-                  Icon(AppIcons.book, size: 18, color: scheme.primary),
-                  const SizedBox(width: 8),
-                  Text(
-                    AppStrings.continueReading,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: scheme.onSurface,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(
-              height: cardHeight,
-              child: ListView.separated(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: _gridHorizontalPadding,
-                ),
-                scrollDirection: Axis.horizontal,
-                itemCount: books.length,
-                separatorBuilder: (_, _) => const SizedBox(width: _gridSpacing),
-                itemBuilder: (context, index) {
-                  final book = books[index];
-                  return SizedBox(
-                    width: cardWidth,
-                    child: BookCard(
-                      book: book,
-                      rootDirectory: rootDirectory,
-                      coverOnly: coverOnly,
-                      syncStatus: bookSyncStatus(book),
-                      coverCacheHeight: coverCacheHeight,
-                      selected: selectedIds.contains(book.id),
-                      selectionMode: selectedIds.isNotEmpty,
-                      onTap: () => selectedIds.isNotEmpty
-                          ? onToggleSelection?.call(book)
-                          : onOpen(book),
-                      onLongPress: () => onLongPress?.call(book),
-                      onMenu: onMenu,
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
 class _EmptyLibrary extends StatelessWidget {
   const _EmptyLibrary({required this.onAdd, required this.importing});
 
@@ -2738,7 +2615,7 @@ const double _gridMinTileWidth = 96;
 const int _gridMaxColumns = 8;
 const double _cardCoverRadius = 14;
 const double _cardTextHeight = 114;
-const double _cardCoverOnlyTextHeight = 24;
+const double _cardCoverOnlyTextHeight = 30;
 
 /// Largest column count whose tiles still reach [_gridMinTileWidth].
 int _maxGridColumnsForWidth(double width) {
@@ -3081,36 +2958,34 @@ class BookCard extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                SizedBox(
-                  width: double.infinity,
-                  child: M3ECard(
-                    variant: M3ECardVariant.filled,
-                    borderRadius: BorderRadius.circular(_cardCoverRadius),
-                    padding: EdgeInsets.zero,
-                    onPressed: onTap,
-                    border: selected
-                        ? BorderSide(color: theme.colorScheme.primary, width: 2)
-                        : null,
-                    child: coverPath != null && File(coverPath).existsSync()
-                        ? Image.file(
-                            File(coverPath),
-                            cacheHeight: coverCacheHeight,
-                            fit: BoxFit.cover,
-                            width: double.infinity,
-                            height: double.infinity,
-                            alignment: Alignment.center,
-                            errorBuilder: (_, _, _) =>
-                                const _CoverPlaceholder(),
-                          )
-                        : const _CoverPlaceholder(),
-                  ),
-                ),
-                Positioned(
-                  top: 8,
-                  left: 8,
-                  child: _SyncBadge(
-                    status: syncStatus,
-                    cloudOnly: book.cloudOnly,
+                Hero(
+                  tag: bookCoverHeroTag(book.id),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: M3ECard(
+                      variant: M3ECardVariant.filled,
+                      borderRadius: BorderRadius.circular(_cardCoverRadius),
+                      padding: EdgeInsets.zero,
+                      onPressed: onTap,
+                      border: selected
+                          ? BorderSide(
+                              color: theme.colorScheme.primary,
+                              width: 2,
+                            )
+                          : null,
+                      child: coverPath != null && File(coverPath).existsSync()
+                          ? Image.file(
+                              File(coverPath),
+                              cacheHeight: coverCacheHeight,
+                              fit: BoxFit.cover,
+                              width: double.infinity,
+                              height: double.infinity,
+                              alignment: Alignment.center,
+                              errorBuilder: (_, _, _) =>
+                                  const _CoverPlaceholder(),
+                            )
+                          : const _CoverPlaceholder(),
+                    ),
                   ),
                 ),
                 if (selected)
@@ -3150,17 +3025,21 @@ class BookCard extends StatelessWidget {
           ),
           if (coverOnly) ...[
             const SizedBox(height: 6),
-            SizedBox(
-              width: double.infinity,
-              child: Text(
-                progress > 0 ? '${(progress * 100).round()}%' : '0%',
-                maxLines: 1,
-                overflow: TextOverflow.clip,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: progressColor,
-                  fontWeight: FontWeight.w600,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    progress > 0 ? '${(progress * 100).round()}%' : '0%',
+                    maxLines: 1,
+                    overflow: TextOverflow.clip,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: progressColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
-              ),
+                _SyncBadge(status: syncStatus, cloudOnly: book.cloudOnly),
+              ],
             ),
           ],
           if (!coverOnly) ...[
@@ -3190,17 +3069,21 @@ class BookCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: progress > 0
-                  ? Text(
-                      '${(progress * 100).round()}%',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: progressColor,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    )
-                  : const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: progress > 0
+                      ? Text(
+                          '${(progress * 100).round()}%',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: progressColor,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        )
+                      : const SizedBox(height: 12),
+                ),
+                _SyncBadge(status: syncStatus, cloudOnly: book.cloudOnly),
+              ],
             ),
             const SizedBox(height: 6),
             ClipRRect(

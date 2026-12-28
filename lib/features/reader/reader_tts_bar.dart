@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
 import '../../core/m3_surface.dart';
@@ -13,10 +14,10 @@ import 'reader_ribbon.dart';
 import '../../core/m3_switch_tile.dart';
 
 /// Height of the read-aloud mini player, not counting the safe area.
-const double readerTtsBarHeight = 44;
+const double readerTtsBarHeight = 48;
 
-/// Total height reserved for the read-aloud bar including its bottom gap.
-const double readerTtsBarTotalHeight = readerTtsBarHeight + readerChromeGap;
+/// Total height reserved for the read-aloud bar.
+const double readerTtsBarTotalHeight = readerTtsBarHeight;
 
 /// Turns a speech failure into a message for the reader.
 String speechErrorMessage(SpeechException error) => switch (error.kind) {
@@ -60,115 +61,135 @@ class ReaderTtsBar extends StatelessWidget {
             : playing
             ? AppStrings.speechPlaying
             : AppStrings.speechPaused;
-        return SafeArea(
-          top: false,
-          minimum: const EdgeInsets.only(bottom: readerChromeGap),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: readerChromeInset),
-            child: ReaderChromeSurface(
-              colors: colors,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+        return ReaderChromeBar(
+          colors: colors,
+          dividerTop: true,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
               child: SizedBox(
                 height: readerTtsBarHeight,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final compact = constraints.maxWidth < 480;
-                    final tiny = constraints.maxWidth < 360;
-                    Widget iconButton(
-                      IconData icon,
-                      String tooltip,
-                      VoidCallback? onTap,
-                    ) => M3EIconButton(
-                      tooltip: tooltip,
-                      onPressed: onTap,
-                      variant: M3EIconButtonVariant.standard,
-                      size: M3EIconButtonSize.xs,
-                      decoration: M3EIconButtonDecoration(
-                        foregroundColor: WidgetStatePropertyAll(
-                          onTap == null ? fg.withValues(alpha: 0.3) : fg,
-                        ),
-                      ),
-                      icon: Icon(icon, size: 18),
-                    );
-                    return Row(
-                      children: [
-                        Icon(
-                          error != null
-                              ? AppIcons.warning
-                              : playing
-                              ? AppIcons.speech
-                              : AppIcons.headphones,
-                          size: 17,
-                          color: error != null ? fg : muted,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: error != null ? fg : muted,
-                              fontSize: 12.5,
-                            ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final compact = constraints.maxWidth < 480;
+                      final tiny = constraints.maxWidth < 360;
+                      Widget iconButton(
+                        IconData icon,
+                        String tooltip,
+                        VoidCallback? onTap,
+                      ) => M3EIconButton(
+                        tooltip: tooltip,
+                        onPressed: onTap,
+                        variant: M3EIconButtonVariant.standard,
+                        size: M3EIconButtonSize.xs,
+                        decoration: M3EIconButtonDecoration(
+                          foregroundColor: WidgetStatePropertyAll(
+                            onTap == null ? fg.withValues(alpha: 0.3) : fg,
                           ),
                         ),
-                        if (!tiny)
-                          iconButton(
-                            AppIcons.skipPrevious,
-                            AppStrings.speechPrevious,
-                            () => unawaited(controller.previousSentence()),
+                        icon: Icon(icon, size: 18),
+                      );
+                      Widget playButton(
+                        IconData icon,
+                        String tooltip,
+                        VoidCallback? onTap,
+                      ) => M3EIconButton(
+                        tooltip: tooltip,
+                        onPressed: onTap,
+                        variant: M3EIconButtonVariant.tonal,
+                        size: M3EIconButtonSize.xs,
+                        decoration: M3EIconButtonDecoration(
+                          backgroundColor: WidgetStatePropertyAll(
+                            fg.withValues(alpha: 0.1),
                           ),
-                        iconButton(
-                          playing ? AppIcons.pause : AppIcons.play,
-                          playing
-                              ? AppStrings.speechPause
-                              : AppStrings.speechPlay,
-                          error != null
-                              ? () => unawaited(controller.retry())
-                              : playing
-                              ? () => unawaited(controller.pause())
-                              : () => unawaited(controller.resume()),
+                          foregroundColor: WidgetStatePropertyAll(fg),
                         ),
-                        if (!tiny)
-                          iconButton(
-                            AppIcons.skipNext,
-                            AppStrings.speechNext,
-                            () => unawaited(controller.nextSentence()),
+                        icon: Icon(icon, size: 18),
+                      );
+                      return Row(
+                        children: [
+                          Icon(
+                            error != null
+                                ? AppIcons.warning
+                                : playing
+                                ? AppIcons.speech
+                                : AppIcons.headphones,
+                            size: 17,
+                            color: error != null ? fg : muted,
                           ),
-                        if (!compact)
-                          M3EButton.text(
-                            onPressed: onSettings,
-                            size: M3EButtonSize.xs,
-                            decoration: M3EButtonDecoration(
-                              foregroundColor: WidgetStatePropertyAll(muted),
-                              minimumSize: const Size(44, 32),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                              ),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
+                          const SizedBox(width: 8),
+                          Expanded(
                             child: Text(
-                              AppStrings.speechSpeed(controller.settings.rate),
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.labelMedium?.copyWith(
-                                color: muted,
-                                fontWeight: FontWeight.w600,
+                                color: error != null ? fg : muted,
+                                fontSize: 12.5,
                               ),
                             ),
                           ),
-                        iconButton(
-                          AppIcons.stop,
-                          AppStrings.speechStop,
-                          () => unawaited(controller.stop()),
-                        ),
-                        iconButton(
-                          AppIcons.tune,
-                          AppStrings.speechSettings,
-                          onSettings,
-                        ),
-                      ],
-                    );
-                  },
+                          if (!tiny)
+                            iconButton(
+                              AppIcons.skipPrevious,
+                              AppStrings.speechPrevious,
+                              () => unawaited(controller.previousSentence()),
+                            ),
+                          playButton(
+                            playing ? AppIcons.pause : AppIcons.play,
+                            playing
+                                ? AppStrings.speechPause
+                                : AppStrings.speechPlay,
+                            error != null
+                                ? () => unawaited(controller.retry())
+                                : playing
+                                ? () => unawaited(controller.pause())
+                                : () => unawaited(controller.resume()),
+                          ),
+                          if (!tiny)
+                            iconButton(
+                              AppIcons.skipNext,
+                              AppStrings.speechNext,
+                              () => unawaited(controller.nextSentence()),
+                            ),
+                          if (!compact)
+                            M3EButton.text(
+                              onPressed: onSettings,
+                              size: M3EButtonSize.xs,
+                              decoration: M3EButtonDecoration(
+                                foregroundColor: WidgetStatePropertyAll(muted),
+                                minimumSize: const Size(44, 32),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                ),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text(
+                                AppStrings.speechSpeed(
+                                  controller.settings.rate,
+                                ),
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: muted,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          iconButton(
+                            AppIcons.stop,
+                            AppStrings.speechStop,
+                            () => unawaited(controller.stop()),
+                          ),
+                          iconButton(
+                            AppIcons.tune,
+                            AppStrings.speechSettings,
+                            onSettings,
+                          ),
+                        ],
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
@@ -422,14 +443,11 @@ class _TtsSheetState extends State<_TtsSheet> {
                       Expanded(
                         child: Text(
                           AppStrings.speechTitle,
-                          style:
-                              (theme.dialogTheme.titleTextStyle ??
-                                      theme.textTheme.titleLarge)
-                                  ?.copyWith(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w600,
-                                    letterSpacing: -0.2,
-                                  ),
+                          style: theme.textTheme.headlineSmall?.copyWith(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.4,
+                          ),
                         ),
                       ),
                       M3EButton.text(
@@ -589,51 +607,39 @@ class _TtsSheetState extends State<_TtsSheet> {
                           ],
                         ),
                         _SettingLabel(AppStrings.speechContentLabel),
-                        _Panel(
-                          children: [
-                            M3SwitchTile(
-                              title: const Text(
-                                AppStrings.speechSkipNotesLabel,
-                              ),
-                              value: _tts.skipNotes,
-                              onChanged: (value) =>
-                                  _update(_tts.copyWith(skipNotes: value)),
-                            ),
-                            M3SwitchTile(
-                              title: const Text(AppStrings.speechSkipRubyLabel),
-                              value: _tts.skipRuby,
-                              onChanged: (value) =>
-                                  _update(_tts.copyWith(skipRuby: value)),
-                            ),
-                            M3SwitchTile(
-                              title: const Text(
-                                AppStrings.speechReadImageAltLabel,
-                              ),
-                              value: _tts.readImageAlt,
-                              onChanged: (value) =>
-                                  _update(_tts.copyWith(readImageAlt: value)),
-                            ),
-                          ],
+                        M3SwitchTile(
+                          title: const Text(AppStrings.speechSkipNotesLabel),
+                          value: _tts.skipNotes,
+                          onChanged: (value) =>
+                              _update(_tts.copyWith(skipNotes: value)),
+                        ),
+                        const SizedBox(height: 8),
+                        M3SwitchTile(
+                          title: const Text(AppStrings.speechSkipRubyLabel),
+                          value: _tts.skipRuby,
+                          onChanged: (value) =>
+                              _update(_tts.copyWith(skipRuby: value)),
+                        ),
+                        const SizedBox(height: 8),
+                        M3SwitchTile(
+                          title: const Text(AppStrings.speechReadImageAltLabel),
+                          value: _tts.readImageAlt,
+                          onChanged: (value) =>
+                              _update(_tts.copyWith(readImageAlt: value)),
                         ),
                         _SettingLabel(AppStrings.speechHighlightLabel),
-                        _Panel(
-                          children: [
-                            M3SwitchTile(
-                              title: const Text(
-                                AppStrings.speechHighlightLabel,
-                              ),
-                              value: _tts.highlightSentence,
-                              onChanged: (value) => _update(
-                                _tts.copyWith(highlightSentence: value),
-                              ),
-                            ),
-                            M3SwitchTile(
-                              title: const Text(AppStrings.speechFollowLabel),
-                              value: _tts.followSpeech,
-                              onChanged: (value) =>
-                                  _update(_tts.copyWith(followSpeech: value)),
-                            ),
-                          ],
+                        M3SwitchTile(
+                          title: const Text(AppStrings.speechHighlightLabel),
+                          value: _tts.highlightSentence,
+                          onChanged: (value) =>
+                              _update(_tts.copyWith(highlightSentence: value)),
+                        ),
+                        const SizedBox(height: 8),
+                        M3SwitchTile(
+                          title: const Text(AppStrings.speechFollowLabel),
+                          value: _tts.followSpeech,
+                          onChanged: (value) =>
+                              _update(_tts.copyWith(followSpeech: value)),
                         ),
                         if (controller != null) ...[
                           _SettingLabel(AppStrings.speechSleepTimerLabel),
@@ -753,20 +759,19 @@ class _SettingLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 16, 4, 6),
+      padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
       child: Text(
         text,
-        style: theme.textTheme.labelMedium?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
+        style: theme.textTheme.titleMedium?.copyWith(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
   }
 }
 
-/// Grouped panel: 14px radius, hairline border, no tint.
+/// Grouped panel: filled card, 16px radius, no shadow.
 class _Panel extends StatelessWidget {
   const _Panel({required this.children, this.padded = false});
 
@@ -775,8 +780,11 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return M3ECard(
       variant: M3ECardVariant.filled,
+      color: scheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(16),
       padding: padded
           ? const EdgeInsets.symmetric(horizontal: 12, vertical: 4)
           : EdgeInsets.zero,

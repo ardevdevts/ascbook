@@ -1,15 +1,15 @@
 # 04 — Readers and annotations
 
 Every reader is opened from the library with a resolved `BookRecord`. All three
-share the same shell: a top bar, a bottom ribbon that auto-hides, theme and
-layout drawers, a font drawer for reflowable text, a dim overlay, keep-awake,
-and the mobile orientation preference.
+share the same shell: a docked top bar, a docked bottom bar that auto-hides,
+theme and layout drawers, a font drawer for reflowable text, a dim overlay,
+keep-awake, and the mobile orientation preference.
 
 ## Reading surface
 
 | Control | Behavior |
 |---------|----------|
-| Chrome | Top bar and bottom ribbon fade out while reading and return on a tap or key. Auto-hide is configurable (off, 3, 5, or 10 seconds). |
+| Chrome | Docked top bar and bottom bar fade out while reading and return on a tap or key. Auto-hide is configurable (off, 3, 5, or 10 seconds). |
 | Theme | A reader theme sets page background and text color. Built-ins are Default, Sepia, and Black, plus an optional Dynamic theme derived from the system palette. Custom themes can be created. |
 | Typography | Font family, heading-font preservation, weight, size scale, line height, paragraph spacing, text indent, alignment, hyphenation, letter spacing, and word spacing. EPUB and text only. |
 | Layout | EPUB reading mode (single page, spread, scroll) and page margin. |

@@ -50,8 +50,7 @@ without stopping the rest of the batch.
 ### Views
 
 Grid and list views are both available. Grid columns (1–8), a cover-only grid
-mode, and list row height are adjustable and persist. The library also shows a
-horizontal "continue reading" row above the shelf when books have progress.
+mode, and list row height are adjustable and persist.
 
 Books show a cover, title, authors, a reading-status pill, and progress. A book
 without a usable cover gets a generated placeholder tile.
@@ -62,8 +61,8 @@ Facets combine: reading status (unread, reading, finished, abandoned), format
 (EPUB, PDF, Text), collection, tag, and author, each with counts. A filter text
 field narrows the facet lists. All filters can be cleared together.
 
-Sort orders: recently read, recently added, title, author, series, progress,
-published date, and file size.
+Sort orders: recently read (the default), recently added, title, author,
+series, progress, published date, and file size.
 
 Search matches title, subtitle, authors, series, tags, and ISBN/identifiers as
 you type. It is an in-memory filter over the loaded library.
