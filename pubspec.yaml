@@ -51,7 +51,7 @@ dependencies:
   uuid: 4.7.0
   dynamic_color: ^2.1.0
   archive: ^4.7.1
-  dict_reader: 1.7.1
+  unorm_dart: 0.3.4
   html_unescape: 2.0.0
   url_launcher: ^6.3.3
   battery_plus: ^7.1.2
