@@ -38,19 +38,24 @@ import 'package:galley/src/features/reader/presentation/reader_session.dart';
 import 'package:galley/src/features/reader/presentation/selection/selection_gestures.dart';
 import 'package:meta/meta.dart' show internal;
 
-/// A mola da virada por arraste (a do `ScrollPhysics`).
+/// A mola da virada por arraste (a do `ScrollPhysics`): assenta seguindo a
+/// velocidade de soltura do dedo.
 final SpringDescription kPageTurnSpring = SpringDescription.withDampingRatio(
   mass: 0.5,
   stiffness: 100,
   ratio: 1.1,
 );
 
+/// A mola das viradas por toque ou do app (a espacial padrão expressiva da
+/// especificação M3): parte do repouso e assenta em ~300 ms.
+final SpringDescription kTurnSpring = SpringDescription.withDampingRatio(
+  mass: 1,
+  stiffness: 380,
+  ratio: 0.8,
+);
+
 /// Quanto o arraste anda, no máximo, na borda do livro (fração da largura).
 const double kEdgeResistance = 0.15;
-
-/// Quanto dura o assentamento na página mais próxima quando um toque pega
-/// a virada no meio.
-const Duration kSettleDuration = Duration(milliseconds: 150);
 
 /// Uma virada na tela: a vista que sai, a que entra (vazia: borda do livro
 /// ou vizinha sem snapshot — o arraste resiste e volta) e o sentido de
@@ -100,7 +105,6 @@ class GalleyPagedView extends StatefulWidget {
     this.edgeTaps,
     this.onTap,
     this.overlays = const [],
-    this.turnDuration = const Duration(milliseconds: 280),
     this.selection,
   });
 
@@ -126,9 +130,6 @@ class GalleyPagedView extends StatefulWidget {
   /// Camadas do SP7.
   final List<PageOverlay> overlays;
 
-  /// Duração da virada por toque ou pelo app.
-  final Duration turnDuration;
-
   @override
   State<GalleyPagedView> createState() => _GalleyPagedViewState();
 }
@@ -150,6 +151,15 @@ class _GalleyPagedViewState extends State<GalleyPagedView>
 
   /// Conta as animações: a que terminou depois de superada é ignorada.
   int _animation = 0;
+
+  /// A simulação da virada em curso e quando começou: de onde vem a
+  /// velocidade herdada quando uma mola retoma no meio (o toque que pega a
+  /// virada).
+  Simulation? _sim;
+  Stopwatch? _simClock;
+
+  /// A velocidade da virada quando o dedo a parou (`_onPointerDown`).
+  double _pausedVelocity = 0;
 
   /// Arraste em andamento: a vista arrastada e quanto andou (px, positivo
   /// = para a seguinte).
@@ -201,11 +211,8 @@ class _GalleyPagedViewState extends State<GalleyPagedView>
   bool get _rtl => _engine.direction == PageProgressionDirection.rtl;
 
   /// Viradas sem animação: só a instância de fábrica
-  /// `identical(PageTransitions.none)` (uma transição do app que imite a
-  /// troca seca anima a duração inteira) ou duração ≤ 0.
-  bool get _instant =>
-      identical(widget.transition, PageTransitions.none) ||
-      widget.turnDuration <= Duration.zero;
+  /// `identical(PageTransitions.none)`.
+  bool get _instant => identical(widget.transition, PageTransitions.none);
 
   @override
   void initState() {
@@ -386,13 +393,8 @@ class _GalleyPagedViewState extends State<GalleyPagedView>
       completing: true,
     );
     _rest = view;
-    _anim.value = 0;
     final token = ++_animation;
-    unawaited(
-      _anim
-          .animateTo(1, duration: widget.turnDuration, curve: Curves.easeOut)
-          .then((_) => _settled(token)),
-    );
+    unawaited(_animateTurn(0, 1, 0).then((_) => _settled(token)));
   }
 
   bool get _atRest => !_dragging && _turn == null && _rest.isNotEmpty;
@@ -418,6 +420,8 @@ class _GalleyPagedViewState extends State<GalleyPagedView>
     if (turn == null) return;
     _animation++;
     _anim.stop();
+    _sim = null;
+    _simClock = null;
     _turn = null;
     _rest = turn.completing ? turn.incoming : turn.outgoing;
   }
@@ -428,6 +432,43 @@ class _GalleyPagedViewState extends State<GalleyPagedView>
       _finish();
       _sync();
     });
+  }
+
+  /// A velocidade da virada em curso (progresso/s), pela simulação viva.
+  double get _turnVelocity {
+    final sim = _sim;
+    final clock = _simClock;
+    if (sim == null || clock == null) return 0;
+    final v = sim.dx(clock.elapsedMicroseconds / 1e6);
+    return v.isFinite ? v : 0.0;
+  }
+
+  /// Anima o progresso da virada de [from] até [to] com a mola [spring],
+  /// partindo de [velocity] (progresso/s) e registrando a simulação para o
+  /// próximo retomar no meio. Devolve o futuro do assentamento (não completa
+  /// quando a animação é parada ou superada).
+  ///
+  /// A velocidade só é herdada quando aponta para o destino: numa reversão,
+  /// partir do repouso evita passar do destino (o progresso é grampeado e a
+  /// página grudaria nele antes de voltar).
+  TickerFuture _animateTurn(
+    double from,
+    double to,
+    double velocity, [
+    SpringDescription? spring,
+  ]) {
+    final v = velocity.isFinite ? velocity : 0.0;
+    final sim = SpringSimulation(
+      spring ?? kTurnSpring,
+      from,
+      to,
+      v * (to - from) > 0 ? v : 0.0,
+      snapToEnd: true,
+    );
+    _sim = sim;
+    _simClock = Stopwatch()..start();
+    _anim.value = from;
+    return _anim.animateWith(sim);
   }
 
   // ------------------------------------------------------------ gestos
@@ -513,8 +554,11 @@ class _GalleyPagedViewState extends State<GalleyPagedView>
   void _onPointerDown(PointerDownEvent event) {
     if (_turn == null || _dragging) return;
     _settlePointers.add(event.pointer);
+    _pausedVelocity = _turnVelocity;
     _animation++;
     _anim.stop();
+    _sim = null;
+    _simClock = null;
   }
 
   void _onPointerUp(PointerUpEvent event) {
@@ -577,22 +621,20 @@ class _GalleyPagedViewState extends State<GalleyPagedView>
     return identical(_turn, settle) ? settle : null;
   }
 
-  /// Para a virada em curso e anima até a vista mais próxima
-  /// ([_retarget]) em [kSettleDuration].
+  /// Para a virada em curso e anima até a vista mais próxima ([_retarget])
+  /// com a mola, herdando a velocidade de onde o dedo a parou.
   void _settleNearest() {
     final p = _progress;
+    final v = _pausedVelocity;
     final settle = _retarget();
     if (settle == null) return;
     final token = ++_animation;
-    _anim.value = p;
     unawaited(
-      _anim
-          .animateTo(
-            settle.completing ? 1 : 0,
-            duration: kSettleDuration,
-            curve: Curves.easeOut,
-          )
-          .then((_) => _settled(token)),
+      _animateTurn(
+        p,
+        settle.completing ? 1 : 0,
+        v,
+      ).then((_) => _settled(token)),
     );
   }
 
@@ -644,15 +686,12 @@ class _GalleyPagedViewState extends State<GalleyPagedView>
       _turn = redirected;
       _rest = redirected.completing ? turn.incoming : turn.outgoing;
       final token = ++_animation;
-      _anim.value = p;
       unawaited(
-        _anim
-            .animateTo(
-              redirected.completing ? 1 : 0,
-              duration: widget.turnDuration,
-              curve: Curves.easeOut,
-            )
-            .then((_) => _settled(token)),
+        _animateTurn(
+          p,
+          redirected.completing ? 1 : 0,
+          _pausedVelocity,
+        ).then((_) => _settled(token)),
       );
     } else {
       _finish();
@@ -719,6 +758,8 @@ class _GalleyPagedViewState extends State<GalleyPagedView>
       setState(() {
         _animation++;
         _anim.stop();
+        _sim = null;
+        _simClock = null;
         _turn = null;
         _rest = base;
         _dragging = true;
@@ -913,14 +954,14 @@ class _GalleyPagedViewState extends State<GalleyPagedView>
       return;
     }
     final token = ++_animation;
-    final simulation = SpringSimulation(
-      kPageTurnSpring,
-      start,
-      settled.completing ? 1 : 0,
-      (settled.forward ? v : -v) / width,
+    unawaited(
+      _animateTurn(
+        start,
+        settled.completing ? 1 : 0,
+        (settled.forward ? v : -v) / width,
+        kPageTurnSpring,
+      ).then((_) => _settled(token)),
     );
-    _anim.value = start;
-    unawaited(_anim.animateWith(simulation).then((_) => _settled(token)));
   }
 
   /// A vista em [pos] em relação à da sessão (−1 a anterior, 0 a atual, 1

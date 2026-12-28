@@ -2,8 +2,8 @@
 //
 // Rolagem: o toque que para a rolagem em andamento só para — não chega ao
 // `onTap`. Paginada: o toque no meio de uma virada assenta na página mais
-// próxima (`kSettleDuration`) e não vai às bordas nem ao `onTap`; o
-// arraste que começa no meio de uma virada parte de onde a página está.
+// próxima (na mola) e não vai às bordas nem ao `onTap`; o arraste que começa
+// no meio de uma virada parte de onde a página está.
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
@@ -13,7 +13,6 @@ import 'package:galley/src/features/reader/domain/galley_layout.dart';
 import 'package:galley/src/features/reader/domain/reader_state.dart';
 import 'package:galley/src/features/reader/presentation/reader_events.dart';
 import 'package:galley/src/features/reader/presentation/galley_controller.dart';
-import 'package:galley/src/features/reader/presentation/galley_paged_view.dart';
 import 'package:galley/src/features/reader/presentation/galley_reader.dart';
 import 'package:galley/src/features/reader/presentation/page/galley_page.dart';
 import 'package:galley/src/features/reader/presentation/page_transition.dart';
@@ -258,10 +257,6 @@ void main() {
   });
 
   group('paginada: toque na virada', () {
-    testWidgets('kSettleDuration é 150 ms', (tester) async {
-      expect(kSettleDuration, const Duration(milliseconds: 150));
-    });
-
     testWidgets('next() a 60 ms, toque → volta à página 1, um '
         'PageChanged(gesture)', (tester) async {
       final r = await _Rig.open(tester);
@@ -292,13 +287,13 @@ void main() {
       await r.close();
     });
 
-    testWidgets('a virada assenta em kSettleDuration', (tester) async {
+    testWidgets('a virada assenta na mais próxima', (tester) async {
       final r = await _Rig.open(tester);
       await r.h.run(r.c.next);
       await tester.pump(const Duration(milliseconds: 200));
       await tester.tapAt(_center);
       await tester.pump();
-      await tester.pump(kSettleDuration + const Duration(milliseconds: 1));
+      await tester.pumpAndSettle();
       expect(r.leftOf(const PageKey(0, 0, 0)), isNull);
       expect(r.leftOf(const PageKey(0, 1, 0)), 0);
       await r.close();
@@ -481,7 +476,7 @@ void main() {
         'atrás do dedo): duas à frente, sem salto', (tester) async {
       final r = await _Rig.open(tester);
       await r.h.run(r.c.next);
-      await tester.pump(const Duration(milliseconds: 120));
+      await tester.pump(const Duration(milliseconds: 80));
       final x0 = r.leftOf(const PageKey(0, 1, 0))!;
       // Passou da metade, mas falta mais do que o arremesso anda.
       expect(x0, greaterThan(130));
