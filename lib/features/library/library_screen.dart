@@ -518,8 +518,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 ? scheme.primaryContainer
                 : scheme.surfaceContainerHigh,
             borderRadius: BorderRadius.vertical(
-              top: Radius.circular(first ? 8 : 16),
-              bottom: Radius.circular(last ? 8 : 16),
+              top: Radius.circular(last ? 8 : 16),
+              bottom: Radius.circular(first ? 8 : 16),
             ),
             padding: EdgeInsets.zero,
             onPressed: onTap,
