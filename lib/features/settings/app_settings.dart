@@ -612,6 +612,7 @@ class AppSettingsController extends ChangeNotifier {
   static const _kTypography = 'reader.typography';
   static const _kImportedFonts = 'reader.imported_fonts';
   static const _kLibraryPrefs = 'library.view';
+  static const _kLibrarySortDefaultMigrated = 'library.sort_recent_default';
   static const _kReadingPrefs = 'reader.reading';
   static const _kStatusBar = 'reader.status_bar';
   static const _kTts = 'reader.tts';
@@ -995,6 +996,13 @@ class AppSettingsController extends ChangeNotifier {
       } on Object {
         _libraryPrefs = const LibraryPrefs();
       }
+    }
+    if (_readSetting(_kLibrarySortDefaultMigrated) != true) {
+      if (_libraryPrefs.sort == 'added') {
+        _libraryPrefs = _libraryPrefs.copyWith(sort: 'recent');
+        _writeSetting(_kLibraryPrefs, _libraryPrefs.toJson());
+      }
+      _writeSetting(_kLibrarySortDefaultMigrated, true);
     }
 
     final readingPrefs = _readSetting(_kReadingPrefs);

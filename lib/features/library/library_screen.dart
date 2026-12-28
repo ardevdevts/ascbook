@@ -1944,16 +1944,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
     );
     final hasLibrary = books.isNotEmpty;
     final scopeLabel = _scopeLabel();
-    final continueReading = _filter.activeCount == 0
-        ? sortLibraryBooks(books, LibrarySort.recent)
-              .where(
-                (book) =>
-                    book.status == 'reading' ||
-                    (book.progress > 0 && book.progress < 1),
-              )
-              .take(3)
-              .toList()
-        : const <BookRecord>[];
 
     return [
       if (_importing)
@@ -2002,27 +1992,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
             ),
           ),
         ),
-      if (continueReading.isNotEmpty) ...[
-        SliverToBoxAdapter(
-          child: _ContinueReadingRow(
-            books: continueReading,
-            rootDirectory: store!.rootDirectory,
-            coverOnly: prefs.gridCoverOnly,
-            onOpen: _openBook,
-            onMenu: _showBookMenu,
-            bookSyncStatus: _bookSyncStatus,
-            selectedIds: _selectedBookIds,
-            onToggleSelection: _toggleBookSelection,
-            onLongPress: _handleLongPressBook,
-          ),
-        ),
-        const SliverToBoxAdapter(
-          child: Padding(
-            padding: EdgeInsets.only(top: 12),
-            child: Divider(height: 0.6, thickness: 0.6),
-          ),
-        ),
-      ],
       _loading
           ? const SliverFillRemaining(
               hasScrollBody: false,
@@ -2555,111 +2524,6 @@ class _SearchMessage extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _ContinueReadingRow extends StatelessWidget {
-  const _ContinueReadingRow({
-    required this.books,
-    required this.rootDirectory,
-    required this.coverOnly,
-    required this.onOpen,
-    required this.onMenu,
-    required this.bookSyncStatus,
-    this.selectedIds = const <String>{},
-    this.onToggleSelection,
-    this.onLongPress,
-  });
-
-  final List<BookRecord> books;
-  final Directory rootDirectory;
-  final bool coverOnly;
-  final ValueChanged<BookRecord> onOpen;
-  final Future<void> Function(BuildContext, BookRecord) onMenu;
-  final BookSyncStatus Function(BookRecord) bookSyncStatus;
-  final Set<String> selectedIds;
-  final ValueChanged<BookRecord>? onToggleSelection;
-  final ValueChanged<BookRecord>? onLongPress;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final cardWidth =
-            ((constraints.maxWidth -
-                        _gridHorizontalPadding * 2 -
-                        _gridSpacing * 2) /
-                    3)
-                .clamp(88.0, 140.0)
-                .toDouble();
-        final coverHeight = cardWidth * 1.45;
-        final cardHeight =
-            coverHeight +
-            (coverOnly ? _cardCoverOnlyTextHeight : _cardTextHeight);
-        final coverCacheHeight =
-            (coverHeight * MediaQuery.devicePixelRatioOf(context)).ceil();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                _gridHorizontalPadding,
-                12,
-                _gridHorizontalPadding,
-                10,
-              ),
-              child: Row(
-                children: [
-                  Icon(AppIcons.book, size: 18, color: scheme.primary),
-                  const SizedBox(width: 8),
-                  Text(
-                    AppStrings.continueReading,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: scheme.onSurface,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(
-              height: cardHeight,
-              child: ListView.separated(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: _gridHorizontalPadding,
-                ),
-                scrollDirection: Axis.horizontal,
-                itemCount: books.length,
-                separatorBuilder: (_, _) => const SizedBox(width: _gridSpacing),
-                itemBuilder: (context, index) {
-                  final book = books[index];
-                  return SizedBox(
-                    width: cardWidth,
-                    child: BookCard(
-                      book: book,
-                      rootDirectory: rootDirectory,
-                      coverOnly: coverOnly,
-                      syncStatus: bookSyncStatus(book),
-                      coverCacheHeight: coverCacheHeight,
-                      selected: selectedIds.contains(book.id),
-                      selectionMode: selectedIds.isNotEmpty,
-                      onTap: () => selectedIds.isNotEmpty
-                          ? onToggleSelection?.call(book)
-                          : onOpen(book),
-                      onLongPress: () => onLongPress?.call(book),
-                      onMenu: onMenu,
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        );
-      },
     );
   }
 }

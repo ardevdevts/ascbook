@@ -21,7 +21,7 @@ LibrarySort librarySortFromName(String name) => switch (name) {
   'progress' => LibrarySort.progress,
   'published' => LibrarySort.published,
   'size' => LibrarySort.size,
-  _ => LibrarySort.added,
+  _ => LibrarySort.recent,
 };
 
 /// Search query and filters for the library view (FR-LIB-03, FR-LIB-04).
