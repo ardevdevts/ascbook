@@ -39,6 +39,12 @@ final class ImageSize {
 /// existir). Implementada fora do layout (ex.: sobre o `EpubBook`).
 typedef ResourceBytes = Future<Uint8List?> Function(String path);
 
+/// Fonte dos primeiros [maxBytes] bytes de um recurso do livro (ou `null` se
+/// não existir). Para ler só o cabeçalho de uma imagem sem descomprimir o
+/// arquivo inteiro.
+typedef ResourcePrefix =
+    Future<Uint8List?> Function(String path, int maxBytes);
+
 /// Lê as dimensões das imagens [paths] por [read] (`null` = ilegível); só
 /// uma `GalleyException` da leitura escapa (o capítulo fica
 /// indisponível). Implementada na camada de dados (`resolveImageSizes`,

@@ -258,6 +258,62 @@ void main() {
     );
   });
 
+  group('resolveImageSizesFromPrefix', () {
+    List<int> app1(int payloadLen) {
+      final len = payloadLen + 2;
+      return [0xFF, 0xE1, len >> 8, len & 255, ...List.filled(payloadLen, 0x41)];
+    }
+
+    test('PNG: lê só o prefixo e devolve o tamanho', () async {
+      final calls = <(String, int)>[];
+      final full = Uint8List.fromList([
+        ..._png(600, 800),
+        ...List.filled(200000, 0),
+      ]);
+      final r = await resolveImageSizesFromPrefix(['a.png'], (
+        path,
+        maxBytes,
+      ) async {
+        calls.add((path, maxBytes));
+        return Uint8List.sublistView(full, 0, math.min(full.length, maxBytes));
+      });
+      expect(r, {'a.png': const ImageSize(600, 800)});
+      expect(calls, [('a.png', kImageHeaderPrefixBytes)]);
+    });
+
+    test('JPEG com SOF depois de 64 KiB relê até 1 MiB', () async {
+      final full = _jpeg(
+        640,
+        480,
+        before: [...app1(60000), ...app1(60000)],
+      );
+      final calls = <(String, int)>[];
+      final r = await resolveImageSizesFromPrefix(['a.jpg'], (
+        path,
+        maxBytes,
+      ) async {
+        calls.add((path, maxBytes));
+        return Uint8List.sublistView(full, 0, math.min(full.length, maxBytes));
+      });
+      expect(r, {'a.jpg': const ImageSize(640, 480)});
+      expect(calls, [
+        ('a.jpg', kImageHeaderPrefixBytes),
+        ('a.jpg', kImageJpegHeaderBytes),
+      ]);
+    });
+
+    test('ausente ou ilegível vira null', () async {
+      final r = await resolveImageSizesFromPrefix([
+        'a.png',
+        'b.png',
+      ], (path, maxBytes) async {
+        if (path == 'a.png') return null;
+        throw StateError('io');
+      });
+      expect(r, {'a.png': null, 'b.png': null});
+    });
+  });
+
   group('resolveImageSizes', () {
     test('leitura que devolve null ou lança vira null', () async {
       final r = await resolveImageSizes(['a.png', 'b.png', 'c.png', 'a.png'], (

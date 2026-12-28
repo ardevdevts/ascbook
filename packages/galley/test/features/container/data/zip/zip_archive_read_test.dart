@@ -9,6 +9,7 @@ import 'package:galley/src/features/container/data/zip/byte_source.dart';
 import 'package:galley/src/features/container/data/zip/zip_archive.dart';
 import 'package:galley/src/features/container/data/zip/zip_limits.dart';
 
+import '../../../../support/counting_byte_source.dart';
 import '../../../../support/zip_builder.dart';
 
 /// Fonte que conta leituras e pode falhar sob demanda.
@@ -115,6 +116,69 @@ void main() {
       );
       expect(await zip.read(zip.entry('e1')!), isEmpty);
       expect(await zip.read(zip.entry('e2')!), isEmpty);
+    });
+  });
+
+  group('readPrefix', () {
+    Uint8List randomBytes(int n) {
+      final out = Uint8List(n);
+      var x = 1;
+      for (var i = 0; i < n; i++) {
+        x = (x * 1664525 + 1013904223) & 0xFFFFFFFF;
+        out[i] = (x >> 24) & 0xFF;
+      }
+      return out;
+    }
+
+    for (final deflate in [false, true]) {
+      test('prefixo de entrada ${deflate ? 'deflate' : 'stored'}', () async {
+        final data = randomBytes(200000);
+        final zip = await _open(
+          MemoryByteSource(
+            (ZipBuilder()..addFile('a', data, deflate: deflate)).build(),
+          ),
+        );
+        final entry = zip.entry('a')!;
+        expect(await zip.readPrefix(entry, 4096), data.sublist(0, 4096));
+        expect(await zip.read(entry), data);
+      });
+    }
+
+    test('lê só o prefixo da fonte (deflate)', () async {
+      final data = randomBytes(512 * 1024);
+      final source = CountingByteSource(
+        MemoryByteSource(
+          (ZipBuilder()..addFile('a', data, deflate: true)).build(),
+        ),
+      );
+      final zip = await _open(source);
+      final before = source.bytesRead;
+      expect(
+        await zip.readPrefix(zip.entry('a')!, 4096),
+        data.sublist(0, 4096),
+      );
+      expect(source.bytesRead - before, lessThan(128 * 1024));
+    });
+
+    test('prefixo maior que a entrada devolve tudo', () async {
+      final data = randomBytes(1000);
+      final zip = await _open(
+        MemoryByteSource((ZipBuilder()..addFile('a', data)).build()),
+      );
+      expect(await zip.readPrefix(zip.entry('a')!, 1 << 20), data);
+    });
+
+    test('entrada vazia e maxBytes zero', () async {
+      final zip = await _open(
+        MemoryByteSource(
+          (ZipBuilder()
+                ..addFile('e', const [])
+                ..addFile('a', _text))
+              .build(),
+        ),
+      );
+      expect(await zip.readPrefix(zip.entry('e')!, 4096), isEmpty);
+      expect(await zip.readPrefix(zip.entry('a')!, 0), isEmpty);
     });
   });
 

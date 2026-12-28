@@ -2881,6 +2881,7 @@ final class FlowLayouter {
           LayoutRect(e.bl + e.pl, e.bt + e.pt, w, h),
           fit,
           alt: box.alt,
+          intrinsicSize: size,
         ),
       );
     } else if (!_svgReported) {

@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -34,6 +35,11 @@ class EpubProbe implements MetadataProbe {
     final cover = info.coverImage;
 
     final wordCount = await _countWords(filePath);
+    Uint8List? coverBytes;
+    if (cover != null && cover.isRaster) {
+      final bytes = cover.bytes;
+      coverBytes = await Isolate.run(() => _downscaleCoverBytes(bytes));
+    }
 
     return ProbedBook(
       wordCount: wordCount,
@@ -74,9 +80,9 @@ class EpubProbe implements MetadataProbe {
               ),
         ],
       ),
-      cover: (cover != null && cover.isRaster)
-          ? BookCover(bytes: _downscaleCover(cover.bytes), extension: '.jpg')
-          : null,
+      cover: coverBytes == null
+          ? null
+          : BookCover(bytes: coverBytes, extension: '.jpg'),
     );
   }
 
@@ -113,28 +119,28 @@ class EpubProbe implements MetadataProbe {
     }
   }
 
-  /// Longest side (px) a downscaled cover may have.
-  static const int _maxCoverSide = 1000;
-
-  /// Returns [bytes] downscaled so embedded covers do not cost megabytes of
-  /// memory when decoded for display.
-  Uint8List _downscaleCover(Uint8List bytes) {
-    final image = img.decodeImage(bytes);
-    if (image == null) return bytes;
-    final side = math.max(image.width, image.height).toDouble();
-    if (side <= _maxCoverSide) return bytes;
-    final scale = _maxCoverSide / side;
-    final resized = img.copyResize(
-      image,
-      width: (image.width * scale).round(),
-      height: (image.height * scale).round(),
-    );
-    return img.encodeJpg(resized, quality: 85);
-  }
-
   bool? _isbnValid(String scheme, String normalized) {
     if (scheme == 'isbn13') return isValidIsbn13(normalized);
     if (scheme == 'isbn10') return isValidIsbn10(normalized);
     return null;
   }
+}
+
+/// Longest side (px) a downscaled cover may have.
+const int _maxCoverSide = 1000;
+
+/// Returns [bytes] downscaled so embedded covers do not cost megabytes of
+/// memory when decoded for display. Runs off the UI isolate.
+Uint8List _downscaleCoverBytes(Uint8List bytes) {
+  final image = img.decodeImage(bytes);
+  if (image == null) return bytes;
+  final side = math.max(image.width, image.height).toDouble();
+  if (side <= _maxCoverSide) return bytes;
+  final scale = _maxCoverSide / side;
+  final resized = img.copyResize(
+    image,
+    width: (image.width * scale).round(),
+    height: (image.height * scale).round(),
+  );
+  return img.encodeJpg(resized, quality: 85);
 }

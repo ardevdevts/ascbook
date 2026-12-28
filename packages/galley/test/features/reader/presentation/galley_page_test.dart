@@ -14,6 +14,7 @@ import 'package:galley/src/core/diagnostics/diagnostic_sink.dart';
 import 'package:galley/src/features/layout/domain/chapter_colors.dart';
 import 'package:galley/src/features/layout/domain/document_position.dart';
 import 'package:galley/src/features/layout/domain/geometry.dart';
+import 'package:galley/src/features/layout/domain/image_size.dart';
 import 'package:galley/src/features/layout/domain/page_geometry.dart';
 import 'package:galley/src/features/layout/domain/paint_items.dart';
 import 'package:galley/src/features/layout/domain/text_measurer.dart';
@@ -717,5 +718,63 @@ void main() {
     expect(pictures.debugDrawnImages, hasLength(1));
     pictures.invalidateImage('OEBPS/f.png');
     expect(pictures.debugDrawnImages, isEmpty);
+  });
+
+  group('pageImageSize', () {
+    ImageItem item(
+      int fit, {
+      double w = 100,
+      double h = 100,
+      ImageSize? intrinsic,
+    }) => ImageItem(
+      'a.png',
+      LayoutRect(0, 0, w, h),
+      fit,
+      intrinsicSize: intrinsic,
+    );
+
+    test('sem intrínseco: caixa × dpr', () {
+      expect(pageImageSize(item(CssKeywords.contain), 2), (200, 200));
+    });
+
+    test('contain preserva a proporção e não amplia', () {
+      const intrinsic = ImageSize(800, 1200);
+      expect(
+        pageImageSize(
+          item(CssKeywords.contain, w: 400, h: 400, intrinsic: intrinsic),
+          2,
+        ),
+        (534, 800),
+      );
+      expect(
+        pageImageSize(
+          item(CssKeywords.contain, w: 1000, h: 1000, intrinsic: intrinsic),
+          2,
+        ),
+        (800, 1200),
+      );
+    });
+
+    test('cover cobre a caixa sem esticar', () {
+      const intrinsic = ImageSize(800, 1200);
+      expect(
+        pageImageSize(
+          item(CssKeywords.cover, w: 400, h: 400, intrinsic: intrinsic),
+          2,
+        ),
+        (800, 1200),
+      );
+    });
+
+    test('fill usa a caixa (esticar é intencional)', () {
+      const intrinsic = ImageSize(800, 1200);
+      expect(
+        pageImageSize(
+          item(CssKeywords.fill, w: 400, h: 400, intrinsic: intrinsic),
+          2,
+        ),
+        (800, 800),
+      );
+    });
   });
 }
