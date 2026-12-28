@@ -336,24 +336,28 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: double.infinity,
-                child: M3ESegmentedButton<_StatsPeriod>(
-                  segments: [
-                    for (final (period, label) in _periods)
-                      M3ESegment(value: period, label: label),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final (period, label) in _periods) ...[
+                      if (period != _periods.first.$1) const SizedBox(width: 8),
+                      M3EButton.filled(
+                        onPressed: () {
+                          if (_period == period) return;
+                          setState(() {
+                            _period = period;
+                            _selectedDay = null;
+                            _selectedSessions = const [];
+                          });
+                          _loadData();
+                        },
+                        isSelected: _period == period,
+                        size: M3EButtonSize.sm,
+                        label: Text(label),
+                      ),
+                    ],
                   ],
-                  selected: {_period},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (selection) {
-                    final period = selection.first;
-                    setState(() {
-                      _period = period;
-                      _selectedDay = null;
-                      _selectedSessions = const [];
-                    });
-                    _loadData();
-                  },
                 ),
               ),
               const SizedBox(height: 16),
