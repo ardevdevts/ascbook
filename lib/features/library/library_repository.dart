@@ -12,6 +12,7 @@ import '../stats/reading_stats.dart';
 import '../stats/reading_stats_event.dart';
 import 'book_details.dart';
 import 'book_record.dart';
+import 'reading_status.dart';
 
 /// SQLite-backed library and metadata persistence.
 class LibraryRepository {
@@ -55,6 +56,10 @@ class LibraryRepository {
     final seriesIndex =
         meta?.seriesIndex ?? double.tryParse(record.seriesPosition ?? '');
     final seriesDisplay = cleanText(record.seriesPosition);
+    final progress = record.progress.clamp(0.0, 1.0).toDouble();
+    final status = automaticStatusForProgress(progress, 'unread');
+    final startedAt = status == 'reading' || status == 'finished' ? now : null;
+    final finishedAt = status == 'finished' ? now : null;
 
     _db.transaction(() {
       String? seriesId;
@@ -104,8 +109,8 @@ class LibraryRepository {
           probed?.cover?.source ?? 'placeholder',
           record.coverRelativePath == null ? null : now,
           now,
-          null,
-          0.0,
+          _toMs(record.lastOpenedAt),
+          progress,
         ],
       );
 
@@ -178,13 +183,16 @@ class LibraryRepository {
 
       _db.raw.execute(
         'INSERT INTO reading_state(book_id, position_json, resume_json, '
-        'progress, status, last_read_at) VALUES (?,?,?,?,?,?)',
+        'progress, status, started_at, finished_at, last_read_at) '
+        'VALUES (?,?,?,?,?,?,?,?)',
         [
           record.id,
           record.positionJson == null ? null : jsonEncode(record.positionJson),
           record.positionJson == null ? null : jsonEncode(record.positionJson),
-          record.progress.clamp(0.0, 1.0),
-          record.progress > 0 ? 'reading' : 'unread',
+          progress,
+          status,
+          startedAt,
+          finishedAt,
           _toMs(record.lastOpenedAt),
         ],
       );
@@ -356,59 +364,92 @@ class LibraryRepository {
   }
 
   /// Updates progress, position, and last-opened time for a book.
-  void updateProgress(BookRecord record) {
+  ///
+  /// The status follows progress automatically: non-zero progress marks the
+  /// book `reading`, full progress marks it `finished`, and zero progress
+  /// leaves the current status unchanged. Returns the resulting status.
+  String updateProgress(BookRecord record) {
     final now = _now();
     final opened = _toMs(record.lastOpenedAt) ?? now;
     final progress = record.progress.clamp(0.0, 1.0).toDouble();
     final position = record.positionJson == null
         ? null
         : jsonEncode(record.positionJson);
+    late String status;
     _db.transaction(() {
+      final rows = _db.raw.select(
+        'SELECT status FROM reading_state WHERE book_id = ?',
+        [record.id],
+      );
+      final currentStatus = rows.isEmpty
+          ? 'unread'
+          : rows.first['status'] as String? ?? 'unread';
+      status = automaticStatusForProgress(progress, currentStatus);
       _db.raw.execute(
         'UPDATE books SET progress_percent = ?, last_read_at = ? WHERE id = ?',
         [progress, opened, record.id],
       );
       _db.raw.execute(
         'UPDATE reading_state SET progress = ?, position_json = ?, '
-        'resume_json = ?, last_read_at = ?, '
-        'status = CASE WHEN status = \'unread\' AND ? > 0 THEN \'reading\' '
-        'ELSE status END WHERE book_id = ?',
-        [progress, position, position, opened, progress, record.id],
+        'resume_json = ?, last_read_at = ?, status = ?, '
+        'started_at = CASE WHEN ? IN (\'reading\', \'finished\') '
+        'THEN COALESCE(started_at, ?) ELSE started_at END, '
+        'finished_at = CASE WHEN ? = \'finished\' '
+        'THEN COALESCE(finished_at, ?) '
+        'WHEN ? = \'reading\' THEN NULL ELSE finished_at END, '
+        'abandoned_at = CASE WHEN ? IN (\'reading\', \'finished\') '
+        'THEN NULL ELSE abandoned_at END '
+        'WHERE book_id = ?',
+        [
+          progress,
+          position,
+          position,
+          opened,
+          status,
+          status,
+          now,
+          status,
+          now,
+          status,
+          status,
+          record.id,
+        ],
       );
     });
+    return status;
   }
 
   /// Sets the reading status of one book (`unread`, `reading`, `finished`,
   /// `abandoned`).
   void setReadingStatus(String bookId, String status) {
-    if (!const {
-      'unread',
-      'reading',
-      'finished',
-      'abandoned',
-    }.contains(status)) {
-      return;
-    }
+    if (!readingStatuses.contains(status)) return;
     final now = _now();
     switch (status) {
       case 'finished':
         _db.raw.execute(
           'UPDATE reading_state SET status = ?, '
           'started_at = COALESCE(started_at, ?), '
-          'finished_at = COALESCE(finished_at, ?) WHERE book_id = ?',
+          'finished_at = COALESCE(finished_at, ?), abandoned_at = NULL '
+          'WHERE book_id = ?',
           [status, now, now, bookId],
         );
       case 'reading':
-        _db.raw.execute(
-          'UPDATE reading_state SET status = ?, '
-          'started_at = COALESCE(started_at, ?), finished_at = NULL '
-          'WHERE book_id = ?',
-          [status, now, bookId],
-        );
+        _db.transaction(() {
+          _db.raw.execute(
+            'UPDATE reading_state SET status = ?, '
+            'started_at = COALESCE(started_at, ?), finished_at = NULL, '
+            'abandoned_at = NULL, last_read_at = ? WHERE book_id = ?',
+            [status, now, now, bookId],
+          );
+          _db.raw.execute('UPDATE books SET last_read_at = ? WHERE id = ?', [
+            now,
+            bookId,
+          ]);
+        });
       case 'unread':
         _db.raw.execute(
           'UPDATE reading_state SET status = ?, started_at = NULL, '
-          'finished_at = NULL WHERE book_id = ?',
+          'finished_at = NULL, abandoned_at = NULL WHERE book_id = ?',
           [status, bookId],
         );
       case 'abandoned':
@@ -418,6 +459,33 @@ class LibraryRepository {
           [status, now, bookId],
         );
     }
+  }
+
+  /// Marks `reading` books abandoned when they have gone [abandonedAfter]
+  /// without reading. Returns the number of books whose status changed.
+  int markAbandonedBooks({DateTime? now}) {
+    final nowMs = _toMs(now ?? DateTime.now())!;
+    final cutoff = nowMs - abandonedAfter.inMilliseconds;
+    var changed = 0;
+    _db.transaction(() {
+      final rows = _db.raw.select(
+        'SELECT r.book_id FROM reading_state r '
+        'JOIN books b ON b.id = r.book_id AND b.deleted_at IS NULL '
+        "WHERE r.status = 'reading' "
+        'AND COALESCE(r.last_read_at, r.started_at) IS NOT NULL '
+        'AND COALESCE(r.last_read_at, r.started_at) <= ?',
+        [cutoff],
+      );
+      for (final row in rows) {
+        _db.raw.execute(
+          "UPDATE reading_state SET status = 'abandoned', "
+          'abandoned_at = COALESCE(abandoned_at, ?) WHERE book_id = ?',
+          [nowMs, row['book_id']],
+        );
+        changed++;
+      }
+    });
+    return changed;
   }
 
   /// Counts shown in the delete-all-data confirmation (FR-DAT-03).

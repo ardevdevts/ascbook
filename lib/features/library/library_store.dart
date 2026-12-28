@@ -8,6 +8,7 @@ import '../metadata/book_metadata.dart';
 import 'book_record.dart';
 import 'library_location.dart';
 import 'library_repository.dart';
+import 'reading_status.dart';
 
 /// Owns the library index backed by SQLite (`.ascbook/library.db`).
 ///
@@ -43,6 +44,7 @@ class LibraryStore {
     _repository = repository;
 
     await _migrateLegacyIndex(repository);
+    repository.markAbandonedBooks();
 
     _books.addAll(repository.loadBooks());
   }
@@ -86,13 +88,18 @@ class LibraryStore {
 
   void add(BookRecord book, {ProbedBook? probed}) {
     _repository!.insertBook(book, probed: probed);
-    _books.add(book);
+    _books.add(
+      book.copyWith(
+        status: automaticStatusForProgress(book.progress, 'unread'),
+      ),
+    );
   }
 
   /// Reloads the in-memory list after metadata or entity changes.
   void reload() {
     final repository = _repository;
     if (repository == null) return;
+    repository.markAbandonedBooks();
     _books
       ..clear()
       ..addAll(repository.loadBooks());
@@ -100,8 +107,9 @@ class LibraryStore {
 
   void replace(BookRecord book) {
     final index = _books.indexWhere((b) => b.id == book.id);
-    if (index >= 0) _books[index] = book;
-    _repository!.updateProgress(book);
+    final status = _repository!.updateProgress(book);
+    final updated = book.copyWith(status: status);
+    if (index >= 0) _books[index] = updated;
   }
 
   /// Soft-deletes the book: the row and stats stay for a later re-import.

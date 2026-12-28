@@ -66,7 +66,8 @@ class LibraryScreen extends StatefulWidget {
   State<LibraryScreen> createState() => _LibraryScreenState();
 }
 
-class _LibraryScreenState extends State<LibraryScreen> {
+class _LibraryScreenState extends State<LibraryScreen>
+    with WidgetsBindingObserver {
   LibraryStore? _store;
   DriveSyncController? _sync;
   bool _loading = true;
@@ -132,6 +133,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _externalImportsSub = ExternalImports.requests.listen(
       _onExternalImportRequest,
     );
@@ -141,6 +143,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _sync?.removeListener(_onSyncChanged);
     _sync?.dispose();
     _externalImportsSub?.cancel();
@@ -148,6 +151,15 @@ class _LibraryScreenState extends State<LibraryScreen> {
     _searchController.dispose();
     _searchFocusNode.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    final store = _store;
+    if (store == null) return;
+    store.reload();
+    if (mounted) setState(() {});
   }
 
   Future<void> _load() async {

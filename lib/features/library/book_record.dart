@@ -153,6 +153,7 @@ class BookRecord {
   String get displayAuthor => authors.join(', ');
 
   BookRecord copyWith({
+    String? status,
     DateTime? lastOpenedAt,
     double? progress,
     Map<String, Object?>? positionJson,
@@ -170,7 +171,7 @@ class BookRecord {
       seriesPosition: seriesPosition,
       seriesIndex: seriesIndex,
       isbn: isbn,
-      status: status,
+      status: status ?? this.status,
       tags: tags,
       collectionIds: collectionIds,
       format: format,
