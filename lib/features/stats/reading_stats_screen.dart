@@ -336,8 +336,8 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
+              SizedBox(
+                width: double.infinity,
                 child: M3ESegmentedButton<_StatsPeriod>(
                   segments: [
                     for (final (period, label) in _periods)
