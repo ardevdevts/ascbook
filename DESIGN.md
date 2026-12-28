@@ -126,7 +126,7 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
   - Statistics is embedded in its tab without a nested Scaffold, and its most-read books open the book.
   - More opens the M3 Expressive bottom sheet with Library, Search, Statistics, Manage authors, Manage tags, Manage collections, Library storage, Settings, and About me.
 - The Library app bar shows the Library title and a single Filter & sort action when the library has books.
-- Book cards and rows expose a visible three-dot actions button with the Book actions tooltip; long-press and secondary-click open the same menu: details, edit metadata, change status, add to collection, add tag, add author, and remove.
+- Book cards and rows expose a visible three-dot actions button with the Book actions tooltip; long-press and secondary-click open the same actions drawer: an M3 Expressive bottom sheet (`showM3Sheet`) titled Book actions with one 56px sheet card per action (details, download for cloud-only books, edit metadata, change status, add to collection, add tag, add author, Drive sync toggle, and remove), following the More sheet card layout. Dangerous actions such as Remove book render their icon and label in `scheme.error`.
 - Book cards use `M3ECard(variant: filled)` with a 14px cover radius. Book list rows use `M3ECard(variant: filled)` with a 16px radius. The actions button is `M3EIconButton`.
 - Status pills use fixed semantic colors only (`AppStatusColors`): reading = muted blue, finished = green, abandoned = red, unread = neutral gray. These stay stable under dynamic color. Do not derive pill colors from the color scheme.
 
