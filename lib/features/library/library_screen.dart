@@ -2590,7 +2590,7 @@ const double _gridMinTileWidth = 96;
 const int _gridMaxColumns = 8;
 const double _cardCoverRadius = 14;
 const double _cardTextHeight = 114;
-const double _cardCoverOnlyTextHeight = 24;
+const double _cardCoverOnlyTextHeight = 30;
 
 /// Largest column count whose tiles still reach [_gridMinTileWidth].
 int _maxGridColumnsForWidth(double width) {
@@ -2957,14 +2957,6 @@ class BookCard extends StatelessWidget {
                         : const _CoverPlaceholder(),
                   ),
                 ),
-                Positioned(
-                  top: 8,
-                  left: 8,
-                  child: _SyncBadge(
-                    status: syncStatus,
-                    cloudOnly: book.cloudOnly,
-                  ),
-                ),
                 if (selected)
                   Positioned(
                     top: 6,
@@ -3002,17 +2994,21 @@ class BookCard extends StatelessWidget {
           ),
           if (coverOnly) ...[
             const SizedBox(height: 6),
-            SizedBox(
-              width: double.infinity,
-              child: Text(
-                progress > 0 ? '${(progress * 100).round()}%' : '0%',
-                maxLines: 1,
-                overflow: TextOverflow.clip,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: progressColor,
-                  fontWeight: FontWeight.w600,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    progress > 0 ? '${(progress * 100).round()}%' : '0%',
+                    maxLines: 1,
+                    overflow: TextOverflow.clip,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: progressColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
-              ),
+                _SyncBadge(status: syncStatus, cloudOnly: book.cloudOnly),
+              ],
             ),
           ],
           if (!coverOnly) ...[
@@ -3042,17 +3038,21 @@ class BookCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 6),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: progress > 0
-                  ? Text(
-                      '${(progress * 100).round()}%',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: progressColor,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    )
-                  : const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: progress > 0
+                      ? Text(
+                          '${(progress * 100).round()}%',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: progressColor,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        )
+                      : const SizedBox(height: 12),
+                ),
+                _SyncBadge(status: syncStatus, cloudOnly: book.cloudOnly),
+              ],
             ),
             const SizedBox(height: 6),
             ClipRRect(
