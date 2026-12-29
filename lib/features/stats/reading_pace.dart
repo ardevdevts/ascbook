@@ -10,11 +10,28 @@ const Duration paceRefreshInterval = Duration(seconds: 30);
 /// Sessions shorter than this are ignored for pace.
 const int minimumPaceSessionSeconds = 120;
 
-/// Fallback pace: 250 words per minute (15,000 words per hour).
+/// Page visits shorter than this are treated as skimming or fast scrolling.
+const int minimumPacePageSeconds = 10;
+
+/// Minimum valid reading time before a measured pace is used.
+const int minimumPaceDataSeconds = 300;
+
+/// Minimum valid page visits before a measured pace is used.
+const int minimumPacePageVisits = 3;
+
+/// Fallback pace: average adult reading speed, 250 words per minute.
 const int epubFallbackWordsPerHour = 15000;
 
-/// Fallback pace: 40 pages per hour.
+/// Fallback pace: average adult reading speed, 40 pages per hour.
 const int pdfFallbackPagesPerHour = 40;
+
+/// Plausible human pace bounds: 60 to 500 words per minute.
+const int epubMinWordsPerHour = 3600;
+const int epubMaxWordsPerHour = 30000;
+
+/// Plausible human pace bounds: 12 to 100 pages per hour.
+const int pdfMinPagesPerHour = 12;
+const int pdfMaxPagesPerHour = 100;
 
 /// Measured or fallback pace for one book.
 class BookReadingPace {
@@ -71,40 +88,67 @@ BookReadingPace estimateBookPace({
     }
   }
 
-  var totalSeconds = 0;
-  var totalUnits = 0.0;
+  var validSeconds = 0;
+  var validPages = 0;
   for (final session in sessions.values) {
     var seconds = 0;
-    var minPage = 1 << 30;
-    var maxPage = 0;
     for (final event in session) {
       seconds += event.duration;
-      if (event.page > 0) {
-        if (event.page < minPage) minPage = event.page;
-        if (event.page > maxPage) maxPage = event.page;
-      }
     }
     if (seconds < minimumPaceSessionSeconds) continue;
-    final deltaPages = maxPage > minPage ? maxPage - minPage : 0;
-    if (deltaPages <= 0) continue;
-    totalSeconds += seconds;
-    totalUnits += pdf ? deltaPages.toDouble() : deltaPages * 300.0;
+
+    final visits = <int>[];
+    var visitPage = 0;
+    var visitSeconds = 0;
+    void closeVisit() {
+      if (visitPage > 0) visits.add(visitSeconds);
+      visitPage = 0;
+      visitSeconds = 0;
+    }
+
+    for (final event in session) {
+      if (event.page <= 0) {
+        closeVisit();
+        continue;
+      }
+      if (event.page == visitPage) {
+        visitSeconds += event.duration;
+      } else {
+        closeVisit();
+        visitPage = event.page;
+        visitSeconds = event.duration;
+      }
+    }
+    closeVisit();
+    if (visits.length < 2) continue;
+    for (final visit in visits) {
+      if (visit < minimumPacePageSeconds) continue;
+      validPages += 1;
+      validSeconds += visit;
+    }
   }
 
-  if (totalSeconds <= 0) {
-    return BookReadingPace(
-      valuePerHour: (pdf ? pdfFallbackPagesPerHour : epubFallbackWordsPerHour)
-          .toDouble(),
-      unit: pdf ? 'pages' : 'words',
-      isFallback: true,
-    );
+  if (validPages < minimumPacePageVisits ||
+      validSeconds < minimumPaceDataSeconds) {
+    return _fallbackPace(pdf);
   }
+  final hours = validSeconds / 3600;
+  final raw = pdf ? validPages / hours : validPages * 300.0 / hours;
+  final min = pdf ? pdfMinPagesPerHour : epubMinWordsPerHour;
+  final max = pdf ? pdfMaxPagesPerHour : epubMaxWordsPerHour;
   return BookReadingPace(
-    valuePerHour: totalUnits / (totalSeconds / 3600),
+    valuePerHour: raw.clamp(min, max).toDouble(),
     unit: pdf ? 'pages' : 'words',
     isFallback: false,
   );
 }
+
+BookReadingPace _fallbackPace(bool pdf) => BookReadingPace(
+  valuePerHour: (pdf ? pdfFallbackPagesPerHour : epubFallbackWordsPerHour)
+      .toDouble(),
+  unit: pdf ? 'pages' : 'words',
+  isFallback: true,
+);
 
 /// Estimated minutes left for a book, or null when totals are unknown.
 ///

@@ -148,17 +148,22 @@ Pages-based goals are not implemented.
 Pace is estimated from the last 30 days of events for the book:
 
 - Slices shorter than 120 seconds are ignored.
-- An estimate requires a positive page range in the window
-  (`maxPage > minPage`).
+- Events on the same page merge into one page visit; visits shorter than
+  10 seconds are ignored as fast scrolling or skimming.
+- Pages skipped by a jump are not counted as read.
+- An estimate requires at least 5 minutes of valid reading time and at least
+  3 valid page visits.
 - PDF pace is pages per hour.
-- EPUB and text pace is words per hour, where the page delta is converted with
-  300 words per page.
+- EPUB and text pace is words per hour, where each valid page visit is
+  converted with 300 words per page.
+- Measured pace is clamped to a plausible human range: 3,600–30,000 words per
+  hour (60–500 words per minute) or 12–100 pages per hour.
 - The estimate is recomputed when a reader opens the book and on book detail.
 
 ### Fallbacks
 
-When there is not enough data, the following defaults are used and the UI marks
-the value as an estimate:
+When there is not enough data, the average adult reading speed defaults are
+used and the UI marks the value as an estimate:
 
 | Format | Fallback |
 |--------|----------|
