@@ -63,10 +63,7 @@ class AboutScreen extends StatelessWidget {
                           alignment: Alignment.center,
                           child: Text(
                             AppStrings.aboutInitials,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: scheme.onPrimaryContainer,
-                              fontWeight: FontWeight.w700,
-                            ),
+                            style: theme.textTheme.titleMediumEmphasized?.copyWith(color: scheme.onPrimaryContainer),
                           ),
                         ),
                       ),
@@ -78,26 +75,17 @@ class AboutScreen extends StatelessWidget {
                         children: [
                           Text(
                             AppStrings.aboutTitle,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: theme.textTheme.titleLargeEmphasized,
                           ),
                           const SizedBox(height: 2),
                           Text(
                             AppStrings.aboutHandle,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontSize: 14,
-                              color: scheme.onSurfaceVariant,
-                            ),
+                            style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                           ),
                           const SizedBox(height: 8),
                           Text(
                             AppStrings.aboutBio,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontSize: 14,
-                              height: 1.35,
-                            ),
+                            style: theme.textTheme.bodyMedium,
                           ),
                           const SizedBox(height: 12),
                           _linkButton(
@@ -219,10 +207,7 @@ class AboutScreen extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 8, left: 4),
           child: Text(
             title,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-            ),
+            style: theme.textTheme.titleMediumEmphasized,
           ),
         ),
         _Panel(padding: const EdgeInsets.all(16), child: child),

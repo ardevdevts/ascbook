@@ -86,19 +86,12 @@ class _AppThemeSettingsScreenState extends State<AppThemeSettingsScreen> {
                         children: [
                           Text(
                             AppStrings.appPaletteSection,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w500,
-                            ),
+                            style: theme.textTheme.bodyLargeEmphasized,
                           ),
                           const SizedBox(height: 4),
                           Text(
                             AppStrings.appPaletteDescription,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                              fontSize: 12.5,
-                              height: 1.3,
-                            ),
+                            style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                           ),
                         ],
                       ),

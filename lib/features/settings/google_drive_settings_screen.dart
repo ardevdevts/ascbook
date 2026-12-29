@@ -122,11 +122,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
       indent: 16,
       color: scheme.outlineVariant,
     );
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: scheme.onSurfaceVariant,
-      fontSize: 12.5,
-      height: 1.3,
-    );
+    final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
     Widget banner(IconData icon, String text) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
@@ -249,7 +245,10 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
             subtitle: _sync.lastError != null && !_sync.offline
                 ? Text(
                     AppStrings.googleDriveSyncFailed(_sync.lastError!),
-                    style: TextStyle(color: scheme.error),
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodyMedium
+                        ?.copyWith(color: scheme.error),
                   )
                 : null,
             enabled: _sync.canSyncNow,
@@ -323,7 +322,10 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
           leading: Icon(AppIcons.delete, size: 20, color: scheme.error),
           title: Text(
             AppStrings.googleDriveDisconnect,
-            style: TextStyle(color: scheme.error),
+            style: Theme.of(context)
+                .textTheme
+                .bodyLarge
+                ?.copyWith(color: scheme.error),
           ),
           enabled: !busy,
           onTap: _disconnect,
@@ -340,10 +342,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
                 Expanded(
                   child: Text(
                     AppStrings.googleDriveConnectFailed(_sync.connectError!),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: scheme.error,
-                      height: 1.35,
-                    ),
+                    style: theme.textTheme.bodyMedium?.copyWith(color: scheme.error),
                   ),
                 ),
               ],
@@ -361,11 +360,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
             _sync.hasClientId
                 ? AppStrings.googleDriveSetupHelp
                 : AppStrings.googleDriveBuildMissingClientId,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-              fontSize: 12.5,
-              height: 1.3,
-            ),
+            style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ),
         divider,

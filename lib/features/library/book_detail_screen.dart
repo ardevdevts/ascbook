@@ -313,28 +313,19 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             children: [
               Text(
                 details.title,
-                style: theme.textTheme.headlineSmall?.copyWith(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: theme.textTheme.titleLargeEmphasized,
               ),
               if (details.subtitle != null) ...[
                 const SizedBox(height: 4),
                 Text(
                   details.subtitle!,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 15,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+                  style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                 ),
               ],
               const SizedBox(height: 6),
               Text(
                 authors,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontSize: 14,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
               const SizedBox(height: 10),
               _StatusPill(status: details.status),
@@ -463,10 +454,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         final syncedAt = sync.bookLastSyncedAt(widget.bookId);
         final cloudOnly = _book?.cloudOnly ?? false;
         final downloading = sync.isDownloadingBook(widget.bookId);
-        final muted = theme.textTheme.bodySmall?.copyWith(
-          color: scheme.onSurfaceVariant,
-          height: 1.3,
-        );
+        final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
         final actionLabel = selected
             ? AppStrings.googleDriveSyncBookActionOff
             : AppStrings.googleDriveSyncBookActionOn;
@@ -485,12 +473,9 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                       Expanded(
                         child: Text(
                           label,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: status == BookSyncStatus.failed
+                          style: theme.textTheme.bodyMediumEmphasized?.copyWith(color: status == BookSyncStatus.failed
                                 ? scheme.error
-                                : null,
-                            fontWeight: FontWeight.w500,
-                          ),
+                                : null),
                         ),
                       ),
                     ],
@@ -512,10 +497,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                     const SizedBox(height: 6),
                     Text(
                       AppStrings.googleDriveSyncFailed(sync.lastError!),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.error,
-                        height: 1.3,
-                      ),
+                      style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
                     ),
                   ],
                   if (syncedAt != null) ...[
@@ -879,10 +861,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         children: [
           Text(
             label,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontSize: 12.5,
-            ),
+            style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
           const SizedBox(height: 4),
           if (chips != null)
@@ -894,7 +873,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           else
             Text(
               value!,
-              style: theme.textTheme.bodyMedium?.copyWith(fontSize: 15),
+              style: theme.textTheme.bodyMedium,
             ),
           if (source != null) ...[
             const SizedBox(height: 4),
@@ -984,11 +963,7 @@ class _Section extends StatelessWidget {
           padding: const EdgeInsets.only(left: 4, bottom: 8),
           child: Text(
             title,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-            ),
+            style: theme.textTheme.labelMediumEmphasized?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ),
         M3ECard(
@@ -1037,19 +1012,13 @@ class _ActionRow extends StatelessWidget {
             Expanded(
               child: Text(
                 label,
-                style: theme.textTheme.bodyLarge?.copyWith(
-                  color: color,
-                  fontSize: 15,
-                ),
+                style: theme.textTheme.bodyLarge?.copyWith(color: color),
               ),
             ),
             if (value != null) ...[
               Text(
                 value!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontSize: 12.5,
-                ),
+                style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
               const SizedBox(width: 4),
             ],
@@ -1096,11 +1065,7 @@ class _StatusPill extends StatelessWidget {
         ),
         child: Text(
           AppStrings.statusLabelFor(status),
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: foreground,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
+          style: theme.textTheme.labelMediumEmphasized?.copyWith(color: foreground),
         ),
       ),
     );

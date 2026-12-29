@@ -65,11 +65,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                               _progress!.completed,
                               _progress!.total,
                             )),
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontSize: 12.5,
-                  height: 1.3,
-                ),
+                style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
               ),
               if (_progress?.currentItem case final item?) ...[
                 const SizedBox(height: 2),
@@ -77,11 +73,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                   AppStrings.progressCurrentItem(item),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontSize: 12.5,
-                    height: 1.3,
-                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ],
             ],

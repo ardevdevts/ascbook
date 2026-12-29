@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart'
 import 'package:path/path.dart' as p;
 
 import '../../core/app_icons.dart';
+import '../../core/app_m3e_theme.dart';
 import '../../core/app_status_colors.dart';
 import '../../core/external_imports.dart';
 import '../../core/m3_motion.dart';
@@ -496,11 +497,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     final theme = Theme.of(context);
     return Text(
       title,
-      style: theme.textTheme.headlineSmall?.copyWith(
-        fontSize: 24,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.4,
-      ),
+      style: theme.textTheme.headlineSmallEmphasized,
     );
   }
 
@@ -517,10 +514,7 @@ class _LibraryScreenState extends State<LibraryScreen>
           Expanded(
             child: Text(
               label,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
+              style: theme.textTheme.titleMediumEmphasized,
             ),
           ),
           ?trailing,
@@ -591,24 +585,16 @@ class _LibraryScreenState extends State<LibraryScreen>
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: foreground,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: theme.textTheme.titleMediumEmphasized?.copyWith(color: foreground),
                 ),
               ),
               if (count != null) ...[
                 const SizedBox(width: 8),
                 Text(
                   '$count',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: selected
+                  style: theme.textTheme.bodySmallEmphasized?.copyWith(color: selected
                         ? scheme.onPrimaryContainer.withValues(alpha: 0.8)
-                        : scheme.onSurfaceVariant,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                  ),
+                        : scheme.onSurfaceVariant),
                 ),
               ],
               if (radio || selected || showChevron) ...[
@@ -1800,10 +1786,7 @@ class _LibraryScreenState extends State<LibraryScreen>
             ? AppStrings.selectedBooksCount(_selectedBookIds.length)
             : title,
         style: isLibraryTab
-            ? theme.textTheme.headlineLarge?.copyWith(
-                color: scheme.primary,
-                fontWeight: FontWeight.w700,
-              )
+            ? theme.textTheme.headlineLargeEmphasized?.copyWith(color: scheme.primary)
             : null,
       ),
       actions: [
@@ -1844,10 +1827,12 @@ class _LibraryScreenState extends State<LibraryScreen>
                     const SizedBox(width: 6),
                     Text(
                       '${tabs[i].count}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: Theme.of(context)
+                          .textTheme
+                          .labelMediumEmphasized
+                          ?.copyWith(
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                     ),
                   ],
                 ],
@@ -1866,7 +1851,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     _refreshHaystacks(allBooks);
     _refreshBrowseCounts(allBooks);
 
-    return M3ETheme(
+    return AppM3ETheme(
       data: M3ETheme.of(context).copyWith(
         tabTheme: M3ETheme.of(context).tabTheme.copyWith(labelMaxLines: 1),
       ),
@@ -2001,9 +1986,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                     scopeLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: theme.textTheme.titleSmallEmphasized,
                   ),
                 ),
                 M3EButton.text(
@@ -2280,7 +2263,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               right: false,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                child: M3ETheme(
+                child: AppM3ETheme(
                   data: M3ETheme.of(context).copyWith(
                     navigationBarTheme: const _FloatingNavigationBarTheme(),
                   ),
@@ -2486,19 +2469,13 @@ class _NoResults extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               AppStrings.noResultsTitle,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-              ),
+              style: theme.textTheme.titleLargeEmphasized,
             ),
             const SizedBox(height: 8),
             Text(
               AppStrings.noResultsBody,
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontSize: 14,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
             const SizedBox(height: 24),
             M3EButton.filled(
@@ -2536,20 +2513,14 @@ class _SearchMessage extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               title,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-              ),
+              style: theme.textTheme.titleLargeEmphasized,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
             Text(
               body,
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontSize: 14,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -2577,10 +2548,7 @@ class _EmptyLibrary extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               AppStrings.emptyLibraryTitle,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-              ),
+              style: theme.textTheme.titleLargeEmphasized,
             ),
             const SizedBox(height: 8),
             ConstrainedBox(
@@ -2588,10 +2556,7 @@ class _EmptyLibrary extends StatelessWidget {
               child: Text(
                 AppStrings.emptyLibraryBody,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontSize: 14,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ),
             const SizedBox(height: 24),
@@ -2801,20 +2766,14 @@ class _BookList extends StatelessWidget {
                             book.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w500,
-                            ),
+                            style: theme.textTheme.titleSmall,
                           ),
                           const SizedBox(height: 2),
                           Text(
                             _authorLabel(book),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              fontSize: 12.5,
-                            ),
+                            style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                           ),
                           if (book.progress > 0) ...[
                             const SizedBox(height: 4),
@@ -3047,10 +3006,7 @@ class BookCard extends StatelessWidget {
                     progress > 0 ? '${(progress * 100).round()}%' : '0%',
                     maxLines: 1,
                     overflow: TextOverflow.clip,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: progressColor,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: theme.textTheme.labelSmallEmphasized?.copyWith(color: progressColor),
                   ),
                 ),
                 _SyncBadge(status: syncStatus, cloudOnly: book.cloudOnly),
@@ -3063,9 +3019,7 @@ class BookCard extends StatelessWidget {
               book.title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w500,
-              ),
+              style: theme.textTheme.titleSmall,
             ),
             const SizedBox(height: 2),
             Row(
@@ -3075,10 +3029,7 @@ class BookCard extends StatelessWidget {
                     author,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12.5,
-                    ),
+                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
                 ),
               ],
@@ -3090,10 +3041,7 @@ class BookCard extends StatelessWidget {
                   child: progress > 0
                       ? Text(
                           '${(progress * 100).round()}%',
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: progressColor,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: theme.textTheme.labelSmallEmphasized?.copyWith(color: progressColor),
                         )
                       : const SizedBox(height: 12),
                 ),
@@ -3238,10 +3186,7 @@ class _StatusPill extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: foreground,
-          fontWeight: FontWeight.w600,
-        ),
+        style: theme.textTheme.labelSmallEmphasized?.copyWith(color: foreground),
       ),
     );
   }
@@ -3287,19 +3232,12 @@ class _LibraryLoading extends StatelessWidget {
               const SizedBox(height: 16),
               Text(
                 AppStrings.appTitle,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.2,
-                ),
+                style: theme.textTheme.titleLargeEmphasized,
               ),
               const SizedBox(height: 8),
               Text(
                 AppStrings.loadingLibrary,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontSize: 14,
-                  color: scheme.onSurfaceVariant,
-                ),
+                style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
               ),
               const SizedBox(height: 20),
               const SizedBox(

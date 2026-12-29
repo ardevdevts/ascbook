@@ -66,11 +66,7 @@ class _DebugScreenState extends State<DebugScreen> {
                 padding: const EdgeInsets.only(left: 4, right: 4, bottom: 12),
                 child: Text(
                   AppStrings.debugDescription,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontSize: 12.5,
-                    height: 1.35,
-                  ),
+                  style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ),
               SettingsPanel(
@@ -188,19 +184,12 @@ class _MetricRow extends StatelessWidget {
                 children: [
                   Text(
                     label,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                    ),
+                    style: theme.textTheme.bodyLargeEmphasized,
                   ),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                      fontSize: 12.5,
-                      height: 1.3,
-                    ),
+                    style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                   ),
                 ],
               ),
@@ -208,12 +197,7 @@ class _MetricRow extends StatelessWidget {
             const SizedBox(width: 12),
             Text(
               value,
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: scheme.primary,
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
+              style: theme.textTheme.labelLargeEmphasized?.copyWith(color: scheme.primary, fontFeatures: const [FontFeature.tabularFigures()]),
             ),
           ],
         ),

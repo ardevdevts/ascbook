@@ -469,7 +469,9 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                 Text(
                   '${_formatDuration(todaySeconds)} / '
                   '${AppStrings.statsGoalMinutes(goalMinutes)}',
-                  style: theme.textTheme.labelLarge,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ],
             ),
@@ -492,10 +494,12 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
               met
                   ? AppStrings.statsGoalMet
                   : AppStrings.statsGoalRemaining(_formatDuration(remaining)),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: met ? scheme.primary : scheme.onSurfaceVariant,
-                fontWeight: met ? FontWeight.w600 : null,
-              ),
+              style: (met
+                      ? theme.textTheme.bodySmallEmphasized
+                      : theme.textTheme.bodySmall)
+                  ?.copyWith(
+                    color: met ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
             ),
           ],
         ),
@@ -779,7 +783,9 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                   ),
                   Text(
                     _formatDuration(selectedTotal),
-                    style: theme.textTheme.labelLarge,
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ],
               ),
@@ -818,6 +824,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                       _formatDuration(session.seconds),
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                     onTap: widget.onOpenBook == null
@@ -872,9 +879,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                                 book.title,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  fontWeight: FontWeight.w500,
-                                ),
+                                style: theme.textTheme.bodyMediumEmphasized,
                               ),
                               const SizedBox(height: 6),
                               ClipRRect(
@@ -894,6 +899,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                           _formatDuration(book.seconds),
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: scheme.onSurfaceVariant,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                         if (widget.onOpenBook != null) ...[
@@ -990,10 +996,9 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                                           group.label,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: theme.textTheme.bodyMedium
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w500,
-                                              ),
+                                          style: theme
+                                              .textTheme
+                                              .bodyMediumEmphasized,
                                         ),
                                         const SizedBox(height: 2),
                                         Text(
@@ -1013,6 +1018,9 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                                     style: theme.textTheme.labelMedium
                                         ?.copyWith(
                                           color: scheme.onSurfaceVariant,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
                                         ),
                                   ),
                                 ],
@@ -1122,7 +1130,12 @@ class _MetricCard extends StatelessWidget {
           children: [
             Icon(icon, size: 20, color: theme.colorScheme.primary),
             const SizedBox(height: 12),
-            Text(value, style: theme.textTheme.headlineSmall),
+            Text(
+              value,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
             const SizedBox(height: 4),
             Text(
               label,
@@ -1137,8 +1150,8 @@ class _MetricCard extends StatelessWidget {
   }
 }
 
-TextStyle? _sectionTitleStyle(ThemeData theme) => theme.textTheme.titleMedium
-    ?.copyWith(fontSize: 16, fontWeight: FontWeight.w600);
+TextStyle? _sectionTitleStyle(ThemeData theme) =>
+    theme.textTheme.titleMediumEmphasized;
 
 DateTime? _periodStart(_StatsPeriod period, DateTime now) {
   final today = readingDateOnly(now);

@@ -63,20 +63,13 @@ class _BrowseDetail extends StatelessWidget {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: theme.textTheme.titleMediumEmphasized,
                   ),
                 ),
                 const SizedBox(width: 8),
                 Text(
                   AppStrings.bookCount(books.length),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  style: theme.textTheme.bodySmallEmphasized?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -518,20 +511,13 @@ Widget _entryCard(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: theme.textTheme.titleMediumEmphasized,
               ),
             ),
             const SizedBox(width: 8),
             Text(
               '$count',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
+              style: theme.textTheme.bodySmallEmphasized?.copyWith(color: scheme.onSurfaceVariant),
             ),
             const SizedBox(width: 8),
             Icon(

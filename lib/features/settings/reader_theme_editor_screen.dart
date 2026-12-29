@@ -184,12 +184,7 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
                 const SizedBox(height: 24),
                 Text(
                   AppStrings.previewLabel,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    height: 1.2,
-                  ),
+                  style: theme.textTheme.labelMediumEmphasized?.copyWith(color: scheme.onSurfaceVariant),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -215,10 +210,7 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
                 const SizedBox(height: 24),
                 Text(
                   AppStrings.lightVariant,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: theme.textTheme.titleMediumEmphasized,
                 ),
                 const SizedBox(height: 12),
                 SettingsPanel(
@@ -241,10 +233,7 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
                 const SizedBox(height: 24),
                 Text(
                   AppStrings.darkVariant,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: theme.textTheme.titleMediumEmphasized,
                 ),
                 const SizedBox(height: 12),
                 SettingsPanel(
@@ -317,10 +306,7 @@ class _ColorField extends StatelessWidget {
       children: [
         Text(
           label,
-          style: theme.textTheme.bodyLarge?.copyWith(
-            fontSize: 15,
-            fontWeight: FontWeight.w500,
-          ),
+          style: theme.textTheme.bodyLargeEmphasized,
         ),
         const SizedBox(height: 10),
         Wrap(
@@ -396,11 +382,7 @@ class _Preview extends StatelessWidget {
       children: [
         Text(
           title,
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: scheme.onSurfaceVariant,
-            fontSize: 12.5,
-            fontWeight: FontWeight.w500,
-          ),
+          style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: 6),
         Container(
@@ -414,7 +396,7 @@ class _Preview extends StatelessWidget {
           ),
           child: Text(
             AppStrings.sampleText,
-            style: TextStyle(color: fg, fontSize: 14),
+            style: theme.textTheme.bodyMedium?.copyWith(color: fg),
           ),
         ),
       ],
@@ -442,11 +424,7 @@ class _ContrastWarning extends StatelessWidget {
           Expanded(
             child: Text(
               AppStrings.lowContrastWarning,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.error,
-                fontSize: 12.5,
-                height: 1.3,
-              ),
+              style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
             ),
           ),
         ],

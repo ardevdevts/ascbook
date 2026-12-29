@@ -282,11 +282,9 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                               Expanded(
                                 child: Text(
                                   AppStrings.authorsLabel,
-                                  style: Theme.of(context).textTheme.titleSmall
-                                      ?.copyWith(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w600,
-                                      ),
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleSmallEmphasized,
                                 ),
                               ),
                               M3EButton.icon(style: M3EButtonStyle.text, 
@@ -430,11 +428,9 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                         children: [
                           Text(
                             AppStrings.tagsLabel,
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleSmallEmphasized,
                           ),
                           const SizedBox(height: 12),
                           if (_tags.isNotEmpty) ...[
@@ -599,10 +595,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
           const SizedBox(width: 4),
           Text(
             label,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontSize: 12,
-            ),
+            style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
           if (locked) ...[
             const SizedBox(width: 8),

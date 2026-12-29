@@ -24,11 +24,7 @@ class DriveStorageMeter extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      fontSize: 12,
-      color: scheme.onSurfaceVariant,
-      height: 1.3,
-    );
+    final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
     final quota = controller.quota;
     final refresh = showRefresh
         ? M3EIconButton(

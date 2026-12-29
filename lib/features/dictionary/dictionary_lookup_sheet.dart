@@ -116,11 +116,7 @@ class _DictionaryLookupSheetState extends State<DictionaryLookupSheet> {
               Expanded(
                 child: Text(
                   AppStrings.dictionaryLookupTitle,
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: -0.2,
-                  ),
+                  style: theme.textTheme.titleLargeEmphasized,
                 ),
               ),
               M3EIconButton(
@@ -146,10 +142,7 @@ class _DictionaryLookupSheetState extends State<DictionaryLookupSheet> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Text(
               error,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: scheme.error,
-                height: 1.35,
-              ),
+              style: theme.textTheme.bodyMedium?.copyWith(color: scheme.error),
             ),
           ),
         Expanded(child: _results(context)),
@@ -208,18 +201,14 @@ class _DictionaryLookupSheetState extends State<DictionaryLookupSheet> {
                 children: [
                   SelectableText(
                     entry.headword,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: theme.textTheme.titleMediumEmphasized,
                   ),
                   for (final definition in entry.definitions)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
                       child: SelectableText(
                         _plainDefinition(definition),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          height: 1.35,
-                        ),
+                        style: theme.textTheme.bodyMedium,
                       ),
                     ),
                 ],
