@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show SemanticsRole;
 
+import 'package:inspire_blur/inspire_blur.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
@@ -23,6 +24,11 @@ class LibraryCompactNavigationBar extends StatelessWidget {
   final Widget? fab;
 
   static const Key pillKey = ValueKey('library-compact-navigation-pill');
+
+  static final InspireBlurConfig _blurConfig = InspireBlurConfig.solid(
+    sigma: 10,
+  );
+  static const double _pillTintOpacity = 0.72;
 
   static const List<({IconData icon, String label})> _destinations = [
     (icon: AppIcons.library, label: AppStrings.libraryTitle),
@@ -88,37 +94,56 @@ class LibraryCompactNavigationBar extends StatelessWidget {
                   width: barWidth,
                   child: Material(
                     key: pillKey,
-                    color: navTheme.containerColor(m3eTheme.colorScheme),
+                    color: Colors.transparent,
                     elevation: 0,
                     shape: navTheme.containerShape(M3ENavBarShapeFamily.round),
                     clipBehavior: Clip.antiAlias,
                     child: SizedBox(
                       height: barHeight,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: barPadding,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                          children: [
-                            for (var i = 0; i < _destinations.length; i++)
-                              ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  minWidth: minTouchTarget,
-                                  maxWidth: i == selectedIndex
-                                      ? maxActiveWidth
-                                      : minTouchTarget,
-                                ),
-                                child: _CompactNavigationDestination(
-                                  icon: _destinations[i].icon,
-                                  label: _destinations[i].label,
-                                  selected: i == selectedIndex,
-                                  activeInset: activeInset,
-                                  onTap: () => onDestinationSelected(i),
-                                ),
-                              ),
-                          ],
-                        ),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Positioned.fill(
+                            child: Inspire.backdropBlur(
+                              config: _blurConfig,
+                              clipBehavior: Clip.antiAlias,
+                              useRepaintBoundary: true,
+                            ),
+                          ),
+                          Positioned.fill(
+                            child: ColoredBox(
+                              color: navTheme
+                                  .containerColor(m3eTheme.colorScheme)
+                                  .withValues(alpha: _pillTintOpacity),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: barPadding,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                              children: [
+                                for (var i = 0; i < _destinations.length; i++)
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      minWidth: minTouchTarget,
+                                      maxWidth: i == selectedIndex
+                                          ? maxActiveWidth
+                                          : minTouchTarget,
+                                    ),
+                                    child: _CompactNavigationDestination(
+                                      icon: _destinations[i].icon,
+                                      label: _destinations[i].label,
+                                      selected: i == selectedIndex,
+                                      activeInset: activeInset,
+                                      onTap: () => onDestinationSelected(i),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),

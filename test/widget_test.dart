@@ -10,11 +10,13 @@ import 'package:ascbook/l10n/strings.dart';
 import 'package:ascbook/main.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:inspire_blur/inspire_blur.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     show
         BorderRadius,
         ColorScheme,
+        Colors,
         Material,
         MaterialApp,
         Radius,
@@ -252,9 +254,31 @@ void main() {
       (material.shape as RoundedRectangleBorder).borderRadius,
       const BorderRadius.all(Radius.circular(44)),
     );
+    expect(material.color, Colors.transparent);
+
+    final blurFinder = find.descendant(
+      of: pillFinder,
+      matching: find.byType(InspireBackdropBlur),
+    );
+    expect(blurFinder, findsOneWidget);
+    final blur = tester.widget<InspireBackdropBlur>(blurFinder);
+    expect(blur.config.sigma, 10);
+    expect(blur.useRepaintBoundary, isTrue);
+    expect(tester.getSize(blurFinder), const Size(264, 64));
     expect(
-      material.color,
-      Theme.of(tester.element(pillFinder)).colorScheme.surfaceContainerHigh,
+      find.descendant(
+        of: pillFinder,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is ColoredBox &&
+              widget.color ==
+                  Theme.of(tester.element(pillFinder))
+                      .colorScheme
+                      .surfaceContainerHigh
+                      .withValues(alpha: 0.72),
+        ),
+      ),
+      findsOneWidget,
     );
 
     final activeIconRect = tester.getRect(
@@ -321,6 +345,10 @@ void main() {
     final barRect = tester.getRect(pillFinder);
     expect(barRect.width, 224);
     expect(barRect.height, 64);
+    expect(
+      tester.getSize(find.byType(InspireBackdropBlur)),
+      const Size(224, 64),
+    );
     final labelFinder = find.descendant(
       of: pillFinder,
       matching: find.text(AppStrings.statistics),
@@ -448,9 +476,13 @@ void main() {
       (shape as RoundedRectangleBorder).borderRadius,
       const BorderRadius.all(Radius.circular(44)),
     );
+    expect(pill.color, Colors.transparent);
     expect(
-      pill.color,
-      Theme.of(tester.element(pillFinder)).colorScheme.surfaceContainerHigh,
+      find.descendant(
+        of: pillFinder,
+        matching: find.byType(InspireBackdropBlur),
+      ),
+      findsOneWidget,
     );
     expect(
       find.descendant(
