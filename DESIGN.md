@@ -21,6 +21,7 @@ Do not hardcode colors, corner radii, borders, or shadows in screens when a them
 - The neutral palette uses `ColorScheme.fromSeed(seedColor: accent)` for light and dark, where `accent` is the user-selected accent color (default `#0B57D0`). When dynamic color is enabled, the platform scheme is harmonized with `dynamicScheme.harmonized()`, and the user-selected tonal variant is applied when it is not tonal spot.
 - Use Material 3 color roles from `Theme.of(context).colorScheme`: `primary`, `onPrimary`, `primaryContainer`, `secondaryContainer`, `surface`, `surfaceContainerLow`, `surfaceContainer`, `surfaceContainerHigh`, `surfaceContainerHighest`, `onSurface`, `onSurfaceVariant`, `outline`, `outlineVariant`, `error`, and `inverseSurface`.
 - `surfaceTint` stays transparent; surfaces are tonal, not tinted by elevation.
+- The neutral dark palette overrides the `surface*`, `onSurface*`, `outline*`, and `inverseSurface` roles to neutral near-black values. Tonal roles such as `secondaryContainer` and `onSecondaryContainer` stay accent-derived, so tonal app-bar buttons and active navigation indicators follow the accent color and dynamic variant.
 - Status pills use fixed semantic colors from `AppStatusColors` and never derive from the color scheme:
 
 | Status | Light background / foreground | Dark background / foreground |

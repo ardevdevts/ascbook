@@ -80,8 +80,6 @@ class AscBookApp extends StatelessWidget {
       outlineVariant: const Color(0xFF2F2F32),
       inverseSurface: const Color(0xFFEAEAEC),
       onInverseSurface: const Color(0xFF2E2E31),
-      secondaryContainer: const Color(0xFF2C303B),
-      onSecondaryContainer: const Color(0xFFDCE2F0),
       surfaceTint: Colors.transparent,
     );
   }
