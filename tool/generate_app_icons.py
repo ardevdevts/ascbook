@@ -1,4 +1,4 @@
-"""Generate platform app icons from assets/icon/app_icon.png.
+"""Generate platform app icons and splash assets from assets/icon/app_icon.png.
 
 The master PNG is a full-bleed 1024px square. Run this from the repository
 root after replacing it:
@@ -16,10 +16,28 @@ ROOT = Path(__file__).resolve().parent.parent
 MASTER_PNG = ROOT / "assets" / "icon" / "app_icon.png"
 ANDROID_RES = ROOT / "android" / "app" / "src" / "main" / "res"
 IOS_ICONS = ROOT / "ios" / "Runner" / "Assets.xcassets" / "AppIcon.appiconset"
+IOS_LAUNCH_IMAGES = ROOT / "ios" / "Runner" / "Assets.xcassets" / "LaunchImage.imageset"
 WINDOWS_ICO = ROOT / "windows" / "runner" / "resources" / "app_icon.ico"
+SPLASH_MARK_ASSET = ROOT / "assets" / "icon" / "splash_mark.png"
 
 CANVAS = 1024
 CORNER_RADIUS_RATIO = 0.18
+
+ANDROID_SPLASH_SIZES = {
+    "drawable-mdpi": 96,
+    "drawable-hdpi": 144,
+    "drawable-xhdpi": 192,
+    "drawable-xxhdpi": 288,
+    "drawable-xxxhdpi": 384,
+}
+
+IOS_LAUNCH_FILES = {
+    "LaunchImage.png": 96,
+    "LaunchImage@2x.png": 192,
+    "LaunchImage@3x.png": 288,
+}
+
+FLUTTER_SPLASH_MARK_SIZE = 384
 
 ANDROID_SIZES = {
     "mipmap-mdpi": 48,
@@ -75,6 +93,20 @@ def save_resized(image: Image.Image, size: int, path: Path) -> None:
     resized.save(path, optimize=True)
 
 
+def save_splash_mark(master: Image.Image, size: int, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    resized = master.resize((size, size), Image.Resampling.LANCZOS).convert("RGBA")
+    scale = 4
+    mask = Image.new("L", (size * scale, size * scale), 0)
+    radius = round(size * scale * CORNER_RADIUS_RATIO)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (0, 0, size * scale - 1, size * scale - 1), radius=radius, fill=255
+    )
+    mask = mask.resize((size, size), Image.Resampling.LANCZOS)
+    resized.putalpha(mask)
+    resized.save(path, optimize=True)
+
+
 def main() -> None:
     with Image.open(MASTER_PNG) as source:
         master = source.convert("RGB")
@@ -94,10 +126,21 @@ def main() -> None:
     WINDOWS_ICO.parent.mkdir(parents=True, exist_ok=True)
     rounded.save(WINDOWS_ICO, format="ICO", sizes=WINDOWS_SIZES)
 
+    # Rounded mark with transparent corners for the native launch screens and
+    # the Flutter startup loader.
+    for folder, size in ANDROID_SPLASH_SIZES.items():
+        save_splash_mark(master, size, ANDROID_RES / folder / "splash_icon.png")
+    for filename, size in IOS_LAUNCH_FILES.items():
+        save_splash_mark(master, size, IOS_LAUNCH_IMAGES / filename)
+    save_splash_mark(master, FLUTTER_SPLASH_MARK_SIZE, SPLASH_MARK_ASSET)
+
     print(f"Master icon: {MASTER_PNG}")
     print(f"Android icons: {len(ANDROID_SIZES)}")
     print(f"iOS icons: {len(IOS_FILES)}")
     print(f"Windows icon: {WINDOWS_ICO}")
+    print(f"Android splash icons: {len(ANDROID_SPLASH_SIZES)}")
+    print(f"iOS launch images: {len(IOS_LAUNCH_FILES)}")
+    print(f"Flutter splash mark: {SPLASH_MARK_ASSET}")
 
 
 if __name__ == "__main__":

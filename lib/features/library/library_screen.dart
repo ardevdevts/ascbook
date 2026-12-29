@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 
 import '../../core/app_icons.dart';
 import '../../core/app_m3e_theme.dart';
+import '../../core/app_splash_mark.dart';
 import '../../core/app_status_colors.dart';
 import '../../core/external_imports.dart';
 import '../../core/m3_motion.dart';
@@ -3035,11 +3036,11 @@ class _LibraryLoading extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(AppIcons.book, size: 64, color: scheme.outline),
-              const SizedBox(height: 16),
+              const AppSplashMark(),
+              const SizedBox(height: 24),
               Text(
                 AppStrings.appTitle,
-                style: theme.textTheme.titleLargeEmphasized,
+                style: theme.textTheme.headlineSmallEmphasized,
               ),
               const SizedBox(height: 8),
               Text(
@@ -3048,7 +3049,7 @@ class _LibraryLoading extends StatelessWidget {
                   color: scheme.onSurfaceVariant,
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 24),
               const SizedBox(
                 width: 136,
                 child: M3EProgressIndicator.linear(strokeWidth: 4),

@@ -12,6 +12,7 @@ AscBook uses **Material 3** with **M3 Expressive** components. M3 Expressive is 
 - `lib/core/m3_switch_tile.dart` → `M3SwitchTile`, an `M3EListItem` with a trailing `M3ESwitch`.
 - `lib/core/app_status_colors.dart` → `AppStatusColors`, the fixed semantic colors for reading-status pills.
 - `lib/core/app_icons.dart` → `AppIcons`, the only icon set the app uses (Material Symbols Rounded via `material_symbols_icons`).
+- `lib/core/app_splash_mark.dart` → `AppSplashMark`, the rounded app icon mark shared by the native launch screens and the startup loader.
 - `lib/features/reader/reader_chrome_style.dart` → `readerSheetTitleStyle` and the contrast-safe `readerMutedTextColor` / `readerMutedColorFor` helpers for reader chrome.
 
 Do not hardcode colors, corner radii, borders, or shadows in screens when a theme value exists.
@@ -130,6 +131,12 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 - Reader navigation screen: 16px horizontal padding, `M3ECard` panels with 16px radius and `surfaceContainerHigh`, 48px contents rows, and 16px note cards with 8px gaps.
 - Reader sheets (theme, layout, font, status bar, speech, and search) follow the sheet card layout: 24px title, 16px section headers, 16px-radius `surfaceContainerHigh` cards, and 8px gaps.
 - Reader selection toolbar uses `M3Surface` with a 16px radius and standard `M3EIconButton` actions.
+
+## Splash and startup
+
+- The native launch screens and the startup loader share one brand mark: the rounded app icon tile (`assets/icon/splash_mark.png`, 18% corner radius) generated from `assets/icon/app_icon.png` by `tool/generate_app_icons.py`. The mark renders at 96dp/pt on every platform. Android 12+ wraps the bitmap in a 16dp inset so the circular system mask keeps the artwork inside the safe circle.
+- Launch backgrounds use the default-accent M3 surface: `#FAF8FF` in light and the app's neutral dark surface `#121213` in dark, matching the Flutter `surface` so the handoff to the first frame has no color flash.
+- The startup loader (`_LibraryLoading` in `library_screen.dart`) centers `AppSplashMark`, the app title in `headlineSmallEmphasized`, the loading status in `bodyMedium` with `onSurfaceVariant`, and an `M3EProgressIndicator.linear` with a 4px stroke. Use 24px between sections and 8px between the title and status.
 
 ## Screen rules
 

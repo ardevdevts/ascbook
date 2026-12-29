@@ -14,7 +14,7 @@ navigation, raw SQLite through `sqlite3`, and a vendored EPUB engine.
 | `lib/l10n/strings.dart` | The single `AppStrings` class holding all user-visible copy |
 | `packages/galley/` | Vendored EPUB engine (pinned upstream release) |
 | `test/` | Unit and widget tests for settings, backup, notes, the database, filters, probes, readers, stats, and TTS |
-| `tool/` | `generate_app_icons.py` |
+| `tool/` | `generate_app_icons.py` (platform icons and splash assets) |
 | `.github/workflows/release.yml` | Release build workflow |
 
 Platform folders exist for `android/`, `ios/`, `windows/`, and `linux/`.
