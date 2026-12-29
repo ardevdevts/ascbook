@@ -33,6 +33,7 @@ import 'external_document.dart';
 import 'library_browse_screens.dart';
 import 'library_compact_navigation_bar.dart';
 import 'library_filter.dart';
+import 'library_header_backdrop.dart';
 import 'library_layout.dart';
 import 'library_location.dart';
 import 'library_store.dart';
@@ -1633,7 +1634,7 @@ class _LibraryScreenState extends State<LibraryScreen>
             )
           : null,
       backgroundColor: _tabIndex == 0
-          ? scheme.surfaceContainerHigh
+          ? Colors.transparent
           : scheme.surface,
       title: Text(
         _selectionMode
@@ -1715,80 +1716,77 @@ class _LibraryScreenState extends State<LibraryScreen>
       data: M3ETheme.of(context).copyWith(
         tabTheme: M3ETheme.of(context).tabTheme.copyWith(labelMaxLines: 1),
       ),
-      child: ColoredBox(
-        color: scheme.surfaceContainerHigh,
-        child: Column(
-          children: [
-            _libraryTabBar(context),
-            Expanded(
-              child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(24),
-                ),
-                child: ColoredBox(
-                  color: scheme.surface,
-                  child: SpringFadeThrough(
-                    transitionKey: ValueKey(
-                      '$_libraryTabIndex|'
-                      '${widget.settings.libraryPrefs.viewMode}',
-                    ),
-                    animate: !MediaQuery.disableAnimationsOf(context),
-                    child: CustomScrollView(
-                      controller: _libraryScrollController,
-                      slivers: [
-                        if (_loading || store == null)
-                          const SliverFillRemaining(
-                            hasScrollBody: false,
-                            child: _LibraryLoading(),
-                          )
-                        else
-                          ...switch (_libraryTabIndex) {
-                            0 => _booksSlivers(context, books: allBooks),
-                            1 => _browsePage(
-                              TagsBrowseScreen(
-                                store: store,
-                                prefs: widget.settings.libraryPrefs,
-                                bookSyncStatus: _bookSyncStatus,
-                                onOpen: _openBook,
-                                onMenu: _showBookMenu,
-                              ),
+      child: Column(
+        children: [
+          _libraryTabBar(context),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(24),
+              ),
+              child: ColoredBox(
+                color: scheme.surface,
+                child: SpringFadeThrough(
+                  transitionKey: ValueKey(
+                    '$_libraryTabIndex|'
+                    '${widget.settings.libraryPrefs.viewMode}',
+                  ),
+                  animate: !MediaQuery.disableAnimationsOf(context),
+                  child: CustomScrollView(
+                    controller: _libraryScrollController,
+                    slivers: [
+                      if (_loading || store == null)
+                        const SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: _LibraryLoading(),
+                        )
+                      else
+                        ...switch (_libraryTabIndex) {
+                          0 => _booksSlivers(context, books: allBooks),
+                          1 => _browsePage(
+                            TagsBrowseScreen(
+                              store: store,
+                              prefs: widget.settings.libraryPrefs,
+                              bookSyncStatus: _bookSyncStatus,
+                              onOpen: _openBook,
+                              onMenu: _showBookMenu,
                             ),
-                            2 => _browsePage(
-                              CollectionsBrowseScreen(
-                                store: store,
-                                prefs: widget.settings.libraryPrefs,
-                                bookSyncStatus: _bookSyncStatus,
-                                onOpen: _openBook,
-                                onMenu: _showBookMenu,
-                              ),
+                          ),
+                          2 => _browsePage(
+                            CollectionsBrowseScreen(
+                              store: store,
+                              prefs: widget.settings.libraryPrefs,
+                              bookSyncStatus: _bookSyncStatus,
+                              onOpen: _openBook,
+                              onMenu: _showBookMenu,
                             ),
-                            3 => _browsePage(
-                              SeriesBrowseScreen(
-                                store: store,
-                                prefs: widget.settings.libraryPrefs,
-                                bookSyncStatus: _bookSyncStatus,
-                                onOpen: _openBook,
-                                onMenu: _showBookMenu,
-                              ),
+                          ),
+                          3 => _browsePage(
+                            SeriesBrowseScreen(
+                              store: store,
+                              prefs: widget.settings.libraryPrefs,
+                              bookSyncStatus: _bookSyncStatus,
+                              onOpen: _openBook,
+                              onMenu: _showBookMenu,
                             ),
-                            _ => _browsePage(
-                              AuthorsBrowseScreen(
-                                store: store,
-                                prefs: widget.settings.libraryPrefs,
-                                bookSyncStatus: _bookSyncStatus,
-                                onOpen: _openBook,
-                                onMenu: _showBookMenu,
-                              ),
+                          ),
+                          _ => _browsePage(
+                            AuthorsBrowseScreen(
+                              store: store,
+                              prefs: widget.settings.libraryPrefs,
+                              bookSyncStatus: _bookSyncStatus,
+                              onOpen: _openBook,
+                              onMenu: _showBookMenu,
                             ),
-                          },
-                      ],
-                    ),
+                          ),
+                        },
+                    ],
                   ),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -2095,28 +2093,43 @@ class _LibraryScreenState extends State<LibraryScreen>
       ],
     );
 
-    return Scaffold(
-      extendBody: !useRail,
-      appBar: _appBar(context, hasLibrary: hasLibrary),
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          mainRow,
-          ValueListenableBuilder<bool>(
-            valueListenable: ExternalImports.dragging,
-            builder: (context, dragging, _) => dragging
-                ? const Positioned.fill(child: _DropTargetOverlay())
-                : const SizedBox.shrink(),
+    final showHeaderBackdrop = _tabIndex == 0;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (showHeaderBackdrop)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: LibraryHeaderBackdrop.heightFor(context),
+            child: const LibraryHeaderBackdrop(),
           ),
-        ],
-      ),
-      bottomNavigationBar: useRail
-          ? null
-          : LibraryCompactNavigationBar(
-              selectedIndex: _tabIndex,
-              onDestinationSelected: _selectTab,
-              fab: showFab ? _libraryFabMenu(canImport) : null,
-            ),
+        Scaffold(
+          backgroundColor: showHeaderBackdrop ? Colors.transparent : null,
+          extendBody: !useRail,
+          appBar: _appBar(context, hasLibrary: hasLibrary),
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              mainRow,
+              ValueListenableBuilder<bool>(
+                valueListenable: ExternalImports.dragging,
+                builder: (context, dragging, _) => dragging
+                    ? const Positioned.fill(child: _DropTargetOverlay())
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+          bottomNavigationBar: useRail
+              ? null
+              : LibraryCompactNavigationBar(
+                  selectedIndex: _tabIndex,
+                  onDestinationSelected: _selectTab,
+                  fab: showFab ? _libraryFabMenu(canImport) : null,
+                ),
+        ),
+      ],
     );
   }
 
