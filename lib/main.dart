@@ -35,7 +35,30 @@ class AscBookApp extends StatelessWidget {
     if (settings.usesDynamicColors && dynamicScheme != null) {
       return dynamicScheme.harmonized();
     }
-    return ColorScheme.fromSeed(seedColor: _readerSeed, brightness: brightness);
+    final scheme = ColorScheme.fromSeed(
+      seedColor: _readerSeed,
+      brightness: brightness,
+    );
+    if (brightness != Brightness.dark) return scheme;
+    return scheme.copyWith(
+      surface: const Color(0xFF121213),
+      surfaceDim: const Color(0xFF0F0F10),
+      surfaceBright: const Color(0xFF262628),
+      surfaceContainerLowest: const Color(0xFF0E0E0F),
+      surfaceContainerLow: const Color(0xFF151516),
+      surfaceContainer: const Color(0xFF181819),
+      surfaceContainerHigh: const Color(0xFF1A1A1B),
+      surfaceContainerHighest: const Color(0xFF1F1F21),
+      onSurface: const Color(0xFFEAEAEC),
+      onSurfaceVariant: const Color(0xFFB5B5B9),
+      outline: const Color(0xFF86868B),
+      outlineVariant: const Color(0xFF2F2F32),
+      inverseSurface: const Color(0xFFEAEAEC),
+      onInverseSurface: const Color(0xFF2E2E31),
+      secondaryContainer: const Color(0xFF2C303B),
+      onSecondaryContainer: const Color(0xFFDCE2F0),
+      surfaceTint: Colors.transparent,
+    );
   }
 
   M3EThemeData _m3eTheme(ColorScheme scheme) {
