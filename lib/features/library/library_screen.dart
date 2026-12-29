@@ -2781,25 +2781,6 @@ class BookCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (selected)
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: Container(
-                      width: 22,
-                      height: 22,
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary,
-                        shape: BoxShape.circle,
-                      ),
-                      alignment: Alignment.center,
-                      child: Icon(
-                        AppIcons.check,
-                        size: 14,
-                        color: Theme.of(context).colorScheme.onPrimary,
-                      ),
-                    ),
-                  ),
                 Positioned(
                   top: 6,
                   right: 6,
