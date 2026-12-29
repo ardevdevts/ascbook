@@ -10,6 +10,7 @@ import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
 import '../settings/app_settings.dart';
 import '../../core/m3_switch_tile.dart';
+import 'reader_chrome_style.dart';
 
 /// Height of the docked reader top bar, not counting the top safe area.
 const double readerTopBarHeight = 64;
@@ -109,7 +110,7 @@ class ReaderBottomBar extends StatelessWidget {
     final theme = Theme.of(context);
     final labelStyle = theme.textTheme.labelMedium;
     final fg = colors.foregroundColor;
-    final muted = fg.withValues(alpha: 0.65);
+    final muted = readerMutedTextColor(colors);
     const quickActionHeight = 56.0;
     const quickActionRadius = 16.0;
 
@@ -125,13 +126,7 @@ class ReaderBottomBar extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style:
-                labelStyle?.copyWith(color: color) ??
-                TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: color,
-                ),
+            style: labelStyle?.copyWith(color: color),
           ),
         ],
       );
@@ -208,9 +203,10 @@ class ReaderBottomBar extends StatelessWidget {
         pageLabel!,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style:
-            labelStyle?.copyWith(color: muted) ??
-            TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w500),
+        style: labelStyle?.copyWith(
+          color: muted,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
       );
       pageLabelWidget = onPageJump == null
           ? label
@@ -404,15 +400,14 @@ class ReaderBottomBar extends StatelessWidget {
                                           ),
                                           child: Text(
                                             '${(value * 100).round()}%',
-                                            style:
-                                                labelStyle?.copyWith(
+                                            style: theme
+                                                .textTheme
+                                                .labelMediumEmphasized
+                                                ?.copyWith(
                                                   color: muted,
-                                                  fontWeight: FontWeight.w600,
-                                                ) ??
-                                                TextStyle(
-                                                  color: muted,
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.w600,
+                                                  fontFeatures: const [
+                                                    FontFeature.tabularFigures(),
+                                                  ],
                                                 ),
                                           ),
                                         ),
@@ -477,10 +472,7 @@ class ReaderTopBar extends StatelessWidget {
       );
     }
 
-    final titleStyle = theme.textTheme.titleLarge?.copyWith(
-      color: fg,
-      fontWeight: FontWeight.w600,
-    );
+    final titleStyle = theme.textTheme.titleLargeEmphasized?.copyWith(color: fg);
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -522,14 +514,9 @@ class ReaderTopBar extends StatelessWidget {
                     child: DefaultTextStyle(
                       style:
                           theme.textTheme.labelMedium?.copyWith(
-                            color: fg.withValues(alpha: 0.65),
-                            fontWeight: FontWeight.w500,
+                            color: readerMutedTextColor(colors),
                           ) ??
-                          TextStyle(
-                            color: fg.withValues(alpha: 0.65),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
+                          const TextStyle(),
                       child: trailing!,
                     ),
                   ),
@@ -562,7 +549,8 @@ class _BookOverrideBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: M3ECard(
@@ -577,10 +565,8 @@ class _BookOverrideBar extends StatelessWidget {
             Expanded(
               child: Text(
                 AppStrings.usingBookSettings,
-                style: TextStyle(
+                style: theme.textTheme.labelMediumEmphasized?.copyWith(
                   color: scheme.onSecondaryContainer,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
                 ),
               ),
             ),
@@ -678,13 +664,12 @@ Future<void> showReaderThemeDrawer(
                                     preset.name,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.titleMedium
+                                    style: theme.textTheme
+                                        .titleMediumEmphasized
                                         ?.copyWith(
                                           color: selectedThemeId == preset.id
                                               ? scheme.onPrimaryContainer
                                               : scheme.onSurface,
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w600,
                                         ),
                                   ),
                                 ),
@@ -886,10 +871,7 @@ Future<void> showReaderLayoutDrawer(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Text(
                       AppStrings.layoutPdfNote,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        height: 1.35,
-                      ),
+                      style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
                   )
                 else ...[
@@ -984,11 +966,7 @@ Future<void> showReaderFontDrawer(
                       Expanded(
                         child: Text(
                           AppStrings.readerDrawerFont,
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.4,
-                          ),
+                          style: theme.textTheme.headlineSmallEmphasized,
                         ),
                       ),
                       if (isEpub)
@@ -1025,10 +1003,7 @@ Future<void> showReaderFontDrawer(
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(
                               AppStrings.fontPdfNote,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                                height: 1.35,
-                              ),
+                              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                             ),
                           )
                         : Column(
@@ -1077,11 +1052,9 @@ Future<void> showReaderFontDrawer(
                                             AppStrings.publisherDefault,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.titleMedium
-                                            ?.copyWith(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                        style: theme
+                                            .textTheme
+                                            .titleMediumEmphasized,
                                       ),
                                     ),
                                     Icon(
@@ -1283,11 +1256,7 @@ class _SheetHeader extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: Text(
         title,
-        style: theme.textTheme.headlineSmall?.copyWith(
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.4,
-        ),
+        style: theme.textTheme.headlineSmallEmphasized,
       ),
     );
   }
@@ -1363,10 +1332,7 @@ class _SettingLabel extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
       child: Text(
         text,
-        style: theme.textTheme.titleMedium?.copyWith(
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-        ),
+        style: theme.textTheme.titleMediumEmphasized,
       ),
     );
   }
@@ -1636,13 +1602,7 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
                   Expanded(
                     child: Text(
                       AppStrings.fontFamilyLabel,
-                      style:
-                          (theme.dialogTheme.titleTextStyle ??
-                                  theme.textTheme.titleLarge)
-                              ?.copyWith(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w600,
-                              ),
+                      style: readerSheetTitleStyle(theme),
                     ),
                   ),
                   M3EButton.icon(
@@ -1880,8 +1840,7 @@ class _ReaderStatusBarState extends State<ReaderStatusBar> {
       if (items.contains(ReaderStatusItem.battery) && _batteryLevel != null)
         AppStrings.statusBarBatteryLevel(_batteryLevel!),
     ];
-    final fg = widget.colors.foregroundColor;
-    final muted = fg.withValues(alpha: 0.65);
+    final muted = readerMutedTextColor(widget.colors);
     return Material(
       color: widget.colors.backgroundColor,
       elevation: 0,
@@ -1908,18 +1867,22 @@ class _ReaderStatusBarState extends State<ReaderStatusBar> {
                             labels.join(' · '),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: muted,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                            ),
+                            style: Theme.of(context)
+                                .textTheme
+                                .labelSmall
+                                ?.copyWith(
+                                  color: muted,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Icon(
                           AppIcons.tune,
                           size: 13,
-                          color: muted.withValues(alpha: 0.8),
+                          color: muted,
                         ),
                       ],
                     ),
@@ -1957,11 +1920,7 @@ Future<void> showReaderStatusBarSheet(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Text(
                     AppStrings.statusBarConfigureHint,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12.5,
-                      height: 1.35,
-                    ),
+                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
                 ),
                 for (final item in ReaderStatusItem.values) ...[
@@ -2017,11 +1976,10 @@ class _Half extends StatelessWidget {
       child: Center(
         child: Text(
           'A',
-          style: TextStyle(
-            color: colors.foregroundColor,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
+          style: Theme.of(context)
+              .textTheme
+              .labelMediumEmphasized
+              ?.copyWith(color: colors.foregroundColor),
         ),
       ),
     );

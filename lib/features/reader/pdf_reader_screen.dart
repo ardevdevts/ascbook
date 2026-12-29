@@ -835,7 +835,10 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                                     ? AppStrings.pdfPasswordIncorrect
                                     : AppStrings.passwordProtectedPdf,
                                 textAlign: TextAlign.center,
-                                style: TextStyle(color: colors.foregroundColor),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.copyWith(color: colors.foregroundColor),
                               ),
                             ),
                           );
@@ -846,7 +849,10 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                             child: Text(
                               AppStrings.readerFailed,
                               textAlign: TextAlign.center,
-                              style: TextStyle(color: colors.foregroundColor),
+                              style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.copyWith(color: colors.foregroundColor),
                             ),
                           ),
                         );

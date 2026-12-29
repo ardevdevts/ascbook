@@ -297,15 +297,12 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 36, color: muted.withValues(alpha: 0.7)),
+            Icon(icon, size: 36, color: muted),
             const SizedBox(height: 12),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: muted,
-                height: 1.35,
-              ),
+              style: theme.textTheme.bodyMedium?.copyWith(color: muted),
             ),
           ],
         ),
@@ -444,19 +441,13 @@ class _CurrentLocationCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       AppStrings.currentlyReadingLabel,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: scheme.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: theme.textTheme.labelMediumEmphasized?.copyWith(color: scheme.primary),
                     ),
                   ),
                   if (value != null)
                     Text(
                       '${(value * 100).round()}%',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: theme.textTheme.labelMediumEmphasized?.copyWith(color: scheme.onSurfaceVariant),
                     ),
                 ],
               ),
@@ -466,10 +457,7 @@ class _CurrentLocationCard extends StatelessWidget {
                   title!,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyLarge?.copyWith(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: theme.textTheme.bodyLargeEmphasized,
                 ),
               ],
               if (pageLabel != null) ...[
@@ -525,11 +513,14 @@ class _ContentsTile extends StatelessWidget {
         entry.title,
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.bodyMedium?.copyWith(
-          color: entry.selected ? scheme.onPrimaryContainer : scheme.onSurface,
-          fontSize: 15,
-          fontWeight: entry.selected ? FontWeight.w600 : FontWeight.w400,
-        ),
+        style: (entry.selected
+                ? theme.textTheme.bodyMediumEmphasized
+                : theme.textTheme.bodyMedium)
+            ?.copyWith(
+              color: entry.selected
+                  ? scheme.onPrimaryContainer
+                  : scheme.onSurface,
+            ),
       ),
       trailing: entry.selected || entry.trailing != null
           ? Row(
@@ -547,11 +538,7 @@ class _ContentsTile extends StatelessWidget {
                     ),
                     child: Text(
                       AppStrings.currentBadge,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onPrimary,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 11,
-                      ),
+                      style: theme.textTheme.labelSmallEmphasized?.copyWith(color: scheme.onPrimary),
                     ),
                   ),
                 if (entry.selected && entry.trailing != null)
@@ -561,7 +548,7 @@ class _ContentsTile extends StatelessWidget {
                     entry.trailing!,
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: entry.selected
-                          ? scheme.onPrimaryContainer.withValues(alpha: 0.8)
+                          ? scheme.onPrimaryContainer
                           : scheme.onSurfaceVariant,
                     ),
                   ),

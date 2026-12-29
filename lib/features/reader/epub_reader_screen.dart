@@ -283,11 +283,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Text(
                     AppStrings.chooseHighlightColor,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.4,
-                    ),
+                    style: theme.textTheme.headlineSmallEmphasized,
                   ),
                 ),
                 Wrap(
@@ -975,7 +971,10 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                       child: Text(
                         '${AppStrings.readerFailed}\n$_error',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: colors.foregroundColor),
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(color: colors.foregroundColor),
                       ),
                     ),
                   )
@@ -990,7 +989,10 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                         const SizedBox(height: 16),
                         Text(
                           AppStrings.readerLoading,
-                          style: TextStyle(color: colors.foregroundColor),
+                          style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(color: colors.foregroundColor),
                         ),
                       ],
                     ),
