@@ -252,6 +252,16 @@ abstract final class AppStrings {
   static const statsThisMonth = 'This month';
   static const statsThisYear = 'This year';
   static const statsAllTime = 'All time';
+  static const statsDay = 'Day';
+  static const statsWeek = 'Week';
+  static const statsMonth = 'Month';
+  static const statsYear = 'Year';
+  static const statsPreviousPeriod = 'Previous period';
+  static const statsNextPeriod = 'Next period';
+  static const statsBackToToday = 'Back to today';
+  static const statsBackToThisWeek = 'Back to this week';
+  static const statsBackToThisMonth = 'Back to this month';
+  static const statsBackToThisYear = 'Back to this year';
   static const statsReadingTime = 'Reading time';
   static const statsSessions = 'Sessions';
   static const statsReadingDays = 'Reading days';
@@ -339,12 +349,17 @@ abstract final class AppStrings {
   static String statsGoalMinutes(int minutes) => '$minutes min';
   static String statsStreakDays(int days) => days == 1 ? '1 day' : '$days days';
   static const statsCalendarTitle = 'Reading calendar';
-  static const statsCalendarHint = 'Select a day to see its sessions.';
+  static const statsCalendarHint = 'Select a day to see its summary.';
+  static const statsCalendarHintWeek = 'Select a week to see its summary.';
+  static const statsCalendarHintMonth = 'Select a month to see its summary.';
+  static const statsCalendarHintYear = 'Select a year to see its summary.';
   static const statsCalendarBefore = 'Before tracking';
   static const statsCalendarNone = 'No reading';
   static const statsCalendarLess = 'Less';
   static const statsCalendarMore = 'More';
   static const statsNoSessions = 'No sessions on this day.';
+  static const statsEmptyDayTitle = 'No reading on this day';
+  static const statsEmptyDayBody = 'Pick another day to see its summary.';
   static const statsDayGoalMet = 'Goal met that day';
   static const statsDayGoalNotMet = 'Goal not met that day';
   static String statsDaySummary(String duration, String status) =>

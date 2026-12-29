@@ -9,6 +9,161 @@ const int readingDayMinimumSeconds = 60;
 DateTime readingDateOnly(DateTime date) =>
     DateTime(date.year, date.month, date.day);
 
+/// Monday of the local week containing [day].
+DateTime readingWeekStart(DateTime day) =>
+    DateTime(day.year, day.month, day.day - (day.weekday - 1));
+
+/// The seven local days (Monday through Sunday) of [day]'s week.
+List<DateTime> readingWeekDays(DateTime day) {
+  final start = readingWeekStart(day);
+  return [
+    for (var i = 0; i < 7; i++)
+      DateTime(start.year, start.month, start.day + i),
+  ];
+}
+
+/// Nice upper bound in seconds for a seven-day reading-time chart axis.
+int readingWeekChartMaxSeconds(int maxSeconds) {
+  final target = math.max(maxSeconds, 20 * 60);
+  const stepMinutes = [
+    5,
+    10,
+    15,
+    20,
+    30,
+    60,
+    90,
+    120,
+    180,
+    240,
+    360,
+    480,
+    720,
+    1440,
+  ];
+  for (final minutes in stepMinutes) {
+    final step = minutes * 60;
+    if (step * 2 >= target) return step * 2;
+  }
+  final step = ((target / 2) / 3600).ceil() * 3600;
+  return step * 2;
+}
+
+enum ReadingStatsGranularity { day, week, month, year, allTime }
+
+/// Resolved local range for a granularity and anchor date.
+class ReadingStatsRange {
+  const ReadingStatsRange({
+    required this.start,
+    required this.end,
+    required this.exclusiveEnd,
+    required this.isCurrent,
+  });
+
+  /// Local inclusive start, or null for all-time.
+  final DateTime? start;
+
+  /// Local effective end used for loading and clipping events.
+  final DateTime end;
+
+  /// Local exclusive end of the period, or null for all-time.
+  final DateTime? exclusiveEnd;
+
+  /// Whether the range contains today (always true for all-time).
+  final bool isCurrent;
+}
+
+DateTime _addLocalMonths(DateTime date, int months) {
+  final monthStart = DateTime(date.year, date.month + months);
+  final lastDay = DateTime(monthStart.year, monthStart.month + 1, 0).day;
+  return DateTime(
+    monthStart.year,
+    monthStart.month,
+    math.min(date.day, lastDay),
+  );
+}
+
+/// Resolves the local date range for [granularity] around [anchor].
+ReadingStatsRange readingStatsRange(
+  ReadingStatsGranularity granularity,
+  DateTime anchor, {
+  required DateTime now,
+}) {
+  final today = readingDateOnly(now);
+  switch (granularity) {
+    case ReadingStatsGranularity.allTime:
+      return ReadingStatsRange(
+        start: null,
+        end: now,
+        exclusiveEnd: null,
+        isCurrent: true,
+      );
+    case ReadingStatsGranularity.day:
+      final start = readingDateOnly(anchor);
+      final exclusiveEnd = DateTime(start.year, start.month, start.day + 1);
+      final isCurrent = start == today;
+      return ReadingStatsRange(
+        start: start,
+        end: isCurrent ? now : exclusiveEnd,
+        exclusiveEnd: exclusiveEnd,
+        isCurrent: isCurrent,
+      );
+    case ReadingStatsGranularity.week:
+      final start = readingWeekStart(anchor);
+      final exclusiveEnd = DateTime(start.year, start.month, start.day + 7);
+      final isCurrent = start == readingWeekStart(today);
+      return ReadingStatsRange(
+        start: start,
+        end: isCurrent ? now : exclusiveEnd,
+        exclusiveEnd: exclusiveEnd,
+        isCurrent: isCurrent,
+      );
+    case ReadingStatsGranularity.month:
+      final start = DateTime(anchor.year, anchor.month);
+      final exclusiveEnd = DateTime(anchor.year, anchor.month + 1);
+      final isCurrent = today.year == start.year && today.month == start.month;
+      return ReadingStatsRange(
+        start: start,
+        end: isCurrent ? now : exclusiveEnd,
+        exclusiveEnd: exclusiveEnd,
+        isCurrent: isCurrent,
+      );
+    case ReadingStatsGranularity.year:
+      final start = DateTime(anchor.year);
+      final exclusiveEnd = DateTime(anchor.year + 1);
+      final isCurrent = today.year == start.year;
+      return ReadingStatsRange(
+        start: start,
+        end: isCurrent ? now : exclusiveEnd,
+        exclusiveEnd: exclusiveEnd,
+        isCurrent: isCurrent,
+      );
+  }
+}
+
+/// Moves [anchor] by [direction] periods of [granularity].
+DateTime readingStatsShiftAnchor(
+  ReadingStatsGranularity granularity,
+  DateTime anchor,
+  int direction,
+) {
+  return switch (granularity) {
+    ReadingStatsGranularity.day => DateTime(
+      anchor.year,
+      anchor.month,
+      anchor.day + direction,
+    ),
+    ReadingStatsGranularity.week => DateTime(
+      anchor.year,
+      anchor.month,
+      anchor.day + direction * 7,
+    ),
+    ReadingStatsGranularity.month => _addLocalMonths(anchor, direction),
+    ReadingStatsGranularity.year => _addLocalMonths(anchor, direction * 12),
+    ReadingStatsGranularity.allTime => anchor,
+  };
+}
+
 /// The part of [event] inside `[start, end)`, or null when it does not overlap.
 ({DateTime start, DateTime end})? readingEventInterval(
   ReadingStatsEvent event, {
