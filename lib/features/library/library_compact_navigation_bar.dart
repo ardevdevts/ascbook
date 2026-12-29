@@ -29,6 +29,33 @@ class LibraryCompactNavigationBar extends StatelessWidget {
     sigma: 10,
   );
   static const double _pillTintOpacity = 0.72;
+  static const double _rimStrokeWidth = 1;
+
+  static List<BoxShadow> _pillShadows(ColorScheme scheme, bool isDark) {
+    final shadowTint = Color.alphaBlend(
+      scheme.primary.withValues(alpha: isDark ? 0.16 : 0.20),
+      scheme.shadow,
+    );
+    return [
+      BoxShadow(
+        color: shadowTint.withValues(alpha: isDark ? 0.32 : 0.10),
+        blurRadius: 2,
+        offset: const Offset(0, 1),
+      ),
+      BoxShadow(
+        color: shadowTint.withValues(alpha: isDark ? 0.42 : 0.16),
+        blurRadius: 8,
+        spreadRadius: -1,
+        offset: const Offset(0, 3),
+      ),
+      BoxShadow(
+        color: shadowTint.withValues(alpha: isDark ? 0.50 : 0.22),
+        blurRadius: 24,
+        spreadRadius: -2,
+        offset: const Offset(0, 10),
+      ),
+    ];
+  }
 
   static const List<({IconData icon, String label})> _destinations = [
     (icon: AppIcons.library, label: AppStrings.libraryTitle),
@@ -62,6 +89,9 @@ class LibraryCompactNavigationBar extends StatelessWidget {
             );
             final m3eTheme = M3ETheme.of(context);
             final navTheme = m3eTheme.navigationBarTheme;
+            final scheme = Theme.of(context).colorScheme;
+            final isDark = scheme.brightness == Brightness.dark;
+            final shape = navTheme.containerShape(M3ENavBarShapeFamily.round);
             final textTheme = Theme.of(context).textTheme;
             final labelStyle =
                 textTheme.labelMediumEmphasized ?? textTheme.labelMedium;
@@ -92,58 +122,81 @@ class LibraryCompactNavigationBar extends StatelessWidget {
               children: [
                 SizedBox(
                   width: barWidth,
-                  child: Material(
-                    key: pillKey,
-                    color: Colors.transparent,
-                    elevation: 0,
-                    shape: navTheme.containerShape(M3ENavBarShapeFamily.round),
-                    clipBehavior: Clip.antiAlias,
-                    child: SizedBox(
-                      height: barHeight,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Positioned.fill(
-                            child: Inspire.backdropBlur(
-                              config: _blurConfig,
-                              clipBehavior: Clip.antiAlias,
-                              useRepaintBoundary: true,
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      shape: shape,
+                      shadows: _pillShadows(scheme, isDark),
+                    ),
+                    child: Material(
+                      key: pillKey,
+                      color: Colors.transparent,
+                      elevation: 0,
+                      shape: shape,
+                      clipBehavior: Clip.antiAlias,
+                      child: SizedBox(
+                        height: barHeight,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Positioned.fill(
+                              child: Inspire.backdropBlur(
+                                config: _blurConfig,
+                                clipBehavior: Clip.antiAlias,
+                                useRepaintBoundary: true,
+                              ),
                             ),
-                          ),
-                          Positioned.fill(
-                            child: ColoredBox(
-                              color: navTheme
-                                  .containerColor(m3eTheme.colorScheme)
-                                  .withValues(alpha: _pillTintOpacity),
+                            Positioned.fill(
+                              child: ColoredBox(
+                                color: navTheme
+                                    .containerColor(m3eTheme.colorScheme)
+                                    .withValues(alpha: _pillTintOpacity),
+                              ),
                             ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: barPadding,
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                              children: [
-                                for (var i = 0; i < _destinations.length; i++)
-                                  ConstrainedBox(
-                                    constraints: BoxConstraints(
-                                      minWidth: minTouchTarget,
-                                      maxWidth: i == selectedIndex
-                                          ? maxActiveWidth
-                                          : minTouchTarget,
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: CustomPaint(
+                                  painter: _PillRimPainter(
+                                    shape: shape,
+                                    highlight: Colors.white.withValues(
+                                      alpha: isDark ? 0.20 : 0.72,
                                     ),
-                                    child: _CompactNavigationDestination(
-                                      icon: _destinations[i].icon,
-                                      label: _destinations[i].label,
-                                      selected: i == selectedIndex,
-                                      activeInset: activeInset,
-                                      onTap: () => onDestinationSelected(i),
+                                    shade: scheme.outlineVariant.withValues(
+                                      alpha: isDark ? 0.24 : 0.45,
                                     ),
+                                    strokeWidth: _rimStrokeWidth,
                                   ),
-                              ],
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: barPadding,
+                              ),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceEvenly,
+                                children: [
+                                  for (var i = 0; i < _destinations.length; i++)
+                                    ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                        minWidth: minTouchTarget,
+                                        maxWidth: i == selectedIndex
+                                            ? maxActiveWidth
+                                            : minTouchTarget,
+                                      ),
+                                      child: _CompactNavigationDestination(
+                                        icon: _destinations[i].icon,
+                                        label: _destinations[i].label,
+                                        selected: i == selectedIndex,
+                                        activeInset: activeInset,
+                                        onTap: () => onDestinationSelected(i),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -248,6 +301,7 @@ class _CompactNavigationDestination extends StatelessWidget {
                     ),
                 ],
               );
+              final bool isDark = scheme.brightness == Brightness.dark;
               Widget pill = Container(
                 height: navTheme.horizontalIndicatorHeight,
                 padding: EdgeInsets.symmetric(
@@ -256,6 +310,18 @@ class _CompactNavigationDestination extends StatelessWidget {
                 decoration: ShapeDecoration(
                   color: background,
                   shape: const StadiumBorder(),
+                  shadows: selected
+                      ? [
+                          BoxShadow(
+                            color: scheme.shadow.withValues(
+                              alpha: isDark ? 0.28 : 0.12,
+                            ),
+                            blurRadius: 6,
+                            spreadRadius: -1,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : null,
                 ),
                 child: content,
               );
@@ -283,4 +349,45 @@ class _CompactNavigationDestination extends StatelessWidget {
       ),
     );
   }
+}
+
+class _PillRimPainter extends CustomPainter {
+  const _PillRimPainter({
+    required this.shape,
+    required this.highlight,
+    required this.shade,
+    required this.strokeWidth,
+  });
+
+  final ShapeBorder shape;
+  final Color highlight;
+  final Color shade;
+  final double strokeWidth;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(strokeWidth / 2);
+    final path = shape.getOuterPath(rect, textDirection: TextDirection.ltr);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        stops: const [0.0, 0.45, 1.0],
+        colors: [
+          highlight,
+          highlight.withValues(alpha: highlight.a * 0.35),
+          shade,
+        ],
+      ).createShader(rect);
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(_PillRimPainter oldDelegate) =>
+      oldDelegate.shape != shape ||
+      oldDelegate.highlight != highlight ||
+      oldDelegate.shade != shade ||
+      oldDelegate.strokeWidth != strokeWidth;
 }
