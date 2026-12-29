@@ -1061,7 +1061,9 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                   spring: M3Motion.spatialDefault,
                   animate: animate,
                   builder: (context, ttsOffset, child) => Padding(
-                    padding: EdgeInsets.only(bottom: ttsOffset),
+                    padding: EdgeInsets.only(
+                      bottom: ttsOffset.clamp(0.0, double.infinity),
+                    ),
                     child: child,
                   ),
                   child: SpringSlide(
