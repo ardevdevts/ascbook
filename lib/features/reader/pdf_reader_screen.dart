@@ -745,7 +745,6 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     final topInset = MediaQuery.paddingOf(context).top;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final ttsActive = _tts?.isActive == true;
-    final chromeBottom = readerStatusBarTotalHeight + readerTtsBarTotalHeight;
     final pdfProgress = pageCount == null
         ? null
         : pageCount <= 1
@@ -770,7 +769,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
           Positioned.fill(
             child: Padding(
               padding: EdgeInsets.only(
-                top: topInset + readerTopBarHeight + 1,
+                top: topInset,
                 bottom:
                     bottomInset +
                     readerStatusBarTotalHeight +

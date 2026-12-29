@@ -998,7 +998,6 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                 : SafeArea(
                     child: Padding(
                       padding: EdgeInsets.only(
-                        top: readerTopBarHeight + 1,
                         bottom:
                             readerStatusBarTotalHeight +
                             (ttsActive ? readerTtsBarTotalHeight : 0),
