@@ -1506,7 +1506,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final title = switch (_tabIndex) {
-      0 => AppStrings.appTitle,
+      0 => AppStrings.libraryTitle,
       1 => AppStrings.searchTab,
       _ => AppStrings.statistics,
     };
