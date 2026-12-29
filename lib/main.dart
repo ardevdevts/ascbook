@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 import 'package:pdfrx/pdfrx.dart';
 
+import 'core/app_m3e_theme.dart';
 import 'core/app_status_colors.dart';
 import 'core/performance_monitor.dart';
 import 'features/library/library_screen.dart';
@@ -28,6 +29,7 @@ class AscBookApp extends StatelessWidget {
   final AppSettingsController settings;
 
   static const _readerSeed = Color(0xFF0B57D0);
+  static const _fontFallback = ['Roboto', 'Noto Sans'];
 
   ColorScheme _scheme(Brightness brightness, ColorScheme? dynamicScheme) {
     if (settings.usesDynamicColors && dynamicScheme != null) {
@@ -39,7 +41,10 @@ class AscBookApp extends StatelessWidget {
   M3EThemeData _m3eTheme(ColorScheme scheme) {
     return M3EThemeData(
       colorScheme: M3EColorScheme.fromColorScheme(scheme),
-      typography: M3ETypography.material3().apply(fontFamily: 'Google Sans'),
+      typography: M3ETypography.material3().apply(
+        fontFamily: 'Google Sans',
+        fontFamilyFallback: _fontFallback,
+      ),
     );
   }
 
@@ -52,6 +57,7 @@ class AscBookApp extends StatelessWidget {
       colorScheme: scheme,
       useMaterial3: true,
       fontFamily: 'Google Sans',
+      fontFamilyFallback: _fontFallback,
       typography: Typography.material2025(colorScheme: scheme),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
@@ -64,10 +70,9 @@ class AscBookApp extends StatelessWidget {
         },
       ),
     );
-    final textTheme = base.textTheme.apply(
-      bodyColor: scheme.onSurface,
-      displayColor: scheme.onSurface,
-    );
+    final textTheme = base.typography.englishLike
+        .merge(base.textTheme)
+        .apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface);
 
     return base.copyWith(
       scaffoldBackgroundColor: scheme.surface,
@@ -92,7 +97,6 @@ class AscBookApp extends StatelessWidget {
         actionsIconTheme: IconThemeData(size: 24, color: scheme.onSurface),
         titleTextStyle: textTheme.titleLarge?.copyWith(
           color: scheme.onSurface,
-          fontWeight: FontWeight.w600,
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -144,13 +148,13 @@ class AscBookApp extends StatelessWidget {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: scheme.surfaceContainerHighest,
-        hintStyle: textTheme.bodyMedium?.copyWith(
+        hintStyle: textTheme.bodyLarge?.copyWith(
           color: scheme.onSurfaceVariant,
         ),
-        labelStyle: textTheme.bodyMedium?.copyWith(
+        labelStyle: textTheme.bodyLarge?.copyWith(
           color: scheme.onSurfaceVariant,
         ),
-        floatingLabelStyle: textTheme.bodyMedium?.copyWith(
+        floatingLabelStyle: textTheme.bodySmall?.copyWith(
           color: scheme.primary,
         ),
         prefixIconColor: scheme.onSurfaceVariant,
@@ -185,9 +189,8 @@ class AscBookApp extends StatelessWidget {
         surfaceTintColor: Colors.transparent,
         elevation: 3,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        titleTextStyle: textTheme.headlineSmall?.copyWith(
+        titleTextStyle: textTheme.headlineSmallEmphasized?.copyWith(
           color: scheme.onSurface,
-          fontWeight: FontWeight.w600,
         ),
         contentTextStyle: textTheme.bodyMedium?.copyWith(
           color: scheme.onSurfaceVariant,
@@ -198,7 +201,7 @@ class AscBookApp extends StatelessWidget {
         surfaceTintColor: Colors.transparent,
         elevation: 3,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
+        textStyle: textTheme.labelLarge?.copyWith(color: scheme.onSurface),
       ),
       menuTheme: MenuThemeData(
         style: MenuStyle(
@@ -221,7 +224,7 @@ class AscBookApp extends StatelessWidget {
         ),
       ),
       dropdownMenuTheme: DropdownMenuThemeData(
-        textStyle: textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
+        textStyle: textTheme.labelLarge?.copyWith(color: scheme.onSurface),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: scheme.surfaceContainerHighest,
@@ -344,7 +347,7 @@ class AscBookApp extends StatelessWidget {
         indicatorColor: scheme.primary,
         indicatorSize: TabBarIndicatorSize.label,
         dividerColor: Colors.transparent,
-        labelStyle: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+        labelStyle: textTheme.titleSmallEmphasized,
         unselectedLabelStyle: textTheme.titleSmall,
       ),
       bottomSheetTheme: BottomSheetThemeData(
@@ -375,10 +378,8 @@ class AscBookApp extends StatelessWidget {
           color: scheme.inverseSurface,
           borderRadius: BorderRadius.circular(8),
         ),
-        textStyle: TextStyle(
+        textStyle: textTheme.bodySmall?.copyWith(
           color: scheme.onInverseSurface,
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         waitDuration: const Duration(milliseconds: 400),
@@ -438,7 +439,7 @@ class AscBookApp extends StatelessWidget {
               final theme = Theme.of(context);
               final isDark = theme.brightness == Brightness.dark;
               final background = theme.colorScheme.surface;
-              return M3ETheme(
+              return AppM3ETheme(
                 data: _m3eTheme(theme.colorScheme),
                 child: AnnotatedRegion<SystemUiOverlayStyle>(
                   value: SystemUiOverlayStyle(

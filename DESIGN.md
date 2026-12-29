@@ -6,11 +6,13 @@ AscBook uses **Material 3** with **M3 Expressive** components. M3 Expressive is 
 
 ## Where the style lives
 
-- `lib/main.dart` → `AscBookApp._scheme`, `_theme`, `_m3eTheme`, the `M3ETheme` wrapper in `MaterialApp.builder`, and the `AppStatusColors` extension. This is the single source of truth for colors, typography, and component themes.
+- `lib/main.dart` → `AscBookApp._scheme`, `_theme`, `_m3eTheme`, the `AppM3ETheme` wrapper in `MaterialApp.builder`, and the `AppStatusColors` extension. This is the single source of truth for colors, typography, and component themes.
+- `lib/core/app_m3e_theme.dart` → `AppM3ETheme`, the only way to construct `M3ETheme`. `M3EResolvedTheme` projects `M3EThemeData.textTheme` onto Material `Theme` with only the 15 baseline styles, leaving emphasized styles with `fontFamily: null`; `AppM3ETheme` restores the Material 2025 text theme (including emphasized Google Sans styles) under every M3E projection, nested ones included.
 - `lib/core/m3_surface.dart` → `M3Surface` (filled `M3ECard` wrapper), `M3Dialog` (M3 dialog shell for custom content), and `showM3Sheet` (`M3EBottomSheet.show`).
 - `lib/core/m3_switch_tile.dart` → `M3SwitchTile`, an `M3EListItem` with a trailing `M3ESwitch`.
 - `lib/core/app_status_colors.dart` → `AppStatusColors`, the fixed semantic colors for reading-status pills.
 - `lib/core/app_icons.dart` → `AppIcons`, the only icon set the app uses (Material Symbols Rounded via `material_symbols_icons`).
+- `lib/features/reader/reader_chrome_style.dart` → `readerSheetTitleStyle` and the contrast-safe `readerMutedTextColor` / `readerMutedColorFor` helpers for reader chrome.
 
 Do not hardcode colors, corner radii, borders, or shadows in screens when a theme value exists.
 
@@ -30,11 +32,21 @@ Do not hardcode colors, corner radii, borders, or shadows in screens when a them
 
 ## Typography
 
-- Font family: `Google Sans`.
-- Material theme uses `Typography.material2025(colorScheme: scheme)`.
-- M3 Expressive theme uses `M3ETypography.material3().apply(fontFamily: 'Google Sans')`.
-- App bar titles use `textTheme.titleLarge` with `w600`, centered.
-- Body, labels, and supporting text come from the theme; avoid ad-hoc font sizes unless a compact reader/chrome layout requires it.
+- Typeface: `Google Sans` (`assets/fonts/GoogleSans.ttf`, OFL variable font, `wght` 400–700). Flutter drives the `wght` axis from `FontWeight`, so 400, 500, 600, and 700 render natively. The font ships a single upright face: italic runs use synthetic oblique, so pick a reader font with a real italic if designed italics matter. Both themes set `fontFamilyFallback: ['Roboto', 'Noto Sans']`.
+- Material theme uses `Typography.material2025(colorScheme: scheme)`, which carries the 15 baseline and 15 emphasized M3 2025 type styles.
+- M3 Expressive theme uses `M3ETypography.material3().apply(fontFamily: 'Google Sans', fontFamilyFallback: ...)`.
+- Never construct `M3ETheme` directly; use `AppM3ETheme` (guarded by `test/typography_guard_test.dart`) so emphasized Material styles keep Google Sans even inside nested M3E theme overrides.
+- The theme is the only place type sizes, weights, line heights, and tracking are defined. In screens:
+  - Never pass `fontSize`, `fontWeight`, `height`, or `letterSpacing` to `textTheme.<role>?.copyWith(...)`. Switch to the role whose token matches, and only override `color` (or `fontFeatures` for tabular numbers).
+  - Emphasis uses the emphasized roles: `headlineSmallEmphasized`, `titleLargeEmphasized`, `titleMediumEmphasized`, `titleSmallEmphasized`, `body*Emphasized`, `label*Emphasized`. Do not recreate emphasis with manual weights.
+  - Sizes stay on the M3 scale: 11, 12, 14, 16, 22, 24, 28, 32, 36, 45, 57. No ad-hoc 12.5, 13, 15, 18, or 20.
+- Role mapping: screen, sheet, and dialog titles `headlineSmallEmphasized` (24); secondary headers `titleLargeEmphasized` (22); card and section titles `titleMedium` or `titleMediumEmphasized` (16); body copy `bodyMedium` (14) and `bodySmall` (12); large intros `bodyLarge` (16); meta and captions `labelMedium` (12) and `labelSmall` (11).
+- App bars: `M3EAppBar.top` renders its title with the M3E theme's baseline `titleLarge` (22, w400). Material's `appBarTheme` is not read by `M3EAppBar`; do not add a `titleTextStyle` weight override.
+- Dialogs: `dialogTheme.titleTextStyle` is `headlineSmallEmphasized`; content is `bodyMedium`. Tabs: selected `titleSmallEmphasized`, unselected `titleSmall`. Popup and dropdown menus: `labelLarge`. Filled inputs: `bodyLarge` for input, hint, and resting label; `bodySmall` for the floating label. Tooltips: `bodySmall`. Chips: `labelLarge`. List tiles: `bodyLarge` title, `bodyMedium` subtitle. Snackbars: `bodyMedium`.
+- Reader content is the exception: book text in `text_reader_screen.dart` and `markdown_view.dart` is user-configurable reading typography (default 17px at 1.55 line height, 0.7–2× scale, custom family, weight, and spacing), not UI chrome. The reading column caps at `fontSize * 34` (280–640px) for a comfortable measure.
+- Reader chrome follows the theme tokens. Muted chrome text uses `readerMutedTextColor` and `readerMutedColorFor` from `lib/features/reader/reader_chrome_style.dart`, which guarantee at least 4.5:1 contrast against the active reader background.
+- Numbers that change (stats, percentages, page counts, timers) use `FontFeature.tabularFigures()`.
+- Accessibility: never clamp system text scaling; keep contrast at 4.5:1 for small text and 3:1 for large text.
 
 ## Shape and elevation
 
