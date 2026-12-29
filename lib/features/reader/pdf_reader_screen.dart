@@ -918,16 +918,17 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
           Positioned(
             left: 0,
             right: 0,
-            bottom: chromeBottom,
+            bottom: readerStatusBarTotalHeight,
             child: IgnorePointer(
               ignoring: !_chromeVisible,
-              child: SpringSlide(
-                offset: ttsActive
-                    ? Offset.zero
-                    : Offset(0, readerTtsBarTotalHeight),
-                pixel: true,
+              child: SpringAnimated(
+                value: ttsActive ? readerTtsBarTotalHeight : 0,
                 spring: M3Motion.spatialDefault,
                 animate: animate,
+                builder: (context, ttsOffset, child) => Padding(
+                  padding: EdgeInsets.only(bottom: ttsOffset),
+                  child: child,
+                ),
                 child: SpringSlide(
                   offset: _chromeVisible ? Offset.zero : const Offset(0, 1.2),
                   spring: M3Motion.spatialFast,
