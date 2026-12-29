@@ -956,6 +956,9 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
         : isToday
         ? scheme.primary
         : scheme.onSurface;
+    final dayStyle = isToday
+        ? theme.textTheme.labelMediumEmphasized
+        : theme.textTheme.labelMedium;
     final activity = seconds <= 0
         ? AppStrings.statsCalendarNone
         : _formatDuration(seconds);
@@ -1003,9 +1006,8 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
           alignment: Alignment.center,
           child: Text(
             '${day.day}',
-            style: theme.textTheme.labelMedium?.copyWith(
+            style: dayStyle?.copyWith(
               color: dayColor,
-              fontWeight: isToday ? FontWeight.w700 : null,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),

@@ -186,18 +186,13 @@ class _AppThemeSettingsScreenState extends State<AppThemeSettingsScreen> {
                           children: [
                             Text(
                               AppStrings.appAccentSection,
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w500,
-                              ),
+                              style: theme.textTheme.bodyLargeEmphasized,
                             ),
                             const SizedBox(height: 4),
                             Text(
                               AppStrings.appAccentDescription,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
-                                fontSize: 12.5,
-                                height: 1.3,
                               ),
                             ),
                           ],
@@ -275,18 +270,13 @@ class _AppThemeSettingsScreenState extends State<AppThemeSettingsScreen> {
                           children: [
                             Text(
                               AppStrings.appDynamicVariantSection,
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w500,
-                              ),
+                              style: theme.textTheme.bodyLargeEmphasized,
                             ),
                             const SizedBox(height: 4),
                             Text(
                               AppStrings.appDynamicVariantDescription,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
-                                fontSize: 12.5,
-                                height: 1.3,
                               ),
                             ),
                           ],
