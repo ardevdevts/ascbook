@@ -35,6 +35,9 @@ Dictionary action in the PDF reader's selection menu, opens a bottom sheet.
 - Distinct states are shown for no match, no installed dictionary, and import
   or read errors.
 - Reader instances are cached (two at most) so repeated lookups stay fast.
+- Prepared index metadata and decompressed indexes are cached on disk beside
+  the dictionary (`.ascbook-cache`), and imports and readers prewarm the active
+  dictionary so the first lookup is fast.
 
 Lookup never uses the network.
 

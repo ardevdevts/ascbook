@@ -228,6 +228,96 @@ void main() {
 
     await reader.close();
   });
+
+  test('reuses prepared index caches across reader instances', () async {
+    final basePath = await _writeDictionary(
+      tempDir,
+      entries: const [
+        _Entry('zebra', 'A striped animal.'),
+        _Entry('apple', 'A fruit.'),
+      ],
+      synonyms: const [('zebras', 'zebra')],
+      sortIdx: false,
+    );
+    final first = LazyStarDictReader(basePath);
+    expect((await first.lookup('apple')).single.fields.single.text, 'A fruit.');
+    expect((await first.lookup('zebras')).single.headword, 'zebra');
+    expect(first.debugIndexCacheHit, isFalse);
+    expect(first.debugSynonymCacheHit, isFalse);
+    await first.close();
+
+    final second = LazyStarDictReader(basePath);
+    expect(
+      (await second.lookup('apple')).single.fields.single.text,
+      'A fruit.',
+    );
+    expect((await second.lookup('zebras')).single.headword, 'zebra');
+    expect(second.debugIndexCacheHit, isTrue);
+    expect(second.debugSynonymCacheHit, isTrue);
+    await second.close();
+  });
+
+  test('stores decompressed index caches beside the dictionary', () async {
+    final basePath = await _writeDictionary(
+      tempDir,
+      entries: const [
+        _Entry('run', 'To move fast.'),
+        _Entry('walk', 'To move slowly.'),
+      ],
+      synonyms: const [('ran', 'run')],
+      compressIdx: true,
+      compressSyn: true,
+    );
+    final first = LazyStarDictReader(basePath);
+    expect(
+      (await first.lookup('ran')).single.fields.single.text,
+      'To move fast.',
+    );
+    await first.close();
+
+    expect(
+      File('$basePath.idx.ascbook-cache${Platform.pathSeparator}data')
+          .existsSync(),
+      isTrue,
+    );
+    expect(
+      File('$basePath.syn.ascbook-cache${Platform.pathSeparator}data')
+          .existsSync(),
+      isTrue,
+    );
+
+    final second = LazyStarDictReader(basePath);
+    expect(
+      (await second.lookup('ran')).single.fields.single.text,
+      'To move fast.',
+    );
+    expect(second.debugIndexCacheHit, isTrue);
+    expect(second.debugSynonymCacheHit, isTrue);
+    await second.close();
+  });
+
+  test('rebuilds cached index metadata when the source changes', () async {
+    final basePath = await _writeDictionary(
+      tempDir,
+      entries: const [_Entry('apple', 'A fruit.')],
+    );
+    final first = LazyStarDictReader(basePath);
+    expect((await first.lookup('apple')).single.fields.single.text, 'A fruit.');
+    await first.close();
+
+    await _writeDictionary(
+      tempDir,
+      entries: const [_Entry('banana', 'A longer yellow fruit.')],
+    );
+    final second = LazyStarDictReader(basePath);
+    expect(await second.lookup('apple'), isEmpty);
+    expect(
+      (await second.lookup('banana')).single.fields.single.text,
+      'A longer yellow fruit.',
+    );
+    expect(second.debugIndexCacheHit, isFalse);
+    await second.close();
+  });
 }
 
 Future<String> _writeDictionary(
@@ -268,9 +358,8 @@ Future<String> _writeDictionary(
   }
   final dictBytes = dictBuilder.takeBytes();
   if (compressDict) {
-    await File(
-      '$basePath.dict.dz',
-    ).writeAsBytes(_encodeDictZip(dictBytes, dictChunkLength));
+    await File('$basePath.dict.dz')
+        .writeAsBytes(_encodeDictZip(dictBytes, dictChunkLength));
   } else {
     await File('$basePath.dict').writeAsBytes(dictBytes);
   }
@@ -281,14 +370,11 @@ Future<String> _writeDictionary(
       (a, b) => _compareBytes(utf8.encode(a.word), utf8.encode(b.word)),
     );
   }
-  final idxBytes = _encodeIndex(
-    [for (final record in idxRecords) (record.word, record.offset, record.size)],
-    offsetWidth: idxOffsetBits ~/ 8,
-  );
+  final idxBytes = _encodeIndex([
+    for (final record in idxRecords) (record.word, record.offset, record.size),
+  ], offsetWidth: idxOffsetBits ~/ 8);
   if (idxDictZip) {
-    await File(
-      '$basePath.idx.dz',
-    ).writeAsBytes(_encodeDictZip(idxBytes, 64));
+    await File('$basePath.idx.dz').writeAsBytes(_encodeDictZip(idxBytes, 64));
   } else if (compressIdx) {
     await File('$basePath.idx.gz').writeAsBytes(gzip.encode(idxBytes));
   } else {
@@ -298,7 +384,9 @@ Future<String> _writeDictionary(
   if (synonyms.isNotEmpty) {
     final synRecords = <(String, int)>[];
     for (final (synonym, targetWord) in synonyms) {
-      final target = idxRecords.indexWhere((record) => record.word == targetWord);
+      final target = idxRecords.indexWhere(
+        (record) => record.word == targetWord,
+      );
       if (target < 0) {
         throw StateError('Synonym target not found: $targetWord');
       }
@@ -311,9 +399,7 @@ Future<String> _writeDictionary(
     }
     final synBytes = _encodeSynIndex(synRecords);
     if (synDictZip) {
-      await File(
-        '$basePath.syn.dz',
-      ).writeAsBytes(_encodeDictZip(synBytes, 64));
+      await File('$basePath.syn.dz').writeAsBytes(_encodeDictZip(synBytes, 64));
     } else if (compressSyn) {
       await File('$basePath.syn.gz').writeAsBytes(gzip.encode(synBytes));
     } else {
@@ -391,9 +477,8 @@ Uint8List _encodeDictZip(Uint8List data, int chunkLength) {
   header.add(xlen);
   header.add([0x52, 0x41]);
   final slen = Uint8List(2);
-  ByteData.sublistView(
-    slen,
-  ).setUint16(0, 6 + compressed.length * 2, Endian.little);
+  ByteData.sublistView(slen)
+      .setUint16(0, 6 + compressed.length * 2, Endian.little);
   header.add(slen);
   final ra = Uint8List(6 + compressed.length * 2);
   final raData = ByteData.sublistView(ra);

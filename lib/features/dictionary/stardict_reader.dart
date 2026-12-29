@@ -38,9 +38,10 @@ class LazyStarDictReader {
   _DictSource? _dictSource;
   Future<_DictSource>? _dictFuture;
 
-  final List<String> _tempDirectories = [];
   Future<void> _ioLock = Future.value();
   int _dictBytesRead = 0;
+  bool _indexCacheHit = false;
+  bool _synonymCacheHit = false;
 
   Map<String, String> get ifo => Map.unmodifiable(_ifo);
   String get bookName => _ifo['bookname'] ?? '';
@@ -52,6 +53,8 @@ class LazyStarDictReader {
   int get debugDictBytesRead => _dictBytesRead;
   int get debugIndexRecordCount => _idx?.recordCount ?? 0;
   int get debugSparseStartCount => _idx?.sparseStarts.length ?? 0;
+  bool get debugIndexCacheHit => _indexCacheHit;
+  bool get debugSynonymCacheHit => _synonymCacheHit;
 
   int get _idxOffsetWidth => _ifo['idxoffsetbits'] == '64' ? 8 : 4;
 
@@ -78,6 +81,13 @@ class LazyStarDictReader {
     await initMetadata();
   }
 
+  Future<void> prewarm() async {
+    await initMetadata();
+    await _ensureIndex();
+    await _ensureSynIndex();
+    await _ensureDictSource();
+  }
+
   Future<List<LazyStarDictEntry>> lookup(String word) async {
     await initMetadata();
     if (word.isEmpty) return const [];
@@ -99,10 +109,7 @@ class LazyStarDictReader {
     return entries;
   }
 
-  Future<List<_IndexRecord>> _lookupRecords(
-    _IndexFile idx,
-    String word,
-  ) async {
+  Future<List<_IndexRecord>> _lookupRecords(_IndexFile idx, String word) async {
     final candidates = _candidateSpellings(word);
     final normalized = _nfc(word);
     final normalizedDiffers = normalized != word;
@@ -178,16 +185,20 @@ class LazyStarDictReader {
   Future<_IndexFile> _loadIndex() async {
     final basePath = '$path.idx';
     final offsetWidth = _idxOffsetWidth;
-    final prepared = await Isolate.run(
-      () => _prepareIndex(basePath, offsetWidth, false, true),
+    final cached = await _readPreparedIndexCache(
+      basePath,
+      needFileToSorted: true,
     );
+    _indexCacheHit = cached != null;
+    final prepared =
+        cached ??
+        await Isolate.run(
+          () => _prepareIndex(basePath, offsetWidth, false, true),
+        );
     if (prepared == null) {
       throw StateError(
         'StarDict index (.idx/.idx.gz/.idx.dz) not found for $path',
       );
-    }
-    if (prepared.tempDirectoryPath != null) {
-      _tempDirectories.add(prepared.tempDirectoryPath!);
     }
     final file = await File(prepared.filePath).open();
     return _IndexFile(
@@ -226,13 +237,15 @@ class LazyStarDictReader {
 
   Future<_IndexFile?> _loadSynIndex() async {
     final basePath = '$path.syn';
-    final prepared = await Isolate.run(
-      () => _prepareIndex(basePath, 4, true, false),
+    final cached = await _readPreparedIndexCache(
+      basePath,
+      needFileToSorted: false,
     );
+    _synonymCacheHit = cached != null;
+    final prepared =
+        cached ??
+        await Isolate.run(() => _prepareIndex(basePath, 4, true, false));
     if (prepared == null) return null;
-    if (prepared.tempDirectoryPath != null) {
-      _tempDirectories.add(prepared.tempDirectoryPath!);
-    }
     final file = await File(prepared.filePath).open();
     return _IndexFile(
       file: file,
@@ -285,11 +298,10 @@ class LazyStarDictReader {
         await file.close();
         rethrow;
       }
-      final tempDir = await Directory.systemTemp.createTemp('ascbook-dict-');
-      _tempDirectories.add(tempDir.path);
-      final tempFile = File(p.join(tempDir.path, 'dict'));
-      await dz.openRead().transform(gzip.decoder).pipe(tempFile.openWrite());
-      return _PlainDictSource(await tempFile.open());
+      final cachedPath = await Isolate.run(
+        () => _preparePlainDictData(dz.path, '$path.ascbook-cache'),
+      );
+      return _PlainDictSource(await File(cachedPath).open());
     }
     throw StateError(
       'StarDict dictionary data (.dict/.dict.dz) not found for $path',
@@ -386,14 +398,6 @@ class LazyStarDictReader {
       _dictSource = null;
       _dictFuture = null;
     });
-    for (final directory in _tempDirectories) {
-      try {
-        await Directory(directory).delete(recursive: true);
-      } on Object {
-        // Best-effort cleanup of temporary decompressed files.
-      }
-    }
-    _tempDirectories.clear();
     _ifo.clear();
     _metadataLoaded = false;
     _dictBytesRead = 0;
@@ -508,9 +512,7 @@ class _IndexFile {
         out.setRange(filled, filled + chunk.length, chunk);
         filled += chunk.length;
       }
-      return filled == safeCount
-          ? out
-          : Uint8List.sublistView(out, 0, filled);
+      return filled == safeCount ? out : Uint8List.sublistView(out, 0, filled);
     });
   }
 
@@ -541,11 +543,7 @@ class _IndexFile {
       final suffix = suffixEnd <= bytes.length
           ? Uint8List.sublistView(bytes, suffixStart, suffixEnd)
           : await _readAt(start + suffixStart, suffixLength);
-      return _parseRecord(
-        start,
-        Uint8List.sublistView(bytes, 0, nul),
-        suffix,
-      );
+      return _parseRecord(start, Uint8List.sublistView(bytes, 0, nul), suffix);
     }
     final builder = BytesBuilder(copy: false)..add(bytes);
     var pos = start + bytes.length;
@@ -565,11 +563,7 @@ class _IndexFile {
     throw const FormatException('Truncated StarDict index record');
   }
 
-  _IndexRecord _parseRecord(
-    int start,
-    Uint8List wordBytes,
-    Uint8List suffix,
-  ) {
+  _IndexRecord _parseRecord(int start, Uint8List wordBytes, Uint8List suffix) {
     final data = ByteData.sublistView(suffix);
     if (isSynonym) {
       final target = data.getUint32(0, Endian.big);
@@ -718,7 +712,6 @@ class _PreparedIndex {
     required this.sorted,
     this.sortedStarts,
     this.fileToSorted,
-    this.tempDirectoryPath,
   });
 
   final String filePath;
@@ -728,7 +721,273 @@ class _PreparedIndex {
   final bool sorted;
   final Uint32List? sortedStarts;
   final Uint32List? fileToSorted;
-  final String? tempDirectoryPath;
+}
+
+const int _indexCacheMagic = 0x41534331;
+const int _indexCacheVersion = 1;
+const int _indexCacheHeaderSize = 52;
+
+class _IndexSource {
+  const _IndexSource({
+    required this.sourcePath,
+    required this.compressed,
+    required this.dataPath,
+    required this.metaPath,
+    required this.sourceLength,
+    required this.sourceModified,
+  });
+
+  final String sourcePath;
+  final bool compressed;
+  final String dataPath;
+  final String metaPath;
+  final int sourceLength;
+  final int sourceModified;
+}
+
+_IndexSource? _resolveIndexSource(String basePath) {
+  final plain = File(basePath);
+  File? source;
+  var compressed = false;
+  if (plain.existsSync()) {
+    source = plain;
+  } else {
+    for (final suffix in const ['.gz', '.dz']) {
+      final candidate = File('$basePath$suffix');
+      if (candidate.existsSync()) {
+        source = candidate;
+        compressed = true;
+        break;
+      }
+    }
+  }
+  if (source == null) return null;
+  final stat = source.statSync();
+  final cacheDirPath = '$basePath.ascbook-cache';
+  return _IndexSource(
+    sourcePath: source.path,
+    compressed: compressed,
+    dataPath: compressed ? p.join(cacheDirPath, 'data') : source.path,
+    metaPath: p.join(cacheDirPath, 'meta'),
+    sourceLength: stat.size,
+    sourceModified: stat.modified.millisecondsSinceEpoch,
+  );
+}
+
+Future<_PreparedIndex?> _readPreparedIndexCache(
+  String basePath, {
+  required bool needFileToSorted,
+}) async {
+  final source = _resolveIndexSource(basePath);
+  if (source == null) return null;
+  final metaFile = File(source.metaPath);
+  if (!await metaFile.exists()) return null;
+  try {
+    return _decodeIndexCache(
+      await metaFile.readAsBytes(),
+      source: source,
+      needFileToSorted: needFileToSorted,
+    );
+  } on Object {
+    return null;
+  }
+}
+
+_PreparedIndex? _decodeIndexCache(
+  Uint8List bytes, {
+  required _IndexSource source,
+  required bool needFileToSorted,
+}) {
+  if (bytes.length < _indexCacheHeaderSize) return null;
+  final data = ByteData.sublistView(bytes);
+  if (data.getUint32(0, Endian.little) != _indexCacheMagic ||
+      data.getUint32(4, Endian.little) != _indexCacheVersion) {
+    return null;
+  }
+  if (data.getUint64(8, Endian.little) != source.sourceLength ||
+      data.getInt64(16, Endian.little) != source.sourceModified) {
+    return null;
+  }
+  final dataLength = data.getUint64(24, Endian.little);
+  final recordCount = data.getUint32(32, Endian.little);
+  final flags = data.getUint32(36, Endian.little);
+  final sparseCount = data.getUint32(40, Endian.little);
+  final sortedCount = data.getUint32(44, Endian.little);
+  final fileToSortedCount = data.getUint32(48, Endian.little);
+  final sorted = flags & 1 != 0;
+  final hasSortedStarts = flags & 2 != 0;
+  final hasFileToSorted = flags & 4 != 0;
+  if (!sorted && !hasSortedStarts) return null;
+  if (sorted && (hasSortedStarts || hasFileToSorted)) return null;
+  if (!sorted && sortedCount != recordCount) return null;
+  if (!sorted && needFileToSorted && !hasFileToSorted) return null;
+  final expectedLength =
+      _indexCacheHeaderSize +
+      (sparseCount + sortedCount + fileToSortedCount) * 4;
+  if (bytes.length != expectedLength) return null;
+  final dataFile = File(source.dataPath);
+  if (!dataFile.existsSync() || dataFile.lengthSync() != dataLength) {
+    return null;
+  }
+  var offset = _indexCacheHeaderSize;
+  final sparseStarts = _readUint32Array(bytes, offset, sparseCount);
+  offset += sparseCount * 4;
+  Uint32List? sortedStarts;
+  if (hasSortedStarts) {
+    sortedStarts = _readUint32Array(bytes, offset, sortedCount);
+    offset += sortedCount * 4;
+  }
+  Uint32List? fileToSorted;
+  if (hasFileToSorted) {
+    fileToSorted = _readUint32Array(bytes, offset, fileToSortedCount);
+  }
+  return _PreparedIndex(
+    filePath: source.dataPath,
+    length: dataLength,
+    recordCount: recordCount,
+    sparseStarts: sparseStarts,
+    sorted: sorted,
+    sortedStarts: sortedStarts,
+    fileToSorted: fileToSorted,
+  );
+}
+
+void _writeIndexCache(
+  String metaPath,
+  _IndexSource source,
+  _PreparedIndex prepared,
+) {
+  final sparseStarts = prepared.sparseStarts;
+  final sortedStarts = prepared.sortedStarts;
+  final fileToSorted = prepared.fileToSorted;
+  final sparseCount = sparseStarts.length;
+  final sortedCount = sortedStarts?.length ?? 0;
+  final fileToSortedCount = fileToSorted?.length ?? 0;
+  final totalLength =
+      _indexCacheHeaderSize +
+      (sparseCount + sortedCount + fileToSortedCount) * 4;
+  final bytes = Uint8List(totalLength);
+  final data = ByteData.sublistView(bytes);
+  data.setUint32(0, _indexCacheMagic, Endian.little);
+  data.setUint32(4, _indexCacheVersion, Endian.little);
+  data.setUint64(8, source.sourceLength, Endian.little);
+  data.setInt64(16, source.sourceModified, Endian.little);
+  data.setUint64(24, prepared.length, Endian.little);
+  data.setUint32(32, prepared.recordCount, Endian.little);
+  var flags = 0;
+  if (prepared.sorted) flags |= 1;
+  if (sortedStarts != null) flags |= 2;
+  if (fileToSorted != null) flags |= 4;
+  data.setUint32(36, flags, Endian.little);
+  data.setUint32(40, sparseCount, Endian.little);
+  data.setUint32(44, sortedCount, Endian.little);
+  data.setUint32(48, fileToSortedCount, Endian.little);
+  var offset = _indexCacheHeaderSize;
+  offset = _writeUint32Array(bytes, offset, sparseStarts);
+  if (sortedStarts != null) {
+    offset = _writeUint32Array(bytes, offset, sortedStarts);
+  }
+  if (fileToSorted != null) {
+    _writeUint32Array(bytes, offset, fileToSorted);
+  }
+  final temp = File('$metaPath.tmp');
+  temp.writeAsBytesSync(bytes, flush: true);
+  final target = File(metaPath);
+  if (target.existsSync()) target.deleteSync();
+  temp.renameSync(metaPath);
+}
+
+int _writeUint32Array(Uint8List bytes, int offset, Uint32List values) {
+  if (values.isEmpty) return offset;
+  if (Endian.host == Endian.little) {
+    bytes.setRange(
+      offset,
+      offset + values.length * 4,
+      Uint8List.sublistView(values),
+    );
+  } else {
+    final data = ByteData.sublistView(bytes);
+    for (var i = 0; i < values.length; i++) {
+      data.setUint32(offset + i * 4, values[i], Endian.little);
+    }
+  }
+  return offset + values.length * 4;
+}
+
+Uint32List _readUint32Array(Uint8List bytes, int offset, int count) {
+  if (count == 0) return Uint32List(0);
+  if (Endian.host == Endian.little) {
+    return Uint32List.sublistView(bytes, offset, offset + count * 4);
+  }
+  final out = Uint32List(count);
+  final data = ByteData.sublistView(bytes);
+  for (var i = 0; i < count; i++) {
+    out[i] = data.getUint32(offset + i * 4, Endian.little);
+  }
+  return out;
+}
+
+Future<void> _decompressToFile(File source, File target) async {
+  final temp = File(
+    '${target.path}.${DateTime.now().microsecondsSinceEpoch}.tmp',
+  );
+  try {
+    await source.openRead().transform(gzip.decoder).pipe(temp.openWrite());
+    if (await target.exists()) await target.delete();
+    await temp.rename(target.path);
+  } on Object {
+    try {
+      if (await temp.exists()) await temp.delete();
+    } on Object {
+      // Best-effort cleanup.
+    }
+    rethrow;
+  }
+}
+
+Future<String> _preparePlainDictData(String dzPath, String cacheDirPath) async {
+  final source = File(dzPath);
+  final stat = source.statSync();
+  final sourceModified = stat.modified.millisecondsSinceEpoch;
+  final cacheDir = Directory(cacheDirPath);
+  final dataFile = File(p.join(cacheDirPath, 'dict'));
+  final metaFile = File(p.join(cacheDirPath, 'dict.meta'));
+  if (metaFile.existsSync()) {
+    try {
+      final decoded = jsonDecode(metaFile.readAsStringSync());
+      if (decoded is Map<String, dynamic> &&
+          decoded['sourceLength'] == stat.size &&
+          decoded['sourceModified'] == sourceModified) {
+        final dataLength = decoded['dataLength'];
+        if (dataLength is int &&
+            dataFile.existsSync() &&
+            dataFile.lengthSync() == dataLength) {
+          return dataFile.path;
+        }
+      }
+    } on Object {
+      // Rebuild stale or unreadable cache.
+    }
+  }
+  await cacheDir.create(recursive: true);
+  await _decompressToFile(source, dataFile);
+  final dataLength = dataFile.lengthSync();
+  try {
+    final temp = File('${metaFile.path}.tmp');
+    temp.writeAsStringSync(
+      jsonEncode({
+        'sourceLength': stat.size,
+        'sourceModified': sourceModified,
+        'dataLength': dataLength,
+      }),
+      flush: true,
+    );
+    if (metaFile.existsSync()) metaFile.deleteSync();
+    temp.renameSync(metaFile.path);
+  } on Object {
+    // Caching is best-effort.
+  }
+  return dataFile.path;
 }
 
 class _IndexScan {
@@ -755,65 +1014,48 @@ Future<_PreparedIndex?> _prepareIndex(
   bool isSynonym,
   bool needFileToSorted,
 ) async {
-  String? sourcePath;
-  String? tempDirectoryPath;
-  final plain = File(basePath);
-  if (plain.existsSync()) {
-    sourcePath = basePath;
-  } else {
-    File? compressed;
-    for (final suffix in const ['.gz', '.dz']) {
-      final candidate = File('$basePath$suffix');
-      if (candidate.existsSync()) {
-        compressed = candidate;
-        break;
-      }
-    }
-    if (compressed == null) return null;
-    final tempDir = Directory.systemTemp.createTempSync('ascbook-dict-');
-    tempDirectoryPath = tempDir.path;
-    final tempFile = File(p.join(tempDir.path, 'index'));
+  final source = _resolveIndexSource(basePath);
+  if (source == null) return null;
+  final metaFile = File(source.metaPath);
+  if (metaFile.existsSync()) {
     try {
-      await compressed.openRead().transform(gzip.decoder).pipe(
-        tempFile.openWrite(),
+      final cached = _decodeIndexCache(
+        metaFile.readAsBytesSync(),
+        source: source,
+        needFileToSorted: needFileToSorted,
       );
+      if (cached != null) return cached;
     } on Object {
-      try {
-        tempDir.deleteSync(recursive: true);
-      } on Object {
-        // Best-effort cleanup.
-      }
-      rethrow;
+      // Rebuild stale or unreadable cache.
     }
-    sourcePath = tempFile.path;
   }
+  final cacheDir = Directory(p.dirname(source.metaPath));
+  await cacheDir.create(recursive: true);
+  final dataPath = source.dataPath;
+  if (source.compressed) {
+    await _decompressToFile(File(source.sourcePath), File(dataPath));
+  }
+  final scan = _scanIndexFileSync(
+    dataPath,
+    offsetWidth,
+    isSynonym,
+    needFileToSorted,
+  );
+  final prepared = _PreparedIndex(
+    filePath: dataPath,
+    length: scan.length,
+    recordCount: scan.recordCount,
+    sparseStarts: scan.sparseStarts,
+    sorted: scan.sorted,
+    sortedStarts: scan.sortedStarts,
+    fileToSorted: scan.fileToSorted,
+  );
   try {
-    final scan = _scanIndexFileSync(
-      sourcePath,
-      offsetWidth,
-      isSynonym,
-      needFileToSorted,
-    );
-    return _PreparedIndex(
-      filePath: sourcePath,
-      length: scan.length,
-      recordCount: scan.recordCount,
-      sparseStarts: scan.sparseStarts,
-      sorted: scan.sorted,
-      sortedStarts: scan.sortedStarts,
-      fileToSorted: scan.fileToSorted,
-      tempDirectoryPath: tempDirectoryPath,
-    );
+    _writeIndexCache(source.metaPath, source, prepared);
   } on Object {
-    if (tempDirectoryPath != null) {
-      try {
-        Directory(tempDirectoryPath).deleteSync(recursive: true);
-      } on Object {
-        // Best-effort cleanup.
-      }
-    }
-    rethrow;
+    // Caching is best-effort; the prepared index is still usable.
   }
+  return prepared;
 }
 
 _IndexScan _scanIndexFileSync(
@@ -839,9 +1081,14 @@ _IndexScan _scanIndexFileSync(
     while (true) {
       final chunk = raf.readSync(64 * 1024);
       if (chunk.isEmpty) break;
-      final data = carry.isEmpty
-          ? chunk
-          : Uint8List.fromList([...carry, ...chunk]);
+      final Uint8List data;
+      if (carry.isEmpty) {
+        data = chunk;
+      } else {
+        data = Uint8List(carry.length + chunk.length);
+        data.setRange(0, carry.length, carry);
+        data.setRange(carry.length, data.length, chunk);
+      }
       final dataStartOffset = fileOffset - carry.length;
       var pos = 0;
       while (pos < data.length) {
@@ -890,10 +1137,16 @@ _IndexScan _scanIndexFileSync(
     }
     final order = List<int>.generate(starts.length, (i) => i);
     order.sort((a, b) {
-      return _compareWord(
-        Uint8List.sublistView(bytes, starts[a], wordEnds[a]),
-        Uint8List.sublistView(bytes, starts[b], wordEnds[b]),
-      );
+      final aStart = starts[a];
+      final aLength = wordEnds[a] - aStart;
+      final bStart = starts[b];
+      final bLength = wordEnds[b] - bStart;
+      final shared = aLength < bLength ? aLength : bLength;
+      for (var i = 0; i < shared; i++) {
+        final diff = bytes[aStart + i] - bytes[bStart + i];
+        if (diff != 0) return diff;
+      }
+      return aLength - bLength;
     });
     final sortedStarts = Uint32List(starts.length);
     Uint32List? fileToSorted;

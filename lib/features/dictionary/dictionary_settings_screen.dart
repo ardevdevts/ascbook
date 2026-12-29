@@ -42,6 +42,7 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
   Future<void> _load() async {
     try {
       await _library.load();
+      unawaited(_library.prewarm());
       if (mounted) setState(() => _loading = false);
     } on Object catch (error) {
       if (mounted) {
@@ -84,6 +85,7 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
   Future<void> _select(String id) async {
     try {
       await _library.selectDictionary(id);
+      unawaited(_library.prewarm());
       if (mounted) setState(() => _error = null);
     } on Object catch (error) {
       if (mounted) setState(() => _error = '$error');

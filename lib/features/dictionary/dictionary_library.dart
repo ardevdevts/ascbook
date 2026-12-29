@@ -176,6 +176,18 @@ class DictionaryLibrary {
     }
   }
 
+  Future<void> prewarm() async {
+    try {
+      await load();
+      final dictionary = activeDictionary;
+      if (dictionary == null) return;
+      final reader = await _readerFor(dictionary);
+      await reader.prewarm();
+    } on Object {
+      // Warming is best-effort; lookups surface preparation errors.
+    }
+  }
+
   Future<InstalledDictionary> importPackage(
     File package, {
     String? sourceCatalogId,
@@ -240,6 +252,7 @@ class DictionaryLibrary {
           sourceVersion: sourceVersion,
           sourceUrl: sourceUrl,
         );
+        await reader.prewarm();
       } finally {
         await reader.close();
       }

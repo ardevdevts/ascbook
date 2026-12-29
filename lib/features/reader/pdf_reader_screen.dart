@@ -109,6 +109,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_onHardwareKey);
     _dictionaryLibrary = DictionaryLibrary(rootDirectory: widget.rootDirectory);
+    unawaited(_dictionaryLibrary.prewarm());
     final reading = _readingPrefs;
     _keepAwake = reading.keepAwake;
     _pagedMode = widget.book.positionJson?['paging'] == 'paged';
