@@ -1392,17 +1392,28 @@ class _ChoiceRow<T> extends StatelessWidget {
         onSelected: onSelected,
       );
     }
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: M3ESegmentedButton<T>(
-        segments: [
-          for (final option in options)
-            M3ESegment<T>(value: option.$1, label: option.$2),
+    final groupCount = (options.length / 5).ceil();
+    final baseSize = options.length ~/ groupCount;
+    final extra = options.length % groupCount;
+    final groups = <List<(T, String)>>[];
+    var start = 0;
+    for (var i = 0; i < groupCount; i++) {
+      final size = baseSize + (i < extra ? 1 : 0);
+      groups.add(options.sublist(start, start + size));
+      start += size;
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < groups.length; i++) ...[
+          if (i > 0) const SizedBox(height: 8),
+          _SegmentedRow<T>(
+            options: groups[i],
+            selected: selected,
+            onSelected: onSelected,
+          ),
         ],
-        selected: {selected},
-        showSelectedIcon: false,
-        onSelectionChanged: (values) => onSelected(values.first),
-      ),
+      ],
     );
   }
 }
