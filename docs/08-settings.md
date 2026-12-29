@@ -16,6 +16,8 @@ group listed below except where noted.
 |-----|-------|
 | `app.theme_mode` | Light / dark / system |
 | `app.color_scheme` | Neutral or dynamic palette |
+| `app.accent_color` | Neutral-palette accent color |
+| `app.dynamic_variant` | Dynamic-palette tonal variant |
 | `reader.themes` | Saved reader themes |
 | `reader.selected_theme` | Active reader theme |
 | `reader.typography` | Global typography |
@@ -29,9 +31,13 @@ group listed below except where noted.
 ## App appearance
 
 - **Theme mode** — light, dark, or system. Default is light.
-- **Palette** — neutral or dynamic. The neutral palette is a stable
-  blue-toned scheme; dynamic color derives the accent from the platform
-  wallpaper and falls back to neutral where the platform does not provide one.
+- **Palette** — neutral or dynamic. The neutral palette derives its scheme
+  from a user-selected accent color (preset swatches or a `#RRGGBB` value,
+  default `#0B57D0`); dynamic color derives the accent from the platform
+  wallpaper and falls back to the neutral accent where the platform does not
+  provide one. The dynamic palette also offers Material tonal variants:
+  tonal spot, fidelity, monochrome, neutral, vibrant, expressive, content,
+  rainbow, and fruit salad.
 
 ## Reading settings
 

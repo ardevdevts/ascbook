@@ -30,16 +30,39 @@ class AscBookApp extends StatelessWidget {
 
   final AppSettingsController settings;
 
-  static const _readerSeed = Color(0xFF0B57D0);
   static const _fontFallback = ['Roboto', 'Noto Sans'];
+
+  DynamicSchemeVariant _dynamicVariant(AppDynamicColorVariant variant) =>
+      switch (variant) {
+        AppDynamicColorVariant.tonalSpot => DynamicSchemeVariant.tonalSpot,
+        AppDynamicColorVariant.fidelity => DynamicSchemeVariant.fidelity,
+        AppDynamicColorVariant.monochrome => DynamicSchemeVariant.monochrome,
+        AppDynamicColorVariant.neutral => DynamicSchemeVariant.neutral,
+        AppDynamicColorVariant.vibrant => DynamicSchemeVariant.vibrant,
+        AppDynamicColorVariant.expressive => DynamicSchemeVariant.expressive,
+        AppDynamicColorVariant.content => DynamicSchemeVariant.content,
+        AppDynamicColorVariant.rainbow => DynamicSchemeVariant.rainbow,
+        AppDynamicColorVariant.fruitSalad => DynamicSchemeVariant.fruitSalad,
+      };
 
   ColorScheme _scheme(Brightness brightness, ColorScheme? dynamicScheme) {
     if (settings.usesDynamicColors && dynamicScheme != null) {
-      return dynamicScheme.harmonized();
+      final variant = settings.appDynamicVariant;
+      if (variant == AppDynamicColorVariant.tonalSpot) {
+        return dynamicScheme.harmonized();
+      }
+      return ColorScheme.fromSeed(
+        seedColor: dynamicScheme.primary,
+        brightness: brightness,
+        dynamicSchemeVariant: _dynamicVariant(variant),
+      ).harmonized();
     }
     final scheme = ColorScheme.fromSeed(
-      seedColor: _readerSeed,
+      seedColor: settings.appAccentColor,
       brightness: brightness,
+      dynamicSchemeVariant: settings.usesDynamicColors
+          ? _dynamicVariant(settings.appDynamicVariant)
+          : DynamicSchemeVariant.tonalSpot,
     );
     if (brightness != Brightness.dark) return scheme;
     return scheme.copyWith(
@@ -73,11 +96,7 @@ class AscBookApp extends StatelessWidget {
     );
   }
 
-  ThemeData _theme(
-    Brightness brightness, {
-    required ColorScheme dynamicScheme,
-  }) {
-    final scheme = _scheme(brightness, dynamicScheme);
+  ThemeData _theme(Brightness brightness, {required ColorScheme scheme}) {
     final base = ThemeData(
       colorScheme: scheme,
       useMaterial3: true,
@@ -120,9 +139,7 @@ class AscBookApp extends StatelessWidget {
         actionsPadding: const EdgeInsets.only(right: 12),
         iconTheme: IconThemeData(size: 24, color: scheme.onSurface),
         actionsIconTheme: IconThemeData(size: 24, color: scheme.onSurface),
-        titleTextStyle: textTheme.titleLarge?.copyWith(
-          color: scheme.onSurface,
-        ),
+        titleTextStyle: textTheme.titleLarge?.copyWith(color: scheme.onSurface),
       ),
       filledButtonTheme: FilledButtonThemeData(
         variant: StyleVariant.material3Expressive,
@@ -442,63 +459,75 @@ class AscBookApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return DynamicColorBuilder(
       builder: (lightDynamic, darkDynamic) {
-        final lightScheme =
-            lightDynamic?.harmonized() ??
-            ColorScheme.fromSeed(seedColor: _readerSeed);
-        final darkScheme =
-            darkDynamic?.harmonized() ??
-            ColorScheme.fromSeed(
-              seedColor: _readerSeed,
-              brightness: Brightness.dark,
-            );
-        settings.setDynamicReaderColors(
-          light: _readerColors(lightScheme),
-          dark: _readerColors(darkScheme),
-        );
+        final systemLight = lightDynamic?.harmonized();
+        final systemDark = darkDynamic?.harmonized();
         return ListenableBuilder(
           listenable: settings,
-          builder: (context, _) => MaterialApp(
-            title: AppStrings.appTitle,
-            debugShowCheckedModeBanner: false,
-            builder: (context, child) {
-              final theme = Theme.of(context);
-              final isDark = theme.brightness == Brightness.dark;
-              final background = theme.colorScheme.surface;
-              return AppM3ETheme(
-                data: _m3eTheme(theme.colorScheme),
-                child: AnnotatedRegion<SystemUiOverlayStyle>(
-                  value: SystemUiOverlayStyle(
-                    statusBarColor: Colors.transparent,
-                    statusBarIconBrightness: isDark
-                        ? Brightness.light
-                        : Brightness.dark,
-                    statusBarBrightness: isDark
-                        ? Brightness.dark
-                        : Brightness.light,
-                    systemNavigationBarColor: Colors.transparent,
-                    systemNavigationBarDividerColor: Colors.transparent,
-                    systemNavigationBarIconBrightness: isDark
-                        ? Brightness.light
-                        : Brightness.dark,
-                    systemStatusBarContrastEnforced: false,
-                    systemNavigationBarContrastEnforced: false,
+          builder: (context, _) {
+            final lightScheme = _scheme(Brightness.light, systemLight);
+            final darkScheme = _scheme(Brightness.dark, systemDark);
+            settings.setDynamicReaderColors(
+              light: _readerColors(
+                settings.usesDynamicColors
+                    ? lightScheme
+                    : systemLight ??
+                          ColorScheme.fromSeed(
+                            seedColor: settings.appAccentColor,
+                          ),
+              ),
+              dark: _readerColors(
+                settings.usesDynamicColors
+                    ? darkScheme
+                    : systemDark ??
+                          ColorScheme.fromSeed(
+                            seedColor: settings.appAccentColor,
+                            brightness: Brightness.dark,
+                          ),
+              ),
+            );
+            return MaterialApp(
+              title: AppStrings.appTitle,
+              debugShowCheckedModeBanner: false,
+              builder: (context, child) {
+                final theme = Theme.of(context);
+                final isDark = theme.brightness == Brightness.dark;
+                final background = theme.colorScheme.surface;
+                return AppM3ETheme(
+                  data: _m3eTheme(theme.colorScheme),
+                  child: AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: SystemUiOverlayStyle(
+                      statusBarColor: Colors.transparent,
+                      statusBarIconBrightness: isDark
+                          ? Brightness.light
+                          : Brightness.dark,
+                      statusBarBrightness: isDark
+                          ? Brightness.dark
+                          : Brightness.light,
+                      systemNavigationBarColor: Colors.transparent,
+                      systemNavigationBarDividerColor: Colors.transparent,
+                      systemNavigationBarIconBrightness: isDark
+                          ? Brightness.light
+                          : Brightness.dark,
+                      systemStatusBarContrastEnforced: false,
+                      systemNavigationBarContrastEnforced: false,
+                    ),
+                    child: ColoredBox(
+                      color: background,
+                      child: child ?? const SizedBox.shrink(),
+                    ),
                   ),
-                  child: ColoredBox(
-                    color: background,
-                    child: child ?? const SizedBox.shrink(),
-                  ),
-                ),
-              );
-            },
-            theme: _theme(Brightness.light, dynamicScheme: lightScheme),
-            darkTheme: _theme(Brightness.dark, dynamicScheme: darkScheme),
-            themeMode: switch (settings.appThemeMode) {
-              'dark' => ThemeMode.dark,
-              'system' => ThemeMode.system,
-              _ => ThemeMode.light,
-            },
-            home: LibraryScreen(settings: settings),
-          ),
+                );
+              },
+              theme: _theme(Brightness.light, scheme: lightScheme),
+              darkTheme: _theme(Brightness.dark, scheme: darkScheme),
+              themeMode: switch (settings.appThemeMode) {
+                'dark' => ThemeMode.dark,
+                'system' => ThemeMode.system,
+                _ => ThemeMode.light,
+              },
+              home: LibraryScreen(settings: settings),
+            );
+          },
         );
       },
     );

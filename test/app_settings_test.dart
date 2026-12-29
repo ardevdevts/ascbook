@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:ascbook/core/db/app_database.dart';
 import 'package:ascbook/features/library/library_repository.dart';
 import 'package:ascbook/features/settings/app_settings.dart';
@@ -257,6 +259,74 @@ void main() {
       reloaded.resetTts();
       expect(reloaded.tts.rate, 1);
       expect(reloaded.tts.voiceId, isNull);
+    },
+  );
+
+  test(
+    'neutral accent color persists, validates, resets, and round trips backup',
+    () async {
+      final db = AppDatabase.inMemory();
+      addTearDown(db.close);
+      final repo = LibraryRepository(db);
+      final settings = AppSettingsController();
+      await settings.load(repo);
+      expect(settings.appAccentHex, AppSettingsController.defaultAccentHex);
+      expect(settings.appAccentColor, AppSettingsController.defaultAccentColor);
+
+      settings.setAppAccentColor('not-a-color');
+      expect(settings.appAccentHex, AppSettingsController.defaultAccentHex);
+
+      settings.setAppAccentColor('#2e7d32');
+      expect(settings.appAccentHex, '#2E7D32');
+      expect(settings.appAccentColor, const Color(0xFF2E7D32));
+
+      final reloaded = AppSettingsController();
+      await reloaded.load(repo);
+      expect(reloaded.appAccentHex, '#2E7D32');
+
+      final snapshot = reloaded.backupSnapshot();
+      expect(snapshot['appAccentColor'], '#2E7D32');
+      final restored = AppSettingsController();
+      await restored.load(repo);
+      restored.resetAppAccentColor();
+      expect(restored.appAccentHex, AppSettingsController.defaultAccentHex);
+      restored.applyBackupSnapshot(snapshot);
+      expect(restored.appAccentHex, '#2E7D32');
+
+      reloaded.resetForNewLibrary(repo);
+      expect(reloaded.appAccentHex, AppSettingsController.defaultAccentHex);
+    },
+  );
+
+  test(
+    'dynamic palette tonal variant persists and round trips backup',
+    () async {
+      final db = AppDatabase.inMemory();
+      addTearDown(db.close);
+      final repo = LibraryRepository(db);
+      final settings = AppSettingsController();
+      await settings.load(repo);
+      expect(settings.appDynamicVariant, AppDynamicColorVariant.tonalSpot);
+
+      settings.setAppColorScheme('dynamic');
+      settings.setAppDynamicVariant(AppDynamicColorVariant.vibrant);
+
+      final reloaded = AppSettingsController();
+      await reloaded.load(repo);
+      expect(reloaded.usesDynamicColors, isTrue);
+      expect(reloaded.appDynamicVariant, AppDynamicColorVariant.vibrant);
+
+      final snapshot = reloaded.backupSnapshot();
+      expect(snapshot['appDynamicVariant'], 'vibrant');
+      final restored = AppSettingsController();
+      await restored.load(repo);
+      restored.resetForNewLibrary(repo);
+      expect(restored.appDynamicVariant, AppDynamicColorVariant.tonalSpot);
+      restored.applyBackupSnapshot(snapshot);
+      expect(restored.appDynamicVariant, AppDynamicColorVariant.vibrant);
+
+      restored.applyBackupSnapshot({'appDynamicVariant': 'unknown'});
+      expect(restored.appDynamicVariant, AppDynamicColorVariant.vibrant);
     },
   );
 

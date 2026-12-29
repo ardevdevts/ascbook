@@ -408,9 +408,28 @@ abstract final class AppStrings {
   static String readingDimPercent(int percent) => '$percent%';
   static const appPaletteSection = 'App colors';
   static const appPaletteDescription =
-      'Use the neutral palette or Android system colors when available.';
+      'Use the neutral palette with your own accent color, or Android system colors when available.';
   static const paletteNeutral = 'Neutral';
   static const paletteDynamic = 'Dynamic';
+  static const appAccentSection = 'Accent color';
+  static const appAccentDescription =
+      'Choose the accent color used for buttons, highlights, and other app elements.';
+  static const appAccentHexLabel = 'Custom color';
+  static const appAccentReset = 'Reset';
+  static const appDynamicVariantSection = 'Tonal variant';
+  static const appDynamicVariantDescription =
+      'Choose how dynamic colors are derived from the system accent.';
+  static String appDynamicVariantLabel(String id) => switch (id) {
+    'fidelity' => 'Fidelity',
+    'monochrome' => 'Monochrome',
+    'neutral' => 'Neutral',
+    'vibrant' => 'Vibrant',
+    'expressive' => 'Expressive',
+    'content' => 'Content',
+    'rainbow' => 'Rainbow',
+    'fruitSalad' => 'Fruit salad',
+    _ => 'Tonal spot',
+  };
   static const readerThemesSection = 'Reader themes';
   static const readerThemesDescription =
       'Each theme has a light variant and a dark variant. The reader uses the variant that matches the app theme.';
