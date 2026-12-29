@@ -1098,15 +1098,13 @@ Future<void> showReaderFontDrawer(
                                 padded: true,
                                 children: [
                                   _NumberField(
-                                    value: t.fontScale * 100,
-                                    suffix: AppStrings.unitPercent,
-                                    min: 70,
-                                    max: 200,
+                                    value: t.fontSize,
+                                    suffix: AppStrings.unitPixels,
+                                    min: readerFontSizeMin,
+                                    max: readerFontSizeMax,
                                     onChanged: (value) {
                                       if (value == null) return;
-                                      update(
-                                        t.copyWith(fontScale: value / 100),
-                                      );
+                                      update(t.copyWith(fontSize: value));
                                     },
                                   ),
                                 ],

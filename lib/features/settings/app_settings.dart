@@ -118,6 +118,15 @@ class ReaderThemePreset {
 
 const Object _unset = Object();
 
+/// Default reader text size, in logical pixels.
+const double readerFontSizeDefault = 17;
+
+/// Smallest reader text size, in logical pixels.
+const double readerFontSizeMin = 12;
+
+/// Largest reader text size, in logical pixels.
+const double readerFontSizeMax = 34;
+
 /// Reader typography settings (FR-TYP-01..09).
 ///
 /// `null` values mean the book's own style applies for that field.
@@ -125,7 +134,7 @@ class ReaderTypography {
   const ReaderTypography({
     this.fontFamily,
     this.preserveHeadingFonts = false,
-    this.fontScale = 1,
+    this.fontSize = readerFontSizeDefault,
     this.lineHeight,
     this.paragraphSpacing,
     this.textIndent,
@@ -138,7 +147,9 @@ class ReaderTypography {
 
   final String? fontFamily;
   final bool preserveHeadingFonts;
-  final double fontScale;
+
+  /// Running-text size, in logical pixels.
+  final double fontSize;
 
   /// Unitless line height, forced on the text.
   final double? lineHeight;
@@ -165,7 +176,7 @@ class ReaderTypography {
   ReaderTypography copyWith({
     Object? fontFamily = _unset,
     bool? preserveHeadingFonts,
-    double? fontScale,
+    double? fontSize,
     Object? lineHeight = _unset,
     Object? paragraphSpacing = _unset,
     Object? textIndent = _unset,
@@ -177,7 +188,7 @@ class ReaderTypography {
   }) => ReaderTypography(
     fontFamily: fontFamily == _unset ? this.fontFamily : fontFamily as String?,
     preserveHeadingFonts: preserveHeadingFonts ?? this.preserveHeadingFonts,
-    fontScale: fontScale ?? this.fontScale,
+    fontSize: fontSize ?? this.fontSize,
     lineHeight: lineHeight == _unset ? this.lineHeight : lineHeight as double?,
     paragraphSpacing: paragraphSpacing == _unset
         ? this.paragraphSpacing
@@ -199,7 +210,7 @@ class ReaderTypography {
   Map<String, Object?> toJson() => {
     'fontFamily': fontFamily,
     'preserveHeadingFonts': preserveHeadingFonts,
-    'fontScale': fontScale,
+    'fontSize': fontSize,
     'lineHeight': lineHeight,
     'paragraphSpacing': paragraphSpacing,
     'textIndent': textIndent,
@@ -213,10 +224,16 @@ class ReaderTypography {
   static ReaderTypography fromJson(Map<String, dynamic> json) {
     double? number(Object? value) =>
         value is num && value.isFinite ? value.toDouble() : null;
+    final legacyScale = number(json['fontScale']);
+    final fontSize =
+        number(json['fontSize']) ??
+        (legacyScale != null && legacyScale > 0
+            ? readerFontSizeDefault * legacyScale
+            : readerFontSizeDefault);
     return ReaderTypography(
       fontFamily: json['fontFamily'] as String?,
       preserveHeadingFonts: json['preserveHeadingFonts'] as bool? ?? false,
-      fontScale: number(json['fontScale']) ?? 1,
+      fontSize: fontSize.clamp(readerFontSizeMin, readerFontSizeMax).toDouble(),
       lineHeight: number(json['lineHeight']),
       paragraphSpacing: number(json['paragraphSpacing']),
       textIndent: number(json['textIndent']),

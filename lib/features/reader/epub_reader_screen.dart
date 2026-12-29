@@ -592,7 +592,10 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
           ? null
           : Preference<String>(t.fontFamily!, policy: PreferencePolicy.force),
       preserveHeadingFonts: t.preserveHeadingFonts,
-      fontSize: Preference<double>(t.fontScale.clamp(0.7, 2).toDouble()),
+      fontSize: Preference<double>(
+        t.fontSize.clamp(readerFontSizeMin, readerFontSizeMax).toDouble(),
+        policy: PreferencePolicy.force,
+      ),
       lineHeight: t.lineHeight == null
           ? null
           : Preference<double>(t.lineHeight!, policy: PreferencePolicy.force),

@@ -930,7 +930,6 @@ abstract final class AppStrings {
   static const noFontsFound = 'No fonts found.';
   static const unitPixels = 'px';
   static const unitEm = 'em';
-  static const unitPercent = '%';
   static const invalidNumber = 'Enter a valid number.';
 
   // Manage authors and tags

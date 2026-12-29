@@ -584,7 +584,9 @@ class _TextReaderScreenState extends State<TextReaderScreen>
     final typography = widget.settings.typographyFor(widget.book.id);
     return TextStyle(
       color: colors.foregroundColor,
-      fontSize: 17 * typography.fontScale.clamp(0.7, 2.0),
+      fontSize: typography.fontSize
+          .clamp(readerFontSizeMin, readerFontSizeMax)
+          .toDouble(),
       height: typography.lineHeight ?? 1.55,
       fontFamily: typography.fontFamily,
       letterSpacing: typography.letterSpacing,

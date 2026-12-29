@@ -59,13 +59,13 @@ void main() {
     final repo = LibraryRepository(db);
     final settings = AppSettingsController();
     await settings.load(repo);
-    expect(settings.typography.fontScale, 1);
+    expect(settings.typography.fontSize, readerFontSizeDefault);
 
     settings.updateTypography(
       const ReaderTypography(
         fontFamily: 'Georgia',
         preserveHeadingFonts: true,
-        fontScale: 1.2,
+        fontSize: 21,
         lineHeight: 1.5,
         paragraphSpacing: 0.5,
         textIndent: 1.0,
@@ -82,7 +82,7 @@ void main() {
     final t = reloaded.typography;
     expect(t.fontFamily, 'Georgia');
     expect(t.preserveHeadingFonts, isTrue);
-    expect(t.fontScale, 1.2);
+    expect(t.fontSize, 21);
     expect(t.lineHeight, 1.5);
     expect(t.paragraphSpacing, 0.5);
     expect(t.textIndent, 1.0);
@@ -95,7 +95,14 @@ void main() {
     reloaded.resetTypography();
     expect(reloaded.typography.fontFamily, isNull);
     expect(reloaded.typography.fontWeight, isNull);
-    expect(reloaded.typography.fontScale, 1);
+    expect(reloaded.typography.fontSize, readerFontSizeDefault);
+  });
+
+  test('legacy percentage text size migrates to pixels', () {
+    final migrated = ReaderTypography.fromJson({'fontScale': 1.4});
+    expect(migrated.fontSize, closeTo(readerFontSizeDefault * 1.4, 1e-9));
+    expect(migrated.toJson()['fontSize'], closeTo(23.8, 1e-9));
+    expect(migrated.toJson().containsKey('fontScale'), isFalse);
   });
 
   test('dynamic reader theme follows the app light and dark modes', () async {
