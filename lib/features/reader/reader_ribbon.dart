@@ -1262,7 +1262,7 @@ class _SheetHeader extends StatelessWidget {
   }
 }
 
-/// 56px sheet card matching the More sheet layout.
+/// 56px sheet card used by reader sheets.
 class _SheetCard extends StatelessWidget {
   const _SheetCard({
     required this.child,

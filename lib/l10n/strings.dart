@@ -15,6 +15,8 @@ abstract final class AppStrings {
   static const authorsTab = 'Authors';
   static const noSeries = 'No series yet.';
   static const about = 'About me';
+  static const aboutDescription =
+      'App information, project links, and licenses.';
   static const aboutTitle = 'Raúl Alejandro Pérez Acosta';
   static const aboutInitials = 'RA';
   static const aboutHandle = '@ardevdevts';
@@ -218,9 +220,6 @@ abstract final class AppStrings {
   static const clear = 'Clear';
   static const displaySection = 'Display';
   static const moreSection = 'More';
-  static const more = 'More';
-  static const manageSection = 'Manage';
-  static const appSection = 'App';
   static const filterSidebar = 'Filter sidebar';
   static const searchEmptyTitle = 'Search your library';
   static const searchEmptyBody = 'Find books by title, author, series, or tag.';
@@ -918,6 +917,12 @@ abstract final class AppStrings {
   // Manage authors and tags
   static const manageAuthors = 'Manage authors';
   static const manageTags = 'Manage tags';
+  static const manageAuthorsDescription =
+      'Rename authors or merge duplicate entries.';
+  static const manageTagsDescription =
+      'Create, rename, merge, or delete tags.';
+  static const manageCollectionsDescription =
+      'Create, rename, merge, or delete collections.';
   static const authorsDialogTitle = 'Authors';
   static const tagsDialogTitle = 'Tags';
   static const noAuthors = 'No authors yet.';
