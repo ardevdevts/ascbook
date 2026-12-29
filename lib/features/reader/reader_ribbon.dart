@@ -106,47 +106,61 @@ class ReaderBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final labelStyle = theme.textTheme.labelMedium;
     final fg = colors.foregroundColor;
     final muted = fg.withValues(alpha: 0.65);
-    final hairline = fg.withValues(alpha: 0.12);
+    const quickActionHeight = 56.0;
+    const quickActionRadius = 16.0;
+
+    Widget quickActionContent(IconData icon, String label, Color color) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 24, color: color),
+          const SizedBox(height: 4),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style:
+                labelStyle?.copyWith(color: color) ??
+                TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: color,
+                ),
+          ),
+        ],
+      );
+    }
+
     Widget button(IconData icon, String label, VoidCallback? onTap) {
-      final enabled = onTap != null;
       return Expanded(
         child: M3EButton.text(
           onPressed: onTap,
+          size: M3EButtonSize.md,
           shape: M3EButtonShape.square,
           decoration: M3EButtonDecoration(
             foregroundColor: WidgetStateProperty.resolveWith(
               (states) => states.contains(WidgetState.disabled)
-                  ? fg.withValues(alpha: 0.3)
+                  ? fg.withValues(alpha: 0.38)
                   : fg,
             ),
-            minimumSize: const Size.fromHeight(44),
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            overlayColor: WidgetStatePropertyAll(fg.withValues(alpha: 0.08)),
+            backgroundColor: WidgetStateProperty.resolveWith(
+              (states) => fg.withValues(
+                alpha: states.contains(WidgetState.disabled) ? 0.04 : 0.08,
+              ),
+            ),
+            minimumSize: const Size.fromHeight(quickActionHeight),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 20,
-                color: enabled ? fg : fg.withValues(alpha: 0.3),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w500,
-                  color: enabled ? fg : fg.withValues(alpha: 0.3),
-                ),
-              ),
-            ],
+          child: quickActionContent(
+            icon,
+            label,
+            onTap == null ? fg.withValues(alpha: 0.38) : fg,
           ),
         ),
       );
@@ -160,10 +174,10 @@ class ReaderBottomBar extends StatelessWidget {
         size: M3EIconButtonSize.sm,
         decoration: M3EIconButtonDecoration(
           foregroundColor: WidgetStatePropertyAll(
-            onTap == null ? fg.withValues(alpha: 0.3) : fg,
+            onTap == null ? fg.withValues(alpha: 0.38) : fg,
           ),
         ),
-        icon: Icon(icon, size: 20),
+        icon: Icon(icon, size: 24),
       );
     }
 
@@ -175,10 +189,10 @@ class ReaderBottomBar extends StatelessWidget {
         size: M3EIconButtonSize.xs,
         decoration: M3EIconButtonDecoration(
           foregroundColor: WidgetStatePropertyAll(
-            onTap == null ? fg.withValues(alpha: 0.3) : fg,
+            onTap == null ? fg.withValues(alpha: 0.38) : fg,
           ),
         ),
-        icon: Icon(icon, size: 18),
+        icon: Icon(icon, size: 20),
       );
     }
 
@@ -194,24 +208,19 @@ class ReaderBottomBar extends StatelessWidget {
         pageLabel!,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(color: muted, fontSize: 12),
+        style:
+            labelStyle?.copyWith(color: muted) ??
+            TextStyle(color: muted, fontSize: 12, fontWeight: FontWeight.w500),
       );
       pageLabelWidget = onPageJump == null
           ? label
-          : InkWell(
-              onTap: onPageJump,
-              borderRadius: BorderRadius.circular(6),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(child: label),
-                    const SizedBox(width: 2),
-                    Icon(AppIcons.chevronDown, size: 14, color: muted),
-                  ],
-                ),
-              ),
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(child: label),
+                const SizedBox(width: 4),
+                Icon(AppIcons.chevronDown, size: 16, color: muted),
+              ],
             );
     }
     final overflow = <({IconData icon, String label, VoidCallback onTap})>[
@@ -256,6 +265,7 @@ class ReaderBottomBar extends StatelessWidget {
           tooltip: AppStrings.moreOptions,
           position: PopupMenuPosition.over,
           padding: EdgeInsets.zero,
+          borderRadius: BorderRadius.circular(quickActionRadius),
           onSelected: (index) => items[index].onTap(),
           itemBuilder: (context) => [
             for (var i = 0; i < items.length; i++)
@@ -263,31 +273,28 @@ class ReaderBottomBar extends StatelessWidget {
                 value: i,
                 child: Row(
                   children: [
-                    Icon(items[i].icon, size: 18),
+                    Icon(items[i].icon, size: 20),
                     const SizedBox(width: 12),
                     Text(items[i].label),
                   ],
                 ),
               ),
           ],
-          child: SizedBox(
-            height: 44,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(AppIcons.more, size: 20, color: fg),
-                const SizedBox(height: 2),
-                Text(
+          child: Ink(
+            decoration: BoxDecoration(
+              color: fg.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(quickActionRadius),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: quickActionHeight),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: quickActionContent(
+                  AppIcons.more,
                   AppStrings.moreSection,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w500,
-                    color: fg,
-                  ),
+                  fg,
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -304,7 +311,7 @@ class ReaderBottomBar extends StatelessWidget {
     ];
     final actionRow = <Widget>[];
     for (var i = 0; i < actions.length; i++) {
-      if (i > 0) actionRow.add(const SizedBox(width: 4));
+      if (i > 0) actionRow.add(const SizedBox(width: 8));
       actionRow.add(actions[i]);
     }
     return ReaderChromeBar(
@@ -314,13 +321,13 @@ class ReaderBottomBar extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 760),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (showPosition) ...[
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(2, 0, 2, 6),
+                    padding: const EdgeInsets.only(bottom: 8),
                     child: Row(
                       children: [
                         navButton(
@@ -328,7 +335,7 @@ class ReaderBottomBar extends StatelessWidget {
                           AppStrings.previousPage,
                           onPrevious,
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -348,7 +355,9 @@ class ReaderBottomBar extends StatelessWidget {
                                   onFitWidth != null ||
                                   onFitPage != null)
                                 Padding(
-                                  padding: const EdgeInsets.only(top: 4),
+                                  padding: EdgeInsets.only(
+                                    top: value != null ? 4 : 0,
+                                  ),
                                   child: Row(
                                     children: [
                                       if (onFitWidth != null)
@@ -359,9 +368,27 @@ class ReaderBottomBar extends StatelessWidget {
                                         ),
                                       Expanded(
                                         child: Center(
-                                          child:
-                                              pageLabelWidget ??
-                                              const SizedBox.shrink(),
+                                          child: pageLabelWidget == null
+                                              ? const SizedBox.shrink()
+                                              : onPageJump == null
+                                              ? pageLabelWidget
+                                              : InkWell(
+                                                  onTap: onPageJump,
+                                                  borderRadius:
+                                                      BorderRadius.circular(12),
+                                                  child: SizedBox(
+                                                    height: 48,
+                                                    child: Padding(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 8,
+                                                          ),
+                                                      child: Center(
+                                                        child: pageLabelWidget,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
                                         ),
                                       ),
                                       if (onFitPage != null)
@@ -377,11 +404,16 @@ class ReaderBottomBar extends StatelessWidget {
                                           ),
                                           child: Text(
                                             '${(value * 100).round()}%',
-                                            style: TextStyle(
-                                              color: muted,
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                            style:
+                                                labelStyle?.copyWith(
+                                                  color: muted,
+                                                  fontWeight: FontWeight.w600,
+                                                ) ??
+                                                TextStyle(
+                                                  color: muted,
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                     ],
@@ -390,7 +422,7 @@ class ReaderBottomBar extends StatelessWidget {
                             ],
                           ),
                         ),
-                        const SizedBox(width: 4),
+                        const SizedBox(width: 8),
                         navButton(
                           AppIcons.chevronRight,
                           AppStrings.nextPage,
@@ -399,12 +431,8 @@ class ReaderBottomBar extends StatelessWidget {
                       ],
                     ),
                   ),
-                  Divider(height: 1, thickness: 1, color: hairline),
                 ],
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Row(children: actionRow),
-                ),
+                Row(children: actionRow),
               ],
             ),
           ),
