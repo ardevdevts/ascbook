@@ -8,6 +8,7 @@ import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
 import '../../core/m3_motion.dart';
 import '../../l10n/strings.dart';
+import '../library/library_layout.dart';
 import '../library/library_repository.dart';
 import '../settings/app_settings.dart';
 import 'reading_stats.dart';
@@ -334,7 +335,12 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 760),
         child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(20, 16, 20, widget.embedded ? 120 : 32),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            16,
+            20,
+            widget.embedded ? libraryTabBottomPadding(context, 120) : 32,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

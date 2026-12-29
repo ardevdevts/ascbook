@@ -10,6 +10,7 @@ import '../settings/app_settings.dart';
 import '../sync/drive_sync_controller.dart';
 import 'book_record.dart';
 import 'library_store.dart';
+import 'library_layout.dart';
 import 'library_screen.dart' show BookGrid;
 
 /// A library entry page shown inside its tab: the books of one tag,
@@ -441,7 +442,12 @@ class _BrowseList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        libraryTabBottomPadding(context, 24),
+      ),
       itemCount: itemCount,
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: itemBuilder,

@@ -32,6 +32,7 @@ import 'cover_hero.dart';
 import 'external_document.dart';
 import 'library_browse_screens.dart';
 import 'library_filter.dart';
+import 'library_layout.dart';
 import 'library_location.dart';
 import 'library_store.dart';
 import 'management_dialogs.dart';
@@ -2164,7 +2165,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     final canImport = store != null && !_importing;
     final hasLibrary = allBooks.isNotEmpty;
     final width = MediaQuery.sizeOf(context).width;
-    final useRail = width >= 600;
+    final useRail = width >= compactNavigationBreakpoint;
     final railExpanded = width >= 1200;
     final showFab = _tabIndex == 0 && store != null;
 
@@ -2187,25 +2188,28 @@ class _LibraryScreenState extends State<LibraryScreen>
             ),
           ),
           if (showFab)
-            Positioned(
-              right: 16,
-              bottom: 16,
-              child: M3EFabMenu(
-                size: M3EFabSize.regular,
-                expandIcon: const Icon(AppIcons.add),
-                collapseIcon: const Icon(AppIcons.close),
-                items: [
-                  M3EFabMenuItem(
-                    icon: const Icon(AppIcons.folder),
-                    label: AppStrings.importFolder,
-                    onPressed: canImport ? _addFolder : null,
-                  ),
-                  M3EFabMenuItem(
-                    icon: const Icon(AppIcons.add),
-                    label: AppStrings.addBooks,
-                    onPressed: canImport ? _addBooks : null,
-                  ),
-                ],
+            Builder(
+              builder: (fabContext) => Positioned(
+                right: 16,
+                bottom:
+                    (useRail ? 0 : MediaQuery.paddingOf(fabContext).bottom) + 16,
+                child: M3EFabMenu(
+                  size: M3EFabSize.regular,
+                  expandIcon: const Icon(AppIcons.add),
+                  collapseIcon: const Icon(AppIcons.close),
+                  items: [
+                    M3EFabMenuItem(
+                      icon: const Icon(AppIcons.folder),
+                      label: AppStrings.importFolder,
+                      onPressed: canImport ? _addFolder : null,
+                    ),
+                    M3EFabMenuItem(
+                      icon: const Icon(AppIcons.add),
+                      label: AppStrings.addBooks,
+                      onPressed: canImport ? _addBooks : null,
+                    ),
+                  ],
+                ),
               ),
             ),
         ],
@@ -2254,6 +2258,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     );
 
     return Scaffold(
+      extendBody: !useRail,
       appBar: _appBar(context, hasLibrary: hasLibrary),
       body: Stack(
         fit: StackFit.expand,
@@ -2669,11 +2674,11 @@ class BookGrid extends StatelessWidget {
         (coverHeight * MediaQuery.devicePixelRatioOf(context)).ceil();
 
     return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         _gridHorizontalPadding,
         12,
         _gridHorizontalPadding,
-        120,
+        libraryTabBottomPadding(context, 120),
       ),
       sliver: SliverGrid(
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -2862,14 +2867,24 @@ class _BookList extends StatelessWidget {
 
     if (sliver) {
       return SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          8,
+          16,
+          libraryTabBottomPadding(context, 120),
+        ),
         sliver: SliverList(
           delegate: SliverChildBuilderDelegate(row, childCount: books.length),
         ),
       );
     }
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        8,
+        16,
+        libraryTabBottomPadding(context, 120),
+      ),
       itemCount: books.length,
       itemBuilder: row,
     );

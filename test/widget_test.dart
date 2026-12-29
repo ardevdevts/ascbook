@@ -6,6 +6,7 @@ import 'package:flutter/painting.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart' show Scaffold;
 
 void main() {
   testWidgets('app opens on the library screen', (tester) async {
@@ -177,6 +178,7 @@ void main() {
 
     expect(find.byType(M3ENavigationBar), findsOneWidget);
     expect(find.byType(M3ENavigationRail), findsNothing);
+    expect(tester.widget<Scaffold>(find.byType(Scaffold)).extendBody, isTrue);
     final bar = tester.widget<M3ENavigationBar>(find.byType(M3ENavigationBar));
     expect(bar.shapeFamily, M3ENavBarShapeFamily.round);
     expect(bar.size, M3ENavBarSize.small);
@@ -200,6 +202,7 @@ void main() {
 
     expect(find.byType(M3ENavigationBar), findsNothing);
     expect(find.byType(M3ENavigationRail), findsOneWidget);
+    expect(tester.widget<Scaffold>(find.byType(Scaffold)).extendBody, isFalse);
     final rail = tester.widget<M3ENavigationRail>(
       find.byType(M3ENavigationRail),
     );
