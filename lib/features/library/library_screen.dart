@@ -2279,7 +2279,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               left: false,
               right: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                 child: M3ETheme(
                   data: M3ETheme.of(context).copyWith(
                     navigationBarTheme: const _FloatingNavigationBarTheme(),
@@ -3248,7 +3248,12 @@ class _StatusPill extends StatelessWidget {
 }
 
 class _FloatingNavigationBarTheme extends M3ENavigationBarTheme {
-  const _FloatingNavigationBarTheme();
+  const _FloatingNavigationBarTheme()
+    : super(
+        heightSmall: 80,
+        verticalPaddingTop: 14,
+        verticalPaddingBottom: 14,
+      );
 
   @override
   ShapeBorder containerShape(M3ENavBarShapeFamily family) {
