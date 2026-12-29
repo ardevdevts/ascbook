@@ -1493,8 +1493,8 @@ class _LibraryScreenState extends State<LibraryScreen>
       tooltip: tooltip,
       onPressed: onPressed,
       variant: M3EIconButtonVariant.tonal,
-      size: M3EIconButtonSize.md,
-      icon: Icon(icon, size: 24),
+      size: M3EIconButtonSize.sm,
+      icon: Icon(icon, size: 20),
     );
   }
 
@@ -1505,7 +1505,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final title = switch (_tabIndex) {
-      0 => AppStrings.libraryTitle,
+      0 => AppStrings.appTitle,
       1 => AppStrings.searchTab,
       _ => AppStrings.statistics,
     };
@@ -1639,6 +1639,8 @@ class _LibraryScreenState extends State<LibraryScreen>
         _selectionMode
             ? AppStrings.selectedBooksCount(_selectedBookIds.length)
             : title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: isLibraryTab
             ? theme.textTheme.headlineLargeEmphasized?.copyWith(
                 color: scheme.primary,
@@ -1646,10 +1648,14 @@ class _LibraryScreenState extends State<LibraryScreen>
             : null,
       ),
       actions: [
-        for (var i = 0; i < actions.length; i++) ...[
-          if (i > 0) const SizedBox(width: 8),
-          actions[i],
-        ],
+        for (var i = 0; i < actions.length; i++)
+          if (i == 0)
+            actions[i]
+          else
+            Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: actions[i],
+            ),
       ],
     );
   }
@@ -2400,7 +2406,7 @@ const double _gridHorizontalPadding = 16;
 const double _gridSpacing = 12;
 const double _gridMinTileWidth = 96;
 const int _gridMaxColumns = 8;
-const double _cardCoverRadius = 14;
+const double _cardCoverRadius = 6;
 const double _cardTextHeight = 114;
 const double _cardCoverOnlyTextHeight = 30;
 
@@ -2782,14 +2788,23 @@ class BookCard extends StatelessWidget {
                   ),
                 ),
                 Positioned(
-                  top: 6,
-                  right: 6,
+                  top: 4,
+                  right: 4,
                   child: Builder(
                     builder: (buttonContext) => M3EIconButton(
                       tooltip: AppStrings.bookMenuTooltip,
                       icon: const Icon(AppIcons.more, size: 18),
                       variant: M3EIconButtonVariant.tonal,
                       size: M3EIconButtonSize.xs,
+                      inflateHitTarget: false,
+                      decoration: M3EIconButtonDecoration(
+                        backgroundColor: WidgetStatePropertyAll(
+                          theme.colorScheme.surface.withValues(alpha: 0.55),
+                        ),
+                        foregroundColor: WidgetStatePropertyAll(
+                          theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
                       onPressed: () => onMenu(buttonContext, book),
                     ),
                   ),
@@ -2819,7 +2834,7 @@ class BookCard extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               book.title,
-              maxLines: 2,
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.titleSmall,
             ),
