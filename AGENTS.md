@@ -14,4 +14,5 @@ Use Conventional Commits for every commit.
 ## App verification
 
 - Leave app launches and visual/UI checks to the user. Do not use Open Computer Use to launch, inspect, or interact with the app for verification.
+- Do not run `flutter build`, `flutter install`, or other builds that share build outputs while the user has a running app process (such as `flutter run` / hot reload). Let the user rebuild or hot reload.
 - Run relevant non-GUI checks and report their results; state clearly when app-level verification remains for the user.

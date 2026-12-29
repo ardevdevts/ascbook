@@ -54,19 +54,12 @@ class _DailyGoalSettingsScreenState extends State<DailyGoalSettingsScreen> {
                           Expanded(
                             child: Text(
                               AppStrings.dailyGoalLabel,
-                              style: theme.textTheme.bodyLarge?.copyWith(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w500,
-                              ),
+                              style: theme.textTheme.bodyLargeEmphasized,
                             ),
                           ),
                           Text(
                             AppStrings.dailyGoalValue(goal),
-                            style: theme.textTheme.labelLarge?.copyWith(
-                              color: scheme.primary,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: theme.textTheme.labelLargeEmphasized?.copyWith(color: scheme.primary),
                           ),
                         ],
                       ),

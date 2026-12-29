@@ -257,10 +257,7 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                     children: [
                       Text(
                         AppStrings.dictionaryCatalogDescription,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                          height: 1.35,
-                        ),
+                        style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                       ),
                       const SizedBox(height: 12),
                       M3ESearchBar(
@@ -321,20 +318,14 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                         const SizedBox(height: 12),
                         Text(
                           warning,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            height: 1.35,
-                          ),
+                          style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                         ),
                       ],
                       if (_error case final error?) ...[
                         const SizedBox(height: 12),
                         Text(
                           error,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: scheme.error,
-                            height: 1.35,
-                          ),
+                          style: theme.textTheme.bodyMedium?.copyWith(color: scheme.error),
                         ),
                         if (_entries.isEmpty)
                           M3EButton.text(
@@ -391,11 +382,7 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isDownloading = _downloadingId == entry.id;
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      fontSize: 12.5,
-      color: scheme.onSurfaceVariant,
-      height: 1.35,
-    );
+    final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
     final metadata = [
       if (entry.headwords case final headwords?)
         AppStrings.dictionaryWordCount(headwords),
@@ -458,10 +445,7 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                     children: [
                       Text(
                         entry.title,
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: theme.textTheme.bodyLargeEmphasized,
                       ),
                       const SizedBox(height: 4),
                       Text(entry.providerName, style: muted),

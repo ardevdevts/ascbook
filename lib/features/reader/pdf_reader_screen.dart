@@ -746,7 +746,6 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     final topInset = MediaQuery.paddingOf(context).top;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final ttsActive = _tts?.isActive == true;
-    final chromeBottom = readerStatusBarTotalHeight + readerTtsBarTotalHeight;
     final pdfProgress = pageCount == null
         ? null
         : pageCount <= 1
@@ -771,7 +770,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
           Positioned.fill(
             child: Padding(
               padding: EdgeInsets.only(
-                top: topInset + readerTopBarHeight + 1,
+                top: topInset,
                 bottom:
                     bottomInset +
                     readerStatusBarTotalHeight +
@@ -837,7 +836,10 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                                     ? AppStrings.pdfPasswordIncorrect
                                     : AppStrings.passwordProtectedPdf,
                                 textAlign: TextAlign.center,
-                                style: TextStyle(color: colors.foregroundColor),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.copyWith(color: colors.foregroundColor),
                               ),
                             ),
                           );
@@ -848,7 +850,10 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                             child: Text(
                               AppStrings.readerFailed,
                               textAlign: TextAlign.center,
-                              style: TextStyle(color: colors.foregroundColor),
+                              style: Theme.of(context)
+                                    .textTheme
+                                    .bodyMedium
+                                    ?.copyWith(color: colors.foregroundColor),
                             ),
                           ),
                         );
@@ -920,16 +925,17 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
           Positioned(
             left: 0,
             right: 0,
-            bottom: chromeBottom,
+            bottom: readerStatusBarTotalHeight,
             child: IgnorePointer(
               ignoring: !_chromeVisible,
-              child: SpringSlide(
-                offset: ttsActive
-                    ? Offset.zero
-                    : Offset(0, readerTtsBarTotalHeight),
-                pixel: true,
+              child: SpringAnimated(
+                value: ttsActive ? readerTtsBarTotalHeight : 0,
                 spring: M3Motion.spatialDefault,
                 animate: animate,
+                builder: (context, ttsOffset, child) => Padding(
+                  padding: EdgeInsets.only(bottom: ttsOffset),
+                  child: child,
+                ),
                 child: SpringSlide(
                   offset: _chromeVisible ? Offset.zero : const Offset(0, 1.2),
                   spring: M3Motion.spatialFast,

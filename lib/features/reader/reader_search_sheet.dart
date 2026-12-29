@@ -194,9 +194,8 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
           TextSpan(text: excerpt.substring(0, start)),
           TextSpan(
             text: excerpt.substring(start, end),
-            style: TextStyle(
+            style: theme.textTheme.bodyMediumEmphasized?.copyWith(
               color: theme.colorScheme.primary,
-              fontWeight: FontWeight.w700,
             ),
           ),
           TextSpan(text: excerpt.substring(end)),
@@ -204,7 +203,7 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
       ),
       maxLines: 3,
       overflow: TextOverflow.ellipsis,
-      style: theme.textTheme.bodyMedium?.copyWith(height: 1.35),
+      style: theme.textTheme.bodyMedium,
     );
   }
 
@@ -228,11 +227,7 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
               Expanded(
                 child: Text(
                   AppStrings.bookSearchHint,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.4,
-                  ),
+                  style: theme.textTheme.headlineSmallEmphasized,
                 ),
               ),
               M3EIconButton(

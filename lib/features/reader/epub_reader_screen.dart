@@ -284,11 +284,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Text(
                     AppStrings.chooseHighlightColor,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.4,
-                    ),
+                    style: theme.textTheme.headlineSmallEmphasized,
                   ),
                 ),
                 Wrap(
@@ -976,7 +972,10 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                       child: Text(
                         '${AppStrings.readerFailed}\n$_error',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: colors.foregroundColor),
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(color: colors.foregroundColor),
                       ),
                     ),
                   )
@@ -991,7 +990,10 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                         const SizedBox(height: 16),
                         Text(
                           AppStrings.readerLoading,
-                          style: TextStyle(color: colors.foregroundColor),
+                          style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(color: colors.foregroundColor),
                         ),
                       ],
                     ),
@@ -999,7 +1001,6 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                 : SafeArea(
                     child: Padding(
                       padding: EdgeInsets.only(
-                        top: readerTopBarHeight + 1,
                         bottom:
                             readerStatusBarTotalHeight +
                             (ttsActive ? readerTtsBarTotalHeight : 0),
@@ -1052,16 +1053,17 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
             Positioned(
               left: 0,
               right: 0,
-              bottom: readerStatusBarTotalHeight + readerTtsBarTotalHeight,
+              bottom: readerStatusBarTotalHeight,
               child: IgnorePointer(
                 ignoring: !_chromeVisible,
-                child: SpringSlide(
-                  offset: ttsActive
-                      ? Offset.zero
-                      : Offset(0, readerTtsBarTotalHeight),
-                  pixel: true,
+                child: SpringAnimated(
+                  value: ttsActive ? readerTtsBarTotalHeight : 0,
                   spring: M3Motion.spatialDefault,
                   animate: animate,
+                  builder: (context, ttsOffset, child) => Padding(
+                    padding: EdgeInsets.only(bottom: ttsOffset),
+                    child: child,
+                  ),
                   child: SpringSlide(
                     offset: _chromeVisible ? Offset.zero : const Offset(0, 1.2),
                     spring: M3Motion.spatialFast,

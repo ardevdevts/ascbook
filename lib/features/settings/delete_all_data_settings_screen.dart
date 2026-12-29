@@ -64,10 +64,10 @@ class _DeleteAllDataSettingsScreenState
                     ),
                     title: Text(
                       AppStrings.deleteAllData,
-                      style: TextStyle(
-                        color: scheme.error,
-                        fontWeight: FontWeight.w500,
-                      ),
+                      style: Theme.of(context)
+                          .textTheme
+                          .bodyLargeEmphasized
+                          ?.copyWith(color: scheme.error),
                     ),
                     enabled: !_busy,
                     onTap: _deleteAllData,
@@ -116,10 +116,7 @@ class _DeleteAllDataSettingsScreenState
                   const SizedBox(height: 12),
                   Text(
                     AppStrings.deleteAllCannotUndo,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.error,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: theme.textTheme.bodySmallEmphasized?.copyWith(color: theme.colorScheme.error),
                   ),
                 ],
               ),

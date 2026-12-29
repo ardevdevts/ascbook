@@ -60,6 +60,7 @@ dependencies:
   workmanager: ^0.10.10
   material_3_expressive: ^1.2.5
   material_symbols_icons: ^4.2960.0
+  inspire_blur: ^0.4.1
 
 dev_dependencies:
   flutter_test:

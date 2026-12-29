@@ -8,12 +8,12 @@ import 'package:material_ui/material_ui.dart'
 import 'package:path/path.dart' as p;
 
 import '../../core/app_icons.dart';
+import '../../core/app_m3e_theme.dart';
 import '../../core/app_status_colors.dart';
 import '../../core/external_imports.dart';
 import '../../core/m3_motion.dart';
 import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
-import '../about/about_screen.dart';
 import '../reader/epub_reader_screen.dart';
 import '../reader/pdf_reader_screen.dart';
 import '../reader/text_reader_screen.dart';
@@ -23,7 +23,6 @@ import '../stats/reading_stats_screen.dart';
 import '../sync/drive_sync_controller.dart';
 import '../sync/drive_sync_status_button.dart';
 import '../settings/google_drive_settings_screen.dart';
-import '../settings/library_storage_settings_screen.dart';
 import 'book_actions.dart';
 import 'book_detail_screen.dart';
 import 'book_importer.dart';
@@ -31,10 +30,11 @@ import 'book_record.dart';
 import 'cover_hero.dart';
 import 'external_document.dart';
 import 'library_browse_screens.dart';
+import 'library_compact_navigation_bar.dart';
 import 'library_filter.dart';
+import 'library_layout.dart';
 import 'library_location.dart';
 import 'library_store.dart';
-import 'management_dialogs.dart';
 import 'metadata_editor_screen.dart';
 import 'pdf_password_dialog.dart';
 import '../../core/m3_switch_tile.dart';
@@ -464,25 +464,6 @@ class _LibraryScreenState extends State<LibraryScreen>
     if (mounted) setState(() {});
   }
 
-  Future<void> _openAbout() async {
-    await Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => const AboutScreen()));
-  }
-
-  Future<void> _openStorageSettings() async {
-    final store = _store;
-    if (store == null) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => LibraryStorageSettingsScreen(
-          settings: widget.settings,
-          store: store,
-        ),
-      ),
-    );
-    if (mounted) setState(() {});
-  }
-
   void _selectTab(int index) {
     setState(() {
       _tabIndex = index;
@@ -493,14 +474,7 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   Widget _sheetTitle(BuildContext context, String title) {
     final theme = Theme.of(context);
-    return Text(
-      title,
-      style: theme.textTheme.headlineSmall?.copyWith(
-        fontSize: 24,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.4,
-      ),
-    );
+    return Text(title, style: theme.textTheme.headlineSmallEmphasized);
   }
 
   Widget _sheetSectionHeader(
@@ -514,13 +488,7 @@ class _LibraryScreenState extends State<LibraryScreen>
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              label,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+            child: Text(label, style: theme.textTheme.titleMediumEmphasized),
           ),
           ?trailing,
         ],
@@ -590,10 +558,8 @@ class _LibraryScreenState extends State<LibraryScreen>
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
+                  style: theme.textTheme.titleMediumEmphasized?.copyWith(
                     color: foreground,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -601,12 +567,10 @@ class _LibraryScreenState extends State<LibraryScreen>
                 const SizedBox(width: 8),
                 Text(
                   '$count',
-                  style: theme.textTheme.bodySmall?.copyWith(
+                  style: theme.textTheme.bodySmallEmphasized?.copyWith(
                     color: selected
                         ? scheme.onPrimaryContainer.withValues(alpha: 0.8)
                         : scheme.onSurfaceVariant,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ],
@@ -630,136 +594,6 @@ class _LibraryScreenState extends State<LibraryScreen>
         ),
       ),
     );
-  }
-
-  Future<void> _openMoreSheet() async {
-    FocusScope.of(context).unfocus();
-    await showM3Sheet<void>(
-      context: context,
-      isScrollControlled: true,
-      initialValue: M3EBottomSheetValue.fullScreen,
-      builder: (sheetContext) {
-        void closeAnd(VoidCallback action) {
-          Navigator.of(sheetContext).pop();
-          action();
-        }
-
-        return SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _sheetTitle(sheetContext, AppStrings.more),
-                _sheetSectionHeader(sheetContext, AppStrings.libraryTitle),
-                _sheetCard(
-                  sheetContext,
-                  icon: AppIcons.library,
-                  label: AppStrings.libraryTitle,
-                  selected: _tabIndex == 0,
-                  first: true,
-                  onTap: () => closeAnd(() => _selectTab(0)),
-                ),
-                const SizedBox(height: 8),
-                _sheetCard(
-                  sheetContext,
-                  icon: AppIcons.search,
-                  label: AppStrings.searchTab,
-                  selected: _tabIndex == 1,
-                  onTap: () => closeAnd(() => _selectTab(1)),
-                ),
-                const SizedBox(height: 8),
-                _sheetCard(
-                  sheetContext,
-                  icon: AppIcons.graph,
-                  label: AppStrings.statistics,
-                  selected: _tabIndex == 2,
-                  last: true,
-                  onTap: () => closeAnd(() => _selectTab(2)),
-                ),
-                _sheetSectionHeader(sheetContext, AppStrings.manageSection),
-                _sheetCard(
-                  sheetContext,
-                  icon: AppIcons.authors,
-                  label: AppStrings.manageAuthors,
-                  first: true,
-                  onTap: () => closeAnd(_manageAuthors),
-                ),
-                const SizedBox(height: 8),
-                _sheetCard(
-                  sheetContext,
-                  icon: AppIcons.tags,
-                  label: AppStrings.manageTags,
-                  onTap: () => closeAnd(_manageTags),
-                ),
-                const SizedBox(height: 8),
-                _sheetCard(
-                  sheetContext,
-                  icon: AppIcons.collections,
-                  label: AppStrings.manageCollections,
-                  onTap: () => closeAnd(_manageCollections),
-                ),
-                const SizedBox(height: 8),
-                _sheetCard(
-                  sheetContext,
-                  icon: AppIcons.storage,
-                  label: AppStrings.libraryStorageSection,
-                  last: true,
-                  onTap: () => closeAnd(_openStorageSettings),
-                ),
-                _sheetSectionHeader(sheetContext, AppStrings.appSection),
-                _sheetCard(
-                  sheetContext,
-                  icon: AppIcons.settings,
-                  label: AppStrings.settings,
-                  first: true,
-                  onTap: () => closeAnd(_openSettings),
-                ),
-                const SizedBox(height: 8),
-                _sheetCard(
-                  sheetContext,
-                  icon: AppIcons.info,
-                  label: AppStrings.about,
-                  last: true,
-                  onTap: () => closeAnd(_openAbout),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Future<void> _manageAuthors() async {
-    final store = _store;
-    if (store == null) return;
-    await showDialog<void>(
-      context: context,
-      builder: (_) => AuthorsDialog(store: store),
-    );
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _manageTags() async {
-    final store = _store;
-    if (store == null) return;
-    await showDialog<void>(
-      context: context,
-      builder: (_) => TagsDialog(store: store),
-    );
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _manageCollections() async {
-    final store = _store;
-    if (store == null) return;
-    await showDialog<void>(
-      context: context,
-      builder: (_) => CollectionsDialog(store: store),
-    );
-    if (mounted) setState(() {});
   }
 
   Future<bool> _downloadBook(BookRecord book, {bool showDone = true}) async {
@@ -1778,6 +1612,12 @@ class _LibraryScreenState extends State<LibraryScreen>
             _openLibraryOptionsSheet();
           },
         ),
+      if (!_selectionMode)
+        _appBarAction(
+          tooltip: AppStrings.settings,
+          icon: AppIcons.settings,
+          onPressed: _openSettings,
+        ),
     ];
     return M3EAppBar.top(
       automaticallyImplyLeading: false,
@@ -1799,9 +1639,8 @@ class _LibraryScreenState extends State<LibraryScreen>
             ? AppStrings.selectedBooksCount(_selectedBookIds.length)
             : title,
         style: isLibraryTab
-            ? theme.textTheme.headlineLarge?.copyWith(
+            ? theme.textTheme.headlineLargeEmphasized?.copyWith(
                 color: scheme.primary,
-                fontWeight: FontWeight.w700,
               )
             : null,
       ),
@@ -1843,10 +1682,10 @@ class _LibraryScreenState extends State<LibraryScreen>
                     const SizedBox(width: 6),
                     Text(
                       '${tabs[i].count}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: Theme.of(context).textTheme.labelMediumEmphasized
+                          ?.copyWith(
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                     ),
                   ],
                 ],
@@ -1865,7 +1704,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     _refreshHaystacks(allBooks);
     _refreshBrowseCounts(allBooks);
 
-    return M3ETheme(
+    return AppM3ETheme(
       data: M3ETheme.of(context).copyWith(
         tabTheme: M3ETheme.of(context).tabTheme.copyWith(labelMaxLines: 1),
       ),
@@ -2000,9 +1839,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                     scopeLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: theme.textTheme.titleSmallEmphasized,
                   ),
                 ),
                 M3EButton.text(
@@ -2157,6 +1994,26 @@ class _LibraryScreenState extends State<LibraryScreen>
     );
   }
 
+  Widget _libraryFabMenu(bool canImport) {
+    return M3EFabMenu(
+      size: M3EFabSize.regular,
+      expandIcon: const Icon(AppIcons.add),
+      collapseIcon: const Icon(AppIcons.close),
+      items: [
+        M3EFabMenuItem(
+          icon: const Icon(AppIcons.folder),
+          label: AppStrings.importFolder,
+          onPressed: canImport ? _addFolder : null,
+        ),
+        M3EFabMenuItem(
+          icon: const Icon(AppIcons.add),
+          label: AppStrings.addBooks,
+          onPressed: canImport ? _addBooks : null,
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = _store;
@@ -2164,9 +2021,9 @@ class _LibraryScreenState extends State<LibraryScreen>
     final canImport = store != null && !_importing;
     final hasLibrary = allBooks.isNotEmpty;
     final width = MediaQuery.sizeOf(context).width;
-    final useRail = width >= 600;
+    final useRail = width >= compactNavigationBreakpoint;
     final railExpanded = width >= 1200;
-    final showFab = _tabIndex == 0 && store != null;
+    final showFab = store != null;
 
     final tabContent = GestureDetector(
       behavior: HitTestBehavior.translucent,
@@ -2186,27 +2043,11 @@ class _LibraryScreenState extends State<LibraryScreen>
               },
             ),
           ),
-          if (showFab)
+          if (showFab && useRail)
             Positioned(
               right: 16,
               bottom: 16,
-              child: M3EFabMenu(
-                size: M3EFabSize.regular,
-                expandIcon: const Icon(AppIcons.add),
-                collapseIcon: const Icon(AppIcons.close),
-                items: [
-                  M3EFabMenuItem(
-                    icon: const Icon(AppIcons.folder),
-                    label: AppStrings.importFolder,
-                    onPressed: canImport ? _addFolder : null,
-                  ),
-                  M3EFabMenuItem(
-                    icon: const Icon(AppIcons.add),
-                    label: AppStrings.addBooks,
-                    onPressed: canImport ? _addBooks : null,
-                  ),
-                ],
-              ),
+              child: _libraryFabMenu(canImport),
             ),
         ],
       ),
@@ -2233,20 +2074,14 @@ class _LibraryScreenState extends State<LibraryScreen>
                     label: AppStrings.searchTab,
                   ),
                   M3ENavigationRailDestination(
-                    icon: Icon(AppIcons.more),
-                    label: AppStrings.more,
+                    icon: Icon(AppIcons.graph),
+                    label: AppStrings.statistics,
                   ),
                 ],
               ),
             ],
             selectedIndex: _tabIndex,
-            onDestinationSelected: (index) {
-              if (index == 2) {
-                _openMoreSheet();
-              } else {
-                _selectTab(index);
-              }
-            },
+            onDestinationSelected: _selectTab,
             showDivider: true,
           ),
         Expanded(child: tabContent),
@@ -2254,6 +2089,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     );
 
     return Scaffold(
+      extendBody: !useRail,
       appBar: _appBar(context, hasLibrary: hasLibrary),
       body: Stack(
         fit: StackFit.expand,
@@ -2269,48 +2105,10 @@ class _LibraryScreenState extends State<LibraryScreen>
       ),
       bottomNavigationBar: useRail
           ? null
-          : SafeArea(
-              top: false,
-              left: false,
-              right: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: M3ETheme(
-                  data: M3ETheme.of(context).copyWith(
-                    navigationBarTheme: const _FloatingNavigationBarTheme(),
-                  ),
-                  child: M3ENavigationBar(
-                    autoLayout: false,
-                    layout: M3ENavBarLayout.compact,
-                    size: M3ENavBarSize.small,
-                    shapeFamily: M3ENavBarShapeFamily.round,
-                    elevation: 3,
-                    safeArea: false,
-                    destinations: const [
-                      M3ENavigationBarDestination(
-                        icon: Icon(AppIcons.library),
-                        label: AppStrings.libraryTitle,
-                      ),
-                      M3ENavigationBarDestination(
-                        icon: Icon(AppIcons.search),
-                        label: AppStrings.searchTab,
-                      ),
-                      M3ENavigationBarDestination(
-                        icon: Icon(AppIcons.more),
-                        label: AppStrings.more,
-                      ),
-                    ],
-                    selectedIndex: _tabIndex,
-                    onDestinationSelected: (index) {
-                      if (index == 2) {
-                        _openMoreSheet();
-                      } else {
-                        _selectTab(index);
-                      }
-                    },
-                  ),
-                ),
-              ),
+          : LibraryCompactNavigationBar(
+              selectedIndex: _tabIndex,
+              onDestinationSelected: _selectTab,
+              fab: showFab ? _libraryFabMenu(canImport) : null,
             ),
     );
   }
@@ -2481,17 +2279,13 @@ class _NoResults extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               AppStrings.noResultsTitle,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-              ),
+              style: theme.textTheme.titleLargeEmphasized,
             ),
             const SizedBox(height: 8),
             Text(
               AppStrings.noResultsBody,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
-                fontSize: 14,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
@@ -2531,10 +2325,7 @@ class _SearchMessage extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               title,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-              ),
+              style: theme.textTheme.titleLargeEmphasized,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 8),
@@ -2542,7 +2333,6 @@ class _SearchMessage extends StatelessWidget {
               body,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
-                fontSize: 14,
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
@@ -2572,10 +2362,7 @@ class _EmptyLibrary extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               AppStrings.emptyLibraryTitle,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-              ),
+              style: theme.textTheme.titleLargeEmphasized,
             ),
             const SizedBox(height: 8),
             ConstrainedBox(
@@ -2584,7 +2371,6 @@ class _EmptyLibrary extends StatelessWidget {
                 AppStrings.emptyLibraryBody,
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  fontSize: 14,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
@@ -2669,11 +2455,11 @@ class BookGrid extends StatelessWidget {
         (coverHeight * MediaQuery.devicePixelRatioOf(context)).ceil();
 
     return SliverPadding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         _gridHorizontalPadding,
         12,
         _gridHorizontalPadding,
-        120,
+        libraryTabBottomPadding(context, 120),
       ),
       sliver: SliverGrid(
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
@@ -2796,10 +2582,7 @@ class _BookList extends StatelessWidget {
                             book.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w500,
-                            ),
+                            style: theme.textTheme.titleSmall,
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -2808,7 +2591,6 @@ class _BookList extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
-                              fontSize: 12.5,
                             ),
                           ),
                           if (book.progress > 0) ...[
@@ -2862,14 +2644,24 @@ class _BookList extends StatelessWidget {
 
     if (sliver) {
       return SliverPadding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          8,
+          16,
+          libraryTabBottomPadding(context, 120),
+        ),
         sliver: SliverList(
           delegate: SliverChildBuilderDelegate(row, childCount: books.length),
         ),
       );
     }
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        8,
+        16,
+        libraryTabBottomPadding(context, 120),
+      ),
       itemCount: books.length,
       itemBuilder: row,
     );
@@ -3032,9 +2824,8 @@ class BookCard extends StatelessWidget {
                     progress > 0 ? '${(progress * 100).round()}%' : '0%',
                     maxLines: 1,
                     overflow: TextOverflow.clip,
-                    style: theme.textTheme.labelSmall?.copyWith(
+                    style: theme.textTheme.labelSmallEmphasized?.copyWith(
                       color: progressColor,
-                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -3048,9 +2839,7 @@ class BookCard extends StatelessWidget {
               book.title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w500,
-              ),
+              style: theme.textTheme.titleSmall,
             ),
             const SizedBox(height: 2),
             Row(
@@ -3062,7 +2851,6 @@ class BookCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
-                      fontSize: 12.5,
                     ),
                   ),
                 ),
@@ -3075,9 +2863,8 @@ class BookCard extends StatelessWidget {
                   child: progress > 0
                       ? Text(
                           '${(progress * 100).round()}%',
-                          style: theme.textTheme.labelSmall?.copyWith(
+                          style: theme.textTheme.labelSmallEmphasized?.copyWith(
                             color: progressColor,
-                            fontWeight: FontWeight.w600,
                           ),
                         )
                       : const SizedBox(height: 12),
@@ -3223,24 +3010,9 @@ class _StatusPill extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: theme.textTheme.labelSmall?.copyWith(
+        style: theme.textTheme.labelSmallEmphasized?.copyWith(
           color: foreground,
-          fontWeight: FontWeight.w600,
         ),
-      ),
-    );
-  }
-}
-
-class _FloatingNavigationBarTheme extends M3ENavigationBarTheme {
-  const _FloatingNavigationBarTheme();
-
-  @override
-  ShapeBorder containerShape(M3ENavBarShapeFamily family) {
-    return const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(8),
-        bottom: Radius.circular(24),
       ),
     );
   }
@@ -3267,17 +3039,12 @@ class _LibraryLoading extends StatelessWidget {
               const SizedBox(height: 16),
               Text(
                 AppStrings.appTitle,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.2,
-                ),
+                style: theme.textTheme.titleLargeEmphasized,
               ),
               const SizedBox(height: 8),
               Text(
                 AppStrings.loadingLibrary,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  fontSize: 14,
                   color: scheme.onSurfaceVariant,
                 ),
               ),

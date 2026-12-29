@@ -100,11 +100,7 @@ class _SyncPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      fontSize: 12.5,
-      color: scheme.onSurfaceVariant,
-      height: 1.3,
-    );
+    final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
     final config = controller.config;
     final result = controller.lastResult;
     final lastSync = config.lastSyncAt;
@@ -154,10 +150,7 @@ class _SyncPanel extends StatelessWidget {
                 Expanded(
                   child: Text(
                     AppStrings.googleDriveSection,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: theme.textTheme.titleMediumEmphasized,
                   ),
                 ),
               ],
@@ -210,10 +203,7 @@ class _SyncPanel extends StatelessWidget {
                 AppStrings.googleDriveConnectFailed(controller.connectError!),
                 maxLines: 4,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.error,
-                  height: 1.3,
-                ),
+                style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
               ),
             ] else if (offline) ...[
               const SizedBox(height: 8),
@@ -235,10 +225,7 @@ class _SyncPanel extends StatelessWidget {
                 AppStrings.googleDriveSyncFailed(controller.lastError!),
                 maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.error,
-                  height: 1.3,
-                ),
+                style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
               ),
             ] else if (result != null) ...[
               const SizedBox(height: 8),
@@ -270,7 +257,9 @@ class _SyncPanel extends StatelessWidget {
                   Expanded(
                     child: Text(
                       AppStrings.googleDriveStorageTitle,
-                      style: muted?.copyWith(fontWeight: FontWeight.w600),
+                      style: theme.textTheme.bodySmallEmphasized?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ],
@@ -324,11 +313,7 @@ class _SyncInfoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      fontSize: 12.5,
-      color: scheme.onSurfaceVariant,
-      height: 1.3,
-    );
+    final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
       child: Padding(

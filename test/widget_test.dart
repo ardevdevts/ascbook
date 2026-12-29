@@ -1,11 +1,29 @@
+import 'dart:io';
+
 import 'package:ascbook/core/app_icons.dart';
+import 'package:ascbook/features/library/library_compact_navigation_bar.dart';
+import 'package:ascbook/features/library/library_store.dart';
 import 'package:ascbook/features/settings/app_settings.dart';
+import 'package:ascbook/features/settings/settings_screen.dart';
+import 'package:ascbook/features/sync/drive_sync_controller.dart';
 import 'package:ascbook/l10n/strings.dart';
 import 'package:ascbook/main.dart';
-import 'package:flutter/painting.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:inspire_blur/inspire_blur.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:material_ui/material_ui.dart'
+    show
+        BorderRadius,
+        ColorScheme,
+        Colors,
+        Material,
+        MaterialApp,
+        Radius,
+        RoundedRectangleBorder,
+        Scaffold,
+        Theme,
+        ThemeData;
 
 void main() {
   testWidgets('app opens on the library screen', (tester) async {
@@ -77,90 +95,359 @@ void main() {
     },
   );
 
-  testWidgets('more destination opens the more sheet', (tester) async {
+  testWidgets('statistics destination switches tabs', (tester) async {
+    tester.view.physicalSize = const Size(500, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(AscBookApp(settings: AppSettingsController()));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
     expect(find.text(AppStrings.libraryTitle), findsWidgets);
-    expect(find.text(AppStrings.searchTab), findsOneWidget);
-    expect(find.text(AppStrings.more), findsOneWidget);
+    expect(find.text(AppStrings.searchTab), findsNothing);
     expect(find.text(AppStrings.statistics), findsNothing);
+    expect(find.bySemanticsLabel(AppStrings.searchTab), findsOneWidget);
+    expect(find.bySemanticsLabel(AppStrings.statistics), findsOneWidget);
 
-    await tester.tap(find.text(AppStrings.more));
+    await tester.tap(find.bySemanticsLabel(AppStrings.statistics));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
-    expect(find.text(AppStrings.statistics), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(M3EAppBar),
+        matching: find.text(AppStrings.statistics),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(AppStrings.statistics), findsNWidgets(2));
+    expect(find.text(AppStrings.libraryTitle), findsNothing);
+
+    await tester.tap(find.bySemanticsLabel(AppStrings.searchTab));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(
+      find.descendant(
+        of: find.byType(M3EAppBar),
+        matching: find.text(AppStrings.searchTab),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(AppStrings.searchTab), findsNWidgets(2));
+    expect(find.byIcon(AppIcons.settings), findsOneWidget);
+  });
+
+  testWidgets('app bar has a single settings button and no more overflow', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(500, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(AscBookApp(settings: AppSettingsController()));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+
+    expect(find.byIcon(AppIcons.settings), findsOneWidget);
+    expect(find.byIcon(AppIcons.more), findsNothing);
+  });
+
+  testWidgets('settings screen hosts library management', (tester) async {
+    tester.view.physicalSize = const Size(500, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final tempDir = Directory.systemTemp.createTempSync(
+      'ascbook_settings_test',
+    );
+    final store = LibraryStore(tempDir);
+    addTearDown(() {
+      store.close();
+      tempDir.deleteSync(recursive: true);
+    });
+    await tester.runAsync(store.load);
+    final settings = AppSettingsController();
+    final sync = DriveSyncController(store: store, settings: settings);
+    addTearDown(sync.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF5B4A8A)),
+        ),
+        home: SettingsScreen(settings: settings, store: store, sync: sync),
+      ),
+    );
+    await tester.pump();
+
     expect(find.text(AppStrings.manageAuthors), findsOneWidget);
     expect(find.text(AppStrings.manageTags), findsOneWidget);
     expect(find.text(AppStrings.manageCollections), findsOneWidget);
-    expect(find.text(AppStrings.settings), findsOneWidget);
+    expect(find.text(AppStrings.libraryStorageSection), findsOneWidget);
     expect(find.text(AppStrings.about), findsOneWidget);
 
+    await tester.tap(find.text(AppStrings.manageAuthors));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(AppStrings.noAuthors), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text(AppStrings.manageAuthors), findsNothing);
+    await tester.pump(const Duration(milliseconds: 300));
 
-    await tester.tap(find.text(AppStrings.searchTab));
+    await tester.tap(find.text(AppStrings.manageTags));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-
-    expect(
-      find.descendant(
-        of: find.byType(M3EAppBar),
-        matching: find.text(AppStrings.searchTab),
-      ),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('more sheet dismisses with back', (tester) async {
-    await tester.pumpWidget(AscBookApp(settings: AppSettingsController()));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
-
-    await tester.tap(find.text(AppStrings.more));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text(AppStrings.manageAuthors), findsOneWidget);
-
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(AppStrings.noTags), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text(AppStrings.manageAuthors), findsNothing);
+    await tester.pump(const Duration(milliseconds: 300));
+
+    await tester.tap(find.text(AppStrings.manageCollections));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text(AppStrings.noCollections), findsOneWidget);
   });
 
-  testWidgets('navigation switches tabs and opens the more sheet', (
+  testWidgets('compact navigation bar places the FAB beside the pill', (
     tester,
   ) async {
-    await tester.pumpWidget(AscBookApp(settings: AppSettingsController()));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
 
-    expect(find.byIcon(AppIcons.more), findsOneWidget);
-    await tester.tap(find.text(AppStrings.more));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: LibraryCompactNavigationBar(
+            selectedIndex: 0,
+            onDestinationSelected: (_) {},
+            fab: const SizedBox(key: ValueKey('fab'), width: 56, height: 56),
+          ),
+        ),
+      ),
+    );
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text(AppStrings.manageAuthors), findsOneWidget);
 
-    await tester.binding.handlePopRoute();
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(find.text(AppStrings.manageAuthors), findsNothing);
+    expect(find.byType(M3ENavigationBar), findsNothing);
+    final pillFinder = find.byKey(LibraryCompactNavigationBar.pillKey);
+    expect(pillFinder, findsOneWidget);
+    final barRect = tester.getRect(pillFinder);
+    final fabRect = tester.getRect(find.byKey(const ValueKey('fab')));
+    expect(barRect.width, 264);
+    expect(barRect.height, 64);
+    expect(barRect.left, 16);
+    expect(fabRect.left, greaterThan(barRect.right));
+    expect(fabRect.overlaps(barRect), isFalse);
+    expect(fabRect.right, 344);
 
-    await tester.tap(find.text(AppStrings.searchTab));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
+    final material = tester.widget<Material>(pillFinder);
+    expect(material.elevation, 0);
+    expect(material.shape, isA<RoundedRectangleBorder>());
+    expect(
+      (material.shape as RoundedRectangleBorder).borderRadius,
+      const BorderRadius.all(Radius.circular(44)),
+    );
+    expect(material.color, Colors.transparent);
+
+    final blurFinder = find.descendant(
+      of: pillFinder,
+      matching: find.byType(InspireBackdropBlur),
+    );
+    expect(blurFinder, findsOneWidget);
+    final blur = tester.widget<InspireBackdropBlur>(blurFinder);
+    expect(blur.config.sigma, 10);
+    expect(blur.useRepaintBoundary, isTrue);
+    expect(tester.getSize(blurFinder), const Size(264, 64));
     expect(
       find.descendant(
-        of: find.byType(M3EAppBar),
-        matching: find.text(AppStrings.searchTab),
+        of: pillFinder,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is ColoredBox &&
+              widget.color ==
+                  Theme.of(tester.element(pillFinder))
+                      .colorScheme
+                      .surfaceContainerHigh
+                      .withValues(alpha: 0.72),
+        ),
       ),
       findsOneWidget,
     );
-    expect(find.byIcon(AppIcons.more), findsOneWidget);
+
+    final activeIconRect = tester.getRect(
+      find.descendant(of: pillFinder, matching: find.byIcon(AppIcons.library)),
+    );
+    final activeLabelFinder = find.descendant(
+      of: pillFinder,
+      matching: find.text(AppStrings.libraryTitle),
+    );
+    expect(activeLabelFinder, findsOneWidget);
+    final activeLabelRect = tester.getRect(activeLabelFinder);
+    expect(activeIconRect.right, lessThan(activeLabelRect.left));
+    expect(
+      (activeIconRect.center.dy - activeLabelRect.center.dy).abs(),
+      lessThan(2),
+    );
+    expect(
+      find.descendant(
+        of: pillFinder,
+        matching: find.text(AppStrings.searchTab),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(
+        of: pillFinder,
+        matching: find.text(AppStrings.statistics),
+      ),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: pillFinder, matching: find.byIcon(AppIcons.search)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: pillFinder, matching: find.byIcon(AppIcons.graph)),
+      findsOneWidget,
+    );
+    expect(find.bySemanticsLabel(AppStrings.searchTab), findsOneWidget);
+    expect(find.bySemanticsLabel(AppStrings.statistics), findsOneWidget);
+  });
+
+  testWidgets('compact navigation bar fits narrow widths', (tester) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: LibraryCompactNavigationBar(
+            selectedIndex: 2,
+            onDestinationSelected: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(tester.takeException(), isNull);
+    final pillFinder = find.byKey(LibraryCompactNavigationBar.pillKey);
+    final barRect = tester.getRect(pillFinder);
+    expect(barRect.width, 224);
+    expect(barRect.height, 64);
+    expect(
+      tester.getSize(find.byType(InspireBackdropBlur)),
+      const Size(224, 64),
+    );
+    final labelFinder = find.descendant(
+      of: pillFinder,
+      matching: find.text(AppStrings.statistics),
+    );
+    expect(labelFinder, findsOneWidget);
+    final labelRect = tester.getRect(labelFinder);
+    final iconRect = tester.getRect(
+      find.descendant(of: pillFinder, matching: find.byIcon(AppIcons.graph)),
+    );
+    expect(iconRect.right, lessThan(labelRect.left));
+    expect(labelRect.left, greaterThanOrEqualTo(barRect.left));
+    expect(labelRect.right, lessThanOrEqualTo(barRect.right));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: LibraryCompactNavigationBar(
+            selectedIndex: 0,
+            onDestinationSelected: (_) {},
+            fab: const SizedBox(key: ValueKey('fab'), width: 56, height: 56),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(tester.takeException(), isNull);
+    final narrowBarRect = tester.getRect(pillFinder);
+    final fabRect = tester.getRect(find.byKey(const ValueKey('fab')));
+    expect(narrowBarRect.width, 224);
+    expect(narrowBarRect.left, 16);
+    expect(narrowBarRect, barRect);
+    expect(fabRect.left, greaterThan(narrowBarRect.right));
+    expect(fabRect.overlaps(narrowBarRect), isFalse);
+    expect(fabRect.right, 304);
+    expect(
+      find.descendant(
+        of: pillFinder,
+        matching: find.text(AppStrings.libraryTitle),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('compact navigation bar keeps the same bounds across tabs', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Widget buildBar({required int selectedIndex, Widget? fab}) {
+      return MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: LibraryCompactNavigationBar(
+            selectedIndex: selectedIndex,
+            onDestinationSelected: (_) {},
+            fab: fab,
+          ),
+        ),
+      );
+    }
+
+    const fab = SizedBox(key: ValueKey('fab'), width: 56, height: 56);
+
+    await tester.pumpWidget(buildBar(selectedIndex: 0, fab: fab));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    final pillFinder = find.byKey(LibraryCompactNavigationBar.pillKey);
+    final fabFinder = find.byKey(const ValueKey('fab'));
+    final libraryRect = tester.getRect(pillFinder);
+    final fabRect = tester.getRect(fabFinder);
+    expect(libraryRect.size, const Size(264, 64));
+    expect(libraryRect.left, 16);
+    expect(fabRect.left, greaterThan(libraryRect.right));
+    expect(fabRect.right, 344);
+
+    await tester.pumpWidget(buildBar(selectedIndex: 1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.getRect(pillFinder), libraryRect);
+    expect(fabFinder, findsNothing);
+
+    await tester.pumpWidget(buildBar(selectedIndex: 2));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.getRect(pillFinder), libraryRect);
+    expect(fabFinder, findsNothing);
+
+    for (final index in [1, 2]) {
+      await tester.pumpWidget(buildBar(selectedIndex: index, fab: fab));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(tester.getRect(pillFinder), libraryRect);
+      expect(tester.getRect(fabFinder), fabRect);
+      expect(tester.takeException(), isNull);
+    }
   });
 
   testWidgets('navigation switches from bar to rail at the medium breakpoint', (
@@ -175,37 +462,58 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
-    expect(find.byType(M3ENavigationBar), findsOneWidget);
+    final pillFinder = find.byKey(LibraryCompactNavigationBar.pillKey);
+    expect(pillFinder, findsOneWidget);
+    expect(find.byType(M3ENavigationBar), findsNothing);
     expect(find.byType(M3ENavigationRail), findsNothing);
-    final bar = tester.widget<M3ENavigationBar>(find.byType(M3ENavigationBar));
-    expect(bar.shapeFamily, M3ENavBarShapeFamily.round);
-    expect(bar.size, M3ENavBarSize.small);
-    expect(bar.destinations.length, 3);
-    expect(bar.destinations.last.label, AppStrings.more);
-    final barContext = tester.element(find.byType(M3ENavigationBar));
-    final shape = M3ETheme.of(barContext).navigationBarTheme
-        .containerShape(M3ENavBarShapeFamily.round);
+    expect(tester.widget<Scaffold>(find.byType(Scaffold)).extendBody, isTrue);
+    expect(tester.getSize(pillFinder), const Size(264, 64));
+    final pill = tester.widget<Material>(pillFinder);
+    expect(pill.elevation, 0);
+    final shape = pill.shape;
     expect(shape, isA<RoundedRectangleBorder>());
     expect(
       (shape as RoundedRectangleBorder).borderRadius,
-      const BorderRadius.vertical(
-        top: Radius.circular(8),
-        bottom: Radius.circular(24),
-      ),
+      const BorderRadius.all(Radius.circular(44)),
     );
+    expect(pill.color, Colors.transparent);
+    expect(
+      find.descendant(
+        of: pillFinder,
+        matching: find.byType(InspireBackdropBlur),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: pillFinder,
+        matching: find.text(AppStrings.libraryTitle),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: pillFinder,
+        matching: find.text(AppStrings.searchTab),
+      ),
+      findsNothing,
+    );
+    expect(find.bySemanticsLabel(AppStrings.searchTab), findsOneWidget);
+    expect(find.bySemanticsLabel(AppStrings.statistics), findsOneWidget);
 
     tester.view.physicalSize = const Size(800, 800);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
-    expect(find.byType(M3ENavigationBar), findsNothing);
+    expect(pillFinder, findsNothing);
     expect(find.byType(M3ENavigationRail), findsOneWidget);
+    expect(tester.widget<Scaffold>(find.byType(Scaffold)).extendBody, isFalse);
     final rail = tester.widget<M3ENavigationRail>(
       find.byType(M3ENavigationRail),
     );
     expect(rail.type, M3ENavigationRailType.collapsed);
     expect(rail.sections.single.destinations.length, 3);
-    expect(rail.sections.single.destinations.last.label, AppStrings.more);
+    expect(rail.sections.single.destinations.last.label, AppStrings.statistics);
 
     tester.view.physicalSize = const Size(1300, 800);
     await tester.pump();

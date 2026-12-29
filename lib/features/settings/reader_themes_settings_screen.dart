@@ -103,7 +103,10 @@ class _ReaderThemesSettingsScreenState
         ),
         title: Text(
           AppStrings.newReaderTheme,
-          style: TextStyle(color: scheme.primary, fontWeight: FontWeight.w500),
+          style: Theme.of(context)
+              .textTheme
+              .bodyLargeEmphasized
+              ?.copyWith(color: scheme.primary),
         ),
         onTap: () => _openEditor(context, null),
       ),
@@ -195,11 +198,10 @@ class _Half extends StatelessWidget {
       child: Center(
         child: Text(
           'A',
-          style: TextStyle(
-            color: colors.foregroundColor,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-          ),
+          style: Theme.of(context)
+              .textTheme
+              .labelMediumEmphasized
+              ?.copyWith(color: colors.foregroundColor),
         ),
       ),
     );

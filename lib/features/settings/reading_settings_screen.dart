@@ -57,10 +57,7 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                         children: [
                           Text(
                             AppStrings.readingOrientationLabel,
-                            style: theme.textTheme.bodyLarge?.copyWith(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w500,
-                            ),
+                            style: theme.textTheme.bodyLargeEmphasized,
                           ),
                           const SizedBox(height: 10),
                           M3ESegmentedButton<String>(
@@ -132,19 +129,12 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                               children: [
                                 Text(
                                   AppStrings.readingAutoHideLabel,
-                                  style: theme.textTheme.bodyLarge?.copyWith(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                                  style: theme.textTheme.bodyLargeEmphasized,
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
                                   AppStrings.readingAutoHideDescription,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                    fontSize: 12.5,
-                                    height: 1.3,
-                                  ),
+                                  style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                                 ),
                               ],
                             ),
@@ -163,10 +153,7 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                                 size: 20,
                                 color: scheme.onSurfaceVariant,
                               ),
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: scheme.onSurface,
-                                fontSize: 15,
-                              ),
+                              style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
                               onChanged: (value) {
                                 if (value != null) {
                                   settings.setAutoHideSeconds(value);
@@ -211,20 +198,14 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                               Expanded(
                                 child: Text(
                                   AppStrings.readingDimLabel,
-                                  style: theme.textTheme.bodyLarge?.copyWith(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                                  style: theme.textTheme.bodyLargeEmphasized,
                                 ),
                               ),
                               Text(
                                 AppStrings.readingDimPercent(
                                   (prefs.dimLevel * 100).round(),
                                 ),
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                  fontSize: 12.5,
-                                ),
+                                style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
                               ),
                             ],
                           ),
@@ -240,11 +221,7 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                           const SizedBox(height: 4),
                           Text(
                             AppStrings.readingDimDescription,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                              fontSize: 12.5,
-                              height: 1.3,
-                            ),
+                            style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                           ),
                         ],
                       ),

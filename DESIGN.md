@@ -6,17 +6,19 @@ AscBook uses **Material 3** with **M3 Expressive** components. M3 Expressive is 
 
 ## Where the style lives
 
-- `lib/main.dart` → `AscBookApp._scheme`, `_theme`, `_m3eTheme`, the `M3ETheme` wrapper in `MaterialApp.builder`, and the `AppStatusColors` extension. This is the single source of truth for colors, typography, and component themes.
+- `lib/main.dart` → `AscBookApp._scheme`, `_theme`, `_m3eTheme`, the `AppM3ETheme` wrapper in `MaterialApp.builder`, and the `AppStatusColors` extension. This is the single source of truth for colors, typography, and component themes.
+- `lib/core/app_m3e_theme.dart` → `AppM3ETheme`, the only way to construct `M3ETheme`. `M3EResolvedTheme` projects `M3EThemeData.textTheme` onto Material `Theme` with only the 15 baseline styles, leaving emphasized styles with `fontFamily: null`; `AppM3ETheme` restores the Material 2025 text theme (including emphasized Google Sans styles) under every M3E projection, nested ones included.
 - `lib/core/m3_surface.dart` → `M3Surface` (filled `M3ECard` wrapper), `M3Dialog` (M3 dialog shell for custom content), and `showM3Sheet` (`M3EBottomSheet.show`).
 - `lib/core/m3_switch_tile.dart` → `M3SwitchTile`, an `M3EListItem` with a trailing `M3ESwitch`.
 - `lib/core/app_status_colors.dart` → `AppStatusColors`, the fixed semantic colors for reading-status pills.
 - `lib/core/app_icons.dart` → `AppIcons`, the only icon set the app uses (Material Symbols Rounded via `material_symbols_icons`).
+- `lib/features/reader/reader_chrome_style.dart` → `readerSheetTitleStyle` and the contrast-safe `readerMutedTextColor` / `readerMutedColorFor` helpers for reader chrome.
 
 Do not hardcode colors, corner radii, borders, or shadows in screens when a theme value exists.
 
 ## Color
 
-- The default scheme is `ColorScheme.fromSeed(seedColor: 0xFF5B4A8A)` for light and dark. When dynamic color is enabled, the platform scheme is harmonized with `dynamicScheme.harmonized()`.
+- The neutral palette uses `ColorScheme.fromSeed(seedColor: accent)` for light and dark, where `accent` is the user-selected accent color (default `#0B57D0`). When dynamic color is enabled, the platform scheme is harmonized with `dynamicScheme.harmonized()`, and the user-selected tonal variant is applied when it is not tonal spot.
 - Use Material 3 color roles from `Theme.of(context).colorScheme`: `primary`, `onPrimary`, `primaryContainer`, `secondaryContainer`, `surface`, `surfaceContainerLow`, `surfaceContainer`, `surfaceContainerHigh`, `surfaceContainerHighest`, `onSurface`, `onSurfaceVariant`, `outline`, `outlineVariant`, `error`, and `inverseSurface`.
 - `surfaceTint` stays transparent; surfaces are tonal, not tinted by elevation.
 - Status pills use fixed semantic colors from `AppStatusColors` and never derive from the color scheme:
@@ -30,11 +32,21 @@ Do not hardcode colors, corner radii, borders, or shadows in screens when a them
 
 ## Typography
 
-- Font family: `Google Sans`.
-- Material theme uses `Typography.material2025(colorScheme: scheme)`.
-- M3 Expressive theme uses `M3ETypography.material3().apply(fontFamily: 'Google Sans')`.
-- App bar titles use `textTheme.titleLarge` with `w600`, centered.
-- Body, labels, and supporting text come from the theme; avoid ad-hoc font sizes unless a compact reader/chrome layout requires it.
+- Typeface: `Google Sans` (`assets/fonts/GoogleSans.ttf`, OFL variable font, `wght` 400–700). Flutter drives the `wght` axis from `FontWeight`, so 400, 500, 600, and 700 render natively. The font ships a single upright face: italic runs use synthetic oblique, so pick a reader font with a real italic if designed italics matter. Both themes set `fontFamilyFallback: ['Roboto', 'Noto Sans']`.
+- Material theme uses `Typography.material2025(colorScheme: scheme)`, which carries the 15 baseline and 15 emphasized M3 2025 type styles.
+- M3 Expressive theme uses `M3ETypography.material3().apply(fontFamily: 'Google Sans', fontFamilyFallback: ...)`.
+- Never construct `M3ETheme` directly; use `AppM3ETheme` (guarded by `test/typography_guard_test.dart`) so emphasized Material styles keep Google Sans even inside nested M3E theme overrides.
+- The theme is the only place type sizes, weights, line heights, and tracking are defined. In screens:
+  - Never pass `fontSize`, `fontWeight`, `height`, or `letterSpacing` to `textTheme.<role>?.copyWith(...)`. Switch to the role whose token matches, and only override `color` (or `fontFeatures` for tabular numbers).
+  - Emphasis uses the emphasized roles: `headlineSmallEmphasized`, `titleLargeEmphasized`, `titleMediumEmphasized`, `titleSmallEmphasized`, `body*Emphasized`, `label*Emphasized`. Do not recreate emphasis with manual weights.
+  - Sizes stay on the M3 scale: 11, 12, 14, 16, 22, 24, 28, 32, 36, 45, 57. No ad-hoc 12.5, 13, 15, 18, or 20.
+- Role mapping: screen, sheet, and dialog titles `headlineSmallEmphasized` (24); secondary headers `titleLargeEmphasized` (22); card and section titles `titleMedium` or `titleMediumEmphasized` (16); body copy `bodyMedium` (14) and `bodySmall` (12); large intros `bodyLarge` (16); meta and captions `labelMedium` (12) and `labelSmall` (11).
+- App bars: `M3EAppBar.top` renders its title with the M3E theme's baseline `titleLarge` (22, w400). Material's `appBarTheme` is not read by `M3EAppBar`; do not add a `titleTextStyle` weight override.
+- Dialogs: `dialogTheme.titleTextStyle` is `headlineSmallEmphasized`; content is `bodyMedium`. Tabs: selected `titleSmallEmphasized`, unselected `titleSmall`. Popup and dropdown menus: `labelLarge`. Filled inputs: `bodyLarge` for input, hint, and resting label; `bodySmall` for the floating label. Tooltips: `bodySmall`. Chips: `labelLarge`. List tiles: `bodyLarge` title, `bodyMedium` subtitle. Snackbars: `bodyMedium`.
+- Reader content is the exception: book text in `text_reader_screen.dart` and `markdown_view.dart` is user-configurable reading typography (default 17px at 1.55 line height, 0.7–2× scale, custom family, weight, and spacing), not UI chrome. The reading column caps at `fontSize * 34` (280–640px) for a comfortable measure.
+- Reader chrome follows the theme tokens. Muted chrome text uses `readerMutedTextColor` and `readerMutedColorFor` from `lib/features/reader/reader_chrome_style.dart`, which guarantee at least 4.5:1 contrast against the active reader background.
+- Numbers that change (stats, percentages, page counts, timers) use `FontFeature.tabularFigures()`.
+- Accessibility: never clamp system text scaling; keep contrast at 4.5:1 for small text and 3:1 for large text.
 
 ## Shape and elevation
 
@@ -68,7 +80,7 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 | UI | Use |
 | --- | --- |
 | App bar | `M3EAppBar.top` |
-| Floating bottom navigation (compact) | `M3ENavigationBar` + `M3ENavigationBarDestination` in an asymmetric rounded floating wrapper |
+| Floating bottom navigation (compact) | `LibraryCompactNavigationBar`: a 64dp full pill with live `Inspire.backdropBlur` and a translucent surface tint, built with `M3ETappable` and `M3Motion` springs, an active horizontal icon+label tonal pill, icon-only inactive destinations, paired with `M3EFabMenu` beside it |
 | Navigation rail (medium+) | `M3ENavigationRail` + `M3ENavigationRailDestination` |
 | FAB menu | `M3EFabMenu` |
 | Cards and panels | `M3ECard(variant: M3ECardVariant.filled)` or `M3Surface` |
@@ -92,13 +104,13 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 ## Navigation
 
 - Navigation is responsive:
-  - Compact windows (below 600px) use a floating rounded `M3ENavigationBar` with three destinations: Library, Search, and More. The floating wrapper is an app-specific treatment, not an official M3 navigation bar variant: 16px horizontal margin, 12px bottom gap above the system inset, flexible small size, asymmetric rounded container (8px top radius, 24px bottom radius), and elevation 3.
-  - Medium and wider windows (600px and up) use `M3ENavigationRail` with the same three destinations: Library, Search, and More. The rail is collapsed on medium/expanded windows (600–1199px) and expanded on large/extra-large windows (1200px and up). The bottom navigation bar is not shown when the rail is present.
-- The Library tab shows `M3EFabMenu` with Add books and Import folder. The FAB menu is hidden on other tabs and stays inside the content area.
-- More opens an `M3EBottomSheet` fullscreen, containing the Library, Search, and Statistics destinations plus Manage authors, Manage tags, Manage collections, Library storage, Settings, and About me. The sheet uses a large More title, section headers, and compact 16px-padded cards.
-- The floating compact navigation bar is the only floating navigation treatment; there is no separate floating navigation pill, no extra-options panel, and no custom FAB menu.
-- Library filtering and sorting share one fullscreen Filter & sort sheet, opened from the single Filter & sort action in the Library app bar. It uses the same card layout as the More sheet and has three tabs: Filter, Sort, and Display.
-  - The Filter tab contains only Status and Format. Collections, tags, and authors are managed from the More sheet and book details instead.
+  - Compact windows (below 600px) use a floating 64dp full-pill `LibraryCompactNavigationBar` with three destinations: Library, Search, and Statistics. The floating pill is an app-specific treatment, not an official M3 navigation bar variant: 16px horizontal margin, 16px bottom gap above the system inset, 64px height, 44px round container radius, 0 elevation/no shadow, and active-only labels. The active destination is a 40px-high tonal pill with its icon and label side by side (16px inner inset, 4px gap, tightened only when a narrow screen needs the room); inactive destinations are 48px icon-only targets. The label expands on a spatial spring, and the pill is capped at 264px wide. The bar keeps the same width and position on every tab: its width always reserves the 56px FAB slot plus 8px gap, so switching tabs never shifts the bar. The pill has a live blur behind it via `Inspire.backdropBlur` (uniform sigma 10) with a 72% `surfaceContainerHigh` tint on top. The blur is scoped to the pill's 64px-high bounds, clipped to its shape, and wrapped in a repaint boundary; `Inspire.warmUp()` preloads the shaders at app startup.
+  - Medium and wider windows (600px and up) use `M3ENavigationRail` with the same three destinations: Library, Search, and Statistics. The rail is collapsed on medium/expanded windows (600–1199px) and expanded on large/extra-large windows (1200px and up). The bottom navigation bar is not shown when the rail is present.
+- The `M3EFabMenu` with Add books and Import folder stays available on Library, Search, and Statistics. On compact windows it sits beside the navigation pill, 8px to its right, with both centered as a group inside the 16px margins; on the rail layout it stays at the bottom-right of the content area.
+- A single Settings action in the app bar opens the Settings hub on every tab. The Settings hub contains Manage authors, Manage tags, Manage collections, Library storage, and About me in addition to the existing app settings.
+- The floating compact navigation pill is the only floating navigation treatment; it floats over the scrolling tab content with no opaque background around it. There is no second floating navigation pill, no extra-options panel, no More sheet, and no custom FAB menu.
+- Library filtering and sorting share one fullscreen Filter & sort sheet, opened from the single Filter & sort action in the Library app bar. It uses the sheet card layout and has three tabs: Filter, Sort, and Display.
+  - The Filter tab contains only Status and Format. Collections, tags, and authors are managed from Settings and book details instead.
   - The Sort tab contains Sort by. The Display tab contains list/grid view and size.
 
 ## Layout and spacing
@@ -106,14 +118,14 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 - Screen content is centered with a maximum width of 760px. Use 20px horizontal padding, 16px top padding, and 32px bottom padding. Tab screens add 120px bottom clearance for the navigation bar on compact windows.
 - Use 24px between sections, 12px between cards or panels, and 8px between rows.
 - Library: 16px horizontal padding for the grid and list, 12px grid spacing, 8px between list rows, 120px bottom clearance. The continue-reading section uses the same 16px horizontal padding, with a 12px top / 10px bottom header gap and a divider between it and the main library section.
-- Filter & sort sheet: same 16px horizontal padding, 24px title, 16px section headers with 16px top gaps, 56px cards with 16px inner padding, and 8px card gaps as the More sheet. A three-tab `TabBar` (Filter, Sort, and Display) sits below the title; each tab scrolls independently. Filter and sort cards use radio indicators and show counts; display actions use chevrons. The first card in each section uses an 8px bottom radius and the last card an 8px top radius; other corners are 16px.
+- Filter & sort sheet: same 16px horizontal padding, 24px title, 16px section headers with 16px top gaps, 56px cards with 16px inner padding, and 8px card gaps. A three-tab `TabBar` (Filter, Sort, and Display) sits below the title; each tab scrolls independently. Filter and sort cards use radio indicators and show counts; display actions use chevrons. The first card in each section uses an 8px bottom radius and the last card an 8px top radius; other corners are 16px.
 - Navigation rail: 96px collapsed, 220px expanded. The rail draws a divider on its content edge.
-- Floating bottom navigation: 16px horizontal margin and 12px bottom gap above the system inset; the bar uses the flexible 64px height, 8px top / 24px bottom corner radii, and elevation 3.
-- More sheet: 16px horizontal padding, 24px title, 16px section headers with 16px top gaps, 56px cards with 16px inner padding, and 8px card gaps. The first card in each section uses an 8px bottom radius and the last card an 8px top radius; other corners are 16px. Selected destinations use `primaryContainer`; actions use `surfaceContainerHigh` with a trailing chevron.
-- Settings hub uses the 760px centered shell with 16px horizontal padding, 8px top padding, and 32px bottom padding. A search field sits at the top, followed by one filled card per category with 8px gaps, 16px inner padding, 16px radius, a 48px circular tonal icon badge with a 24px icon, a 16px w600 title, and a 13px `onSurfaceVariant` description.
+- Floating bottom navigation: 16px horizontal margin and 16px bottom gap above the system inset; the pill is 64px high with a 44px full-pill radius, 0 elevation, live backdrop blur scoped to the pill shape with a 72% `surfaceContainerHigh` tint, and active-only horizontal labels (active icon + label side by side in a 40px tonal pill; inactive icon-only 48px targets). The bar is capped at 264px wide. The 56px FAB sits 8px to its right on every tab, and the pill + FAB group is centered within the 16px margins. The compact Scaffold extends its body behind the bar so content scrolls through the surrounding transparent area instead of ending at a solid bottom dock; tab content keeps its 120px bottom clearance.
+- Settings hub uses the 760px centered shell with 16px horizontal padding, 8px top padding, and 32px bottom padding. A search field sits at the top, followed by one filled card per category with 8px gaps, 16px inner padding, 16px radius, a 48px circular tonal icon badge with a 24px icon, a 16px w600 title, and a 13px `onSurfaceVariant` description. The hub includes Manage authors, Manage tags, Manage collections, Library storage, and About me.
 - Settings category screens use the 760px centered shell with 16px horizontal padding, 16px top padding, and 32px bottom padding. Section headers sit flush with the content edge; grouped panels use filled cards with 16px radius and `surfaceContainerHigh`.
 - Stats, dictionary, about, and detail screens use the 760px centered shell with 20px horizontal padding.
-- Reader chrome: the top bar, bottom bar, and TTS bar use the reader theme colors, not the app theme colors. They are docked full-width bars flush with the screen edges, with the reader background fill and reader foreground colors, no corner radius, border, or shadow. The top bar uses `M3EAppBar.top` with a centered `titleLarge` w600 title and tonal circular `M3EIconButton` actions; the bottom bar and TTS bar are docked reader-themed bars with a 1px reader-foreground hairline divider. The status bar is a flat full-width strip with no radius, border, or shadow so it blends with the reader. Reader content keeps its reader theme colors and adds top padding for the top bar and bottom padding for the status bar and TTS bar. Do not use floating titlebars or docks in the reader.
+- Reader chrome: the top bar, bottom bar, and TTS bar use the reader theme colors, not the app theme colors. They are docked full-width bars flush with the screen edges, with the reader background fill and reader foreground colors, no corner radius, border, or shadow. The top bar uses `M3EAppBar.top` with a centered `titleLarge` w600 title and tonal circular `M3EIconButton` actions; the bottom bar and TTS bar are docked reader-themed bars with a 1px reader-foreground hairline divider. The status bar is a flat full-width strip with no radius, border, or shadow so it blends with the reader. Reader content keeps its reader theme colors, fills the area under the overlay top bar, and adds bottom padding for the status bar and TTS bar. Do not use floating titlebars or docks in the reader.
+- Reader bottom bar: 16px horizontal padding and 8px vertical padding, with an 8px gap between the page navigation row and the quick action row. Quick actions are four equal-width `M3EButton.text` medium square buttons (56px height, 16px radius, reader-foreground 8% fill, 24px icon, 4px icon-label gap, `labelMedium` label) with 8px gaps; the More action matches the same surface and target size. Page navigation icon buttons keep their 48px targets, and the page label target is at least 48px high.
 - Reader navigation screen: 16px horizontal padding, `M3ECard` panels with 16px radius and `surfaceContainerHigh`, 48px contents rows, and 16px note cards with 8px gaps.
 - Reader sheets (theme, layout, font, status bar, speech, and search) follow the sheet card layout: 24px title, 16px section headers, 16px-radius `surfaceContainerHigh` cards, and 8px gaps.
 - Reader selection toolbar uses `M3Surface` with a 16px radius and standard `M3EIconButton` actions.
@@ -124,7 +136,7 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 - Use M3E components for new interactive chrome. Do not add new custom glass, blur, or floating-surface recipes.
 - Every pushed screen uses `AppBackButton` (a tonal circular `M3EIconButton`) as the app bar leading action. `M3EAppBar.top` does not imply a leading button by default, so pass it explicitly.
 - Dialogs use `AlertDialog` / `M3Dialog` and inherit the theme. Custom dialog content uses `M3Dialog`. Keep dialog content widths near 320–480px.
-- Bottom sheets use `showM3Sheet` from `lib/core/m3_surface.dart` so they get the M3 Expressive sheet treatment. The Library More sheet and the Filter & sort sheet open fullscreen.
+- Bottom sheets use `showM3Sheet` from `lib/core/m3_surface.dart` so they get the M3 Expressive sheet treatment. The Filter & sort sheet opens fullscreen.
 - Dropdown popups (`DropdownButton`, `DropdownButtonFormField`) must set `dropdownColor` to `scheme.surfaceContainerHigh` and `borderRadius` to 16, because `ThemeData` does not style those popups.
 - Reader chrome (`reader_ribbon.dart` top/bottom/status bars and `reader_tts_bar.dart`) uses the reader theme colors, not the app theme colors, and is docked rather than floating.
 - Library filtering and sorting live in the Filter & sort sheet (`_openLibraryOptionsSheet` in `library_screen.dart`), opened from the single Filter & sort action in the Library app bar.
@@ -133,13 +145,13 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
   - The active filter shows its name and a Clear button above the books. The sheet also shows Clear in its title row while a filter is active.
   - The Sort tab contains Sort by. The Display tab contains list/grid view and size.
 - Navigation:
-  - Two real tabs: Library and Search, plus the More destination. Statistics is available from the More sheet. Compact windows use the floating bottom navigation bar; medium and wider windows use the navigation rail. The FAB menu follows the Navigation section above.
+  - Three real tabs: Library, Search, and Statistics. Compact windows use the floating bottom navigation pill with active-only horizontal labels; medium and wider windows use the navigation rail. The FAB menu follows the Navigation section above.
   - Inside the Library tab, a fixed header holds a horizontally scrollable row of pill tab buttons (`M3EButton.filled` with `isSelected`) switching between Books, Tags, Collections, Series, and Authors. Selected pills use `primary`/`onPrimary`; unselected pills use `surfaceContainer`/`onSurfaceVariant`. The header and app bar use `surfaceContainerHigh`, while the library content below the tabs is a `surface` panel with 24px rounded top corners. The four browse tabs are standalone widgets (`TagsBrowseScreen`, `CollectionsBrowseScreen`, `SeriesBrowseScreen`, `AuthorsBrowseScreen` in `library_browse_screens.dart`) that load their own data and list entries as 56px filled cards with book counts; they never filter the books list. Non-empty tabs show their entry count inside the pill label.
   - Search is a dedicated tab with a search field and results list.
   - Statistics is embedded in its tab without a nested Scaffold, and its most-read books open the book.
-  - More opens the M3 Expressive bottom sheet with Library, Search, Statistics, Manage authors, Manage tags, Manage collections, Library storage, Settings, and About me.
-- The Library app bar uses `surfaceContainerHigh` and shows a large left-aligned `primary` Library title, circular tonal `md` icon actions (Drive sync and Filter & sort) at the top right, and the Filter & sort action only when the library has books.
-- Book cards and rows expose a visible three-dot actions button with the Book actions tooltip; long-press and secondary-click open the same actions drawer: an M3 Expressive bottom sheet (`showM3Sheet`) titled Book actions with one 56px sheet card per action (details, download for cloud-only books, edit metadata, change status, add to collection, add tag, add author, Drive sync toggle, and remove), following the More sheet card layout. Dangerous actions such as Remove book render their icon and label in `scheme.error`.
+  - A single Settings action in the app bar opens the Settings hub on every tab. The hub hosts Manage authors, Manage tags, Manage collections, Library storage, and About me; there is no More sheet.
+- The Library app bar uses `surfaceContainerHigh` and shows a large left-aligned `primary` Library title, circular tonal `md` icon actions (Drive sync, Filter & sort when the library has books, and Settings) at the top right. Search and Statistics use the `surface` app bar with Drive sync and Settings.
+- Book cards and rows expose a visible three-dot actions button with the Book actions tooltip; long-press and secondary-click open the same actions drawer: an M3 Expressive bottom sheet (`showM3Sheet`) titled Book actions with one 56px sheet card per action (details, download for cloud-only books, edit metadata, change status, add to collection, add tag, add author, Drive sync toggle, and remove), following the sheet card layout. Dangerous actions such as Remove book render their icon and label in `scheme.error`.
 - Book cards use `M3ECard(variant: filled)` with a 14px cover radius. Book list rows use `M3ECard(variant: filled)` with a 16px radius. The actions button is `M3EIconButton`.
 - Status pills use fixed semantic colors only (`AppStatusColors`): reading = muted blue, finished = green, abandoned = red, unread = neutral gray. These stay stable under dynamic color. Do not derive pill colors from the color scheme.
 
@@ -151,10 +163,10 @@ Prefer M3 Expressive components for interactive chrome. Material 3 components ar
 - Keep the rounded style for consistency; do not mix outlined, sharp, filled, or other icon families unless the design explicitly calls for it.
 - Flutter's icon tree shaking keeps only the used glyphs, so no runtime tree-shaking call is needed.
 - Keep small icons (for example 16–20px in the reader ribbon) readable.
-- Navigation icons: `library`, `search`, `more`. Filter & sort action: `tune`. Filter and sort radio cards: `radioSelected`, `radioUnselected`. FAB menu: `add`, `folder`. More sheet: `library`, `search`, `graph`, `authors`, `tags`, `collections`, `storage`, `settings`, `info`.
+- Navigation icons: `library`, `search`, `graph`. Settings action: `settings`. Filter & sort action: `tune`. Filter and sort radio cards: `radioSelected`, `radioUnselected`. FAB menu: `add`, `folder`. Settings management cards: `authors`, `tags`, `collections`, `storage`, `info`.
 
 ## Verification
 
 - Run `flutter analyze` when you change UI. It must show no errors.
 - Per `AGENTS.md`, leave app launches and visual/UI checks to the user. Run non-GUI checks and report their results.
-- When verifying visually, check light, dark, and dynamic color modes, the floating M3E navigation bar on compact widths, the navigation rail on medium and wider widths, the fullscreen Filter & sort sheet with its Filter, Sort, and Display tabs and card layout, the FAB menu, the fullscreen More sheet and its card layout, cards, buttons, dialogs, sheets, and reader chrome.
+- When verifying visually, check light, dark, and dynamic color modes, the floating M3E navigation pill with live blur, active-only horizontal labels, and the FAB beside it on compact widths (including scrolling content behind the pill), the navigation rail on medium and wider widths, the fullscreen Filter & sort sheet with its Filter, Sort, and Display tabs and card layout, the FAB menu, the Settings hub and its management dialogs, cards, buttons, dialogs, sheets, and reader chrome.

@@ -10,6 +10,7 @@ import '../settings/app_settings.dart';
 import '../sync/drive_sync_controller.dart';
 import 'book_record.dart';
 import 'library_store.dart';
+import 'library_layout.dart';
 import 'library_screen.dart' show BookGrid;
 
 /// A library entry page shown inside its tab: the books of one tag,
@@ -62,20 +63,13 @@ class _BrowseDetail extends StatelessWidget {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: theme.textTheme.titleMediumEmphasized,
                   ),
                 ),
                 const SizedBox(width: 8),
                 Text(
                   AppStrings.bookCount(books.length),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                  ),
+                  style: theme.textTheme.bodySmallEmphasized?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ],
             ),
@@ -441,7 +435,12 @@ class _BrowseList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        libraryTabBottomPadding(context, 24),
+      ),
       itemCount: itemCount,
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: itemBuilder,
@@ -512,20 +511,13 @@ Widget _entryCard(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: theme.textTheme.titleMediumEmphasized,
               ),
             ),
             const SizedBox(width: 8),
             Text(
               '$count',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-              ),
+              style: theme.textTheme.bodySmallEmphasized?.copyWith(color: scheme.onSurfaceVariant),
             ),
             const SizedBox(width: 8),
             Icon(

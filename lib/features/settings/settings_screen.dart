@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart'
 import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
+import '../about/about_screen.dart';
 import '../library/library_store.dart';
+import '../library/management_dialogs.dart';
 import '../sync/drive_sync_controller.dart';
 import 'app_theme_settings_screen.dart';
 import 'app_settings.dart';
@@ -61,6 +63,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
         .push<void>(MaterialPageRoute<void>(builder: (_) => screen));
   }
 
+  Future<void> _manageAuthors() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => AuthorsDialog(store: store),
+    );
+  }
+
+  Future<void> _manageTags() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => TagsDialog(store: store),
+    );
+  }
+
+  Future<void> _manageCollections() async {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => CollectionsDialog(store: store),
+    );
+  }
+
   List<_SettingsCategory> _categories() => [
     _SettingsCategory(
       icon: AppIcons.palette,
@@ -106,6 +129,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _open(DictionarySettingsScreen(rootDirectory: store.rootDirectory)),
     ),
     _SettingsCategory(
+      icon: AppIcons.authors,
+      title: AppStrings.manageAuthors,
+      description: AppStrings.manageAuthorsDescription,
+      tone: SettingsCategoryTone.primary,
+      onTap: _manageAuthors,
+    ),
+    _SettingsCategory(
+      icon: AppIcons.tags,
+      title: AppStrings.manageTags,
+      description: AppStrings.manageTagsDescription,
+      tone: SettingsCategoryTone.secondary,
+      onTap: _manageTags,
+    ),
+    _SettingsCategory(
+      icon: AppIcons.collections,
+      title: AppStrings.manageCollections,
+      description: AppStrings.manageCollectionsDescription,
+      tone: SettingsCategoryTone.tertiary,
+      onTap: _manageCollections,
+    ),
+    _SettingsCategory(
       icon: AppIcons.folder,
       title: AppStrings.libraryStorageSection,
       description: AppStrings.libraryStorageDescription,
@@ -133,6 +177,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           sync: widget.sync,
         ),
       ),
+    ),
+    _SettingsCategory(
+      icon: AppIcons.info,
+      title: AppStrings.about,
+      description: AppStrings.aboutDescription,
+      tone: SettingsCategoryTone.neutral,
+      onTap: () => _open(const AboutScreen()),
     ),
     _SettingsCategory(
       icon: AppIcons.debug,

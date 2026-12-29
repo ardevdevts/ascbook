@@ -10,6 +10,7 @@ import '../../l10n/strings.dart';
 import '../settings/app_settings.dart';
 import '../tts/speech_engine.dart';
 import '../tts/tts_controller.dart';
+import 'reader_chrome_style.dart';
 import 'reader_ribbon.dart';
 import '../../core/m3_switch_tile.dart';
 
@@ -50,7 +51,7 @@ class ReaderTtsBar extends StatelessWidget {
       builder: (context, _) {
         final theme = Theme.of(context);
         final fg = colors.foregroundColor;
-        final muted = fg.withValues(alpha: 0.65);
+        final muted = readerMutedTextColor(colors);
         final playing = controller.isPlaying;
         final text = controller.currentText;
         final error = controller.error;
@@ -125,10 +126,7 @@ class ReaderTtsBar extends StatelessWidget {
                               label,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: error != null ? fg : muted,
-                                fontSize: 12.5,
-                              ),
+                              style: theme.textTheme.labelMedium?.copyWith(color: error != null ? fg : muted),
                             ),
                           ),
                           if (!tiny)
@@ -170,10 +168,7 @@ class ReaderTtsBar extends StatelessWidget {
                                 AppStrings.speechSpeed(
                                   controller.settings.rate,
                                 ),
-                                style: theme.textTheme.labelMedium?.copyWith(
-                                  color: muted,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                                style: theme.textTheme.labelMediumEmphasized?.copyWith(color: muted),
                               ),
                             ),
                           iconButton(
@@ -443,11 +438,7 @@ class _TtsSheetState extends State<_TtsSheet> {
                       Expanded(
                         child: Text(
                           AppStrings.speechTitle,
-                          style: theme.textTheme.headlineSmall?.copyWith(
-                            fontSize: 24,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.4,
-                          ),
+                          style: theme.textTheme.headlineSmallEmphasized,
                         ),
                       ),
                       M3EButton.text(
@@ -762,10 +753,7 @@ class _SettingLabel extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
       child: Text(
         text,
-        style: theme.textTheme.titleMedium?.copyWith(
-          fontSize: 16,
-          fontWeight: FontWeight.w700,
-        ),
+        style: theme.textTheme.titleMediumEmphasized,
       ),
     );
   }

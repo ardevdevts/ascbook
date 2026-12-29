@@ -20,6 +20,7 @@ import '../text/plain_text.dart';
 import '../tts/sentence_splitter.dart';
 import '../tts/speech_engine.dart';
 import '../tts/tts_controller.dart';
+import 'reader_chrome_style.dart';
 import '../tts/tts_sources.dart';
 import 'markdown_view.dart';
 import 'reader_tts_bar.dart';
@@ -437,10 +438,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
               widget.book.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: colors.foregroundColor,
-                fontWeight: FontWeight.w600,
-              ),
+              style: Theme.of(context).textTheme.titleLargeEmphasized?.copyWith(color: colors.foregroundColor),
             ),
             actions: _actions(colors),
           ),
@@ -564,13 +562,15 @@ class _TextReaderScreenState extends State<TextReaderScreen>
               Icon(
                 AppIcons.warning,
                 size: 32,
-                color: colors.foregroundColor.withValues(alpha: 0.7),
+                color: readerMutedTextColor(colors),
               ),
               const SizedBox(height: 10),
               Text(
                 AppStrings.textReaderOpenFailed,
                 textAlign: TextAlign.center,
-                style: TextStyle(color: colors.foregroundColor),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: colors.foregroundColor,
+                ),
               ),
             ],
           ),
@@ -595,6 +595,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
 
   Widget _readingBody(ReaderColors colors) {
     final base = _baseStyle(colors);
+    final measure = ((base.fontSize ?? 16) * 34).clamp(280.0, 640.0);
     final markdown = _preview && _isMarkdown;
     final itemCount = markdown ? _markdownBlocks.length : _textChunkEnds.length;
     return NotificationListener<ScrollEndNotification>(
@@ -619,6 +620,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
                   block: _markdownBlocks[index],
                   baseStyle: base,
                   accentColor: colors.foregroundColor,
+                  backgroundColor: colors.backgroundColor,
                 );
               } else {
                 final start = index == 0 ? 0 : _textChunkEnds[index - 1];
@@ -627,7 +629,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
               }
               return Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 760),
+                  constraints: BoxConstraints(maxWidth: measure),
                   child: child,
                 ),
               );
@@ -640,9 +642,10 @@ class _TextReaderScreenState extends State<TextReaderScreen>
 
   Widget _editorBody(ReaderColors colors) {
     final base = _baseStyle(colors);
+    final measure = ((base.fontSize ?? 16) * 34).clamp(280.0, 640.0);
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
+        constraints: BoxConstraints(maxWidth: measure),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           child: TextField(

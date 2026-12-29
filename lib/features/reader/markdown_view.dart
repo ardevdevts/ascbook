@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../text/plain_text.dart';
+import 'reader_chrome_style.dart';
 
 /// One rendered block of a Markdown document.
 sealed class MarkdownBlock {
@@ -319,6 +320,7 @@ class MarkdownBlockView extends StatelessWidget {
     required this.block,
     this.baseStyle,
     this.accentColor,
+    this.backgroundColor,
   });
 
   final MarkdownBlock block;
@@ -329,6 +331,9 @@ class MarkdownBlockView extends StatelessWidget {
   /// Color for links. Defaults to the theme's primary color.
   final Color? accentColor;
 
+  /// Background the markdown is drawn on, used for muted text contrast.
+  final Color? backgroundColor;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -336,6 +341,7 @@ class MarkdownBlockView extends StatelessWidget {
     final accent = accentColor ?? theme.colorScheme.primary;
     final baseSize = base.fontSize ?? 15;
     final textColor = base.color ?? theme.colorScheme.onSurface;
+    final background = backgroundColor ?? theme.colorScheme.surface;
     final codeBackground = textColor.withValues(alpha: 0.07);
     final outline = textColor.withValues(alpha: 0.2);
 
@@ -398,7 +404,7 @@ class MarkdownBlockView extends StatelessWidget {
                         fontSize: baseSize * 0.72,
                         letterSpacing: 0.6,
                         fontWeight: FontWeight.w600,
-                        color: base.color?.withValues(alpha: 0.6),
+                        color: readerMutedColorFor(textColor, background),
                       ),
                     ),
                   ),
@@ -433,7 +439,7 @@ class MarkdownBlockView extends StatelessWidget {
                 children: _inlineSpans(
                   text,
                   base.copyWith(
-                    color: base.color?.withValues(alpha: 0.75),
+                    color: readerMutedColorFor(textColor, background),
                     fontStyle: FontStyle.italic,
                     height: base.height ?? 1.5,
                   ),

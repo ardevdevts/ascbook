@@ -1,10 +1,12 @@
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/services.dart';
+import 'package:inspire_blur/inspire_blur.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 import 'package:pdfrx/pdfrx.dart';
 
+import 'core/app_m3e_theme.dart';
 import 'core/app_status_colors.dart';
 import 'core/performance_monitor.dart';
 import 'features/library/library_screen.dart';
@@ -13,6 +15,7 @@ import 'l10n/strings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Inspire.warmUp();
   PaintingBinding.instance.imageCache
     ..maximumSize = 200
     ..maximumSizeBytes = 48 << 20;
@@ -27,31 +30,78 @@ class AscBookApp extends StatelessWidget {
 
   final AppSettingsController settings;
 
-  static const _readerSeed = Color(0xFF0B57D0);
+  static const _fontFallback = ['Roboto', 'Noto Sans'];
+
+  DynamicSchemeVariant _dynamicVariant(AppDynamicColorVariant variant) =>
+      switch (variant) {
+        AppDynamicColorVariant.tonalSpot => DynamicSchemeVariant.tonalSpot,
+        AppDynamicColorVariant.fidelity => DynamicSchemeVariant.fidelity,
+        AppDynamicColorVariant.monochrome => DynamicSchemeVariant.monochrome,
+        AppDynamicColorVariant.neutral => DynamicSchemeVariant.neutral,
+        AppDynamicColorVariant.vibrant => DynamicSchemeVariant.vibrant,
+        AppDynamicColorVariant.expressive => DynamicSchemeVariant.expressive,
+        AppDynamicColorVariant.content => DynamicSchemeVariant.content,
+        AppDynamicColorVariant.rainbow => DynamicSchemeVariant.rainbow,
+        AppDynamicColorVariant.fruitSalad => DynamicSchemeVariant.fruitSalad,
+      };
 
   ColorScheme _scheme(Brightness brightness, ColorScheme? dynamicScheme) {
     if (settings.usesDynamicColors && dynamicScheme != null) {
-      return dynamicScheme.harmonized();
+      final variant = settings.appDynamicVariant;
+      if (variant == AppDynamicColorVariant.tonalSpot) {
+        return dynamicScheme.harmonized();
+      }
+      return ColorScheme.fromSeed(
+        seedColor: dynamicScheme.primary,
+        brightness: brightness,
+        dynamicSchemeVariant: _dynamicVariant(variant),
+      ).harmonized();
     }
-    return ColorScheme.fromSeed(seedColor: _readerSeed, brightness: brightness);
+    final scheme = ColorScheme.fromSeed(
+      seedColor: settings.appAccentColor,
+      brightness: brightness,
+      dynamicSchemeVariant: settings.usesDynamicColors
+          ? _dynamicVariant(settings.appDynamicVariant)
+          : DynamicSchemeVariant.tonalSpot,
+    );
+    if (brightness != Brightness.dark) return scheme;
+    return scheme.copyWith(
+      surface: const Color(0xFF121213),
+      surfaceDim: const Color(0xFF0F0F10),
+      surfaceBright: const Color(0xFF262628),
+      surfaceContainerLowest: const Color(0xFF0E0E0F),
+      surfaceContainerLow: const Color(0xFF151516),
+      surfaceContainer: const Color(0xFF181819),
+      surfaceContainerHigh: const Color(0xFF1A1A1B),
+      surfaceContainerHighest: const Color(0xFF1F1F21),
+      onSurface: const Color(0xFFEAEAEC),
+      onSurfaceVariant: const Color(0xFFB5B5B9),
+      outline: const Color(0xFF86868B),
+      outlineVariant: const Color(0xFF2F2F32),
+      inverseSurface: const Color(0xFFEAEAEC),
+      onInverseSurface: const Color(0xFF2E2E31),
+      secondaryContainer: const Color(0xFF2C303B),
+      onSecondaryContainer: const Color(0xFFDCE2F0),
+      surfaceTint: Colors.transparent,
+    );
   }
 
   M3EThemeData _m3eTheme(ColorScheme scheme) {
     return M3EThemeData(
       colorScheme: M3EColorScheme.fromColorScheme(scheme),
-      typography: M3ETypography.material3().apply(fontFamily: 'Google Sans'),
+      typography: M3ETypography.material3().apply(
+        fontFamily: 'Google Sans',
+        fontFamilyFallback: _fontFallback,
+      ),
     );
   }
 
-  ThemeData _theme(
-    Brightness brightness, {
-    required ColorScheme dynamicScheme,
-  }) {
-    final scheme = _scheme(brightness, dynamicScheme);
+  ThemeData _theme(Brightness brightness, {required ColorScheme scheme}) {
     final base = ThemeData(
       colorScheme: scheme,
       useMaterial3: true,
       fontFamily: 'Google Sans',
+      fontFamilyFallback: _fontFallback,
       typography: Typography.material2025(colorScheme: scheme),
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
@@ -64,10 +114,9 @@ class AscBookApp extends StatelessWidget {
         },
       ),
     );
-    final textTheme = base.textTheme.apply(
-      bodyColor: scheme.onSurface,
-      displayColor: scheme.onSurface,
-    );
+    final textTheme = base.typography.englishLike
+        .merge(base.textTheme)
+        .apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface);
 
     return base.copyWith(
       scaffoldBackgroundColor: scheme.surface,
@@ -90,10 +139,7 @@ class AscBookApp extends StatelessWidget {
         actionsPadding: const EdgeInsets.only(right: 12),
         iconTheme: IconThemeData(size: 24, color: scheme.onSurface),
         actionsIconTheme: IconThemeData(size: 24, color: scheme.onSurface),
-        titleTextStyle: textTheme.titleLarge?.copyWith(
-          color: scheme.onSurface,
-          fontWeight: FontWeight.w600,
-        ),
+        titleTextStyle: textTheme.titleLarge?.copyWith(color: scheme.onSurface),
       ),
       filledButtonTheme: FilledButtonThemeData(
         variant: StyleVariant.material3Expressive,
@@ -144,13 +190,13 @@ class AscBookApp extends StatelessWidget {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: scheme.surfaceContainerHighest,
-        hintStyle: textTheme.bodyMedium?.copyWith(
+        hintStyle: textTheme.bodyLarge?.copyWith(
           color: scheme.onSurfaceVariant,
         ),
-        labelStyle: textTheme.bodyMedium?.copyWith(
+        labelStyle: textTheme.bodyLarge?.copyWith(
           color: scheme.onSurfaceVariant,
         ),
-        floatingLabelStyle: textTheme.bodyMedium?.copyWith(
+        floatingLabelStyle: textTheme.bodySmall?.copyWith(
           color: scheme.primary,
         ),
         prefixIconColor: scheme.onSurfaceVariant,
@@ -185,9 +231,8 @@ class AscBookApp extends StatelessWidget {
         surfaceTintColor: Colors.transparent,
         elevation: 3,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-        titleTextStyle: textTheme.headlineSmall?.copyWith(
+        titleTextStyle: textTheme.headlineSmallEmphasized?.copyWith(
           color: scheme.onSurface,
-          fontWeight: FontWeight.w600,
         ),
         contentTextStyle: textTheme.bodyMedium?.copyWith(
           color: scheme.onSurfaceVariant,
@@ -198,7 +243,7 @@ class AscBookApp extends StatelessWidget {
         surfaceTintColor: Colors.transparent,
         elevation: 3,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
+        textStyle: textTheme.labelLarge?.copyWith(color: scheme.onSurface),
       ),
       menuTheme: MenuThemeData(
         style: MenuStyle(
@@ -221,7 +266,7 @@ class AscBookApp extends StatelessWidget {
         ),
       ),
       dropdownMenuTheme: DropdownMenuThemeData(
-        textStyle: textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
+        textStyle: textTheme.labelLarge?.copyWith(color: scheme.onSurface),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: scheme.surfaceContainerHighest,
@@ -344,7 +389,7 @@ class AscBookApp extends StatelessWidget {
         indicatorColor: scheme.primary,
         indicatorSize: TabBarIndicatorSize.label,
         dividerColor: Colors.transparent,
-        labelStyle: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+        labelStyle: textTheme.titleSmallEmphasized,
         unselectedLabelStyle: textTheme.titleSmall,
       ),
       bottomSheetTheme: BottomSheetThemeData(
@@ -375,10 +420,8 @@ class AscBookApp extends StatelessWidget {
           color: scheme.inverseSurface,
           borderRadius: BorderRadius.circular(8),
         ),
-        textStyle: TextStyle(
+        textStyle: textTheme.bodySmall?.copyWith(
           color: scheme.onInverseSurface,
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         waitDuration: const Duration(milliseconds: 400),
@@ -416,63 +459,75 @@ class AscBookApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return DynamicColorBuilder(
       builder: (lightDynamic, darkDynamic) {
-        final lightScheme =
-            lightDynamic?.harmonized() ??
-            ColorScheme.fromSeed(seedColor: _readerSeed);
-        final darkScheme =
-            darkDynamic?.harmonized() ??
-            ColorScheme.fromSeed(
-              seedColor: _readerSeed,
-              brightness: Brightness.dark,
-            );
-        settings.setDynamicReaderColors(
-          light: _readerColors(lightScheme),
-          dark: _readerColors(darkScheme),
-        );
+        final systemLight = lightDynamic?.harmonized();
+        final systemDark = darkDynamic?.harmonized();
         return ListenableBuilder(
           listenable: settings,
-          builder: (context, _) => MaterialApp(
-            title: AppStrings.appTitle,
-            debugShowCheckedModeBanner: false,
-            builder: (context, child) {
-              final theme = Theme.of(context);
-              final isDark = theme.brightness == Brightness.dark;
-              final background = theme.colorScheme.surface;
-              return M3ETheme(
-                data: _m3eTheme(theme.colorScheme),
-                child: AnnotatedRegion<SystemUiOverlayStyle>(
-                  value: SystemUiOverlayStyle(
-                    statusBarColor: Colors.transparent,
-                    statusBarIconBrightness: isDark
-                        ? Brightness.light
-                        : Brightness.dark,
-                    statusBarBrightness: isDark
-                        ? Brightness.dark
-                        : Brightness.light,
-                    systemNavigationBarColor: Colors.transparent,
-                    systemNavigationBarDividerColor: Colors.transparent,
-                    systemNavigationBarIconBrightness: isDark
-                        ? Brightness.light
-                        : Brightness.dark,
-                    systemStatusBarContrastEnforced: false,
-                    systemNavigationBarContrastEnforced: false,
+          builder: (context, _) {
+            final lightScheme = _scheme(Brightness.light, systemLight);
+            final darkScheme = _scheme(Brightness.dark, systemDark);
+            settings.setDynamicReaderColors(
+              light: _readerColors(
+                settings.usesDynamicColors
+                    ? lightScheme
+                    : systemLight ??
+                          ColorScheme.fromSeed(
+                            seedColor: settings.appAccentColor,
+                          ),
+              ),
+              dark: _readerColors(
+                settings.usesDynamicColors
+                    ? darkScheme
+                    : systemDark ??
+                          ColorScheme.fromSeed(
+                            seedColor: settings.appAccentColor,
+                            brightness: Brightness.dark,
+                          ),
+              ),
+            );
+            return MaterialApp(
+              title: AppStrings.appTitle,
+              debugShowCheckedModeBanner: false,
+              builder: (context, child) {
+                final theme = Theme.of(context);
+                final isDark = theme.brightness == Brightness.dark;
+                final background = theme.colorScheme.surface;
+                return AppM3ETheme(
+                  data: _m3eTheme(theme.colorScheme),
+                  child: AnnotatedRegion<SystemUiOverlayStyle>(
+                    value: SystemUiOverlayStyle(
+                      statusBarColor: Colors.transparent,
+                      statusBarIconBrightness: isDark
+                          ? Brightness.light
+                          : Brightness.dark,
+                      statusBarBrightness: isDark
+                          ? Brightness.dark
+                          : Brightness.light,
+                      systemNavigationBarColor: Colors.transparent,
+                      systemNavigationBarDividerColor: Colors.transparent,
+                      systemNavigationBarIconBrightness: isDark
+                          ? Brightness.light
+                          : Brightness.dark,
+                      systemStatusBarContrastEnforced: false,
+                      systemNavigationBarContrastEnforced: false,
+                    ),
+                    child: ColoredBox(
+                      color: background,
+                      child: child ?? const SizedBox.shrink(),
+                    ),
                   ),
-                  child: ColoredBox(
-                    color: background,
-                    child: child ?? const SizedBox.shrink(),
-                  ),
-                ),
-              );
-            },
-            theme: _theme(Brightness.light, dynamicScheme: lightScheme),
-            darkTheme: _theme(Brightness.dark, dynamicScheme: darkScheme),
-            themeMode: switch (settings.appThemeMode) {
-              'dark' => ThemeMode.dark,
-              'system' => ThemeMode.system,
-              _ => ThemeMode.light,
-            },
-            home: LibraryScreen(settings: settings),
-          ),
+                );
+              },
+              theme: _theme(Brightness.light, scheme: lightScheme),
+              darkTheme: _theme(Brightness.dark, scheme: darkScheme),
+              themeMode: switch (settings.appThemeMode) {
+                'dark' => ThemeMode.dark,
+                'system' => ThemeMode.system,
+                _ => ThemeMode.light,
+              },
+              home: LibraryScreen(settings: settings),
+            );
+          },
         );
       },
     );
