@@ -41,6 +41,10 @@ android {
             // Install alongside the release build instead of replacing it.
             applicationIdSuffix = ".debug"
         }
+        getByName("profile") {
+            // Install alongside the release build instead of replacing it.
+            applicationIdSuffix = ".profile"
+        }
         release {
             // Use a stable release key when the CI provides one, so updates
             // install over the previous version. Fall back to the debug key
