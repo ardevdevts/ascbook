@@ -54,8 +54,8 @@ class _DriveSyncStatusButtonState extends State<DriveSyncStatusButton> {
         final Widget icon;
         if (controller.syncing || controller.connecting) {
           icon = const SizedBox(
-            width: 18,
-            height: 18,
+            width: 16,
+            height: 16,
             child: M3EProgressIndicator.circular(strokeWidth: 2),
           );
         } else {
@@ -64,6 +64,7 @@ class _DriveSyncStatusButtonState extends State<DriveSyncStatusButton> {
           final offline = controller.connected && controller.offline;
           icon = Icon(
             offline ? AppIcons.cloudOff : AppIcons.cloud,
+            size: 20,
             color: hasError
                 ? scheme.error
                 : controller.connected && !controller.paused
@@ -83,7 +84,7 @@ class _DriveSyncStatusButtonState extends State<DriveSyncStatusButton> {
           icon: icon,
           onPressed: () => _openPanel(context),
           variant: M3EIconButtonVariant.tonal,
-          size: M3EIconButtonSize.md,
+          size: M3EIconButtonSize.sm,
         );
       },
     );
