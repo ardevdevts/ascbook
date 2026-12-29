@@ -170,4 +170,145 @@ void main() {
     expect(readingHeatLevel(30 * 60), 3);
     expect(readingHeatLevel(60 * 60), 4);
   });
+
+  test('week helpers return Monday through Sunday', () {
+    final wednesday = DateTime(2026, 1, 7);
+    expect(readingWeekStart(wednesday), DateTime(2026, 1, 5));
+    expect(readingWeekStart(DateTime(2026, 1, 11)), DateTime(2026, 1, 5));
+    expect(readingWeekStart(DateTime(2026, 1, 12)), DateTime(2026, 1, 12));
+    expect(readingWeekDays(wednesday), [
+      for (var day = 5; day <= 11; day++) DateTime(2026, 1, day),
+    ]);
+  });
+
+  test('week chart axis scales to a nice time ceiling', () {
+    expect(readingWeekChartMaxSeconds(0), 20 * 60);
+    expect(readingWeekChartMaxSeconds(10 * 60), 20 * 60);
+    expect(readingWeekChartMaxSeconds(25 * 60), 30 * 60);
+    expect(readingWeekChartMaxSeconds(35 * 60), 40 * 60);
+    expect(readingWeekChartMaxSeconds(60 * 60), 60 * 60);
+    expect(readingWeekChartMaxSeconds(61 * 60), 120 * 60);
+    expect(readingWeekChartMaxSeconds(5 * 3600), 360 * 60);
+  });
+
+  test('granularity ranges resolve current and past periods', () {
+    final now = DateTime(2026, 1, 7, 12);
+    final day = readingStatsRange(
+      ReadingStatsGranularity.day,
+      DateTime(2026, 1, 7),
+      now: now,
+    );
+    expect(day.start, DateTime(2026, 1, 7));
+    expect(day.end, now);
+    expect(day.exclusiveEnd, DateTime(2026, 1, 8));
+    expect(day.isCurrent, isTrue);
+
+    final pastDay = readingStatsRange(
+      ReadingStatsGranularity.day,
+      DateTime(2026, 1, 6),
+      now: now,
+    );
+    expect(pastDay.end, DateTime(2026, 1, 7));
+    expect(pastDay.isCurrent, isFalse);
+
+    final week = readingStatsRange(
+      ReadingStatsGranularity.week,
+      DateTime(2026, 1, 7),
+      now: now,
+    );
+    expect(week.start, DateTime(2026, 1, 5));
+    expect(week.exclusiveEnd, DateTime(2026, 1, 12));
+    expect(week.end, now);
+    expect(week.isCurrent, isTrue);
+
+    final pastWeek = readingStatsRange(
+      ReadingStatsGranularity.week,
+      DateTime(2025, 12, 31),
+      now: now,
+    );
+    expect(pastWeek.start, DateTime(2025, 12, 29));
+    expect(pastWeek.end, DateTime(2026, 1, 5));
+    expect(pastWeek.isCurrent, isFalse);
+
+    final month = readingStatsRange(
+      ReadingStatsGranularity.month,
+      DateTime(2026, 1, 7),
+      now: now,
+    );
+    expect(month.start, DateTime(2026, 1));
+    expect(month.exclusiveEnd, DateTime(2026, 2));
+    expect(month.isCurrent, isTrue);
+
+    final pastMonth = readingStatsRange(
+      ReadingStatsGranularity.month,
+      DateTime(2025, 12, 15),
+      now: now,
+    );
+    expect(pastMonth.start, DateTime(2025, 12));
+    expect(pastMonth.end, DateTime(2026, 1));
+    expect(pastMonth.isCurrent, isFalse);
+
+    final year = readingStatsRange(
+      ReadingStatsGranularity.year,
+      DateTime(2026, 1, 7),
+      now: now,
+    );
+    expect(year.start, DateTime(2026));
+    expect(year.exclusiveEnd, DateTime(2027));
+    expect(year.isCurrent, isTrue);
+
+    final pastYear = readingStatsRange(
+      ReadingStatsGranularity.year,
+      DateTime(2025, 6, 1),
+      now: now,
+    );
+    expect(pastYear.start, DateTime(2025));
+    expect(pastYear.end, DateTime(2026));
+    expect(pastYear.isCurrent, isFalse);
+
+    final allTime = readingStatsRange(
+      ReadingStatsGranularity.allTime,
+      DateTime(2025, 6, 1),
+      now: now,
+    );
+    expect(allTime.start, isNull);
+    expect(allTime.end, now);
+    expect(allTime.exclusiveEnd, isNull);
+    expect(allTime.isCurrent, isTrue);
+  });
+
+  test('granularity anchors shift by one period', () {
+    expect(
+      readingStatsShiftAnchor(
+        ReadingStatsGranularity.day,
+        DateTime(2026, 1, 7),
+        1,
+      ),
+      DateTime(2026, 1, 8),
+    );
+    expect(
+      readingStatsShiftAnchor(
+        ReadingStatsGranularity.week,
+        DateTime(2026, 1, 7),
+        -1,
+      ),
+      DateTime(2025, 12, 31),
+    );
+    expect(
+      readingStatsShiftAnchor(
+        ReadingStatsGranularity.month,
+        DateTime(2026, 1, 31),
+        1,
+      ),
+      DateTime(2026, 2, 28),
+    );
+    expect(
+      readingStatsShiftAnchor(
+        ReadingStatsGranularity.year,
+        DateTime(2024, 2, 29),
+        1,
+      ),
+      DateTime(2025, 2, 28),
+    );
+  });
 }
