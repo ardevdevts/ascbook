@@ -237,6 +237,7 @@ final class ReaderSession {
        _spineOfPath = spineIndexByPath(spine, manifest),
        _sink = sink ?? const NullDiagnosticSink() {
     _toc = _deepestTocEntries(_spineOfPath, toc);
+    _chapterEnds = _computeChapterEnds(_spine.length, _toc.keys.toSet());
     _subscriptions = [
       scheduler.changes.listen((_) => _evaluate()),
       pages.changes.listen((_) {
@@ -332,6 +333,9 @@ final class ReaderSession {
   /// The spine item of each path (with the fallback documents, #34).
   final Map<String, int> _spineOfPath;
   late final Map<int, NavPoint> _toc;
+
+  /// Last spine item of the chapter that each spine item belongs to.
+  late final Map<int, int> _chapterEnds;
   final void Function()? _onStateChanged;
   final void Function()? _onViewChanged;
 
@@ -2265,16 +2269,55 @@ final class ReaderSession {
     if (n == null) return state;
     final last = _view.isEmpty ? current : _view.last;
     final index = _paginator.index;
+    final chapterEnd = _chapterEnds[current.spine];
+    int? pagesLeft;
+    if (chapterEnd != null && index.isComplete(current.spine)) {
+      var complete = true;
+      var left = index.pageCountOf(current.spine) - 1 - last.local;
+      for (var s = current.spine + 1; s <= chapterEnd; s++) {
+        if (!index.isComplete(s)) {
+          complete = false;
+          break;
+        }
+        left += index.pageCountOf(s);
+      }
+      if (complete) pagesLeft = left < 0 ? 0 : left;
+    }
     return state.copyWith(
       // Número exibido: base 1 ("página X de Y").
       page: _paginator.estimatedPageNumberOf(n) + 1,
       isFirstPage: _move(current, -1).$1 == _Move.edge,
       isLastPage: _move(last, 1).$1 == _Move.edge,
-      pagesLeftInChapter: index.isComplete(current.spine)
-          ? index.pageCountOf(current.spine) - 1 - last.local
-          : null,
-      clearPagesLeftInChapter: !index.isComplete(current.spine),
+      pagesLeftInChapter: pagesLeft,
+      clearPagesLeftInChapter: pagesLeft == null,
     );
+  }
+
+  /// Last spine item of the chapter containing each spine item.
+  ///
+  /// TOC entries mark chapter starts; spine items after a chapter start and
+  /// before the next one belong to it (images, split chapters). Leading spine
+  /// items before the first TOC entry form one chapter. Without TOC entries
+  /// matching the spine, every spine item is its own chapter.
+  static Map<int, int> _computeChapterEnds(int count, Set<int> starts) {
+    if (count <= 0) return const {};
+    final valid = starts.where((i) => i >= 0 && i < count).toList()..sort();
+    if (valid.isEmpty) return {for (var i = 0; i < count; i++) i: i};
+    final ends = <int, int>{};
+    final first = valid.first;
+    if (first > 0) {
+      for (var s = 0; s < first; s++) {
+        ends[s] = first - 1;
+      }
+    }
+    for (var k = 0; k < valid.length; k++) {
+      final start = valid[k];
+      final end = k + 1 < valid.length ? valid[k + 1] - 1 : count - 1;
+      for (var s = start; s <= end; s++) {
+        ends[s] = end;
+      }
+    }
+    return ends;
   }
 
   /// A entrada mais funda do sumário de cada item do spine (pelo `path`).
