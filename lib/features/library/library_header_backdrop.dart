@@ -25,6 +25,10 @@ class LibraryHeaderBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const IgnorePointer(child: ColoredBox(color: AppColors.surfaceHigh));
+    return IgnorePointer(
+      child: ColoredBox(
+        color: AppColors.headerColor(Theme.of(context).colorScheme),
+      ),
+    );
   }
 }

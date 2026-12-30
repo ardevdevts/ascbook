@@ -52,9 +52,7 @@ class _LibraryFabMenuState extends State<LibraryFabMenu> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = AppColors.darkAccentScheme(
-      Theme.of(context).colorScheme.primary,
-    );
+    final accent = AppColors.accentFor(Theme.of(context).colorScheme);
     return OverlayPortal(
       controller: _portal,
       overlayChildBuilder: _buildOverlay,
@@ -65,7 +63,7 @@ class _LibraryFabMenuState extends State<LibraryFabMenu> {
           expanded: _open,
           label: 'Toggle menu',
           child: Material(
-            color: AppColors.surfaceHigh,
+            color: AppColors.raisedColor(Theme.of(context).colorScheme),
             elevation: 3,
             shape: const CircleBorder(),
             clipBehavior: Clip.antiAlias,
@@ -139,9 +137,7 @@ class _LibraryFabMenuState extends State<LibraryFabMenu> {
     TextStyle? labelStyle,
     bool animate,
   ) {
-    final accent = AppColors.darkAccentScheme(
-      Theme.of(context).colorScheme.primary,
-    );
+    final accent = AppColors.accentFor(Theme.of(context).colorScheme);
     final enabled = item.onPressed != null;
     final contentColor = enabled ? accent.onSurface : accent.onSurfaceVariant;
     return TweenAnimationBuilder<double>(
@@ -158,7 +154,7 @@ class _LibraryFabMenuState extends State<LibraryFabMenu> {
         );
       },
       child: Material(
-        color: AppColors.surfaceHigh,
+        color: AppColors.raisedColor(Theme.of(context).colorScheme),
         elevation: 3,
         shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,

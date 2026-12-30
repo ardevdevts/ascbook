@@ -5,10 +5,11 @@ import 'package:material_ui/material_ui.dart'
 import 'app_colors.dart';
 import 'app_m3e_theme.dart';
 
-/// Applies the fixed custom drawer palette to [child]: `#1A1A1A` sheet
-/// surface, accent-derived content (from the user's accent color via
-/// [AppColors.darkAccentScheme]), raised cards on [AppColors.surfaceHigh],
-/// and accent selected/primary states.
+/// Applies the custom drawer palette to [child], following the ambient
+/// brightness: dark sheets (`#0F0F0F` surface on `surfaceHigh` cards) in
+/// dark mode, light sheets (low container surface on high container cards)
+/// in light mode. Accent roles always come from the user's exact accent
+/// color; neutral roles come from the matching accent scheme.
 ///
 /// Both the Material and M3 Expressive schemes are remapped so drawer
 /// widgets built from either system resolve to the same tokens instead of
@@ -19,14 +20,17 @@ class AppDrawerTheme extends StatelessWidget {
 
   final Widget child;
 
-  /// Surface painted behind [child]; defaults to [AppColors.surface].
-  /// Header usages pass a lighter step so they blend with their backdrop.
+  /// Surface painted behind [child]; defaults to the brightness-aware
+  /// sheet color. Header usages pass the raised step explicitly.
   final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final accent = AppColors.darkAccentScheme(theme.colorScheme.primary);
+    final scheme = theme.colorScheme;
+    final accent = AppColors.accentFor(scheme);
+    final sheet = AppColors.sheetColor(scheme);
+    final raised = AppColors.raisedColor(scheme);
     final m3eTheme = M3ETheme.of(context);
     return AppM3ETheme(
       data: m3eTheme.copyWith(
@@ -35,72 +39,68 @@ class AppDrawerTheme extends StatelessWidget {
           onPrimary: accent.onPrimary,
           primaryContainer: accent.primaryContainer,
           onPrimaryContainer: accent.onPrimaryContainer,
-          surface: AppColors.surface,
+          surface: sheet,
           onSurface: accent.onSurface,
           onSurfaceVariant: accent.onSurfaceVariant,
-          surfaceContainerLowest: AppColors.surface,
-          surfaceContainerLow: AppColors.surface,
-          surfaceContainer: AppColors.surfaceHigh,
-          surfaceContainerHigh: AppColors.surfaceHigh,
-          surfaceContainerHighest: AppColors.surfaceHigh,
-          secondaryContainer: AppColors.surfaceHigh,
+          surfaceContainerLowest: sheet,
+          surfaceContainerLow: sheet,
+          surfaceContainer: raised,
+          surfaceContainerHigh: raised,
+          surfaceContainerHighest: raised,
+          secondaryContainer: raised,
           onSecondaryContainer: accent.onSurface,
           outline: accent.outline,
-          outlineVariant: AppColors.surfaceHigh,
+          outlineVariant: raised,
         ),
       ),
       child: Theme(
         data: theme.copyWith(
-          colorScheme: theme.colorScheme.copyWith(
+          colorScheme: scheme.copyWith(
             primary: accent.primary,
             onPrimary: accent.onPrimary,
             primaryContainer: accent.primaryContainer,
             onPrimaryContainer: accent.onPrimaryContainer,
-            surface: AppColors.surface,
+            surface: sheet,
             onSurface: accent.onSurface,
             onSurfaceVariant: accent.onSurfaceVariant,
-            surfaceContainerLowest: AppColors.surface,
-            surfaceContainerLow: AppColors.surface,
-            surfaceContainer: AppColors.surfaceHigh,
-            surfaceContainerHigh: AppColors.surfaceHigh,
-            surfaceContainerHighest: AppColors.surfaceHigh,
-            secondaryContainer: AppColors.surfaceHigh,
+            surfaceContainerLowest: sheet,
+            surfaceContainerLow: sheet,
+            surfaceContainer: raised,
+            surfaceContainerHigh: raised,
+            surfaceContainerHighest: raised,
+            secondaryContainer: raised,
             onSecondaryContainer: accent.onSurface,
             outline: accent.outline,
-            outlineVariant: AppColors.surfaceHigh,
+            outlineVariant: raised,
           ),
-          scaffoldBackgroundColor: AppColors.surface,
-          bottomSheetTheme: const BottomSheetThemeData(
-            backgroundColor: AppColors.surface,
-            modalBackgroundColor: AppColors.surface,
+          scaffoldBackgroundColor: sheet,
+          bottomSheetTheme: BottomSheetThemeData(
+            backgroundColor: sheet,
+            modalBackgroundColor: sheet,
             surfaceTintColor: Colors.transparent,
           ),
-          dividerTheme: const DividerThemeData(color: AppColors.surfaceHigh),
+          dividerTheme: DividerThemeData(color: raised),
           textTheme: theme.textTheme.apply(
             bodyColor: accent.onSurface,
             displayColor: accent.onSurface,
           ),
         ),
-        child: Material(
-          color: backgroundColor ?? AppColors.surface,
-          child: child,
-        ),
+        child: Material(color: backgroundColor ?? sheet, child: child),
       ),
     );
   }
 }
 
 /// Bottom-sheet theme for drawers: the sheet container itself (including the
-/// drag-handle area above drawer content) uses the drawer surface token, so
+/// drag-handle area above drawer content) uses the drawer sheet color, so
 /// there is no seam between the sheet chrome and the drawer content. Handle
 /// and focus ring derive from the user's accent.
 M3EBottomSheetTheme appDrawerBottomSheetTheme(BuildContext context) {
-  final accent = AppColors.darkAccentScheme(
-    Theme.of(context).colorScheme.primary,
-  );
+  final scheme = Theme.of(context).colorScheme;
+  final accent = AppColors.accentFor(scheme);
   return M3ETheme.of(context).bottomSheetTheme.copyWith(
     colors: M3EBottomSheetColors(
-      containerColor: AppColors.surface,
+      containerColor: AppColors.sheetColor(scheme),
       surfaceTintColor: Colors.transparent,
       handleColor: accent.onSurfaceVariant,
       focusRingColor: accent.primary,

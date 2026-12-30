@@ -55,7 +55,7 @@ class AscBookApp extends StatelessWidget {
   }
 
   M3EThemeData _m3eTheme(ColorScheme scheme) {
-    final accent = AppColors.darkAccentScheme(scheme.primary);
+    final accent = AppColors.accentFor(scheme);
     return M3EThemeData(
       colorScheme: M3EColorScheme.fromColorScheme(scheme),
       typography: M3ETypography.material3().apply(
@@ -66,7 +66,7 @@ class AscBookApp extends StatelessWidget {
       bottomSheetTheme: M3EBottomSheetTheme.defaults.copyWith(
         topCornerRadius: 20,
         colors: M3EBottomSheetColors(
-          containerColor: AppColors.surface,
+          containerColor: AppColors.sheetColor(scheme),
           surfaceTintColor: Colors.transparent,
           handleColor: accent.onSurfaceVariant,
           focusRingColor: accent.primary,
@@ -222,7 +222,7 @@ class AscBookApp extends StatelessWidget {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.sheetColor(scheme),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
@@ -230,22 +230,24 @@ class AscBookApp extends StatelessWidget {
           side: BorderSide(color: scheme.outlineVariant),
         ),
         titleTextStyle: textTheme.headlineSmallEmphasized?.copyWith(
-          color: darkAccent.onSurface,
+          color: scheme.onSurface,
         ),
         contentTextStyle: textTheme.bodyMedium?.copyWith(
-          color: darkAccent.onSurfaceVariant,
+          color: scheme.onSurfaceVariant,
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: AppColors.surfaceHigh,
+        color: AppColors.raisedColor(scheme),
         surfaceTintColor: Colors.transparent,
         elevation: 1,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        textStyle: textTheme.labelLarge?.copyWith(color: darkAccent.onSurface),
+        textStyle: textTheme.labelLarge?.copyWith(color: scheme.onSurface),
       ),
       menuTheme: MenuThemeData(
         style: MenuStyle(
-          backgroundColor: const WidgetStatePropertyAll(AppColors.surfaceHigh),
+          backgroundColor: WidgetStatePropertyAll(
+            AppColors.raisedColor(scheme),
+          ),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
           elevation: const WidgetStatePropertyAll(1),
           shape: WidgetStatePropertyAll(
@@ -255,7 +257,9 @@ class AscBookApp extends StatelessWidget {
       ),
       menuBarTheme: MenuBarThemeData(
         style: MenuStyle(
-          backgroundColor: const WidgetStatePropertyAll(AppColors.surfaceHigh),
+          backgroundColor: WidgetStatePropertyAll(
+            AppColors.raisedColor(scheme),
+          ),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
           elevation: const WidgetStatePropertyAll(0),
           shape: WidgetStatePropertyAll(
@@ -286,7 +290,9 @@ class AscBookApp extends StatelessWidget {
           ),
         ),
         menuStyle: MenuStyle(
-          backgroundColor: const WidgetStatePropertyAll(AppColors.surfaceHigh),
+          backgroundColor: WidgetStatePropertyAll(
+            AppColors.raisedColor(scheme),
+          ),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
           elevation: const WidgetStatePropertyAll(1),
           shape: WidgetStatePropertyAll(
@@ -391,8 +397,8 @@ class AscBookApp extends StatelessWidget {
         unselectedLabelStyle: textTheme.titleSmall,
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: AppColors.surface,
-        modalBackgroundColor: AppColors.surface,
+        backgroundColor: AppColors.sheetColor(scheme),
+        modalBackgroundColor: AppColors.sheetColor(scheme),
         surfaceTintColor: Colors.transparent,
         elevation: 1,
         modalElevation: 1,
@@ -415,10 +421,10 @@ class AscBookApp extends StatelessWidget {
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
-          color: AppColors.surfaceHigh,
+          color: AppColors.raisedColor(scheme),
           borderRadius: BorderRadius.circular(8),
         ),
-        textStyle: textTheme.bodySmall?.copyWith(color: darkAccent.onSurface),
+        textStyle: textTheme.bodySmall?.copyWith(color: scheme.onSurface),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         waitDuration: const Duration(milliseconds: 400),
       ),

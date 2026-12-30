@@ -91,13 +91,8 @@ class SettingsCategoryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    // Unified icon palette: accent for primary, error for destructive,
-    // muted neutral for everything else.
-    final iconColor = switch (tone) {
-      SettingsCategoryTone.primary => scheme.primary,
-      SettingsCategoryTone.error => scheme.error,
-      _ => scheme.onSurfaceVariant,
-    };
+    // All category icons use the exact accent color.
+    final iconColor = scheme.primary;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),

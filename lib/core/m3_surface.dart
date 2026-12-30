@@ -110,7 +110,7 @@ class M3Dialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.sheetColor(Theme.of(context).colorScheme),
       surfaceTintColor: Colors.transparent,
       elevation: 3,
       insetPadding: insetPadding,

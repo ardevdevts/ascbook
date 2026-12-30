@@ -208,7 +208,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final accent = AppColors.darkAccentScheme(scheme.primary);
+    final accent = AppColors.accentFor(scheme);
     final query = _query.trim().toLowerCase();
     final categories = _categories();
     final visible = query.isEmpty
@@ -258,7 +258,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       color: accent.onSurfaceVariant,
                     ),
                     filled: true,
-                    fillColor: AppColors.surfaceHigh,
+                    fillColor: AppColors.raisedColor(scheme),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(999),
                       borderSide: BorderSide.none,
@@ -309,10 +309,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 else
                   for (var i = 0; i < visible.length; i++) ...[
                     if (i > 0)
-                      const Divider(
+                      Divider(
                         height: 1,
                         thickness: 1,
-                        color: AppColors.surfaceHigh,
+                        color: AppColors.raisedColor(scheme),
                         indent: 48,
                         endIndent: 8,
                       ),

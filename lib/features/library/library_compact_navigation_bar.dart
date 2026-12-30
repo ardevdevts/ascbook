@@ -68,6 +68,9 @@ class LibraryCompactNavigationBar extends StatelessWidget {
               innerWidth - minTouchTarget * (_destinations.length - 1),
             );
             const shape = _pillShape;
+            final tintColor = AppColors.raisedColor(
+              Theme.of(context).colorScheme,
+            ).withValues(alpha: _pillTintOpacity);
             final textTheme = Theme.of(context).textTheme;
             final labelStyle =
                 textTheme.labelMediumEmphasized ?? textTheme.labelMedium;
@@ -116,13 +119,7 @@ class LibraryCompactNavigationBar extends StatelessWidget {
                               useRepaintBoundary: true,
                             ),
                           ),
-                          Positioned.fill(
-                            child: ColoredBox(
-                              color: AppColors.surfaceHigh.withValues(
-                                alpha: _pillTintOpacity,
-                              ),
-                            ),
-                          ),
+                          Positioned.fill(child: ColoredBox(color: tintColor)),
                           Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: barPadding,
@@ -191,7 +188,7 @@ class _CompactNavigationDestination extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final accent = AppColors.darkAccentScheme(theme.colorScheme.primary);
+    final accent = AppColors.accentFor(theme.colorScheme);
     final textTheme = theme.textTheme;
     final bool animate = !MediaQuery.disableAnimationsOf(context);
     final double inactiveInset = math.max(0, (48 - _iconSize) / 2);

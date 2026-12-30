@@ -24,6 +24,7 @@ import 'package:material_ui/material_ui.dart'
         Radius,
         RoundedRectangleBorder,
         Scaffold,
+        Theme,
         ThemeData;
 
 void main() {
@@ -270,13 +271,15 @@ void main() {
     expect(blur.config.sigma, 10);
     expect(blur.useRepaintBoundary, isTrue);
     expect(tester.getSize(blurFinder), const Size(264, 64));
+    final expectedTint = Theme.of(tester.element(pillFinder))
+        .colorScheme
+        .surfaceContainerHighest
+        .withValues(alpha: 0.88);
     expect(
       find.descendant(
         of: pillFinder,
         matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is ColoredBox &&
-              widget.color == const Color(0xFF1C1C1C).withValues(alpha: 0.88),
+          (widget) => widget is ColoredBox && widget.color == expectedTint,
         ),
       ),
       findsOneWidget,

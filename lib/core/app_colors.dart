@@ -62,7 +62,8 @@ abstract final class AppColors {
 
   /// Sheet/app surface for [scheme]'s brightness: the fixed dark surface in
   /// dark mode, the scheme's low container in light mode.
-  static Color sheetColor(ColorScheme scheme) => scheme.brightness == Brightness.dark
+  static Color sheetColor(ColorScheme scheme) =>
+      scheme.brightness == Brightness.dark
       ? surface
       : scheme.surfaceContainerLow;
 

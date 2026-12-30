@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/services.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
@@ -1492,7 +1491,7 @@ class _LibraryScreenState extends State<LibraryScreen>
   }
 
   ButtonStyle _appBarButtonStyle(ColorScheme scheme) {
-    final accent = AppColors.darkAccentScheme(scheme.primary);
+    final accent = AppColors.accentFor(scheme);
     return IconButton.styleFrom(
       backgroundColor: Colors.transparent,
       foregroundColor: accent.onSurface,
@@ -1510,9 +1509,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     required AppIconData icon,
     required VoidCallback onPressed,
   }) {
-    final accent = AppColors.darkAccentScheme(
-      Theme.of(context).colorScheme.primary,
-    );
+    final accent = AppColors.accentFor(Theme.of(context).colorScheme);
     return AppIconButton(
       tooltip: tooltip,
       onPressed: onPressed,
@@ -1531,7 +1528,7 @@ class _LibraryScreenState extends State<LibraryScreen>
   }) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final accent = AppColors.darkAccentScheme(scheme.primary);
+    final accent = AppColors.accentFor(scheme);
     final title = switch (_tabIndex) {
       0 => AppStrings.libraryTitle,
       1 => AppStrings.searchTab,
@@ -1662,7 +1659,7 @@ class _LibraryScreenState extends State<LibraryScreen>
           : null,
       backgroundColor: _tabIndex == 0
           ? Colors.transparent
-          : AppColors.surfaceHigh,
+          : AppColors.headerColor(scheme),
       title: Text(
         _selectionMode
             ? AppStrings.selectedBooksCount(_selectedBookIds.length)
@@ -1671,7 +1668,12 @@ class _LibraryScreenState extends State<LibraryScreen>
         overflow: TextOverflow.ellipsis,
         style: isLibraryTab
             ? theme.textTheme.headlineLargeEmphasized?.copyWith(
-                color: accent.primary,
+                color:
+                    scheme.brightness == Brightness.dark ||
+                        ThemeData.estimateBrightnessForColor(accent.primary) ==
+                            Brightness.dark
+                    ? accent.primary
+                    : scheme.onSurface,
               )
             : null,
       ),
@@ -1688,7 +1690,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     return PreferredSize(
       preferredSize: appBar.preferredSize,
       child: AppDrawerTheme(
-        backgroundColor: AppColors.surfaceHigh,
+        backgroundColor: AppColors.headerColor(scheme),
         child: appBar,
       ),
     );
@@ -1705,9 +1707,9 @@ class _LibraryScreenState extends State<LibraryScreen>
       (label: AppStrings.authorsTab, count: _badgeCount(_authorCount)),
     ];
     final theme = Theme.of(context);
-    final accent = AppColors.darkAccentScheme(theme.colorScheme.primary);
+    final accent = AppColors.accentFor(theme.colorScheme);
     return AppDrawerTheme(
-      backgroundColor: AppColors.surfaceHigh,
+      backgroundColor: AppColors.headerColor(theme.colorScheme),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
@@ -1766,7 +1768,13 @@ class _LibraryScreenState extends State<LibraryScreen>
                             height: 2,
                             decoration: BoxDecoration(
                               color: _libraryTabIndex == i
-                                  ? accent.primary
+                                  ? (theme.brightness == Brightness.dark ||
+                                            ThemeData.estimateBrightnessForColor(
+                                                  accent.primary,
+                                                ) ==
+                                                Brightness.dark
+                                        ? accent.primary
+                                        : accent.onSurface)
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(1),
                             ),
@@ -2202,56 +2210,42 @@ class _LibraryScreenState extends State<LibraryScreen>
     );
 
     final showHeaderBackdrop = _tabIndex == 0;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      // The library header/app bars are always dark surfaces, so system
-      // icons stay light regardless of the app light/dark mode.
-      value: const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.light,
-        statusBarBrightness: Brightness.dark,
-        systemNavigationBarColor: Colors.transparent,
-        systemNavigationBarDividerColor: Colors.transparent,
-        systemNavigationBarIconBrightness: Brightness.light,
-        systemStatusBarContrastEnforced: false,
-        systemNavigationBarContrastEnforced: false,
-      ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (showHeaderBackdrop)
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: LibraryHeaderBackdrop.heightFor(context),
-              child: const LibraryHeaderBackdrop(),
-            ),
-          Scaffold(
-            backgroundColor: showHeaderBackdrop ? Colors.transparent : null,
-            extendBody: !useRail,
-            appBar: _appBar(context, hasLibrary: hasLibrary),
-            body: Stack(
-              fit: StackFit.expand,
-              children: [
-                mainRow,
-                ValueListenableBuilder<bool>(
-                  valueListenable: ExternalImports.dragging,
-                  builder: (context, dragging, _) => dragging
-                      ? const Positioned.fill(child: _DropTargetOverlay())
-                      : const SizedBox.shrink(),
-                ),
-              ],
-            ),
-            bottomNavigationBar: useRail
-                ? null
-                : LibraryCompactNavigationBar(
-                    selectedIndex: _tabIndex,
-                    onDestinationSelected: _selectTab,
-                    fab: showFab ? _libraryFabMenu(canImport) : null,
-                  ),
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (showHeaderBackdrop)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: LibraryHeaderBackdrop.heightFor(context),
+            child: const LibraryHeaderBackdrop(),
           ),
-        ],
-      ),
+        Scaffold(
+          backgroundColor: showHeaderBackdrop ? Colors.transparent : null,
+          extendBody: !useRail,
+          appBar: _appBar(context, hasLibrary: hasLibrary),
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              mainRow,
+              ValueListenableBuilder<bool>(
+                valueListenable: ExternalImports.dragging,
+                builder: (context, dragging, _) => dragging
+                    ? const Positioned.fill(child: _DropTargetOverlay())
+                    : const SizedBox.shrink(),
+              ),
+            ],
+          ),
+          bottomNavigationBar: useRail
+              ? null
+              : LibraryCompactNavigationBar(
+                  selectedIndex: _tabIndex,
+                  onDestinationSelected: _selectTab,
+                  fab: showFab ? _libraryFabMenu(canImport) : null,
+                ),
+        ),
+      ],
     );
   }
 
