@@ -1,6 +1,7 @@
 import 'package:ascbook/core/app_colors.dart';
 import 'package:ascbook/features/settings/app_settings.dart';
 import 'package:ascbook/features/settings/app_theme_settings_screen.dart';
+import 'package:ascbook/features/settings/reader_themes_settings_screen.dart';
 import 'package:ascbook/l10n/strings.dart';
 import 'package:ascbook/main.dart';
 import 'package:flutter/painting.dart';
@@ -96,5 +97,36 @@ void main() {
     expect(find.text(AppStrings.themeSystem), findsOneWidget);
     expect(find.text('Accent color'), findsNothing);
     expect(find.textContaining('#'), findsNothing);
+
+    await tester.tap(find.text(AppStrings.themeDark));
+    await tester.pump();
+    expect(settings.appThemeMode, 'dark');
+    expect(settings.readerThemeMode, 'light');
+  });
+
+  testWidgets('reader theme settings have an independent light and dark mode', (
+    tester,
+  ) async {
+    final settings = AppSettingsController();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(colorScheme: AppColors.accentScheme(Brightness.light)),
+        home: ReaderThemesSettingsScreen(settings: settings),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(SegmentedButton<String>), findsOneWidget);
+    expect(find.text(AppStrings.readerModeLabel), findsOneWidget);
+    expect(find.text(AppStrings.themeLight), findsOneWidget);
+    expect(find.text(AppStrings.themeDark), findsOneWidget);
+    expect(find.text(AppStrings.themeSystem), findsOneWidget);
+
+    await tester.tap(find.text(AppStrings.themeDark));
+    await tester.pump();
+    expect(settings.readerThemeMode, 'dark');
+    expect(settings.isReaderDark, isTrue);
+    expect(settings.appThemeMode, 'light');
+    expect(settings.isDark, isFalse);
   });
 }

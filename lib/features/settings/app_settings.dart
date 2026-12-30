@@ -624,6 +624,7 @@ class AppSettingsController extends ChangeNotifier {
   static const dynamicThemeId = 'dynamic';
 
   static const _kAppTheme = 'app.theme_mode';
+  static const _kReaderThemeMode = 'reader.theme_mode';
   static const _kReaderThemes = 'reader.themes';
   static const _kSelectedTheme = 'reader.selected_theme';
   static const _kTypography = 'reader.typography';
@@ -639,6 +640,7 @@ class AppSettingsController extends ChangeNotifier {
 
   LibraryRepository? _repository;
   String _appThemeMode = 'light';
+  String _readerThemeMode = 'light';
   ReadingPrefs _readingPrefs = const ReadingPrefs();
   ReaderGestureSettings _readerGestures = ReaderGestureSettings();
   Set<ReaderStatusItem> _statusBarItems = const {
@@ -664,7 +666,12 @@ class AppSettingsController extends ChangeNotifier {
   ReaderColors? _accentDark;
 
   String get appThemeMode => _appThemeMode;
-  bool get isDark => switch (_appThemeMode) {
+  bool get isDark => _isDarkForMode(_appThemeMode);
+
+  String get readerThemeMode => _readerThemeMode;
+  bool get isReaderDark => _isDarkForMode(_readerThemeMode);
+
+  static bool _isDarkForMode(String mode) => switch (mode) {
     'system' =>
       PlatformDispatcher.instance.platformBrightness == Brightness.dark,
     'dark' => true,
@@ -730,15 +737,15 @@ class AppSettingsController extends ChangeNotifier {
     _accentDark = dark;
   }
 
-  /// Colors for the current app mode: light or dark variant.
+  /// Colors for the reader mode: light or dark variant.
   ReaderColors get activeReaderColors =>
       _colorsForThemeId(_selectedReaderThemeId);
 
   ReaderColors _colorsForThemeId(String themeId) {
     if (themeId == dynamicThemeId) {
-      final dynamic = isDark ? _accentDark : _accentLight;
+      final dynamic = isReaderDark ? _accentDark : _accentLight;
       if (dynamic != null) return dynamic;
-      return isDark
+      return isReaderDark
           ? const ReaderColors(background: '#121212', foreground: '#E6E6E6')
           : const ReaderColors(background: '#FFFFFF', foreground: '#1A1A1A');
     }
@@ -746,7 +753,7 @@ class AppSettingsController extends ChangeNotifier {
       (theme) => theme.id == themeId,
       orElse: () => _readerThemes.first,
     );
-    return theme.forDarkMode(isDark);
+    return theme.forDarkMode(isReaderDark);
   }
 
   /// Overrides for one book, loaded from `book_settings` on first use.
@@ -969,6 +976,17 @@ class AppSettingsController extends ChangeNotifier {
       _appThemeMode = mode as String;
     }
 
+    final readerMode = _readSetting(_kReaderThemeMode);
+    if (readerMode == 'light' ||
+        readerMode == 'dark' ||
+        readerMode == 'system') {
+      _readerThemeMode = readerMode as String;
+    } else {
+      // Older data only had one theme mode; keep the reader matching it.
+      _readerThemeMode = _appThemeMode;
+      _writeSetting(_kReaderThemeMode, _readerThemeMode);
+    }
+
     final themesRaw = _readSetting(_kReaderThemes);
     if (themesRaw is List) {
       final parsed = <ReaderThemePreset>[];
@@ -1101,6 +1119,7 @@ class AppSettingsController extends ChangeNotifier {
   void resetForNewLibrary(LibraryRepository repository) {
     _repository = null;
     _appThemeMode = 'light';
+    _readerThemeMode = 'light';
     _readingPrefs = const ReadingPrefs();
     _readerGestures = ReaderGestureSettings();
     _statusBarItems = const {
@@ -1142,6 +1161,14 @@ class AppSettingsController extends ChangeNotifier {
     if (mode == _appThemeMode) return;
     _appThemeMode = mode;
     _writeSetting(_kAppTheme, mode);
+    notifyListeners();
+  }
+
+  void setReaderThemeMode(String mode) {
+    if (mode != 'light' && mode != 'dark' && mode != 'system') return;
+    if (mode == _readerThemeMode) return;
+    _readerThemeMode = mode;
+    _writeSetting(_kReaderThemeMode, mode);
     notifyListeners();
   }
 
@@ -1292,6 +1319,18 @@ class AppSettingsController extends ChangeNotifier {
       _writeSetting(_kAppTheme, _appThemeMode);
     }
 
+    final readerMode = snapshot['readerThemeMode'];
+    if (readerMode == 'light' ||
+        readerMode == 'dark' ||
+        readerMode == 'system') {
+      _readerThemeMode = readerMode as String;
+      _writeSetting(_kReaderThemeMode, _readerThemeMode);
+    } else if (mode == 'light' || mode == 'dark' || mode == 'system') {
+      // Backups created before reader mode existed shared the app mode.
+      _readerThemeMode = mode as String;
+      _writeSetting(_kReaderThemeMode, _readerThemeMode);
+    }
+
     final themesRaw = snapshot['readerThemes'];
     if (themesRaw is List) {
       final parsed = <ReaderThemePreset>[];
@@ -1406,6 +1445,7 @@ class AppSettingsController extends ChangeNotifier {
   /// Portable settings snapshot written into a backup's `settings.json`.
   Map<String, Object?> backupSnapshot() => {
     'themeMode': _appThemeMode,
+    'readerThemeMode': _readerThemeMode,
     'readerThemes': [for (final theme in _readerThemes) theme.toJson()],
     'selectedReaderTheme': _selectedReaderThemeId,
     'typography': _typography.toJson(),

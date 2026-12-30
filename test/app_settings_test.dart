@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test(
-    'app theme and reader themes persist with light and dark variants',
+    'app theme and reader themes persist with independent light and dark modes',
     () async {
       final db = AppDatabase.inMemory();
       addTearDown(db.close);
@@ -13,10 +13,16 @@ void main() {
       final settings = AppSettingsController();
       await settings.load(repo);
       expect(settings.isDark, isFalse);
+      expect(settings.isReaderDark, isFalse);
       expect(settings.activeReaderColors.background, '#FFFFFF');
 
       settings.setAppThemeMode('dark');
       expect(settings.isDark, isTrue);
+      expect(settings.isReaderDark, isFalse);
+      expect(settings.activeReaderColors.background, '#FFFFFF');
+
+      settings.setReaderThemeMode('dark');
+      expect(settings.isReaderDark, isTrue);
       expect(settings.activeReaderColors.background, '#121212');
 
       const preset = ReaderThemePreset(
@@ -28,13 +34,20 @@ void main() {
       settings.saveReaderTheme(preset, select: true);
       expect(settings.selectedReaderThemeId, 'custom');
       expect(settings.activeReaderColors.background, '#222222');
-      settings.setAppThemeMode('light');
+      settings.setReaderThemeMode('light');
       expect(settings.activeReaderColors.background, '#EEEEEE');
+      expect(settings.isDark, isTrue);
+      settings.setReaderThemeMode('dark');
+      settings.setAppThemeMode('light');
+      expect(settings.activeReaderColors.background, '#222222');
 
       // Reload from the same database.
       final reloaded = AppSettingsController();
       await reloaded.load(repo);
       expect(reloaded.isDark, isFalse);
+      expect(reloaded.isReaderDark, isTrue);
+      expect(reloaded.appThemeMode, 'light');
+      expect(reloaded.readerThemeMode, 'dark');
       expect(reloaded.selectedReaderThemeId, 'custom');
       expect(reloaded.readerThemes.any((t) => t.name == 'Mine'), isTrue);
       expect(
@@ -50,6 +63,25 @@ void main() {
       expect(reloaded.readerThemes, isNotEmpty);
     },
   );
+
+  test('legacy data migrates reader mode from the app theme mode', () async {
+    final db = AppDatabase.inMemory();
+    addTearDown(db.close);
+    final repo = LibraryRepository(db);
+    repo.setSetting('app.theme_mode', '"dark"');
+    final settings = AppSettingsController();
+    await settings.load(repo);
+    expect(settings.appThemeMode, 'dark');
+    expect(settings.readerThemeMode, 'dark');
+    expect(settings.activeReaderColors.background, '#121212');
+
+    settings.setAppThemeMode('light');
+    final reloaded = AppSettingsController();
+    await reloaded.load(repo);
+    expect(reloaded.appThemeMode, 'light');
+    expect(reloaded.readerThemeMode, 'dark');
+    expect(reloaded.activeReaderColors.background, '#121212');
+  });
 
   test('reader typography settings persist and reset', () async {
     final db = AppDatabase.inMemory();
@@ -103,41 +135,46 @@ void main() {
     expect(migrated.toJson().containsKey('fontScale'), isFalse);
   });
 
-  test('dynamic reader theme follows the app light and dark modes', () async {
-    final db = AppDatabase.inMemory();
-    addTearDown(db.close);
-    final repo = LibraryRepository(db);
-    final settings = AppSettingsController();
-    await settings.load(repo);
-    expect(
-      settings.readerThemes.any(
-        (theme) => theme.id == AppSettingsController.dynamicThemeId,
-      ),
-      isTrue,
-    );
+  test(
+    'dynamic reader theme follows the reader light and dark modes',
+    () async {
+      final db = AppDatabase.inMemory();
+      addTearDown(db.close);
+      final repo = LibraryRepository(db);
+      final settings = AppSettingsController();
+      await settings.load(repo);
+      expect(
+        settings.readerThemes.any(
+          (theme) => theme.id == AppSettingsController.dynamicThemeId,
+        ),
+        isTrue,
+      );
 
-    const lightColors = ReaderColors(
-      background: '#EEF2FF',
-      foreground: '#101828',
-    );
-    const darkColors = ReaderColors(
-      background: '#1A1B22',
-      foreground: '#E4E6F0',
-    );
-    settings.setReaderColors(light: lightColors, dark: darkColors);
-    settings.selectReaderTheme(AppSettingsController.dynamicThemeId);
-    expect(settings.selectedReaderThemeId, 'dynamic');
-    expect(settings.activeReaderColors.background, '#EEF2FF');
-    settings.setAppThemeMode('dark');
-    expect(settings.activeReaderColors.background, '#1A1B22');
+      const lightColors = ReaderColors(
+        background: '#EEF2FF',
+        foreground: '#101828',
+      );
+      const darkColors = ReaderColors(
+        background: '#1A1B22',
+        foreground: '#E4E6F0',
+      );
+      settings.setReaderColors(light: lightColors, dark: darkColors);
+      settings.selectReaderTheme(AppSettingsController.dynamicThemeId);
+      expect(settings.selectedReaderThemeId, 'dynamic');
+      expect(settings.activeReaderColors.background, '#EEF2FF');
+      settings.setAppThemeMode('dark');
+      expect(settings.activeReaderColors.background, '#EEF2FF');
+      settings.setReaderThemeMode('dark');
+      expect(settings.activeReaderColors.background, '#1A1B22');
 
-    // The dynamic choice persists; the theme itself cannot be deleted.
-    final reloaded = AppSettingsController();
-    await reloaded.load(repo);
-    expect(reloaded.selectedReaderThemeId, 'dynamic');
-    reloaded.deleteReaderTheme(AppSettingsController.dynamicThemeId);
-    expect(reloaded.selectedReaderThemeId, 'dynamic');
-  });
+      // The dynamic choice persists; the theme itself cannot be deleted.
+      final reloaded = AppSettingsController();
+      await reloaded.load(repo);
+      expect(reloaded.selectedReaderThemeId, 'dynamic');
+      reloaded.deleteReaderTheme(AppSettingsController.dynamicThemeId);
+      expect(reloaded.selectedReaderThemeId, 'dynamic');
+    },
+  );
 
   test('reading preferences and system theme persist', () async {
     final db = AppDatabase.inMemory();
@@ -147,6 +184,7 @@ void main() {
     await settings.load(repo);
 
     settings.setAppThemeMode('system');
+    settings.setReaderThemeMode('system');
     settings.setKeepAwake(false);
     settings.setReaderDim(0.45);
     settings.setAutoHideSeconds(0);
@@ -155,6 +193,7 @@ void main() {
     final reloaded = AppSettingsController();
     await reloaded.load(repo);
     expect(reloaded.appThemeMode, 'system');
+    expect(reloaded.readerThemeMode, 'system');
     expect(reloaded.readingPrefs.keepAwake, isFalse);
     expect(reloaded.readingPrefs.dimLevel, closeTo(0.45, 0.001));
     expect(reloaded.readingPrefs.autoHideSeconds, 0);
@@ -290,6 +329,28 @@ void main() {
     expect(snapshot.containsKey('appAccentColor'), isFalse);
     expect(snapshot.containsKey('appColorScheme'), isFalse);
     expect(snapshot.containsKey('appDynamicVariant'), isFalse);
+  });
+
+  test('backup snapshots keep app and reader theme modes separate', () async {
+    final db = AppDatabase.inMemory();
+    addTearDown(db.close);
+    final repo = LibraryRepository(db);
+    final settings = AppSettingsController();
+    await settings.load(repo);
+    settings
+      ..setAppThemeMode('dark')
+      ..setReaderThemeMode('light');
+
+    final restored = AppSettingsController();
+    restored.applyBackupSnapshot(settings.backupSnapshot());
+    expect(restored.appThemeMode, 'dark');
+    expect(restored.readerThemeMode, 'light');
+
+    // Older backups only carried the shared theme mode.
+    final legacy = AppSettingsController();
+    legacy.applyBackupSnapshot({'themeMode': 'system'});
+    expect(legacy.appThemeMode, 'system');
+    expect(legacy.readerThemeMode, 'system');
   });
 
   test('contrast ratio warns on unreadable color pairs', () {

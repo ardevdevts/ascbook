@@ -397,7 +397,7 @@ abstract final class AppStrings {
   static const settingsSystemSection = 'System';
   static const appThemeSection = 'App theme';
   static const appThemeDescription =
-      'Choose light, dark, or match the system. The reader colors are separate.';
+      'Choose light, dark, or match the system for the app. The reader has its own mode.';
   static const themeLight = 'Light';
   static const themeDark = 'Dark';
   static const themeSystem = 'System';
@@ -459,7 +459,10 @@ abstract final class AppStrings {
   static const readerActionUnavailable = 'Not available for this book.';
   static const readerThemesSection = 'Reader themes';
   static const readerThemesDescription =
-      'Each theme has a light variant and a dark variant. The reader uses the variant that matches the app theme.';
+      'Choose light, dark, or system for reading, then pick a theme. Each theme has a light and a dark variant.';
+  static const readerModeLabel = 'Reader mode';
+  static const readerModeDescription =
+      'Controls light and dark while reading, separately from the app theme.';
   static const newReaderTheme = 'New reader theme';
   static const readerThemeName = 'Theme name';
   static const lightVariant = 'Light variant';
@@ -476,7 +479,7 @@ abstract final class AppStrings {
   static const themeNameRequired = 'Enter a name.';
   static const editReaderTheme = 'Edit reader theme';
   static const themeSelected = 'Selected';
-  static const dynamicThemeNote = 'Follows the app theme colors.';
+  static const dynamicThemeNote = 'Uses the reader mode colors.';
   static const lastThemeError = 'Keep at least one reader theme.';
 
   static const debugSection = 'Debug';

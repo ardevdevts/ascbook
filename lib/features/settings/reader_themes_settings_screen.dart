@@ -26,12 +26,65 @@ class _ReaderThemesSettingsScreenState
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final themes = settings.readerThemes;
-    final rows = <Widget>[];
-    for (final preset in themes) {
-      if (rows.isNotEmpty) {
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) {
+        final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
+        final themes = settings.readerThemes;
+        final rows = <Widget>[];
+        for (final preset in themes) {
+          if (rows.isNotEmpty) {
+            rows.add(
+              Divider(
+                height: 0.6,
+                thickness: 0.6,
+                indent: 16,
+                color: scheme.outlineVariant,
+              ),
+            );
+          }
+          final selected = settings.selectedReaderThemeId == preset.id;
+          rows.add(
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 12,
+              ),
+              selected: selected,
+              leading: _ThemeSwatch(preset: preset),
+              title: Text(preset.name),
+              subtitle: preset.id == AppSettingsController.dynamicThemeId
+                  ? const Text(AppStrings.dynamicThemeNote)
+                  : selected
+                  ? const Text(AppStrings.themeSelected)
+                  : null,
+              onTap: () => settings.selectReaderTheme(preset.id),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (selected)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: AppIcon(
+                        AppIcons.check,
+                        size: 20,
+                        color: scheme.primary,
+                      ),
+                    ),
+                  if (preset.id != AppSettingsController.dynamicThemeId)
+                    AppIconButton(
+                      tooltip: AppStrings.editReaderTheme,
+                      icon: const AppIcon(AppIcons.edit, size: 20),
+                      variant: AppIconButtonVariant.standard,
+                      size: AppIconButtonSize.xs,
+                      onPressed: () => _openEditor(context, preset),
+                    ),
+                ],
+              ),
+            ),
+          );
+        }
         rows.add(
           Divider(
             height: 0.6,
@@ -40,103 +93,107 @@ class _ReaderThemesSettingsScreenState
             color: scheme.outlineVariant,
           ),
         );
-      }
-      final selected = settings.selectedReaderThemeId == preset.id;
-      rows.add(
-        ListTile(
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 12,
+        rows.add(
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 12,
+            ),
+            leading: Container(
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest,
+                shape: BoxShape.circle,
+              ),
+              child: AppIcon(AppIcons.add, size: 20, color: scheme.primary),
+            ),
+            title: Text(
+              AppStrings.newReaderTheme,
+              style: theme.textTheme.bodyLargeEmphasized?.copyWith(
+                color: scheme.primary,
+              ),
+            ),
+            onTap: () => _openEditor(context, null),
           ),
-          selected: selected,
-          leading: _ThemeSwatch(preset: preset),
-          title: Text(preset.name),
-          subtitle: preset.id == AppSettingsController.dynamicThemeId
-              ? const Text(AppStrings.dynamicThemeNote)
-              : selected
-              ? const Text(AppStrings.themeSelected)
-              : null,
-          onTap: () => settings.selectReaderTheme(preset.id),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (selected)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: AppIcon(
-                    AppIcons.check,
-                    size: 20,
-                    color: scheme.primary,
+        );
+        return Scaffold(
+          appBar: AppBar(
+            leading: const AppBackButton(),
+            title: const Text(AppStrings.readerThemesSection),
+          ),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                children: [
+                  const SettingsSectionHeader(
+                    title: AppStrings.readerThemesSection,
+                    description: AppStrings.readerThemesDescription,
                   ),
-                ),
-              if (preset.id != AppSettingsController.dynamicThemeId)
-                AppIconButton(
-                  tooltip: AppStrings.editReaderTheme,
-                  icon: const AppIcon(AppIcons.edit, size: 20),
-                  variant: AppIconButtonVariant.standard,
-                  size: AppIconButtonSize.xs,
-                  onPressed: () => _openEditor(context, preset),
-                ),
-            ],
-          ),
-        ),
-      );
-    }
-    rows.add(
-      Divider(
-        height: 0.6,
-        thickness: 0.6,
-        indent: 16,
-        color: scheme.outlineVariant,
-      ),
-    );
-    rows.add(
-      ListTile(
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 12,
-        ),
-        leading: Container(
-          width: 40,
-          height: 40,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerHighest,
-            shape: BoxShape.circle,
-          ),
-          child: AppIcon(AppIcons.add, size: 20, color: scheme.primary),
-        ),
-        title: Text(
-          AppStrings.newReaderTheme,
-          style: Theme.of(context).textTheme.bodyLargeEmphasized
-              ?.copyWith(color: scheme.primary),
-        ),
-        onTap: () => _openEditor(context, null),
-      ),
-    );
-    return ListenableBuilder(
-      listenable: settings,
-      builder: (context, _) => Scaffold(
-        appBar: AppBar(
-          leading: const AppBackButton(),
-          title: const Text(AppStrings.readerThemesSection),
-        ),
-        body: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-              children: [
-                const SettingsSectionHeader(
-                  title: AppStrings.readerThemesSection,
-                  description: AppStrings.readerThemesDescription,
-                ),
-                SettingsPanel(children: rows),
-              ],
+                  SettingsPanel(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              AppStrings.readerModeLabel,
+                              style: theme.textTheme.bodyLargeEmphasized,
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              AppStrings.readerModeDescription,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            SegmentedButton<String>(
+                              segments: const [
+                                ButtonSegment(
+                                  value: 'light',
+                                  icon: AppIcon(AppIcons.lightMode, size: 18),
+                                  label: Text(AppStrings.themeLight),
+                                ),
+                                ButtonSegment(
+                                  value: 'dark',
+                                  icon: AppIcon(AppIcons.darkMode, size: 18),
+                                  label: Text(AppStrings.themeDark),
+                                ),
+                                ButtonSegment(
+                                  value: 'system',
+                                  icon: AppIcon(AppIcons.systemMode, size: 18),
+                                  label: Text(AppStrings.themeSystem),
+                                ),
+                              ],
+                              selected: {settings.readerThemeMode},
+                              showSelectedIcon: false,
+                              onSelectionChanged: (selection) {
+                                settings.setReaderThemeMode(selection.first);
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      Divider(
+                        height: 0.6,
+                        thickness: 0.6,
+                        indent: 16,
+                        color: scheme.outlineVariant,
+                      ),
+                      ...rows,
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 

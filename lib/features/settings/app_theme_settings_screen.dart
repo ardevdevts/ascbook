@@ -7,7 +7,7 @@ import '../../l10n/strings.dart';
 import 'app_settings.dart';
 import 'settings_widgets.dart';
 
-/// App theme settings: light, dark, or system. The accent is fixed.
+/// App shell theme settings: light, dark, or system. The accent is fixed.
 class AppThemeSettingsScreen extends StatelessWidget {
   const AppThemeSettingsScreen({super.key, required this.settings});
 
