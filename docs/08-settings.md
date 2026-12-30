@@ -19,6 +19,7 @@ group listed below except where noted.
 | `reader.selected_theme` | Active reader theme |
 | `reader.typography` | Global typography |
 | `reader.reading` | Dim, keep-awake, auto-hide, orientation, margin |
+| `reader.gestures` | Tap, swipe, and edge gesture bindings |
 | `reader.status_bar` | Status-bar items |
 | `reader.tts` | Read-aloud settings |
 | `reader.imported_fonts` | Imported font files (not backed up) |
@@ -44,6 +45,19 @@ group listed below except where noted.
 
 Orientation is applied as soon as it changes. Dimming is a page overlay, not a
 system setting.
+
+## Reader gestures
+
+Settings → Reader gestures configures tap zones, horizontal page swipes, and
+left/right edge slides. Tap zones and swipes can run page navigation, controls,
+Quick Actions, bookmark, contents, search, or read-aloud. Edge slides can run
+brightness, volume, Quick Actions, or one-shot reader actions. A master switch
+turns customized gestures off; **Reset gestures** restores the defaults.
+
+Defaults are tap left/right for previous/next page, tap center to toggle
+controls, horizontal swipes for page turns, left edge for brightness, and right
+edge for volume. Bindings are global across books and formats, persist under
+`reader.gestures`, and are included in backups.
 
 ## Reader themes
 

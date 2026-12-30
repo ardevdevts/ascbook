@@ -22,6 +22,41 @@ keep-awake, and the mobile orientation preference.
 Reader colors are checked for WCAG contrast in the theme editor; combinations
 under 4.5:1 get a warning.
 
+## Reader gestures
+
+All three readers share configurable gesture navigation. Defaults follow
+Readest: tap the left or right side to turn the page, tap the center to toggle
+reader chrome, swipe left or right to turn the page, slide along the left edge
+for brightness, and slide along the right edge for volume.
+
+| Trigger | Default action |
+|---------|----------------|
+| Tap left zone | Previous page |
+| Tap center | Show or hide controls |
+| Tap right zone | Next page |
+| Swipe left | Next page |
+| Swipe right | Previous page |
+| Slide on left edge | Brightness |
+| Slide on right edge | Volume |
+
+Each trigger can be rebound in Settings → Reader gestures to another action:
+nothing, page navigation, controls, brightness, volume, bookmark, contents,
+in-book search, read-aloud, or Quick Actions. Actions a format does not support
+are ignored or report that they are unavailable for that book. Turning reader
+gestures off restores the standard EPUB edge taps and page swipes.
+
+Edge slides reserve 10% of the width on each side, activate only on a vertical
+dominant drag, and show a transient capsule at that edge with the current
+percentage and fill bar. Slide up to increase, down to decrease.
+
+On Android and iOS, brightness controls the reader window's screen brightness
+and releases the override when the reader closes or the app backgrounds;
+volume controls media volume. On platforms without native controls, brightness
+falls back to page dimming and volume falls back to the read-aloud speech
+volume. The Quick Actions sheet exposes both sliders plus the book's available
+quick actions, and is also reachable from the bottom bar's More menu in EPUB
+and PDF, and from the app bar in Text.
+
 ## EPUB reader
 
 Powered by the vendored Galley engine.
