@@ -226,6 +226,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           scrolledUnderElevation: 0,
+          centerTitle: false,
           leading: const AppBackButton(),
           titleSpacing: 4,
           title: Text(

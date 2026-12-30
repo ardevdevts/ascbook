@@ -13,11 +13,11 @@ void main() {
 
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     final scheme = app.darkTheme!.colorScheme;
-    expect(scheme.surface, const Color(0xFF121213));
-    expect(scheme.surfaceContainerLow, const Color(0xFF151516));
-    expect(scheme.surfaceContainer, const Color(0xFF181819));
-    expect(scheme.surfaceContainerHigh, const Color(0xFF1A1A1B));
-    expect(scheme.surfaceContainerHighest, const Color(0xFF1F1F21));
+    expect(scheme.surface, const Color(0xFF0F0F0F));
+    expect(scheme.surfaceContainerLow, const Color(0xFF0D0D0E));
+    expect(scheme.surfaceContainer, const Color(0xFF101011));
+    expect(scheme.surfaceContainerHigh, const Color(0xFF131315));
+    expect(scheme.surfaceContainerHighest, const Color(0xFF17181A));
     expect(scheme.outlineVariant, const Color(0xFF2F2F32));
   });
 

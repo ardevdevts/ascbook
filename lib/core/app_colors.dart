@@ -10,14 +10,14 @@ import 'package:material_ui/material_ui.dart';
 /// instead of hardcoding white.
 abstract final class AppColors {
   /// Primary surface: near-black charcoal.
-  static const Color surface = Color(0xFF1A1A1A);
+  static const Color surface = Color(0xFF0F0F0F);
 
   /// Secondary content on [surface] (white at 64%).
   static const Color onSurfaceMuted = Color(0xA3FFFFFF);
 
-  /// Raised surface on [surface] (white at 8% over [surface]): drawer cards
-  /// and panels sitting on the dark sheet background.
-  static const Color surfaceHigh = Color(0xFF2C2C2C);
+  /// Raised surface one step above [surface]: drawer cards and panels
+  /// sitting on the dark sheet background, and the library header.
+  static const Color surfaceHigh = Color(0xFF1C1C1C);
 
   /// Scheme generated from the user's accent color.
   ///

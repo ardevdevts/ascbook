@@ -15,9 +15,13 @@ import 'app_m3e_theme.dart';
 /// the dynamic (Material You) scheme. Secondary/tertiary hues are left
 /// untouched so data colors (e.g. stats charts) keep their distinction.
 class AppDrawerTheme extends StatelessWidget {
-  const AppDrawerTheme({super.key, required this.child});
+  const AppDrawerTheme({super.key, required this.child, this.backgroundColor});
 
   final Widget child;
+
+  /// Surface painted behind [child]; defaults to [AppColors.surface].
+  /// Header usages pass a lighter step so they blend with their backdrop.
+  final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
@@ -77,7 +81,10 @@ class AppDrawerTheme extends StatelessWidget {
             displayColor: accent.onSurface,
           ),
         ),
-        child: Material(color: AppColors.surface, child: child),
+        child: Material(
+          color: backgroundColor ?? AppColors.surface,
+          child: child,
+        ),
       ),
     );
   }

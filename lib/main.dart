@@ -36,14 +36,14 @@ class AscBookApp extends StatelessWidget {
     final scheme = AppColors.accentScheme(settings.appAccentColor, brightness);
     if (brightness != Brightness.dark) return scheme;
     return scheme.copyWith(
-      surface: const Color(0xFF121213),
-      surfaceDim: const Color(0xFF0F0F10),
-      surfaceBright: const Color(0xFF262628),
-      surfaceContainerLowest: const Color(0xFF0E0E0F),
-      surfaceContainerLow: const Color(0xFF151516),
-      surfaceContainer: const Color(0xFF181819),
-      surfaceContainerHigh: const Color(0xFF1A1A1B),
-      surfaceContainerHighest: const Color(0xFF1F1F21),
+      surface: const Color(0xFF0F0F0F),
+      surfaceDim: const Color(0xFF080808),
+      surfaceBright: const Color(0xFF1A1A1C),
+      surfaceContainerLowest: const Color(0xFF070707),
+      surfaceContainerLow: const Color(0xFF0D0D0E),
+      surfaceContainer: const Color(0xFF101011),
+      surfaceContainerHigh: const Color(0xFF131315),
+      surfaceContainerHighest: const Color(0xFF17181A),
       onSurface: const Color(0xFFEAEAEC),
       onSurfaceVariant: const Color(0xFFB5B5B9),
       outline: const Color(0xFF86868B),

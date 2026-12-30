@@ -1654,7 +1654,9 @@ class _LibraryScreenState extends State<LibraryScreen>
               },
             )
           : null,
-      backgroundColor: _tabIndex == 0 ? Colors.transparent : AppColors.surface,
+      backgroundColor: _tabIndex == 0
+          ? Colors.transparent
+          : AppColors.surfaceHigh,
       title: Text(
         _selectionMode
             ? AppStrings.selectedBooksCount(_selectedBookIds.length)
@@ -1679,7 +1681,10 @@ class _LibraryScreenState extends State<LibraryScreen>
     // the flat header wash on the Library tab, opaque surface elsewhere.
     return PreferredSize(
       preferredSize: appBar.preferredSize,
-      child: AppDrawerTheme(child: appBar),
+      child: AppDrawerTheme(
+        backgroundColor: AppColors.surfaceHigh,
+        child: appBar,
+      ),
     );
   }
 
@@ -1696,6 +1701,7 @@ class _LibraryScreenState extends State<LibraryScreen>
     final theme = Theme.of(context);
     final accent = AppColors.darkAccentScheme(theme.colorScheme.primary);
     return AppDrawerTheme(
+      backgroundColor: AppColors.surfaceHigh,
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
@@ -1788,12 +1794,10 @@ class _LibraryScreenState extends State<LibraryScreen>
           _libraryTabBar(context),
           Expanded(
             child: Material(
-              // One step lighter than the flat header in dark mode, with a
-              // hairline border tracing the rounded top so the header/panel
-              // boundary reads clearly.
-              color: scheme.brightness == Brightness.dark
-                  ? AppColors.surfaceHigh
-                  : scheme.surface,
+              // One step darker than the lighter flat header, with a
+              // hairline border (in the header color) tracing the rounded
+              // top so the header/panel boundary reads clearly.
+              color: scheme.surface,
               elevation: 0,
               shape: RoundedRectangleBorder(
                 borderRadius: const BorderRadius.vertical(

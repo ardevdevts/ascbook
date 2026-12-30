@@ -276,7 +276,7 @@ void main() {
         matching: find.byWidgetPredicate(
           (widget) =>
               widget is ColoredBox &&
-              widget.color == const Color(0xFF2C2C2C).withValues(alpha: 0.88),
+              widget.color == const Color(0xFF1C1C1C).withValues(alpha: 0.88),
         ),
       ),
       findsOneWidget,
