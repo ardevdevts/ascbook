@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../core/device_controls.dart';
 import '../library/library_repository.dart';
+import '../reader/reader_gestures.dart';
 import 'font_service.dart';
 
 /// Parses `#RRGGBB` into an opaque color; returns [fallback] when invalid.
@@ -630,6 +631,7 @@ class AppSettingsController extends ChangeNotifier {
   static const _kLibraryPrefs = 'library.view';
   static const _kLibrarySortDefaultMigrated = 'library.sort_recent_default';
   static const _kReadingPrefs = 'reader.reading';
+  static const _kReaderGestures = 'reader.gestures';
   static const _kStatusBar = 'reader.status_bar';
   static const _kTts = 'reader.tts';
   static const _kReadingGoal = 'stats.reading_goal';
@@ -638,6 +640,7 @@ class AppSettingsController extends ChangeNotifier {
   LibraryRepository? _repository;
   String _appThemeMode = 'light';
   ReadingPrefs _readingPrefs = const ReadingPrefs();
+  ReaderGestureSettings _readerGestures = ReaderGestureSettings();
   Set<ReaderStatusItem> _statusBarItems = const {
     ReaderStatusItem.timeLeft,
     ReaderStatusItem.remainingPages,
@@ -669,6 +672,7 @@ class AppSettingsController extends ChangeNotifier {
   };
 
   ReadingPrefs get readingPrefs => _readingPrefs;
+  ReaderGestureSettings get readerGestures => _readerGestures;
   Set<ReaderStatusItem> get statusBarItems => _statusBarItems;
   TtsSettings get tts => _tts;
   int get dailyGoalMinutes => _dailyGoalMinutes;
@@ -1026,6 +1030,15 @@ class AppSettingsController extends ChangeNotifier {
     }
     unawaited(applyReadingOrientation(_readingPrefs.orientation));
 
+    final gesturesRaw = _readSetting(_kReaderGestures);
+    if (gesturesRaw is Map<String, dynamic>) {
+      try {
+        _readerGestures = ReaderGestureSettings.fromJson(gesturesRaw);
+      } on Object {
+        _readerGestures = ReaderGestureSettings();
+      }
+    }
+
     final statusBarRaw = _readSetting(_kStatusBar);
     if (statusBarRaw is List) {
       _statusBarItems = {
@@ -1089,6 +1102,7 @@ class AppSettingsController extends ChangeNotifier {
     _repository = null;
     _appThemeMode = 'light';
     _readingPrefs = const ReadingPrefs();
+    _readerGestures = ReaderGestureSettings();
     _statusBarItems = const {
       ReaderStatusItem.timeLeft,
       ReaderStatusItem.remainingPages,
@@ -1158,6 +1172,32 @@ class AppSettingsController extends ChangeNotifier {
     if (_readingPrefs.orientation == orientation) return;
     _setReadingPrefs(_readingPrefs.copyWith(orientation: orientation));
     unawaited(applyReadingOrientation(orientation));
+  }
+
+  void setReaderGesturesEnabled(bool enabled) {
+    if (_readerGestures.enabled == enabled) return;
+    _setReaderGestures(_readerGestures.copyWith(enabled: enabled));
+  }
+
+  void setReaderGestureAction(
+    ReaderGesture gesture,
+    ReaderGestureAction action,
+  ) {
+    final next = _readerGestures.withBinding(gesture, action);
+    if (next == _readerGestures) return;
+    _setReaderGestures(next);
+  }
+
+  void resetReaderGestures() {
+    final next = ReaderGestureSettings();
+    if (next == _readerGestures) return;
+    _setReaderGestures(next);
+  }
+
+  void _setReaderGestures(ReaderGestureSettings gestures) {
+    _readerGestures = gestures;
+    _writeSetting(_kReaderGestures, gestures.toJson());
+    notifyListeners();
   }
 
   void setStatusBarItems(Set<ReaderStatusItem> items) {
@@ -1315,6 +1355,15 @@ class AppSettingsController extends ChangeNotifier {
         // Keep the current reading preferences on a corrupt snapshot.
       }
     }
+    final gestures = snapshot['readerGestures'];
+    if (gestures is Map<String, dynamic>) {
+      try {
+        _readerGestures = ReaderGestureSettings.fromJson(gestures);
+        _writeSetting(_kReaderGestures, _readerGestures.toJson());
+      } on Object {
+        // Keep the current gesture bindings on a corrupt snapshot.
+      }
+    }
     final tts = snapshot['tts'];
     if (tts is Map<String, dynamic>) {
       try {
@@ -1362,6 +1411,7 @@ class AppSettingsController extends ChangeNotifier {
     'typography': _typography.toJson(),
     'libraryView': _libraryPrefs.toJson(),
     'readingPrefs': _readingPrefs.toJson(),
+    'readerGestures': _readerGestures.toJson(),
     'tts': _tts.toJson(),
     'dailyGoal': {
       'minutes': _dailyGoalMinutes,

@@ -420,6 +420,43 @@ abstract final class AppStrings {
       'Lowers page brightness while reading without changing book colors.';
   static String readingAutoHideSeconds(int seconds) => '${seconds}s';
   static String readingDimPercent(int percent) => '$percent%';
+  static const readerGesturesSection = 'Reader gestures';
+  static const readerGesturesDescription =
+      'Customize tap zones, page swipes, and edge controls for every reader.';
+  static const readerGesturesEnableLabel = 'Enable reader gestures';
+  static const readerGesturesEnableDescription =
+      'Turn off to use the standard reader controls.';
+  static const readerGesturesTapZones = 'Tap zones';
+  static const readerGesturesSwipes = 'Page swipes';
+  static const readerGesturesEdges = 'Edge swipes';
+  static const readerGesturesEdgesDescription =
+      'Slide up or down along the left or right edge of the page. Slide up to increase and down to decrease.';
+  static const readerGesturesTapLeft = 'Tap left zone';
+  static const readerGesturesTapCenter = 'Tap center';
+  static const readerGesturesTapRight = 'Tap right zone';
+  static const readerGesturesSwipeLeft = 'Swipe left';
+  static const readerGesturesSwipeRight = 'Swipe right';
+  static const readerGesturesLeftEdge = 'Left edge';
+  static const readerGesturesRightEdge = 'Right edge';
+  static const readerGesturesReset = 'Reset gestures';
+  static const gestureActionNone = 'Nothing';
+  static const gestureActionPreviousPage = 'Previous page';
+  static const gestureActionNextPage = 'Next page';
+  static const gestureActionToggleChrome = 'Show or hide controls';
+  static const gestureActionBrightness = 'Brightness';
+  static const gestureActionVolume = 'Volume';
+  static const gestureActionBookmark = 'Bookmark this page';
+  static const gestureActionContents = 'Contents';
+  static const gestureActionSearch = 'Search in book';
+  static const gestureActionReadAloud = 'Read aloud';
+  static const gestureActionQuickActions = 'Quick actions';
+  static const readerBrightnessLabel = 'Brightness';
+  static const readerVolumeLabel = 'Volume';
+  static const readerQuickActionsTitle = 'Quick actions';
+  static const readerQuickActionsDescription =
+      'Adjust the page and take common actions without leaving the book.';
+  static const readerQuickActionsActions = 'Actions';
+  static const readerActionUnavailable = 'Not available for this book.';
   static const readerThemesSection = 'Reader themes';
   static const readerThemesDescription =
       'Each theme has a light variant and a dark variant. The reader uses the variant that matches the app theme.';

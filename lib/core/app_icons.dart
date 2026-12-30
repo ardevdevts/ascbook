@@ -87,6 +87,7 @@ abstract final class AppIcons {
   static const AppIconData darkMode = HugeIcons.strokeRoundedMoon02;
   static const AppIconData systemMode = HugeIcons.strokeRoundedComputer;
   static const AppIconData rotate = HugeIcons.strokeRoundedRefresh01;
+  static const AppIconData gestures = HugeIcons.strokeRoundedDragDropHorizontal;
   static const AppIconData brightness = HugeIcons.strokeRoundedContrast;
   static const AppIconData keepAwake = HugeIcons.strokeRoundedEye;
   static const AppIconData timer = HugeIcons.strokeRoundedTimer01;
