@@ -4,18 +4,15 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
+import '../../core/app_splash_mark.dart';
 import '../../l10n/strings.dart';
 import '../../core/m3_surface.dart';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
-  static final _profileUrl = Uri.parse('https://github.com/ardevdevts');
   static final _repositoryUrl = Uri.parse(
     'https://github.com/ardevdevts/ascbook',
-  );
-  static final _contributionsUrl = Uri.parse(
-    'https://github.com/ardevdevts/ascbook/graphs/contributors',
   );
   static final _licenseUrl = Uri.parse(
     'https://www.gnu.org/licenses/gpl-3.0.html',
@@ -49,26 +46,10 @@ class AboutScreen extends StatelessWidget {
               _Panel(
                 padding: const EdgeInsets.all(20),
                 child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ClipOval(
-                      child: Image.network(
-                        'https://avatars.githubusercontent.com/u/178658346?v=4',
-                        width: 64,
-                        height: 64,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => Container(
-                          width: 64,
-                          height: 64,
-                          color: scheme.primaryContainer,
-                          alignment: Alignment.center,
-                          child: Text(
-                            AppStrings.aboutInitials,
-                            style: theme.textTheme.titleMediumEmphasized
-                                ?.copyWith(color: scheme.onPrimaryContainer),
-                          ),
-                        ),
-                      ),
+                    const ClipRRect(
+                      borderRadius: BorderRadius.all(Radius.circular(16)),
+                      child: AppSplashMark(size: 64),
                     ),
                     const SizedBox(width: 16),
                     Expanded(
@@ -76,26 +57,15 @@ class AboutScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            AppStrings.aboutTitle,
+                            AppStrings.appTitle,
                             style: theme.textTheme.titleLargeEmphasized,
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 4),
                           Text(
-                            AppStrings.aboutHandle,
+                            AppStrings.aboutTagline,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            AppStrings.aboutBio,
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                          const SizedBox(height: 12),
-                          _linkButton(
-                            context,
-                            label: AppStrings.aboutGitHubProfile,
-                            url: _profileUrl,
                           ),
                         ],
                       ),
@@ -106,28 +76,16 @@ class AboutScreen extends StatelessWidget {
               const SizedBox(height: 24),
               _section(
                 context,
-                title: AppStrings.aboutProjectsSection,
-                child: const Text(AppStrings.aboutProjectsDescription),
-              ),
-              const SizedBox(height: 24),
-              _section(
-                context,
-                title: AppStrings.aboutContributionsSection,
+                title: AppStrings.aboutOverviewSection,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(AppStrings.aboutContributionsSummary),
+                    const Text(AppStrings.aboutOverviewDescription),
                     const SizedBox(height: 8),
                     _linkTile(
                       context,
-                      icon: AppIcons.graph,
-                      title: AppStrings.aboutContributionGraph,
-                      url: _contributionsUrl,
-                    ),
-                    _linkTile(
-                      context,
-                      icon: AppIcons.library,
-                      title: AppStrings.aboutMestioraSource,
+                      icon: AppIcons.code,
+                      title: AppStrings.aboutSourceCode,
                       url: _repositoryUrl,
                     ),
                   ],
@@ -215,16 +173,6 @@ class AboutScreen extends StatelessWidget {
       ],
     );
   }
-
-  Widget _linkButton(
-    BuildContext context, {
-    required String label,
-    required Uri url,
-  }) => OutlinedButton.icon(
-    onPressed: () => _openLink(context, url),
-    icon: const AppIcon(AppIcons.externalLink, size: 18),
-    label: Text(label),
-  );
 
   Widget _linkTile(
     BuildContext context, {
