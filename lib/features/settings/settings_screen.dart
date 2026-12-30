@@ -25,7 +25,7 @@ import 'reader_themes_settings_screen.dart';
 import 'settings_widgets.dart';
 import 'speech_settings_screen.dart';
 
-/// Settings hub: one card per settings category, each opening its own screen.
+/// Settings hub: grouped sections of entries, each opening its own screen or dialog.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
@@ -86,123 +86,153 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  List<_SettingsCategory> _categories() => [
-    _SettingsCategory(
-      icon: AppIcons.palette,
-      title: AppStrings.appThemeSection,
-      description: AppStrings.appThemeDescription,
-      tone: SettingsCategoryTone.primary,
-      onTap: () => _open(AppThemeSettingsScreen(settings: settings)),
-    ),
-    _SettingsCategory(
-      icon: AppIcons.rotate,
-      title: AppStrings.readingSettingsSection,
-      description: AppStrings.readingSettingsDescription,
-      tone: SettingsCategoryTone.secondary,
-      onTap: () => _open(ReadingSettingsScreen(settings: settings)),
-    ),
-    _SettingsCategory(
-      icon: AppIcons.headphones,
-      title: AppStrings.speechSection,
-      description: AppStrings.speechSectionDescription,
-      tone: SettingsCategoryTone.tertiary,
-      onTap: () => _open(SpeechSettingsScreen(settings: settings)),
-    ),
-    _SettingsCategory(
-      icon: AppIcons.trending,
-      title: AppStrings.dailyGoalSection,
-      description: AppStrings.dailyGoalDescription,
-      tone: SettingsCategoryTone.primary,
-      onTap: () => _open(DailyGoalSettingsScreen(settings: settings)),
-    ),
-    _SettingsCategory(
-      icon: AppIcons.palette,
-      title: AppStrings.readerThemesSection,
-      description: AppStrings.readerThemesDescription,
-      tone: SettingsCategoryTone.secondary,
-      onTap: () => _open(ReaderThemesSettingsScreen(settings: settings)),
-    ),
-    _SettingsCategory(
-      icon: AppIcons.book,
-      title: AppStrings.dictionarySettingsSection,
-      description: AppStrings.dictionarySettingsDescription,
-      tone: SettingsCategoryTone.tertiary,
-      onTap: () =>
-          _open(DictionarySettingsScreen(rootDirectory: store.rootDirectory)),
-    ),
-    _SettingsCategory(
-      icon: AppIcons.authors,
-      title: AppStrings.manageAuthors,
-      description: AppStrings.manageAuthorsDescription,
-      tone: SettingsCategoryTone.primary,
-      onTap: _manageAuthors,
-    ),
-    _SettingsCategory(
-      icon: AppIcons.tags,
-      title: AppStrings.manageTags,
-      description: AppStrings.manageTagsDescription,
-      tone: SettingsCategoryTone.secondary,
-      onTap: _manageTags,
-    ),
-    _SettingsCategory(
-      icon: AppIcons.collections,
-      title: AppStrings.manageCollections,
-      description: AppStrings.manageCollectionsDescription,
-      tone: SettingsCategoryTone.tertiary,
-      onTap: _manageCollections,
-    ),
-    _SettingsCategory(
-      icon: AppIcons.folder,
-      title: AppStrings.libraryStorageSection,
-      description: AppStrings.libraryStorageDescription,
-      tone: SettingsCategoryTone.neutral,
-      onTap: () =>
-          _open(LibraryStorageSettingsScreen(settings: settings, store: store)),
-    ),
-    _SettingsCategory(
-      icon: AppIcons.archive,
-      title: AppStrings.backupSection,
-      description: AppStrings.backupDescription,
-      tone: SettingsCategoryTone.primary,
-      onTap: () =>
-          _open(BackupSettingsScreen(settings: settings, store: store)),
-    ),
-    _SettingsCategory(
-      icon: AppIcons.cloud,
-      title: AppStrings.googleDriveSection,
-      description: AppStrings.googleDriveDescription,
-      tone: SettingsCategoryTone.secondary,
-      onTap: () => _open(
-        GoogleDriveSettingsScreen(
-          settings: settings,
-          store: store,
-          sync: widget.sync,
+  List<_SettingsSection> _sections() => [
+    _SettingsSection(
+      title: AppStrings.settingsAppearanceSection,
+      entries: [
+        _SettingsCategory(
+          icon: AppIcons.palette,
+          title: AppStrings.appThemeSection,
+          description: AppStrings.appThemeDescription,
+          onTap: () => _open(AppThemeSettingsScreen(settings: settings)),
         ),
-      ),
+        _SettingsCategory(
+          icon: AppIcons.palette,
+          title: AppStrings.readerThemesSection,
+          description: AppStrings.readerThemesDescription,
+          onTap: () => _open(ReaderThemesSettingsScreen(settings: settings)),
+        ),
+      ],
     ),
-    _SettingsCategory(
-      icon: AppIcons.info,
-      title: AppStrings.about,
-      description: AppStrings.aboutDescription,
-      tone: SettingsCategoryTone.neutral,
-      onTap: () => _open(const AboutScreen()),
+    _SettingsSection(
+      title: AppStrings.settingsReadingSection,
+      entries: [
+        _SettingsCategory(
+          icon: AppIcons.rotate,
+          title: AppStrings.readingSettingsSection,
+          description: AppStrings.readingSettingsDescription,
+          onTap: () => _open(ReadingSettingsScreen(settings: settings)),
+        ),
+        _SettingsCategory(
+          icon: AppIcons.headphones,
+          title: AppStrings.speechSection,
+          description: AppStrings.speechSectionDescription,
+          onTap: () => _open(SpeechSettingsScreen(settings: settings)),
+        ),
+        _SettingsCategory(
+          icon: AppIcons.trending,
+          title: AppStrings.dailyGoalSection,
+          description: AppStrings.dailyGoalDescription,
+          onTap: () => _open(DailyGoalSettingsScreen(settings: settings)),
+        ),
+      ],
     ),
-    _SettingsCategory(
-      icon: AppIcons.debug,
-      title: AppStrings.debugSection,
-      description: AppStrings.debugSectionDescription,
-      tone: SettingsCategoryTone.neutral,
-      onTap: () => _open(const DebugScreen()),
+    _SettingsSection(
+      title: AppStrings.settingsLibrarySection,
+      entries: [
+        _SettingsCategory(
+          icon: AppIcons.book,
+          title: AppStrings.dictionarySettingsSection,
+          description: AppStrings.dictionarySettingsDescription,
+          onTap: () => _open(
+            DictionarySettingsScreen(rootDirectory: store.rootDirectory),
+          ),
+        ),
+        _SettingsCategory(
+          icon: AppIcons.authors,
+          title: AppStrings.manageAuthors,
+          description: AppStrings.manageAuthorsDescription,
+          onTap: _manageAuthors,
+        ),
+        _SettingsCategory(
+          icon: AppIcons.tags,
+          title: AppStrings.manageTags,
+          description: AppStrings.manageTagsDescription,
+          onTap: _manageTags,
+        ),
+        _SettingsCategory(
+          icon: AppIcons.collections,
+          title: AppStrings.manageCollections,
+          description: AppStrings.manageCollectionsDescription,
+          onTap: _manageCollections,
+        ),
+        _SettingsCategory(
+          icon: AppIcons.folder,
+          title: AppStrings.libraryStorageSection,
+          description: AppStrings.libraryStorageDescription,
+          onTap: () => _open(
+            LibraryStorageSettingsScreen(settings: settings, store: store),
+          ),
+        ),
+      ],
     ),
-    _SettingsCategory(
-      icon: AppIcons.delete,
-      title: AppStrings.deleteAllDataSection,
-      description: AppStrings.deleteAllDataDescription,
-      tone: SettingsCategoryTone.error,
-      onTap: () =>
-          _open(DeleteAllDataSettingsScreen(settings: settings, store: store)),
+    _SettingsSection(
+      title: AppStrings.settingsBackupSyncSection,
+      entries: [
+        _SettingsCategory(
+          icon: AppIcons.archive,
+          title: AppStrings.backupSection,
+          description: AppStrings.backupDescription,
+          onTap: () =>
+              _open(BackupSettingsScreen(settings: settings, store: store)),
+        ),
+        _SettingsCategory(
+          icon: AppIcons.cloud,
+          title: AppStrings.googleDriveSection,
+          description: AppStrings.googleDriveDescription,
+          onTap: () => _open(
+            GoogleDriveSettingsScreen(
+              settings: settings,
+              store: store,
+              sync: widget.sync,
+            ),
+          ),
+        ),
+      ],
+    ),
+    _SettingsSection(
+      title: AppStrings.settingsSystemSection,
+      entries: [
+        _SettingsCategory(
+          icon: AppIcons.info,
+          title: AppStrings.about,
+          description: AppStrings.aboutDescription,
+          onTap: () => _open(const AboutScreen()),
+        ),
+        _SettingsCategory(
+          icon: AppIcons.debug,
+          title: AppStrings.debugSection,
+          description: AppStrings.debugSectionDescription,
+          onTap: () => _open(const DebugScreen()),
+        ),
+        _SettingsCategory(
+          icon: AppIcons.delete,
+          title: AppStrings.deleteAllDataSection,
+          description: AppStrings.deleteAllDataDescription,
+          onTap: () => _open(
+            DeleteAllDataSettingsScreen(settings: settings, store: store),
+          ),
+        ),
+      ],
     ),
   ];
+
+  List<_SettingsSection> _visibleSections(
+    List<_SettingsSection> sections,
+    String query,
+  ) {
+    if (query.isEmpty) return sections;
+    final visible = <_SettingsSection>[];
+    for (final section in sections) {
+      final entries = section.title.toLowerCase().contains(query)
+          ? section.entries
+          : section.entries.where((entry) => entry.matches(query)).toList();
+      if (entries.isNotEmpty) {
+        visible.add(_SettingsSection(title: section.title, entries: entries));
+      }
+    }
+    return visible;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -210,16 +240,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final scheme = theme.colorScheme;
     final accent = AppColors.accentFor(scheme);
     final query = _query.trim().toLowerCase();
-    final categories = _categories();
-    final visible = query.isEmpty
-        ? categories
-        : categories
-              .where(
-                (category) =>
-                    category.title.toLowerCase().contains(query) ||
-                    category.description.toLowerCase().contains(query),
-              )
-              .toList();
+    final visibleSections = _visibleSections(_sections(), query);
     return AppDrawerTheme(
       child: Scaffold(
         appBar: AppBar(
@@ -298,7 +319,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                if (visible.isEmpty)
+                if (visibleSections.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 48),
                     child: AppEmptyState(
@@ -307,21 +328,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   )
                 else
-                  for (var i = 0; i < visible.length; i++) ...[
-                    if (i > 0)
-                      Divider(
-                        height: 1,
-                        thickness: 1,
-                        color: AppColors.raisedColor(scheme),
-                        indent: 48,
-                        endIndent: 8,
+                  for (var s = 0; s < visibleSections.length; s++) ...[
+                    if (s > 0) const SizedBox(height: 20),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                      child: Text(
+                        visibleSections[s].title,
+                        style: theme.textTheme.labelMediumEmphasized?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
-                    SettingsCategoryTile(
-                      icon: visible[i].icon,
-                      title: visible[i].title,
-                      description: visible[i].description,
-                      tone: visible[i].tone,
-                      onTap: visible[i].onTap,
+                    ),
+                    SettingsPanel(
+                      padding: EdgeInsets.zero,
+                      children: [
+                        for (
+                          var i = 0;
+                          i < visibleSections[s].entries.length;
+                          i++
+                        ) ...[
+                          if (i > 0)
+                            Divider(
+                              height: 0.6,
+                              thickness: 0.6,
+                              color: scheme.outlineVariant,
+                              indent: 56,
+                              endIndent: 16,
+                            ),
+                          SettingsCategoryTile(
+                            icon: visibleSections[s].entries[i].icon,
+                            title: visibleSections[s].entries[i].title,
+                            description:
+                                visibleSections[s].entries[i].description,
+                            onTap: visibleSections[s].entries[i].onTap,
+                          ),
+                        ],
+                      ],
                     ),
                   ],
               ],
@@ -333,18 +375,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
+class _SettingsSection {
+  const _SettingsSection({required this.title, required this.entries});
+
+  final String title;
+  final List<_SettingsCategory> entries;
+}
+
 class _SettingsCategory {
   const _SettingsCategory({
     required this.icon,
     required this.title,
     required this.description,
-    required this.tone,
     required this.onTap,
   });
 
   final AppIconData icon;
   final String title;
   final String description;
-  final SettingsCategoryTone tone;
   final VoidCallback onTap;
+
+  bool matches(String query) =>
+      title.toLowerCase().contains(query) ||
+      description.toLowerCase().contains(query);
 }

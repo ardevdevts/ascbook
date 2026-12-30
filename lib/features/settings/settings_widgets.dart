@@ -66,11 +66,8 @@ class SettingsPanel extends StatelessWidget {
   }
 }
 
-/// Tonal role used by the icon color on a settings category row.
-enum SettingsCategoryTone { primary, secondary, tertiary, neutral, error }
-
-/// Flat category row used by the settings hub: no card, no badge — a plain
-/// tone-colored icon, title, muted description, and a trailing chevron.
+/// Category row used by the settings hub: a plain accent icon, title, muted
+/// description, and a trailing chevron.
 class SettingsCategoryTile extends StatelessWidget {
   const SettingsCategoryTile({
     super.key,
@@ -78,14 +75,12 @@ class SettingsCategoryTile extends StatelessWidget {
     required this.title,
     required this.description,
     required this.onTap,
-    this.tone = SettingsCategoryTone.primary,
   });
 
   final AppIconData icon;
   final String title;
   final String description;
   final VoidCallback onTap;
-  final SettingsCategoryTone tone;
 
   @override
   Widget build(BuildContext context) {
@@ -100,7 +95,7 @@ class SettingsCategoryTile extends StatelessWidget {
       highlightColor: scheme.primary.withValues(alpha: 0.08),
       hoverColor: scheme.primary.withValues(alpha: 0.08),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
             AppIcon(icon, size: 24, color: iconColor),

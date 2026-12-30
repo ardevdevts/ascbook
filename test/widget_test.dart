@@ -26,6 +26,7 @@ import 'package:material_ui/material_ui.dart'
         Radius,
         RoundedRectangleBorder,
         Scaffold,
+        TextField,
         Theme,
         ThemeData;
 
@@ -194,11 +195,47 @@ void main() {
     );
     await tester.pump();
 
+    expect(find.text(AppStrings.settingsAppearanceSection), findsOneWidget);
+    expect(find.text(AppStrings.settingsReadingSection), findsOneWidget);
+    expect(find.text(AppStrings.settingsLibrarySection), findsOneWidget);
+    expect(find.text(AppStrings.settingsBackupSyncSection), findsOneWidget);
+    expect(find.text(AppStrings.settingsSystemSection), findsOneWidget);
     expect(find.text(AppStrings.manageAuthors), findsOneWidget);
     expect(find.text(AppStrings.manageTags), findsOneWidget);
     expect(find.text(AppStrings.manageCollections), findsOneWidget);
     expect(find.text(AppStrings.libraryStorageSection), findsOneWidget);
     expect(find.text(AppStrings.about), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'dictionary');
+    await tester.pump();
+    expect(find.text(AppStrings.settingsLibrarySection), findsOneWidget);
+    expect(find.text(AppStrings.dictionarySettingsSection), findsOneWidget);
+    expect(find.text(AppStrings.settingsAppearanceSection), findsNothing);
+    expect(find.text(AppStrings.manageAuthors), findsNothing);
+
+    Finder labelText(String text) => find.byWidgetPredicate(
+      (widget) => widget is Text && widget.data == text,
+    );
+
+    await tester.enterText(find.byType(TextField), 'Appearance');
+    await tester.pump();
+    expect(labelText(AppStrings.settingsAppearanceSection), findsOneWidget);
+    expect(labelText(AppStrings.appThemeSection), findsOneWidget);
+    expect(labelText(AppStrings.readerThemesSection), findsOneWidget);
+    expect(labelText(AppStrings.settingsLibrarySection), findsNothing);
+    expect(labelText(AppStrings.manageAuthors), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'Backup & sync');
+    await tester.pump();
+    expect(labelText(AppStrings.settingsBackupSyncSection), findsOneWidget);
+    expect(labelText(AppStrings.backupSection), findsOneWidget);
+    expect(labelText(AppStrings.googleDriveSection), findsOneWidget);
+    expect(labelText(AppStrings.settingsAppearanceSection), findsNothing);
+
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump();
+    expect(find.text(AppStrings.settingsAppearanceSection), findsOneWidget);
+    expect(find.text(AppStrings.manageAuthors), findsOneWidget);
 
     await tester.tap(find.text(AppStrings.manageAuthors));
     await tester.pump();
