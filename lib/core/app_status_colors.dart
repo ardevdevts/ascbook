@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// Fixed semantic colors for reading status pills.
 ///
-/// Dynamic color tints the app accent, but a status keeps its meaning: green is
+/// The app accent is monochrome, but a status keeps its meaning: green is
 /// finished, red is abandoned. These values therefore never derive from the
 /// color scheme.
 class AppStatusColors extends ThemeExtension<AppStatusColors> {

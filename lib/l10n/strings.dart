@@ -421,31 +421,6 @@ abstract final class AppStrings {
       'Lowers page brightness while reading without changing book colors.';
   static String readingAutoHideSeconds(int seconds) => '${seconds}s';
   static String readingDimPercent(int percent) => '$percent%';
-  static const appPaletteSection = 'App colors';
-  static const appPaletteDescription =
-      'Use the neutral palette with your own accent color, or Android system colors when available.';
-  static const paletteNeutral = 'Neutral';
-  static const paletteDynamic = 'Dynamic';
-  static const appAccentSection = 'Accent color';
-  static const appAccentDescription =
-      'Choose the accent color used for buttons, highlights, and other app elements.';
-  static const appAccentHexLabel = 'Custom color';
-  static const appAccentPickColor = 'Pick a color';
-  static const appAccentReset = 'Reset';
-  static const appDynamicVariantSection = 'Tonal variant';
-  static const appDynamicVariantDescription =
-      'Choose how dynamic colors are derived from the system accent.';
-  static String appDynamicVariantLabel(String id) => switch (id) {
-    'fidelity' => 'Fidelity',
-    'monochrome' => 'Monochrome',
-    'neutral' => 'Neutral',
-    'vibrant' => 'Vibrant',
-    'expressive' => 'Expressive',
-    'content' => 'Content',
-    'rainbow' => 'Rainbow',
-    'fruitSalad' => 'Fruit salad',
-    _ => 'Tonal spot',
-  };
   static const readerThemesSection = 'Reader themes';
   static const readerThemesDescription =
       'Each theme has a light variant and a dark variant. The reader uses the variant that matches the app theme.';
@@ -465,7 +440,7 @@ abstract final class AppStrings {
   static const themeNameRequired = 'Enter a name.';
   static const editReaderTheme = 'Edit reader theme';
   static const themeSelected = 'Selected';
-  static const dynamicThemeNote = 'Follows the system accent color.';
+  static const dynamicThemeNote = 'Follows the app theme colors.';
   static const lastThemeError = 'Keep at least one reader theme.';
 
   static const debugSection = 'Debug';

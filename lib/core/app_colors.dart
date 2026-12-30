@@ -3,62 +3,77 @@ import 'package:material_ui/material_ui.dart';
 /// Fixed custom color tokens (Linear-inspired), independent of the platform
 /// color scheme and dynamic color.
 ///
-/// This is the seed palette for the custom theme: elements migrate onto
-/// these tokens one at a time, starting with the compact navigation bar.
-/// Surface neutrals are fixed; accent roles (primary, active, focus) are
-/// derived from the user's selected accent color via [darkAccentScheme]
-/// instead of hardcoding white.
+/// Accent roles use a fixed monochrome accent: white in dark mode and
+/// near-black in light mode. Selected/active states use a neutral
+/// [activeColor] surface instead of the accent fill.
 abstract final class AppColors {
+  /// Fixed dark-mode accent: white.
+  static const Color accent = Color(0xFFFFFFFF);
+
+  /// Fixed light-mode accent: near-black, the readable monochrome counterpart
+  /// to the white accent on light surfaces.
+  static const Color lightAccent = Color(0xFF0F0F0F);
+
   /// Primary surface: near-black charcoal.
   static const Color surface = Color(0xFF0F0F0F);
-
-  /// Secondary content on [surface] (white at 64%).
-  static const Color onSurfaceMuted = Color(0xA3FFFFFF);
 
   /// Raised surface one step above [surface]: drawer cards and panels
   /// sitting on the dark sheet background, and the library header.
   static const Color surfaceHigh = Color(0xFF1C1C1C);
 
-  /// Scheme generated from the user's accent color.
-  ///
-  /// Achromatic seeds (white, black, grays) use the neutral variant:
-  /// tonalSpot would otherwise assign them a saturated hue (a white seed
-  /// generates celeste primaries), which is never what was picked.
-  static ColorScheme accentScheme(Color seed, Brightness brightness) {
-    // Derived primaries of achromatic accents carry a slight tint
-    // (saturation up to ~0.15), so the threshold sits above pure gray.
-    final achromatic = HSLColor.fromColor(seed).saturation < 0.18;
+  /// Selected/active state fill in dark mode: lighter than the surrounding
+  /// dark surfaces so active items stand out without an accent-colored fill.
+  static const Color activeDark = Color(0xFF2E2E30);
+
+  /// Selected/active state fill in light mode: lighter than the light
+  /// containers it sits on.
+  static const Color activeLight = Color(0xFFFFFFFF);
+
+  /// Scheme generated from the fixed monochrome accent for [brightness].
+  static ColorScheme accentScheme(Brightness brightness) {
+    final accentColor = accentForBrightness(brightness);
     final generated = ColorScheme.fromSeed(
-      seedColor: seed,
+      seedColor: accentColor,
       brightness: brightness,
-      dynamicSchemeVariant: achromatic
-          ? DynamicSchemeVariant.neutral
-          : DynamicSchemeVariant.tonalSpot,
+      // Both accent seeds are achromatic, so keep every tonal role neutral
+      // instead of letting tonalSpot introduce a tinted hue.
+      dynamicSchemeVariant: DynamicSchemeVariant.neutral,
     );
-    // Primary roles use the exact picked color, never a tonal approximation
-    // of it (a white seed otherwise generates celeste primaries).
-    final onAccent = AppColors.onAccent(seed);
+    // Primary roles use the exact accent, never a tonal approximation.
+    final content = onAccent(accentColor);
+    final active = activeColor(generated);
+    final onActive = generated.onSurface;
     return generated.copyWith(
-      primary: seed,
-      onPrimary: onAccent,
-      primaryContainer: seed,
-      onPrimaryContainer: onAccent,
+      primary: accentColor,
+      onPrimary: content,
+      primaryContainer: active,
+      onPrimaryContainer: onActive,
+      secondaryContainer: active,
+      onSecondaryContainer: onActive,
     );
   }
 
-  /// Readable content color on top of [accent] itself.
-  static Color onAccent(Color accent) =>
-      ThemeData.estimateBrightnessForColor(accent) == Brightness.dark
-      ? const Color(0xFFFFFFFF)
-      : surface;
+  /// Monochrome accent for [brightness]: white on dark, near-black on light.
+  static Color accentForBrightness(Brightness brightness) =>
+      brightness == Brightness.dark ? accent : lightAccent;
 
-  /// Dark scheme generated from the user's accent color.
-  ///
-  /// Dark surfaces (navigation pill, sheets, dialogs) render in both app
-  /// modes, so their accent and neutral roles come from this dark variant
-  /// rather than the possibly-light ambient scheme.
-  static ColorScheme darkAccentScheme(Color seed) =>
-      accentScheme(seed, Brightness.dark);
+  /// Readable content color on top of [background]: whichever of white and
+  /// [surface] has the higher contrast ratio.
+  static Color onAccent(Color background) {
+    final luminance = background.computeLuminance();
+    final whiteContrast = 1.05 / (luminance + 0.05);
+    final darkContrast =
+        (luminance + 0.05) / (surface.computeLuminance() + 0.05);
+    return whiteContrast >= darkContrast ? const Color(0xFFFFFFFF) : surface;
+  }
+
+  /// Selected/active state fill for [scheme]'s brightness: a lighter neutral
+  /// surface than the background instead of the accent color.
+  static Color activeColor(ColorScheme scheme) =>
+      scheme.brightness == Brightness.dark ? activeDark : activeLight;
+
+  /// Dark scheme generated from the fixed white accent.
+  static ColorScheme darkAccentScheme() => accentScheme(Brightness.dark);
 
   /// Sheet/app surface for [scheme]'s brightness: the fixed dark surface in
   /// dark mode, the scheme's low container in light mode.
@@ -81,10 +96,8 @@ abstract final class AppColors {
   static Color headerColor(ColorScheme scheme) => raisedColor(scheme);
 
   /// Accent scheme matching [scheme]'s brightness: the dark variant drives
-  /// dark islands in dark mode; in light mode the ambient scheme already
+  /// dark surfaces in dark mode; in light mode the ambient scheme already
   /// carries the exact accent primaries.
   static ColorScheme accentFor(ColorScheme scheme) =>
-      scheme.brightness == Brightness.dark
-      ? darkAccentScheme(scheme.primary)
-      : scheme;
+      scheme.brightness == Brightness.dark ? darkAccentScheme() : scheme;
 }

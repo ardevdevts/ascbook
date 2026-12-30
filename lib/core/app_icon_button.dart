@@ -21,7 +21,7 @@ class AppIconButtonDecoration {
 /// Standard Material [IconButton] with variant/size conveniences.
 ///
 /// Replaces the M3 Expressive icon button so colors come from the app
-/// color scheme (exact user accent) instead of package tonal defaults.
+/// color scheme (fixed monochrome accent) instead of package tonal defaults.
 /// Motion comes from Material's own ink/press feedback.
 class AppIconButton extends StatelessWidget {
   const AppIconButton({

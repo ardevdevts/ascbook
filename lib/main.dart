@@ -33,7 +33,7 @@ class AscBookApp extends StatelessWidget {
   static const _fontFallback = ['Roboto', 'Noto Sans'];
 
   ColorScheme _scheme(Brightness brightness) {
-    final scheme = AppColors.accentScheme(settings.appAccentColor, brightness);
+    final scheme = AppColors.accentScheme(brightness);
     if (brightness != Brightness.dark) return scheme;
     return scheme.copyWith(
       surface: const Color(0xFF0F0F0F),
@@ -46,6 +46,8 @@ class AscBookApp extends StatelessWidget {
       surfaceContainerHighest: const Color(0xFF17181A),
       onSurface: const Color(0xFFEAEAEC),
       onSurfaceVariant: const Color(0xFFB5B5B9),
+      onPrimaryContainer: const Color(0xFFEAEAEC),
+      onSecondaryContainer: const Color(0xFFEAEAEC),
       outline: const Color(0xFF86868B),
       outlineVariant: const Color(0xFF2F2F32),
       inverseSurface: const Color(0xFFEAEAEC),
@@ -96,11 +98,9 @@ class AscBookApp extends StatelessWidget {
     final textTheme = base.typography.englishLike
         .merge(base.textTheme)
         .apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface);
-    // Dark accent scheme for surfaces that always render dark (dialogs,
-    // sheets, menus) regardless of the app light/dark mode.
-    final darkAccent = brightness == Brightness.dark
-        ? scheme
-        : AppColors.accentScheme(settings.appAccentColor, Brightness.dark);
+    // Snack bars always sit on the fixed dark surface, so their content
+    // uses the dark scheme regardless of the app light/dark mode.
+    final darkAccent = AppColors.darkAccentScheme();
 
     return base.copyWith(
       scaffoldBackgroundColor: scheme.surface,
@@ -403,7 +403,7 @@ class AscBookApp extends StatelessWidget {
         elevation: 1,
         modalElevation: 1,
         showDragHandle: true,
-        dragHandleColor: darkAccent.onSurfaceVariant,
+        dragHandleColor: scheme.onSurfaceVariant,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),

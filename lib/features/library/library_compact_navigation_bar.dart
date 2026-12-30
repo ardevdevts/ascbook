@@ -219,12 +219,12 @@ class _CompactNavigationDestination extends StatelessWidget {
                   ? progress.clamp(0.0, 1.0)
                   : 0.0;
               final Color contentColor = selected
-                  ? accent.onPrimary
+                  ? accent.onSurface
                   : accent.onSurfaceVariant;
               final Color background = selected
                   ? Color.alphaBlend(
-                      AppColors.surface.withValues(alpha: layerOpacity),
-                      accent.primary,
+                      accent.onSurface.withValues(alpha: layerOpacity),
+                      AppColors.activeColor(theme.colorScheme),
                     )
                   : accent.onSurface.withValues(alpha: layerOpacity);
               final Widget content = Row(

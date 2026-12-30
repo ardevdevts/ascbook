@@ -52,9 +52,7 @@ class _DriveSyncStatusButtonState extends State<DriveSyncStatusButton> {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        final accent = AppColors.darkAccentScheme(
-          Theme.of(context).colorScheme.primary,
-        );
+        final accent = AppColors.accentFor(Theme.of(context).colorScheme);
         final Widget icon;
         if (controller.syncing || controller.connecting) {
           icon = SizedBox(

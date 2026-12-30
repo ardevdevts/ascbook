@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:ascbook/core/db/app_database.dart';
 import 'package:ascbook/features/library/library_repository.dart';
 import 'package:ascbook/features/settings/app_settings.dart';
@@ -269,58 +267,27 @@ void main() {
     },
   );
 
-  test(
-    'neutral accent color persists, validates, resets, and round trips backup',
-    () async {
-      final db = AppDatabase.inMemory();
-      addTearDown(db.close);
-      final repo = LibraryRepository(db);
-      final settings = AppSettingsController();
-      await settings.load(repo);
-      expect(settings.appAccentHex, AppSettingsController.defaultAccentHex);
-      expect(settings.appAccentColor, AppSettingsController.defaultAccentColor);
-
-      settings.setAppAccentColor('not-a-color');
-      expect(settings.appAccentHex, AppSettingsController.defaultAccentHex);
-
-      settings.setAppAccentColor('#2e7d32');
-      expect(settings.appAccentHex, '#2E7D32');
-      expect(settings.appAccentColor, const Color(0xFF2E7D32));
-
-      final reloaded = AppSettingsController();
-      await reloaded.load(repo);
-      expect(reloaded.appAccentHex, '#2E7D32');
-
-      final snapshot = reloaded.backupSnapshot();
-      expect(snapshot['appAccentColor'], '#2E7D32');
-      final restored = AppSettingsController();
-      await restored.load(repo);
-      restored.resetAppAccentColor();
-      expect(restored.appAccentHex, AppSettingsController.defaultAccentHex);
-      restored.applyBackupSnapshot(snapshot);
-      expect(restored.appAccentHex, '#2E7D32');
-
-      reloaded.resetForNewLibrary(repo);
-      expect(reloaded.appAccentHex, AppSettingsController.defaultAccentHex);
-    },
-  );
-
-  test('legacy dynamic palette snapshot keys are ignored', () async {
+  test('legacy accent and palette settings are ignored', () async {
     final db = AppDatabase.inMemory();
     addTearDown(db.close);
     final repo = LibraryRepository(db);
+    repo
+      ..setSetting('app.accent_color', '"#2E7D32"')
+      ..setSetting('app.color_scheme', '"dynamic"')
+      ..setSetting('app.dynamic_variant', '"vibrant"');
+
     final settings = AppSettingsController();
     await settings.load(repo);
-    settings.setAppAccentColor('#2E7D32');
 
-    // Old backups carried dynamic palette keys; they must not break restore
-    // or resurrect dynamic theming.
+    // Old stored settings and backups carried accent/palette keys; they must
+    // not affect the theme or round trip back into new backups.
     settings.applyBackupSnapshot({
+      'appAccentColor': '#2E7D32',
       'appColorScheme': 'dynamic',
       'appDynamicVariant': 'vibrant',
     });
-    expect(settings.appAccentHex, '#2E7D32');
     final snapshot = settings.backupSnapshot();
+    expect(snapshot.containsKey('appAccentColor'), isFalse);
     expect(snapshot.containsKey('appColorScheme'), isFalse);
     expect(snapshot.containsKey('appDynamicVariant'), isFalse);
   });

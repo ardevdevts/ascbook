@@ -619,15 +619,10 @@ List<ReaderThemePreset> defaultReaderThemes() => List.of(const [
 
 /// App and reader theme settings, persisted in the `settings` table.
 class AppSettingsController extends ChangeNotifier {
-  /// Built-in reader theme that follows the user's accent color schemes.
+  /// Built-in reader theme that follows the app color schemes.
   static const dynamicThemeId = 'dynamic';
 
   static const _kAppTheme = 'app.theme_mode';
-  static const _kAppAccentColor = 'app.accent_color';
-
-  /// Default accent color of the neutral palette.
-  static const defaultAccentHex = '#0B57D0';
-  static const defaultAccentColor = Color(0xFF0B57D0);
   static const _kReaderThemes = 'reader.themes';
   static const _kSelectedTheme = 'reader.selected_theme';
   static const _kTypography = 'reader.typography';
@@ -642,7 +637,6 @@ class AppSettingsController extends ChangeNotifier {
 
   LibraryRepository? _repository;
   String _appThemeMode = 'light';
-  String _appAccentHex = defaultAccentHex;
   ReadingPrefs _readingPrefs = const ReadingPrefs();
   Set<ReaderStatusItem> _statusBarItems = const {
     ReaderStatusItem.timeLeft,
@@ -674,12 +668,6 @@ class AppSettingsController extends ChangeNotifier {
     _ => false,
   };
 
-  /// Selected accent color as `#RRGGBB`.
-  String get appAccentHex => _appAccentHex;
-
-  /// Selected accent as a color.
-  Color get appAccentColor =>
-      parseHexColor(_appAccentHex, fallback: defaultAccentColor);
   ReadingPrefs get readingPrefs => _readingPrefs;
   Set<ReaderStatusItem> get statusBarItems => _statusBarItems;
   TtsSettings get tts => _tts;
@@ -727,7 +715,7 @@ class AppSettingsController extends ChangeNotifier {
     );
   }
 
-  /// Stores the reader colors derived from the user's accent color schemes.
+  /// Stores the reader colors derived from the app color schemes.
   ///
   /// Called by the widget tree on build, so it does not notify listeners.
   void setReaderColors({
@@ -976,10 +964,6 @@ class AppSettingsController extends ChangeNotifier {
     if (mode == 'light' || mode == 'dark' || mode == 'system') {
       _appThemeMode = mode as String;
     }
-    final accent = _readSetting(_kAppAccentColor);
-    if (accent is String && isValidHexColor(accent)) {
-      _appAccentHex = accent.trim().toUpperCase();
-    }
 
     final themesRaw = _readSetting(_kReaderThemes);
     if (themesRaw is List) {
@@ -1104,7 +1088,6 @@ class AppSettingsController extends ChangeNotifier {
   void resetForNewLibrary(LibraryRepository repository) {
     _repository = null;
     _appThemeMode = 'light';
-    _appAccentHex = defaultAccentHex;
     _readingPrefs = const ReadingPrefs();
     _statusBarItems = const {
       ReaderStatusItem.timeLeft,
@@ -1223,17 +1206,6 @@ class AppSettingsController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setAppAccentColor(String hex) {
-    if (!isValidHexColor(hex)) return;
-    final normalized = hex.trim().toUpperCase();
-    if (normalized == _appAccentHex) return;
-    _appAccentHex = normalized;
-    _writeSetting(_kAppAccentColor, _appAccentHex);
-    notifyListeners();
-  }
-
-  void resetAppAccentColor() => setAppAccentColor(defaultAccentHex);
-
   void saveReaderTheme(ReaderThemePreset preset, {bool select = false}) {
     if (preset.id == dynamicThemeId) return;
     final index = _readerThemes.indexWhere((theme) => theme.id == preset.id);
@@ -1278,11 +1250,6 @@ class AppSettingsController extends ChangeNotifier {
     if (mode == 'light' || mode == 'dark' || mode == 'system') {
       _appThemeMode = mode as String;
       _writeSetting(_kAppTheme, _appThemeMode);
-    }
-    final accent = snapshot['appAccentColor'];
-    if (accent is String && isValidHexColor(accent)) {
-      _appAccentHex = accent.trim().toUpperCase();
-      _writeSetting(_kAppAccentColor, _appAccentHex);
     }
 
     final themesRaw = snapshot['readerThemes'];
@@ -1390,7 +1357,6 @@ class AppSettingsController extends ChangeNotifier {
   /// Portable settings snapshot written into a backup's `settings.json`.
   Map<String, Object?> backupSnapshot() => {
     'themeMode': _appThemeMode,
-    'appAccentColor': _appAccentHex,
     'readerThemes': [for (final theme in _readerThemes) theme.toJson()],
     'selectedReaderTheme': _selectedReaderThemeId,
     'typography': _typography.toJson(),

@@ -13,7 +13,7 @@ typedef LibraryFabMenuItem = ({
 });
 
 /// Custom FAB menu styled with the fixed [AppColors] tokens, matching the
-/// compact navigation pill beside it: `#1A1A1A` surface, white content, and
+/// compact navigation pill beside it: raised surface, on-surface content, and
 /// Material elevation instead of custom shadows.
 class LibraryFabMenu extends StatefulWidget {
   const LibraryFabMenu({super.key, required this.items});

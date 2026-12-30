@@ -8,8 +8,8 @@ import 'app_m3e_theme.dart';
 /// Applies the custom drawer palette to [child], following the ambient
 /// brightness: dark sheets (`#0F0F0F` surface on `surfaceHigh` cards) in
 /// dark mode, light sheets (low container surface on high container cards)
-/// in light mode. Accent roles always come from the user's exact accent
-/// color; neutral roles come from the matching accent scheme.
+/// in light mode. Accent roles always use the fixed monochrome accent;
+/// neutral roles come from the matching accent scheme.
 ///
 /// Both the Material and M3 Expressive schemes are remapped so drawer
 /// widgets built from either system resolve to the same tokens instead of
@@ -31,6 +31,7 @@ class AppDrawerTheme extends StatelessWidget {
     final accent = AppColors.accentFor(scheme);
     final sheet = AppColors.sheetColor(scheme);
     final raised = AppColors.raisedColor(scheme);
+    final active = AppColors.activeColor(scheme);
     final m3eTheme = M3ETheme.of(context);
     return AppM3ETheme(
       data: m3eTheme.copyWith(
@@ -47,7 +48,7 @@ class AppDrawerTheme extends StatelessWidget {
           surfaceContainer: raised,
           surfaceContainerHigh: raised,
           surfaceContainerHighest: raised,
-          secondaryContainer: raised,
+          secondaryContainer: active,
           onSecondaryContainer: accent.onSurface,
           outline: accent.outline,
           outlineVariant: raised,
@@ -68,7 +69,7 @@ class AppDrawerTheme extends StatelessWidget {
             surfaceContainer: raised,
             surfaceContainerHigh: raised,
             surfaceContainerHighest: raised,
-            secondaryContainer: raised,
+            secondaryContainer: active,
             onSecondaryContainer: accent.onSurface,
             outline: accent.outline,
             outlineVariant: raised,
@@ -94,7 +95,7 @@ class AppDrawerTheme extends StatelessWidget {
 /// Bottom-sheet theme for drawers: the sheet container itself (including the
 /// drag-handle area above drawer content) uses the drawer sheet color, so
 /// there is no seam between the sheet chrome and the drawer content. Handle
-/// and focus ring derive from the user's accent.
+/// and focus ring derive from the fixed app accent.
 M3EBottomSheetTheme appDrawerBottomSheetTheme(BuildContext context) {
   final scheme = Theme.of(context).colorScheme;
   final accent = AppColors.accentFor(scheme);

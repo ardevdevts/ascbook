@@ -8,7 +8,8 @@ import 'package:ascbook/features/settings/app_settings.dart';
 import 'package:ascbook/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 const _readerContentFiles = {
   'lib/features/reader/markdown_view.dart',
@@ -26,25 +27,30 @@ final _m3FontSizes = <double>{11, 12, 14, 16, 22, 24, 28, 32, 36, 45, 57};
 
 void main() {
   group('M3 typography guards', () {
-    test('theme role styles never override size, weight, height, or tracking', () {
-      final offenders = <String>[];
-      final roleCopy = RegExp(r'textTheme\.([a-zA-Z]+)(\?)?\.copyWith\(');
-      final geometry = RegExp(r'\b(fontSize|fontWeight|height|letterSpacing):');
-      for (final file in _dartFiles('lib')) {
-        final source = file.readAsStringSync();
-        for (final match in roleCopy.allMatches(source)) {
-          final args = _balancedArgs(source, match.end - 1);
-          if (geometry.hasMatch(args)) {
-            offenders.add('${_relative(file)}: ${match.group(0)}$args)');
+    test(
+      'theme role styles never override size, weight, height, or tracking',
+      () {
+        final offenders = <String>[];
+        final roleCopy = RegExp(r'textTheme\.([a-zA-Z]+)(\?)?\.copyWith\(');
+        final geometry = RegExp(
+          r'\b(fontSize|fontWeight|height|letterSpacing):',
+        );
+        for (final file in _dartFiles('lib')) {
+          final source = file.readAsStringSync();
+          for (final match in roleCopy.allMatches(source)) {
+            final args = _balancedArgs(source, match.end - 1);
+            if (geometry.hasMatch(args)) {
+              offenders.add('${_relative(file)}: ${match.group(0)}$args)');
+            }
           }
         }
-      }
-      expect(
-        offenders,
-        isEmpty,
-        reason: 'Use M3 baseline or *Emphasized role tokens instead of geometry overrides.',
-      );
-    });
+        expect(
+          offenders,
+          isEmpty,
+          reason: 'Use M3 baseline or *Emphasized role tokens instead of geometry overrides.',
+        );
+      },
+    );
 
     test('raw TextStyle geometry stays inside reader content files', () {
       final offenders = <String>[];
@@ -120,107 +126,119 @@ void main() {
     });
 
     test('text reader caps the reading measure instead of a fixed 760px', () {
-      final source = File('lib/features/reader/text_reader_screen.dart').readAsStringSync();
+      final source = File('lib/features/reader/text_reader_screen.dart')
+          .readAsStringSync();
       expect(source.contains('maxWidth: 760'), isFalse);
       expect(source.contains('* 34'), isTrue);
     });
   });
 
   group('M3 typography theme', () {
-    testWidgets('exposes baseline and emphasized 2025 tokens with M3 component roles', (tester) async {
-      final settings = AppSettingsController();
-      await tester.pumpWidget(AscBookApp(settings: settings));
-      await tester.pump();
+    testWidgets(
+      'exposes baseline and emphasized 2025 tokens with M3 component roles',
+      (tester) async {
+        final settings = AppSettingsController();
+        await tester.pumpWidget(AscBookApp(settings: settings));
+        await tester.pump();
 
-      final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
-      for (final theme in [app.theme!, app.darkTheme!]) {
-        final text = theme.textTheme;
-        expect(text.titleLarge?.fontSize, 22);
-        expect(text.titleLarge?.fontWeight, FontWeight.w400);
-        expect(text.titleLargeEmphasized?.fontSize, 22);
-        expect(text.titleLargeEmphasized?.fontWeight, FontWeight.w500);
-        expect(text.headlineSmallEmphasized?.fontSize, 24);
-        expect(text.headlineSmallEmphasized?.fontWeight, FontWeight.w500);
-        expect(text.titleMediumEmphasized?.fontSize, 16);
-        expect(text.titleMediumEmphasized?.fontWeight, FontWeight.w700);
-        expect(text.titleSmallEmphasized?.fontWeight, FontWeight.w700);
-        expect(text.bodySmallEmphasized?.fontWeight, FontWeight.w500);
-        expect(text.labelLargeEmphasized?.fontWeight, FontWeight.w700);
-        expect(text.labelMediumEmphasized?.fontWeight, FontWeight.w700);
-        expect(text.labelSmallEmphasized?.fontWeight, FontWeight.w700);
-        expect(text.bodyMedium?.fontSize, 14);
-        expect(text.bodyMedium?.height, closeTo(1.43, 0.02));
-        expect(text.bodySmall?.fontSize, 12);
-        expect(text.bodySmall?.height, closeTo(1.33, 0.02));
+        final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+        for (final theme in [app.theme!, app.darkTheme!]) {
+          final text = theme.textTheme;
+          expect(text.titleLarge?.fontSize, 22);
+          expect(text.titleLarge?.fontWeight, FontWeight.w400);
+          expect(text.titleLargeEmphasized?.fontSize, 22);
+          expect(text.titleLargeEmphasized?.fontWeight, FontWeight.w500);
+          expect(text.headlineSmallEmphasized?.fontSize, 24);
+          expect(text.headlineSmallEmphasized?.fontWeight, FontWeight.w500);
+          expect(text.titleMediumEmphasized?.fontSize, 16);
+          expect(text.titleMediumEmphasized?.fontWeight, FontWeight.w700);
+          expect(text.titleSmallEmphasized?.fontWeight, FontWeight.w700);
+          expect(text.bodySmallEmphasized?.fontWeight, FontWeight.w500);
+          expect(text.labelLargeEmphasized?.fontWeight, FontWeight.w700);
+          expect(text.labelMediumEmphasized?.fontWeight, FontWeight.w700);
+          expect(text.labelSmallEmphasized?.fontWeight, FontWeight.w700);
+          expect(text.bodyMedium?.fontSize, 14);
+          expect(text.bodyMedium?.height, closeTo(1.43, 0.02));
+          expect(text.bodySmall?.fontSize, 12);
+          expect(text.bodySmall?.height, closeTo(1.33, 0.02));
 
-        expect(theme.dialogTheme.titleTextStyle?.fontSize, 24);
-        expect(theme.dialogTheme.titleTextStyle?.fontWeight, FontWeight.w500);
-        expect(theme.tabBarTheme.labelStyle?.fontSize, 14);
-        expect(theme.tabBarTheme.labelStyle?.fontWeight, FontWeight.w700);
-        expect(theme.tabBarTheme.unselectedLabelStyle?.fontWeight, FontWeight.w500);
-        expect(theme.popupMenuTheme.textStyle?.fontSize, 14);
-        expect(theme.popupMenuTheme.textStyle?.fontWeight, FontWeight.w500);
-        expect(theme.dropdownMenuTheme.textStyle?.fontWeight, FontWeight.w500);
-        expect(theme.inputDecorationTheme.labelStyle?.fontSize, 16);
-        expect(theme.inputDecorationTheme.floatingLabelStyle?.fontSize, 12);
-        expect(theme.inputDecorationTheme.hintStyle?.fontSize, 16);
-        expect(theme.tooltipTheme.textStyle?.fontSize, 12);
-        expect(theme.tooltipTheme.textStyle?.fontWeight, FontWeight.w400);
-        expect(theme.appBarTheme.titleTextStyle?.fontSize, 22);
-        expect(theme.appBarTheme.titleTextStyle?.fontWeight, FontWeight.w400);
-        expect(text.bodyMedium?.fontFamilyFallback, contains('Roboto'));
-      }
+          expect(theme.dialogTheme.titleTextStyle?.fontSize, 24);
+          expect(theme.dialogTheme.titleTextStyle?.fontWeight, FontWeight.w500);
+          expect(theme.tabBarTheme.labelStyle?.fontSize, 14);
+          expect(theme.tabBarTheme.labelStyle?.fontWeight, FontWeight.w700);
+          expect(
+            theme.tabBarTheme.unselectedLabelStyle?.fontWeight,
+            FontWeight.w500,
+          );
+          expect(theme.popupMenuTheme.textStyle?.fontSize, 14);
+          expect(theme.popupMenuTheme.textStyle?.fontWeight, FontWeight.w500);
+          expect(
+            theme.dropdownMenuTheme.textStyle?.fontWeight,
+            FontWeight.w500,
+          );
+          expect(theme.inputDecorationTheme.labelStyle?.fontSize, 16);
+          expect(theme.inputDecorationTheme.floatingLabelStyle?.fontSize, 12);
+          expect(theme.inputDecorationTheme.hintStyle?.fontSize, 16);
+          expect(theme.tooltipTheme.textStyle?.fontSize, 12);
+          expect(theme.tooltipTheme.textStyle?.fontWeight, FontWeight.w400);
+          expect(theme.appBarTheme.titleTextStyle?.fontSize, 22);
+          expect(theme.appBarTheme.titleTextStyle?.fontWeight, FontWeight.w400);
+          expect(text.bodyMedium?.fontFamilyFallback, contains('Roboto'));
+        }
 
-      final m3e = tester.widget<M3ETheme>(find.byType(M3ETheme).first);
-      expect(m3e.data.typography.baseline.titleLarge.fontFamily, 'Google Sans');
-      expect(
-        m3e.data.typography.baseline.titleLarge.fontFamilyFallback,
-        contains('Roboto'),
-      );
+        final m3e = tester.widget<M3ETheme>(find.byType(M3ETheme).first);
+        expect(
+          m3e.data.typography.baseline.titleLarge.fontFamily,
+          'Google Sans',
+        );
+        expect(
+          m3e.data.typography.baseline.titleLarge.fontFamilyFallback,
+          contains('Roboto'),
+        );
 
-      final live = Theme.of(
-        tester.element(find.byType(LibraryScreen)),
-      ).textTheme;
-      for (final style in [
-        live.headlineLargeEmphasized,
-        live.headlineSmallEmphasized,
-        live.titleLargeEmphasized,
-        live.titleMediumEmphasized,
-        live.titleSmallEmphasized,
-        live.bodyLargeEmphasized,
-        live.bodyMediumEmphasized,
-        live.bodySmallEmphasized,
-        live.labelLargeEmphasized,
-        live.labelMediumEmphasized,
-        live.labelSmallEmphasized,
-      ]) {
-        expect(style?.fontFamily, 'Google Sans');
-        expect(style?.fontFamilyFallback, contains('Roboto'));
-      }
+        final live = Theme.of(tester.element(find.byType(LibraryScreen)))
+            .textTheme;
+        for (final style in [
+          live.headlineLargeEmphasized,
+          live.headlineSmallEmphasized,
+          live.titleLargeEmphasized,
+          live.titleMediumEmphasized,
+          live.titleSmallEmphasized,
+          live.bodyLargeEmphasized,
+          live.bodyMediumEmphasized,
+          live.bodySmallEmphasized,
+          live.labelLargeEmphasized,
+          live.labelMediumEmphasized,
+          live.labelSmallEmphasized,
+        ]) {
+          expect(style?.fontFamily, 'Google Sans');
+          expect(style?.fontFamilyFallback, contains('Roboto'));
+        }
 
-      final wrongFamilies = <String>[];
-      final richTexts = find.descendant(
-        of: find.byType(LibraryScreen),
-        matching: find.byType(RichText),
-      );
-      for (final element in richTexts.evaluate()) {
-        final paragraph = element.renderObject as RenderParagraph;
-        paragraph.text.visitChildren((span) {
-          if (span is TextSpan && (span.text ?? '').trim().isNotEmpty) {
-            final family = span.style?.fontFamily;
-            if (family == 'Google Sans') return true;
-            if (family != null && family.contains('Material')) return true;
-            wrongFamilies.add('${span.text} (family: $family)');
-          }
-          return true;
-        });
-      }
-      expect(
-        wrongFamilies,
-        isEmpty,
-        reason: 'Library text must resolve to Google Sans, including inside nested theme wrappers.',
-      );
-    });
+        final wrongFamilies = <String>[];
+        final richTexts = find.descendant(
+          of: find.byType(LibraryScreen),
+          matching: find.byType(RichText),
+        );
+        for (final element in richTexts.evaluate()) {
+          final paragraph = element.renderObject as RenderParagraph;
+          paragraph.text.visitChildren((span) {
+            if (span is TextSpan && (span.text ?? '').trim().isNotEmpty) {
+              final family = span.style?.fontFamily;
+              if (family == 'Google Sans') return true;
+              if (family != null && family.contains('Material')) return true;
+              wrongFamilies.add('${span.text} (family: $family)');
+            }
+            return true;
+          });
+        }
+        expect(
+          wrongFamilies,
+          isEmpty,
+          reason: 'Library text must resolve to Google Sans, including inside nested theme wrappers.',
+        );
+      },
+    );
   });
 
   group('reader chrome contrast', () {
@@ -232,7 +250,8 @@ void main() {
           expect(
             ratio,
             greaterThanOrEqualTo(4.5),
-            reason: '${preset.name} (${colors.background}/${colors.foreground}) muted text ratio $ratio',
+            reason:
+                '${preset.name} (${colors.background}/${colors.foreground}) muted text ratio $ratio',
           );
         }
       }
@@ -240,11 +259,12 @@ void main() {
   });
 }
 
-List<File> _dartFiles(String root) => Directory(root)
-    .listSync(recursive: true)
-    .whereType<File>()
-    .where((f) => f.path.endsWith('.dart'))
-    .toList();
+List<File> _dartFiles(String root) =>
+    Directory(root)
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart'))
+        .toList();
 
 String _relative(File file) => file.path.replaceAll('\\', '/');
 
