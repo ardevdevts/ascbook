@@ -166,7 +166,7 @@ void main() {
   });
 
   testWidgets('settings screen hosts library management', (tester) async {
-    tester.view.physicalSize = const Size(500, 1600);
+    tester.view.physicalSize = const Size(500, 1760);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -200,6 +200,7 @@ void main() {
     expect(find.text(AppStrings.settingsLibrarySection), findsOneWidget);
     expect(find.text(AppStrings.settingsBackupSyncSection), findsOneWidget);
     expect(find.text(AppStrings.settingsSystemSection), findsOneWidget);
+    expect(find.text(AppStrings.readerGesturesSection), findsOneWidget);
     expect(find.text(AppStrings.manageAuthors), findsOneWidget);
     expect(find.text(AppStrings.manageTags), findsOneWidget);
     expect(find.text(AppStrings.manageCollections), findsOneWidget);

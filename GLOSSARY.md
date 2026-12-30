@@ -114,6 +114,12 @@ _Avoid_: app theme, theme (unqualified)
 **Per-Book Override**:
 Reader appearance and behavior (typography, **Reader Theme**, dim, keep-awake, auto-hide, orientation, margin) set for one **Book** instead of the global defaults. An override is visible while reading and resets to the defaults in one action.
 
+**Reader Gesture**:
+A configurable tap, horizontal page swipe, or edge slide on a reading surface that runs an action such as page navigation, brightness, volume, or **Quick Actions**.
+
+**Quick Actions**:
+The brightness and volume sliders and common reader actions reached through an edge gesture, a bound gesture, or the reader's Quick Actions entry without opening the main settings.
+
 ## Dictionary
 
 **Dictionary**:

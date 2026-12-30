@@ -28,7 +28,10 @@ import '../tts/speech_engine.dart';
 import '../tts/tts_controller.dart';
 import '../tts/tts_sources.dart';
 import 'reader_footnote_popup.dart';
+import 'reader_gesture_layer.dart';
+import 'reader_gestures.dart';
 import 'reader_navigation_screen.dart';
+import 'reader_quick_actions_sheet.dart';
 import 'reader_ribbon.dart';
 import 'reader_search_sheet.dart';
 import 'reader_selection_toolbar.dart';
@@ -87,6 +90,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   Timer? _paceTimer;
   TtsController? _tts;
   ReaderNote? _footnote;
+  late final ReaderGestureController _gestureController;
 
   /// Total pages shown in the ribbon. Kept steady while the layout is
   /// incomplete: it changes only when the whole-book estimate first arrives,
@@ -117,6 +121,11 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
       ),
     );
     widget.settings.addListener(_onSettingsChanged);
+    _gestureController = ReaderGestureController(
+      settings: widget.settings,
+      bookId: widget.book.id,
+    );
+    unawaited(_gestureController.init());
     _tts = TtsController(onEnded: _onTtsEnded, onNotice: _onTtsNotice)
       ..addListener(_onTtsChanged);
     unawaited(setKeepAwake(_keepAwake));
@@ -428,9 +437,11 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
       if (mounted) setState(() {});
       if (_keepAwake) unawaited(setKeepAwake(true));
       unawaited(setReaderFullscreen(true));
+      unawaited(_gestureController.resumeDeviceControls());
     } else {
       _tracker?.pause();
       unawaited(setKeepAwake(false));
+      unawaited(_gestureController.pauseDeviceControls());
     }
   }
 
@@ -784,6 +795,81 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     if (!opened && mounted) _showSnackBar(AppStrings.readerLinkOpenFailed);
   }
 
+  ReaderGestureSettings get _gestureSettings => widget.settings.readerGestures;
+
+  void _handleReaderTap(Offset localPosition, double width) {
+    final prefs = _gestureSettings;
+    if (!prefs.enabled) {
+      _toggleChrome();
+      return;
+    }
+    final gesture = switch (readerTapZoneFor(localPosition.dx, width)) {
+      ReaderTapZone.left => ReaderGesture.tapLeft,
+      ReaderTapZone.center => ReaderGesture.tapCenter,
+      ReaderTapZone.right => ReaderGesture.tapRight,
+    };
+    _runGestureAction(prefs.actionFor(gesture));
+  }
+
+  void _runGestureAction(ReaderGestureAction action) {
+    switch (action) {
+      case ReaderGestureAction.none:
+        break;
+      case ReaderGestureAction.previousPage:
+        _turnPage(-1);
+      case ReaderGestureAction.nextPage:
+        _turnPage(1);
+      case ReaderGestureAction.toggleChrome:
+        _toggleChrome();
+      case ReaderGestureAction.bookmark:
+        _bookmarkCurrentPosition();
+      case ReaderGestureAction.contents:
+        unawaited(_openContents());
+      case ReaderGestureAction.search:
+        unawaited(_openSearch());
+      case ReaderGestureAction.readAloud:
+        unawaited(_toggleGestureListening());
+      case ReaderGestureAction.quickActions:
+      case ReaderGestureAction.brightness:
+      case ReaderGestureAction.volume:
+        unawaited(_openQuickActions());
+    }
+  }
+
+  void _turnPage(int direction) {
+    final controller = _controller;
+    if (controller == null) return;
+    final state = controller.value;
+    if (direction < 0 && state.isFirstPage) return;
+    if (direction > 0 && state.isLastPage) return;
+    _tracker?.activity();
+    unawaited(direction < 0 ? controller.previous() : controller.next());
+    _scheduleAutoHide();
+  }
+
+  Future<void> _toggleGestureListening() async {
+    final tts = _tts;
+    if (tts == null) return;
+    if (tts.isActive) {
+      await tts.stop();
+      return;
+    }
+    await _startListening();
+  }
+
+  Future<void> _openQuickActions() async {
+    _hideChrome();
+    await showReaderQuickActionsSheet(
+      context,
+      settings: widget.settings,
+      gestures: _gestureController,
+      onBookmark: _bookmarkCurrentPosition,
+      onContents: _openContents,
+      onSearch: _openSearch,
+      onReadAloud: () => unawaited(_toggleGestureListening()),
+    );
+  }
+
   Future<void> _openSearch() async {
     final controller = _controller;
     if (controller == null) return;
@@ -984,6 +1070,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   void dispose() {
     _chromeTimer?.cancel();
     _paceTimer?.cancel();
+    _gestureController.dispose();
     widget.settings.removeListener(_onSettingsChanged);
     unawaited(setKeepAwake(false));
     unawaited(setReaderFullscreen(false));
@@ -1054,13 +1141,50 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                             readerStatusBarTotalHeight +
                             (ttsActive ? readerTtsBarTotalHeight : 0),
                       ),
-                      child: GalleyReader(
-                        controller: controller,
-                        transition: reduceMotion
-                            ? PageTransitions.none
-                            : PageTransitions.slide,
-                        edgeTaps: const EdgeTapZones(fraction: 0.28),
-                        onTap: (_) => _toggleChrome(),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final prefs = _gestureSettings;
+                          final nativeSwipe =
+                              !prefs.enabled ||
+                              (_layout.mode != ReadingMode.scroll &&
+                                  prefs.actionFor(ReaderGesture.swipeLeft) ==
+                                      ReaderGestureAction.nextPage &&
+                                  prefs.actionFor(ReaderGesture.swipeRight) ==
+                                      ReaderGestureAction.previousPage);
+                          Widget surface = GalleyReader(
+                            controller: controller,
+                            transition: reduceMotion
+                                ? PageTransitions.none
+                                : PageTransitions.slide,
+                            edgeTaps: prefs.enabled
+                                ? null
+                                : const EdgeTapZones(fraction: 0.28),
+                            enableSwipe: nativeSwipe,
+                            onTap: (position) => _handleReaderTap(
+                              position,
+                              constraints.maxWidth,
+                            ),
+                          );
+                          if (prefs.enabled && !nativeSwipe) {
+                            surface = ReaderHorizontalSwipeDetector(
+                              onSwipe: (direction) {
+                                final gesture =
+                                    direction == ReaderSwipeDirection.left
+                                    ? ReaderGesture.swipeLeft
+                                    : ReaderGesture.swipeRight;
+                                _runGestureAction(prefs.actionFor(gesture));
+                              },
+                              child: surface,
+                            );
+                          }
+                          return ReaderGestureLayer(
+                            controller: _gestureController,
+                            enabled: prefs.enabled,
+                            onAction: _runGestureAction,
+                            showControlOverlay: false,
+                            child: surface,
+                          );
+                        },
                       ),
                     ),
                   ),
@@ -1073,6 +1197,11 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                 ),
               ),
             ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ReaderQuickControlOverlay(controller: _gestureController),
+            ),
+          ),
           Positioned(
             top: 0,
             left: 0,
@@ -1149,6 +1278,8 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                                     _scheduleAutoHide();
                                   },
                             onContents: _openContents,
+                            onQuickActions: () =>
+                                unawaited(_openQuickActions()),
                             onListen: _tts?.isActive == true
                                 ? null
                                 : () => unawaited(_startListening()),

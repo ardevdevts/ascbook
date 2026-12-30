@@ -20,6 +20,7 @@ import '../dictionary/dictionary_settings_screen.dart';
 import 'debug_screen.dart';
 import 'google_drive_settings_screen.dart';
 import 'library_storage_settings_screen.dart';
+import 'reader_gestures_settings_screen.dart';
 import 'reading_settings_screen.dart';
 import 'reader_themes_settings_screen.dart';
 import 'settings_widgets.dart';
@@ -112,6 +113,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           title: AppStrings.readingSettingsSection,
           description: AppStrings.readingSettingsDescription,
           onTap: () => _open(ReadingSettingsScreen(settings: settings)),
+        ),
+        _SettingsCategory(
+          icon: AppIcons.gestures,
+          title: AppStrings.readerGesturesSection,
+          description: AppStrings.readerGesturesDescription,
+          onTap: () => _open(ReaderGesturesSettingsScreen(settings: settings)),
         ),
         _SettingsCategory(
           icon: AppIcons.headphones,

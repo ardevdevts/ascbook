@@ -122,8 +122,12 @@ Files opened through the OS "open with" path are shown as transient records
 
 All three readers are pushed from the library with the resolved `BookRecord`
 and share the reader chrome: docked top bar, docked bottom bar, theme and font drawers,
-dim overlay, keep-awake, and orientation. Positions are stored as per-format
-JSON:
+dim overlay, keep-awake, and orientation. They also share `ReaderGestureLayer`:
+configurable tap zones, horizontal swipe detection, edge brightness/volume
+slides with a transient HUD, and the Quick Actions sheet. Native brightness and
+media volume go through the `ascbook/power` method channel on Android and iOS,
+with page-dim and speech-volume fallbacks elsewhere. Positions are stored as
+per-format JSON:
 
 - **EPUB** — Galley `DocumentPosition` JSON.
 - **PDF** — `{page, pageCount, zoom, paging}`.

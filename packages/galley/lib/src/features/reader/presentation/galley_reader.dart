@@ -50,6 +50,7 @@ class GalleyReader extends StatefulWidget {
     this.overlays = const [],
     this.selectionColor,
     this.enableSelection = true,
+    this.enableSwipe = true,
   });
 
   /// The controller that owns the book and the reading state.
@@ -73,6 +74,10 @@ class GalleyReader extends StatefulWidget {
 
   /// Whether the selection gestures (long press and handles) are enabled.
   final bool enableSelection;
+
+  /// Whether horizontal drags turn pages in paged mode. When off, swipes are
+  /// left to an outer gesture layer (for example, a custom page-turn binding).
+  final bool enableSwipe;
 
   @override
   State<GalleyReader> createState() => _GalleyReaderState();
@@ -253,6 +258,7 @@ class _GalleyReaderState extends State<GalleyReader>
         onTap: widget.onTap,
         overlays: widget.overlays,
         selection: _selection,
+        enableSwipe: widget.enableSwipe,
       );
     },
   );
