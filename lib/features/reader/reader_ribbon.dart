@@ -12,6 +12,7 @@ import '../../l10n/strings.dart';
 import '../settings/app_settings.dart';
 import '../../core/m3_switch_tile.dart';
 import 'reader_chrome_style.dart';
+import '../../core/app_icon_button.dart';
 
 /// Height of the docked reader top bar, not counting the top safe area.
 const double readerTopBarHeight = 64;
@@ -135,11 +136,9 @@ class ReaderBottomBar extends StatelessWidget {
 
     Widget button(AppIconData icon, String label, VoidCallback? onTap) {
       return Expanded(
-        child: M3EButton.text(
+        child: TextButton(
           onPressed: onTap,
-          size: M3EButtonSize.md,
-          shape: M3EButtonShape.square,
-          decoration: M3EButtonDecoration(
+          style: ButtonStyle(
             foregroundColor: WidgetStateProperty.resolveWith(
               (states) => states.contains(WidgetState.disabled)
                   ? fg.withValues(alpha: 0.38)
@@ -150,8 +149,17 @@ class ReaderBottomBar extends StatelessWidget {
                 alpha: states.contains(WidgetState.disabled) ? 0.04 : 0.08,
               ),
             ),
-            minimumSize: const Size.fromHeight(quickActionHeight),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            minimumSize: WidgetStateProperty.all(
+              const Size.fromHeight(quickActionHeight),
+            ),
+            padding: WidgetStateProperty.all(
+              const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            ),
+            shape: WidgetStateProperty.all(
+              RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(quickActionRadius),
+              ),
+            ),
           ),
           child: quickActionContent(
             icon,
@@ -163,12 +171,12 @@ class ReaderBottomBar extends StatelessWidget {
     }
 
     Widget navButton(AppIconData icon, String tooltip, VoidCallback? onTap) {
-      return M3EIconButton(
+      return AppIconButton(
         tooltip: tooltip,
         onPressed: onTap,
-        variant: M3EIconButtonVariant.standard,
-        size: M3EIconButtonSize.sm,
-        decoration: M3EIconButtonDecoration(
+        variant: AppIconButtonVariant.standard,
+        size: AppIconButtonSize.sm,
+        decoration: AppIconButtonDecoration(
           foregroundColor: WidgetStatePropertyAll(
             onTap == null ? fg.withValues(alpha: 0.38) : fg,
           ),
@@ -178,12 +186,12 @@ class ReaderBottomBar extends StatelessWidget {
     }
 
     Widget miniButton(AppIconData icon, String tooltip, VoidCallback? onTap) {
-      return M3EIconButton(
+      return AppIconButton(
         tooltip: tooltip,
         onPressed: onTap,
-        variant: M3EIconButtonVariant.standard,
-        size: M3EIconButtonSize.xs,
-        decoration: M3EIconButtonDecoration(
+        variant: AppIconButtonVariant.standard,
+        size: AppIconButtonSize.xs,
+        decoration: AppIconButtonDecoration(
           foregroundColor: WidgetStatePropertyAll(
             onTap == null ? fg.withValues(alpha: 0.38) : fg,
           ),
@@ -340,10 +348,10 @@ class ReaderBottomBar extends StatelessWidget {
                               if (value != null)
                                 ClipRRect(
                                   borderRadius: BorderRadius.circular(2),
-                                  child: M3EProgressIndicator.linear(
+                                  child: LinearProgressIndicator(
                                     value: value,
-                                    strokeWidth: 4,
-                                    trackColor: fg.withValues(alpha: 0.12),
+                                    minHeight: 4,
+                                    backgroundColor: fg.withValues(alpha: 0.12),
                                     color: fg,
                                   ),
                                 ),
@@ -460,12 +468,12 @@ class ReaderTopBar extends StatelessWidget {
     final fg = colors.foregroundColor;
     final theme = Theme.of(context);
     Widget iconButton(AppIconData icon, String tooltip, VoidCallback? onTap) {
-      return M3EIconButton(
+      return AppIconButton(
         tooltip: tooltip,
         onPressed: onTap,
-        variant: M3EIconButtonVariant.tonal,
-        size: M3EIconButtonSize.sm,
-        decoration: M3EIconButtonDecoration(
+        variant: AppIconButtonVariant.tonal,
+        size: AppIconButtonSize.sm,
+        decoration: AppIconButtonDecoration(
           backgroundColor: WidgetStatePropertyAll(fg.withValues(alpha: 0.08)),
           foregroundColor: WidgetStatePropertyAll(fg),
         ),
@@ -556,8 +564,7 @@ class _BookOverrideBar extends StatelessWidget {
     final scheme = theme.colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: M3ECard(
-        variant: M3ECardVariant.filled,
+      child: AppCard(
         color: scheme.secondaryContainer,
         borderRadius: BorderRadius.circular(16),
         padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
@@ -577,7 +584,7 @@ class _BookOverrideBar extends StatelessWidget {
                 ),
               ),
             ),
-            M3EButton.text(
+            TextButton(
               onPressed: onReset,
               child: const Text(AppStrings.resetToGlobal),
             ),
@@ -988,7 +995,7 @@ Future<void> showReaderFontDrawer(
                     children: [
                       const Spacer(),
                       if (isEpub)
-                        M3EButton.text(
+                        TextButton(
                           onPressed: () {
                             if (bookId == null) {
                               settings.resetTypography();
@@ -1003,11 +1010,11 @@ Future<void> showReaderFontDrawer(
                                 : AppStrings.resetToGlobal,
                           ),
                         ),
-                      M3EIconButton(
+                      AppIconButton(
                         tooltip: AppStrings.close,
                         onPressed: () => Navigator.of(sheetContext).pop(),
-                        variant: M3EIconButtonVariant.standard,
-                        size: M3EIconButtonSize.sm,
+                        variant: AppIconButtonVariant.standard,
+                        size: AppIconButtonSize.sm,
                         icon: const AppIcon(AppIcons.close, size: 20),
                       ),
                     ],
@@ -1277,8 +1284,7 @@ class _SheetCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return M3ECard(
-      variant: M3ECardVariant.filled,
+    return AppCard(
       color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(16),
       padding: EdgeInsets.zero,
@@ -1304,8 +1310,7 @@ class _Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return M3ECard(
-      variant: M3ECardVariant.filled,
+    return AppCard(
       color: scheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(16),
       padding: padded
@@ -1503,11 +1508,11 @@ class _NumberFieldState extends State<_NumberField> {
       suffixText: widget.suffix,
       errorText: _invalid ? AppStrings.invalidNumber : null,
       trailing: widget.allowEmpty && widget.value != null
-          ? M3EIconButton(
+          ? AppIconButton(
               tooltip: AppStrings.resetDefaults,
               icon: const AppIcon(AppIcons.close, size: 18),
-              variant: M3EIconButtonVariant.standard,
-              size: M3EIconButtonSize.xs,
+              variant: AppIconButtonVariant.standard,
+              size: AppIconButtonSize.xs,
               onPressed: () {
                 setState(() {
                   _invalid = false;
@@ -1602,18 +1607,17 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
                       style: readerSheetTitleStyle(theme),
                     ),
                   ),
-                  M3EButton.icon(
-                    style: M3EButtonStyle.text,
+                  TextButton.icon(
                     onPressed: _import,
                     icon: const AppIcon(AppIcons.upload, size: 18),
                     label: const Text(AppStrings.importFont),
                   ),
-                  M3EIconButton(
+                  AppIconButton(
                     tooltip: AppStrings.close,
                     icon: const AppIcon(AppIcons.close, size: 20),
                     onPressed: () => Navigator.of(context).pop(),
-                    variant: M3EIconButtonVariant.standard,
-                    size: M3EIconButtonSize.sm,
+                    variant: AppIconButtonVariant.standard,
+                    size: AppIconButtonSize.sm,
                   ),
                 ],
               ),
@@ -1630,7 +1634,7 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
             ),
             Expanded(
               child: _loading
-                  ? const Center(child: M3EProgressIndicator.circular())
+                  ? const Center(child: CircularProgressIndicator())
                   : ListView.builder(
                       padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                       itemCount: rows.length,

@@ -17,12 +17,15 @@ import 'package:material_ui/material_ui.dart'
         BorderRadius,
         ColorScheme,
         Colors,
+        FilledButton,
         Material,
         MaterialApp,
         Radius,
         RoundedRectangleBorder,
         Scaffold,
-        ThemeData;
+        Theme,
+        ThemeData,
+        WidgetState;
 
 void main() {
   testWidgets('app opens on the library screen', (tester) async {
@@ -50,46 +53,41 @@ void main() {
       expect(find.text(AppStrings.collectionsTab), findsOneWidget);
       expect(find.text(AppStrings.seriesTab), findsOneWidget);
       expect(find.text(AppStrings.authorsTab), findsOneWidget);
-      expect(
-        tester
-            .widget<M3EButton>(
+      Color selectedTabBackground(String label) {
+        return tester
+            .widget<FilledButton>(
               find.ancestor(
-                of: find.text(AppStrings.booksTab),
-                matching: find.byType(M3EButton),
+                of: find.text(label),
+                matching: find.byType(FilledButton),
               ),
             )
-            .isSelected,
-        isTrue,
+            .style!
+            .backgroundColor!
+            .resolve({WidgetState.selected})!;
+      }
+
+      final selectedScheme = Theme.of(
+        tester.element(find.text(AppStrings.booksTab)),
+      ).colorScheme;
+      expect(
+        selectedTabBackground(AppStrings.booksTab),
+        selectedScheme.primary,
       );
 
       await tester.tap(find.text(AppStrings.collectionsTab));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
       expect(
-        tester
-            .widget<M3EButton>(
-              find.ancestor(
-                of: find.text(AppStrings.collectionsTab),
-                matching: find.byType(M3EButton),
-              ),
-            )
-            .isSelected,
-        isTrue,
+        selectedTabBackground(AppStrings.collectionsTab),
+        selectedScheme.primary,
       );
 
       await tester.tap(find.text(AppStrings.booksTab));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
       expect(
-        tester
-            .widget<M3EButton>(
-              find.ancestor(
-                of: find.text(AppStrings.booksTab),
-                matching: find.byType(M3EButton),
-              ),
-            )
-            .isSelected,
-        isTrue,
+        selectedTabBackground(AppStrings.booksTab),
+        selectedScheme.primary,
       );
     },
   );

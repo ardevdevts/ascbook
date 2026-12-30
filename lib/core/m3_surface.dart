@@ -34,11 +34,55 @@ class M3Surface extends StatelessWidget {
     final radius = shape == BoxShape.circle
         ? BorderRadius.circular(999)
         : borderRadius!;
-    return M3ECard(
-      variant: M3ECardVariant.filled,
-      borderRadius: radius,
-      padding: padding,
+    return AppCard(borderRadius: radius, padding: padding, child: child);
+  }
+}
+
+/// Standard Material card with the app's flat taste: no elevation, optional
+/// ink tap target, and the M3 card's default 16px content padding.
+class AppCard extends StatelessWidget {
+  const AppCard({
+    super.key,
+    this.color,
+    this.borderRadius,
+    this.padding,
+    this.onPressed,
+    this.width,
+    this.height,
+    this.border,
+    required this.child,
+  });
+
+  final Color? color;
+  final BorderRadiusGeometry? borderRadius;
+  final EdgeInsetsGeometry? padding;
+  final VoidCallback? onPressed;
+  final double? width;
+  final double? height;
+  final BorderSide? border;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final shape = RoundedRectangleBorder(
+      borderRadius: borderRadius ?? BorderRadius.circular(12),
+      side: border ?? BorderSide.none,
+    );
+    Widget content = Padding(
+      padding: padding ?? const EdgeInsets.all(16),
       child: child,
+    );
+    if (onPressed != null) {
+      content = InkWell(onTap: onPressed, customBorder: shape, child: content);
+    }
+    return Card(
+      color: color ?? scheme.surfaceContainerLow,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(width: width, height: height, child: content),
     );
   }
 }

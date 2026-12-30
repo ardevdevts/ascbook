@@ -14,6 +14,7 @@ import '../tts/tts_controller.dart';
 import 'reader_chrome_style.dart';
 import 'reader_ribbon.dart';
 import '../../core/m3_switch_tile.dart';
+import '../../core/app_icon_button.dart';
 
 /// Height of the read-aloud mini player, not counting the safe area.
 const double readerTtsBarHeight = 48;
@@ -81,12 +82,12 @@ class ReaderTtsBar extends StatelessWidget {
                         AppIconData icon,
                         String tooltip,
                         VoidCallback? onTap,
-                      ) => M3EIconButton(
+                      ) => AppIconButton(
                         tooltip: tooltip,
                         onPressed: onTap,
-                        variant: M3EIconButtonVariant.standard,
-                        size: M3EIconButtonSize.xs,
-                        decoration: M3EIconButtonDecoration(
+                        variant: AppIconButtonVariant.standard,
+                        size: AppIconButtonSize.xs,
+                        decoration: AppIconButtonDecoration(
                           foregroundColor: WidgetStatePropertyAll(
                             onTap == null ? fg.withValues(alpha: 0.3) : fg,
                           ),
@@ -97,12 +98,12 @@ class ReaderTtsBar extends StatelessWidget {
                         AppIconData icon,
                         String tooltip,
                         VoidCallback? onTap,
-                      ) => M3EIconButton(
+                      ) => AppIconButton(
                         tooltip: tooltip,
                         onPressed: onTap,
-                        variant: M3EIconButtonVariant.tonal,
-                        size: M3EIconButtonSize.xs,
-                        decoration: M3EIconButtonDecoration(
+                        variant: AppIconButtonVariant.tonal,
+                        size: AppIconButtonSize.xs,
+                        decoration: AppIconButtonDecoration(
                           backgroundColor: WidgetStatePropertyAll(
                             fg.withValues(alpha: 0.1),
                           ),
@@ -156,11 +157,10 @@ class ReaderTtsBar extends StatelessWidget {
                               () => unawaited(controller.nextSentence()),
                             ),
                           if (!compact)
-                            M3EButton.text(
+                            TextButton(
                               onPressed: onSettings,
-                              size: M3EButtonSize.xs,
-                              decoration: M3EButtonDecoration(
-                                foregroundColor: WidgetStatePropertyAll(muted),
+                              style: TextButton.styleFrom(
+                                foregroundColor: muted,
                                 minimumSize: const Size(44, 32),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 6,
@@ -387,7 +387,7 @@ class _TtsSheetState extends State<_TtsSheet> {
               ),
             ),
             actions: [
-              M3EButton.text(
+              TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
                 child: const Text(AppStrings.cancel),
               ),
@@ -443,7 +443,7 @@ class _TtsSheetState extends State<_TtsSheet> {
                   child: Row(
                     children: [
                       const Spacer(),
-                      M3EButton.text(
+                      TextButton(
                         onPressed: () {
                           const defaults = TtsSettings();
                           _update(defaults);
@@ -452,11 +452,11 @@ class _TtsSheetState extends State<_TtsSheet> {
                         },
                         child: const Text(AppStrings.resetDefaults),
                       ),
-                      M3EIconButton(
+                      AppIconButton(
                         tooltip: AppStrings.close,
                         onPressed: () => Navigator.of(context).pop(),
-                        variant: M3EIconButtonVariant.standard,
-                        size: M3EIconButtonSize.sm,
+                        variant: AppIconButtonVariant.standard,
+                        size: AppIconButtonSize.sm,
                         icon: const AppIcon(AppIcons.close, size: 20),
                       ),
                     ],
@@ -768,8 +768,7 @@ class _Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return M3ECard(
-      variant: M3ECardVariant.filled,
+    return AppCard(
       color: scheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(16),
       padding: padded

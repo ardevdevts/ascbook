@@ -8,6 +8,8 @@ import 'book_details.dart';
 import 'library_store.dart';
 import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
+import '../../core/m3_surface.dart';
+import '../../core/app_icon_button.dart';
 
 /// Reader edits for the core bibliographic fields (FR-MET-06, FR-MET-07).
 ///
@@ -216,14 +218,14 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
         leading: const AppBackButton(),
         title: const Text(AppStrings.editMetadata),
         actions: [
-          M3EButton.filled(
+          FilledButton(
             onPressed: _saving || details == null ? null : _save,
             child: const Text(AppStrings.save),
           ),
         ],
       ),
       body: _loading
-          ? const Center(child: M3EProgressIndicator.circular())
+          ? const Center(child: CircularProgressIndicator())
           : details == null
           ? const Center(
               child: Padding(
@@ -242,8 +244,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                       if (details.locks.isNotEmpty) ...[
                         Align(
                           alignment: Alignment.centerRight,
-                          child: M3EButton.icon(
-                            style: M3EButtonStyle.text,
+                          child: TextButton.icon(
                             onPressed: _unlockAll,
                             icon: const AppIcon(AppIcons.lockOpen, size: 18),
                             label: const Text(AppStrings.unlockAll),
@@ -289,8 +290,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                                       .titleSmallEmphasized,
                                 ),
                               ),
-                              M3EButton.icon(
-                                style: M3EButtonStyle.text,
+                              TextButton.icon(
                                 onPressed: _addAuthor,
                                 icon: const AppIcon(AppIcons.add, size: 18),
                                 label: const Text(AppStrings.addAuthor),
@@ -470,7 +470,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              M3EButton.filled(
+                              FilledButton(
                                 onPressed: _addTag,
                                 child: const Text(AppStrings.addTag),
                               ),
@@ -604,7 +604,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
           ),
           if (locked) ...[
             const SizedBox(width: 8),
-            M3EButton.text(
+            TextButton(
               onPressed: () => _unlock(unlockFields),
               child: const Text(AppStrings.unlockField),
             ),
@@ -615,8 +615,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
   }
 
   Widget _panel(BuildContext context, {required List<Widget> children}) {
-    return M3ECard(
-      variant: M3ECardVariant.filled,
+    return AppCard(
       borderRadius: BorderRadius.circular(16),
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -640,11 +639,11 @@ class _TonalIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return M3EIconButton(
+    return AppIconButton(
       icon: AppIcon(icon, size: 20),
       tooltip: tooltip,
-      variant: M3EIconButtonVariant.tonal,
-      size: M3EIconButtonSize.sm,
+      variant: AppIconButtonVariant.tonal,
+      size: AppIconButtonSize.sm,
       onPressed: onPressed,
     );
   }

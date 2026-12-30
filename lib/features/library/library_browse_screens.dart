@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
@@ -12,6 +11,8 @@ import 'book_record.dart';
 import 'library_store.dart';
 import 'library_layout.dart';
 import 'library_screen.dart' show BookGrid;
+import '../../core/m3_surface.dart';
+import '../../core/app_icon_button.dart';
 
 /// A library entry page shown inside its tab: the books of one tag,
 /// collection, series, or author, with a back button to the entry list.
@@ -50,11 +51,11 @@ class _BrowseDetail extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(8, 4, 16, 8),
             child: Row(
               children: [
-                M3EIconButton(
+                AppIconButton(
                   tooltip: AppStrings.back,
                   icon: const AppIcon(AppIcons.back, size: 20),
-                  variant: M3EIconButtonVariant.tonal,
-                  size: M3EIconButtonSize.sm,
+                  variant: AppIconButtonVariant.tonal,
+                  size: AppIconButtonSize.sm,
                   onPressed: onBack,
                 ),
                 const SizedBox(width: 4),
@@ -455,7 +456,7 @@ class _BrowseLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(child: M3EProgressIndicator.circular());
+    return const Center(child: CircularProgressIndicator());
   }
 }
 
@@ -486,8 +487,7 @@ Widget _entryCard(
 }) {
   final theme = Theme.of(context);
   final scheme = theme.colorScheme;
-  return M3ECard(
-    variant: M3ECardVariant.filled,
+  return AppCard(
     color: scheme.surfaceContainerHigh,
     borderRadius: const BorderRadius.all(Radius.circular(16)),
     padding: EdgeInsets.zero,

@@ -165,15 +165,15 @@ class _LibraryStorageSettingsScreenState
           ),
         ),
         actions: [
-          M3EButton.text(
+          TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text(AppStrings.cancel),
           ),
-          M3EButton.text(
+          TextButton(
             onPressed: () => Navigator.of(dialogContext).pop('empty'),
             child: const Text(AppStrings.useEmptyLibrary),
           ),
-          M3EButton.filled(
+          FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop('move'),
             child: const Text(AppStrings.move),
           ),

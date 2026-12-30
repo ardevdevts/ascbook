@@ -11,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 const _colors = ReaderColors(background: '#FFFFFF', foreground: '#111111');
 
 Finder _tooltip(String message) => find.byWidgetPredicate(
-  (widget) => widget is M3ETooltip && widget.message == message,
+  (widget) => widget is Tooltip && widget.message == message,
 );
 
 Future<void> _openScreen(

@@ -7,6 +7,7 @@ import 'collection_detector.dart';
 import 'library_store.dart';
 import '../../core/app_icons.dart';
 import '../../core/m3_surface.dart';
+import '../../core/app_icon_button.dart';
 
 Future<String?> _promptName(
   BuildContext context,
@@ -28,11 +29,11 @@ Future<String?> _promptName(
         ),
       ),
       actions: [
-        M3EButton.text(
+        TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(),
           child: const Text(AppStrings.cancel),
         ),
-        M3EButton.filled(
+        FilledButton(
           onPressed: () => Navigator.of(dialogContext).pop(controller.text),
           child: const Text(AppStrings.save),
         ),
@@ -88,11 +89,11 @@ Future<bool> _confirm(
       title: Text(title),
       content: Text(body),
       actions: [
-        M3EButton.text(
+        TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(false),
           child: const Text(AppStrings.cancel),
         ),
-        M3EButton.filled(
+        FilledButton(
           onPressed: () => Navigator.of(dialogContext).pop(true),
           child: Text(action),
         ),
@@ -346,7 +347,7 @@ class _TagsDialogState extends State<TagsDialog> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  M3EButton.filled(
+                  FilledButton(
                     onPressed: _create,
                     child: const Text(AppStrings.create),
                   ),
@@ -570,7 +571,7 @@ class _CollectionsDialogState extends State<CollectionsDialog> {
                     ),
                   ),
                   const SizedBox(width: 8),
-                  M3EButton.filled(
+                  FilledButton(
                     onPressed: _create,
                     child: const Text(AppStrings.create),
                   ),
@@ -581,14 +582,13 @@ class _CollectionsDialogState extends State<CollectionsDialog> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: Row(
                 children: [
-                  M3EButton.icon(
-                    style: M3EButtonStyle.outlined,
+                  OutlinedButton.icon(
                     onPressed: _detecting ? null : _detect,
                     icon: _detecting
                         ? const SizedBox(
                             width: 16,
                             height: 16,
-                            child: M3EProgressIndicator.circular(
+                            child: CircularProgressIndicator(
                               strokeWidth: 2,
                             ),
                           )
@@ -703,11 +703,11 @@ class _TonalIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return M3EIconButton(
+    return AppIconButton(
       icon: AppIcon(icon, size: 20),
       tooltip: tooltip,
-      variant: M3EIconButtonVariant.tonal,
-      size: M3EIconButtonSize.sm,
+      variant: AppIconButtonVariant.tonal,
+      size: AppIconButtonSize.sm,
       onPressed: onPressed,
     );
   }

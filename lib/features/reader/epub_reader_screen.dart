@@ -289,8 +289,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                       runSpacing: 8,
                       children: [
                         for (final color in defaultHighlightColors)
-                          M3ECard(
-                            variant: M3ECardVariant.filled,
+                          AppCard(
                             color: scheme.surfaceContainerHigh,
                             borderRadius: BorderRadius.circular(16),
                             width: 96,
@@ -986,7 +985,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        M3EProgressIndicator.circular(
+                        CircularProgressIndicator(
                           color: colors.foregroundColor,
                         ),
                         const SizedBox(height: 16),
@@ -1222,11 +1221,11 @@ class _NoteDialogState extends State<_NoteDialog> {
         ),
       ),
       actions: [
-        M3EButton.text(
+        TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text(AppStrings.cancel),
         ),
-        M3EButton.text(
+        TextButton(
           onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
           child: const Text(AppStrings.save),
         ),

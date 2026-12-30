@@ -1,9 +1,8 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
-
-import '../../core/app_icons.dart';
-
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
+
+import '../../core/app_icons.dart';
+import '../../core/m3_surface.dart';
 
 /// Shared section header used by every settings category screen.
 class SettingsSectionHeader extends StatelessWidget {
@@ -54,8 +53,7 @@ class SettingsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return M3ECard(
-      variant: M3ECardVariant.filled,
+    return AppCard(
       color: scheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(16),
       padding: padding,

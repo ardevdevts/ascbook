@@ -1081,11 +1081,11 @@ class _PageJumpDialogState extends State<_PageJumpDialog> {
         onSubmitted: (_) => _submit(),
       ),
       actions: [
-        M3EButton.text(
+        TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text(AppStrings.cancel),
         ),
-        M3EButton.text(onPressed: _submit, child: const Text(AppStrings.go)),
+        TextButton(onPressed: _submit, child: const Text(AppStrings.go)),
       ],
     );
   }

@@ -8,6 +8,7 @@ import '../../l10n/strings.dart';
 import '../metadata/metadata_rules.dart';
 import 'book_record.dart';
 import 'library_store.dart';
+import '../../core/app_icon_button.dart';
 
 /// The reader's choices in the delete dialog (FR-LIB-09).
 class DeleteBookChoice {
@@ -60,11 +61,11 @@ Future<DeleteBookChoice?> showDeleteBookDialog(
           ),
         ),
         actions: [
-          M3EButton.text(
+          TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text(AppStrings.cancel),
           ),
-          M3EButton.filled(
+          FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(
               DeleteBookChoice(
                 deleteFile: deleteFile,
@@ -254,11 +255,11 @@ Future<bool> showBookCollectionsDialog(
           ),
         ),
         actions: [
-          M3EButton.text(
+          TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text(AppStrings.cancel),
           ),
-          M3EButton.filled(
+          FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text(AppStrings.save),
           ),
@@ -336,7 +337,7 @@ Future<bool> showBookTagsDialog(
                     ),
                   ),
                   const SizedBox(width: 8),
-                  M3EButton.filled(
+                  FilledButton(
                     onPressed: () => addTag(setDialogState),
                     child: const Text(AppStrings.addTag),
                   ),
@@ -346,11 +347,11 @@ Future<bool> showBookTagsDialog(
           ),
         ),
         actions: [
-          M3EButton.text(
+          TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text(AppStrings.cancel),
           ),
-          M3EButton.filled(
+          FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text(AppStrings.save),
           ),
@@ -476,11 +477,11 @@ Future<bool> showBookAuthorsDialog(
             ),
           ),
           actions: [
-            M3EButton.text(
+            TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
               child: const Text(AppStrings.cancel),
             ),
-            M3EButton.filled(
+            FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text(AppStrings.save),
             ),
@@ -519,11 +520,11 @@ class _TonalIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return M3EIconButton(
+    return AppIconButton(
       icon: AppIcon(icon, size: 20),
       tooltip: tooltip,
-      variant: M3EIconButtonVariant.tonal,
-      size: M3EIconButtonSize.sm,
+      variant: AppIconButtonVariant.tonal,
+      size: AppIconButtonSize.sm,
       onPressed: onPressed,
     );
   }

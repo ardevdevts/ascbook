@@ -9,6 +9,7 @@ import '../../core/app_drawer_theme.dart';
 import '../../core/app_icons.dart';
 import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
+import '../../core/app_icon_button.dart';
 
 /// Searches the open EPUB and returns the chosen hit, or `null` when closed.
 Future<SearchHit?> showBookSearchSheet(
@@ -232,11 +233,11 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
                   style: theme.textTheme.headlineSmallEmphasized,
                 ),
               ),
-              M3EIconButton(
+              AppIconButton(
                 tooltip: AppStrings.close,
                 onPressed: () => Navigator.of(context).pop(),
-                variant: M3EIconButtonVariant.standard,
-                size: M3EIconButtonSize.sm,
+                variant: AppIconButtonVariant.standard,
+                size: AppIconButtonSize.sm,
                 icon: const AppIcon(AppIcons.close, size: 20),
               ),
             ],
@@ -253,11 +254,11 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
             trailing: _query.text.isEmpty
                 ? null
                 : [
-                    M3EIconButton(
+                    AppIconButton(
                       icon: const AppIcon(AppIcons.clear, size: 18),
                       tooltip: AppStrings.clearSearch,
-                      variant: M3EIconButtonVariant.standard,
-                      size: M3EIconButtonSize.xs,
+                      variant: AppIconButtonVariant.standard,
+                      size: AppIconButtonSize.xs,
                       onPressed: () {
                         _query.clear();
                         _onQueryChanged('');
@@ -285,9 +286,9 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
                   ),
                 if (progressValue != null) ...[
                   const SizedBox(height: 6),
-                  M3EProgressIndicator.linear(
+                  LinearProgressIndicator(
                     value: progressValue,
-                    strokeWidth: 2,
+                    minHeight: 2,
                   ),
                 ],
               ],
@@ -308,8 +309,7 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
                         : chapter;
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
-                      child: M3ECard(
-                        variant: M3ECardVariant.filled,
+                      child: AppCard(
                         color: scheme.surfaceContainerHigh,
                         borderRadius: BorderRadius.circular(16),
                         padding: const EdgeInsets.all(16),

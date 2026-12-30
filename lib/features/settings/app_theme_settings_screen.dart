@@ -208,7 +208,7 @@ class _AppThemeSettingsScreenState extends State<AppThemeSettingsScreen> {
                                         : AppStrings.invalidColor,
                                   ),
                                 ),
-                                M3EButton.text(
+                                TextButton(
                                   onPressed: _openColorPicker,
                                   child: const Row(
                                     mainAxisSize: MainAxisSize.min,
@@ -221,7 +221,7 @@ class _AppThemeSettingsScreenState extends State<AppThemeSettingsScreen> {
                                 ),
                                 if (settings.appAccentHex !=
                                     AppSettingsController.defaultAccentHex)
-                                  M3EButton.text(
+                                  TextButton(
                                     onPressed: () => _selectAccent(
                                       AppSettingsController.defaultAccentHex,
                                     ),
@@ -445,11 +445,11 @@ class _AccentColorPickerDialogState extends State<_AccentColorPickerDialog> {
         ),
       ),
       actions: [
-        M3EButton.text(
+        TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text(AppStrings.cancel),
         ),
-        M3EButton.filled(
+        FilledButton(
           onPressed: () => Navigator.of(context).pop(colorToHex(_color)),
           child: const Text(AppStrings.ok),
         ),

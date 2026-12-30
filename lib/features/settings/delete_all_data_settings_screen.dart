@@ -124,18 +124,14 @@ class _DeleteAllDataSettingsScreenState
             ),
           ),
           actions: [
-            M3EButton.text(
+            TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
               child: const Text(AppStrings.cancel),
             ),
-            M3EButton.filled(
-              decoration: M3EButtonDecoration(
-                backgroundColor: WidgetStatePropertyAll(
-                  theme.colorScheme.error,
-                ),
-                foregroundColor: WidgetStatePropertyAll(
-                  theme.colorScheme.onError,
-                ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: theme.colorScheme.error,
+                foregroundColor: theme.colorScheme.onError,
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text(AppStrings.deleteAllData),

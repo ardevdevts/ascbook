@@ -7,6 +7,8 @@ import '../../core/app_drawer_theme.dart';
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
+import '../../core/m3_surface.dart';
+import '../../core/app_icon_button.dart';
 
 /// One row of the book contents: a chapter, a section, or a PDF outline item.
 ///
@@ -129,11 +131,11 @@ class _ReaderNavigationScreenState extends State<ReaderNavigationScreen>
         title: const Text(AppStrings.deleteBookmarkTitle),
         content: const Text(AppStrings.deleteBookmarkBody),
         actions: [
-          M3EButton.text(
+          TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text(AppStrings.cancel),
           ),
-          M3EButton.text(
+          TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text(AppStrings.delete),
           ),
@@ -253,11 +255,11 @@ class _TonalIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return M3EIconButton(
+    return AppIconButton(
       icon: AppIcon(icon, size: 20),
       tooltip: tooltip,
-      variant: M3EIconButtonVariant.tonal,
-      size: M3EIconButtonSize.sm,
+      variant: AppIconButtonVariant.tonal,
+      size: AppIconButtonSize.sm,
       onPressed: onPressed,
     );
   }
@@ -272,8 +274,7 @@ class _Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return M3ECard(
-      variant: M3ECardVariant.filled,
+    return AppCard(
       color: scheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(16),
       child: Column(
@@ -480,10 +481,10 @@ class _CurrentLocationCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(2),
-                  child: M3EProgressIndicator.linear(
+                  child: LinearProgressIndicator(
                     value: value,
-                    strokeWidth: 4,
-                    trackColor: scheme.surfaceContainerHighest,
+                    minHeight: 4,
+                    backgroundColor: scheme.surfaceContainerHighest,
                     color: scheme.primary,
                   ),
                 ),
@@ -739,11 +740,11 @@ class _RenameBookmarkDialogState extends State<_RenameBookmarkDialog> {
         onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
       ),
       actions: [
-        M3EButton.text(
+        TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text(AppStrings.cancel),
         ),
-        M3EButton.text(
+        TextButton(
           onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
           child: const Text(AppStrings.save),
         ),

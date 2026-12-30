@@ -3,7 +3,6 @@ import 'package:ascbook/features/reader/reader_selection_toolbar.dart';
 import 'package:ascbook/l10n/strings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:galley/galley.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 ReaderSelection _selection({
@@ -43,7 +42,7 @@ Future<void> _pump(WidgetTester tester, ReaderSelection? selection) {
 }
 
 Finder _tooltip(String message) => find.byWidgetPredicate(
-  (widget) => widget is M3ETooltip && widget.message == message,
+  (widget) => widget is Tooltip && widget.message == message,
 );
 
 void main() {

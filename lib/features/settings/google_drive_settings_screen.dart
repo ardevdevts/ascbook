@@ -149,7 +149,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
             children: [
               const ClipRRect(
                 borderRadius: BorderRadius.all(Radius.circular(2)),
-                child: M3EProgressIndicator.linear(),
+                child: LinearProgressIndicator(),
               ),
               const SizedBox(height: 8),
               Text(
@@ -371,7 +371,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Align(
             alignment: Alignment.centerRight,
-            child: M3EButton.filled(
+            child: FilledButton(
               onPressed: busy || !_sync.hasClientId ? null : _connect,
               child: const Text(AppStrings.googleDriveConnect),
             ),

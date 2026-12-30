@@ -18,6 +18,8 @@ import 'book_record.dart';
 import 'cover_hero.dart';
 import 'library_store.dart';
 import 'metadata_editor_screen.dart';
+import '../../core/m3_surface.dart';
+import '../../core/app_icon_button.dart';
 
 /// One page per book (FR-LIB-05): cover and quick actions, then grouped
 /// sections for actions, reading state, metadata, collections, and file facts.
@@ -335,8 +337,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  M3EButton.icon(
-                    style: M3EButtonStyle.filled,
+                  FilledButton.icon(
                     onPressed: book == null ? null : () => widget.onOpen(book),
                     icon: const AppIcon(AppIcons.book),
                     label: Text(
@@ -345,8 +346,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                           : AppStrings.read,
                     ),
                   ),
-                  M3EButton.icon(
-                    style: M3EButtonStyle.outlined,
+                  OutlinedButton.icon(
                     onPressed: _editMetadata,
                     icon: const AppIcon(AppIcons.edit),
                     label: const Text(AppStrings.editMetadata),
@@ -489,7 +489,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                     const SizedBox(height: 10),
                     const ClipRRect(
                       borderRadius: BorderRadius.all(Radius.circular(2)),
-                      child: M3EProgressIndicator.linear(),
+                      child: LinearProgressIndicator(),
                     ),
                     const SizedBox(height: 6),
                     Text(
@@ -543,8 +543,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                     runSpacing: 8,
                     children: [
                       if (cloudOnly)
-                        M3EButton.icon(
-                          style: M3EButtonStyle.tonal,
+                        FilledButton.tonalIcon(
                           onPressed: downloading || !sync.connected
                               ? null
                               : _downloadBook,
@@ -552,7 +551,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                               ? const SizedBox(
                                   width: 16,
                                   height: 16,
-                                  child: M3EProgressIndicator.circular(
+                                  child: CircularProgressIndicator(
                                     strokeWidth: 2,
                                   ),
                                 )
@@ -563,8 +562,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                                 : AppStrings.googleDriveDownload,
                           ),
                         ),
-                      M3EButton.icon(
-                        style: M3EButtonStyle.outlined,
+                      OutlinedButton.icon(
                         onPressed: _toggleSync,
                         icon: AppIcon(
                           selected ? AppIcons.close : AppIcons.cloud,
@@ -573,8 +571,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                         label: Text(actionLabel),
                       ),
                       if (selected && sync.connected)
-                        M3EButton.icon(
-                          style: M3EButtonStyle.tonal,
+                        FilledButton.tonalIcon(
                           onPressed: sync.syncing ? null : _syncNow,
                           icon: const AppIcon(AppIcons.sync, size: 18),
                           label: const Text(AppStrings.googleDriveSyncNow),
@@ -974,8 +971,7 @@ class _Section extends StatelessWidget {
             ),
           ),
         ),
-        M3ECard(
-          variant: M3ECardVariant.filled,
+        AppCard(
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1097,11 +1093,11 @@ class _TonalIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return M3EIconButton(
+    return AppIconButton(
       icon: AppIcon(icon, size: 20),
       tooltip: tooltip,
-      variant: M3EIconButtonVariant.tonal,
-      size: M3EIconButtonSize.sm,
+      variant: AppIconButtonVariant.tonal,
+      size: AppIconButtonSize.sm,
       onPressed: onPressed,
     );
   }

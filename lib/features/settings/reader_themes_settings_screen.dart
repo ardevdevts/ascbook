@@ -8,6 +8,7 @@ import '../../l10n/strings.dart';
 import 'app_settings.dart';
 import 'reader_theme_editor_screen.dart';
 import 'settings_widgets.dart';
+import '../../core/app_icon_button.dart';
 
 /// Reader theme presets: select, edit, or add reader themes.
 class ReaderThemesSettingsScreen extends StatefulWidget {
@@ -70,11 +71,11 @@ class _ReaderThemesSettingsScreenState
                   ),
                 ),
               if (preset.id != AppSettingsController.dynamicThemeId)
-                M3EIconButton(
+                AppIconButton(
                   tooltip: AppStrings.editReaderTheme,
                   icon: const AppIcon(AppIcons.edit, size: 20),
-                  variant: M3EIconButtonVariant.standard,
-                  size: M3EIconButtonSize.xs,
+                  variant: AppIconButtonVariant.standard,
+                  size: AppIconButtonSize.xs,
                   onPressed: () => _openEditor(context, preset),
                 ),
             ],

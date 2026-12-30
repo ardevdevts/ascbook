@@ -49,7 +49,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(2),
-                child: M3EProgressIndicator.linear(value: _progress?.fraction),
+                child: LinearProgressIndicator(value: _progress?.fraction),
               ),
               const SizedBox(height: 8),
               Text(
@@ -170,11 +170,11 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
             ),
           ),
           actions: [
-            M3EButton.text(
+            TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
               child: const Text(AppStrings.cancel),
             ),
-            M3EButton.filled(
+            FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text(AppStrings.createBackup),
             ),
@@ -292,11 +292,11 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                 ),
               ),
               actions: [
-                M3EButton.text(
+                TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(false),
                   child: const Text(AppStrings.cancel),
                 ),
-                M3EButton.filled(
+                FilledButton(
                   onPressed: () => Navigator.of(dialogContext).pop(true),
                   child: const Text(AppStrings.restoreBackup),
                 ),

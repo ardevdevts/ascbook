@@ -16,6 +16,8 @@ import '../settings/app_settings.dart';
 import 'reading_stats.dart';
 import 'reading_stats_event.dart';
 import 'reading_stats_isolate.dart';
+import '../../core/m3_surface.dart';
+import '../../core/app_icon_button.dart';
 
 class ReadingStatsScreen extends StatefulWidget {
   const ReadingStatsScreen({
@@ -343,7 +345,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading && !_hasLoadedOnce && _error == null) {
-      return const Center(child: M3EProgressIndicator.circular());
+      return const Center(child: CircularProgressIndicator());
     }
     if (_error != null && !_hasLoadedOnce) {
       return Center(
@@ -361,7 +363,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
               style: _sectionTitleStyle(Theme.of(context)),
             ),
             const SizedBox(height: 8),
-            M3EButton.text(onPressed: _loadData, child: const Text('Retry')),
+            TextButton(onPressed: _loadData, child: const Text('Retry')),
           ],
         ),
       );
@@ -426,7 +428,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                       for (final (granularity, label) in _granularities) ...[
                         if (granularity != _granularities.first.$1)
                           const SizedBox(width: 8),
-                        M3EButton.filled(
+                        FilledButton(
                           onPressed: () {
                             if (_granularity == granularity) return;
                             setState(() {
@@ -434,9 +436,23 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                             });
                             _loadData();
                           },
-                          isSelected: _granularity == granularity,
-                          size: M3EButtonSize.sm,
-                          label: Text(label),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 40),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                            ),
+                            backgroundColor: _granularity == granularity
+                                ? Theme.of(context).colorScheme.primary
+                                : Theme.of(
+                                    context,
+                                  ).colorScheme.secondaryContainer,
+                            foregroundColor: _granularity == granularity
+                                ? Theme.of(context).colorScheme.onPrimary
+                                : Theme.of(
+                                    context,
+                                  ).colorScheme.onSecondaryContainer,
+                          ),
+                          child: Text(label),
                         ),
                       ],
                     ],
@@ -489,9 +505,12 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                     _granularity != ReadingStatsGranularity.allTime) ...[
                   const SizedBox(height: 2),
                   Center(
-                    child: M3EButton.text(
+                    child: TextButton(
                       onPressed: _jumpToCurrent,
-                      size: M3EButtonSize.sm,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 40),
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                      ),
                       child: Text(jumpLabel),
                     ),
                   ),
@@ -507,9 +526,9 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                         ? Center(
                             child: ClipRRect(
                               borderRadius: BorderRadius.circular(2),
-                              child: M3EProgressIndicator.linear(
+                              child: LinearProgressIndicator(
                                 value: null,
-                                strokeWidth: 3,
+                                minHeight: 3,
                               ),
                             ),
                           )
@@ -528,7 +547,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                         ),
                       ),
                     ),
-                    M3EButton.text(
+                    TextButton(
                       onPressed: _loadData,
                       child: const Text('Retry'),
                     ),
@@ -635,8 +654,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
     final progress = targetSeconds <= 0
         ? 1.0
         : (daySeconds / targetSeconds).clamp(0.0, 1.0);
-    return M3ECard(
-      variant: M3ECardVariant.filled,
+    return AppCard(
       borderRadius: BorderRadius.circular(16),
       padding: EdgeInsets.zero,
       child: Padding(
@@ -670,9 +688,9 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
               animate: !MediaQuery.disableAnimationsOf(context),
               builder: (context, value, _) => ClipRRect(
                 borderRadius: BorderRadius.circular(2),
-                child: M3EProgressIndicator.linear(
+                child: LinearProgressIndicator(
                   value: value,
-                  strokeWidth: 4,
+                  minHeight: 4,
                 ),
               ),
             ),
@@ -851,8 +869,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
       color: scheme.outlineVariant.withValues(alpha: 0.5),
     );
 
-    return M3ECard(
-      variant: M3ECardVariant.filled,
+    return AppCard(
       borderRadius: BorderRadius.circular(16),
       padding: EdgeInsets.zero,
       child: Padding(
@@ -1126,8 +1143,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
       ));
     }
 
-    return M3ECard(
-      variant: M3ECardVariant.filled,
+    return AppCard(
       borderRadius: BorderRadius.circular(16),
       padding: EdgeInsets.zero,
       child: Padding(
@@ -1202,9 +1218,9 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                     const SizedBox(height: 6),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(2),
-                      child: M3EProgressIndicator.linear(
+                      child: LinearProgressIndicator(
                         value: maxSeconds == 0 ? 0 : week.seconds / maxSeconds,
-                        strokeWidth: 4,
+                        minHeight: 4,
                       ),
                     ),
                   ],
@@ -1311,8 +1327,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
     required List<_SummaryTileData> tiles,
     required int maxSeconds,
   }) {
-    return M3ECard(
-      variant: M3ECardVariant.filled,
+    return AppCard(
       borderRadius: BorderRadius.circular(16),
       padding: EdgeInsets.zero,
       child: Padding(
@@ -1374,8 +1389,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
     final muted = level >= 3
         ? scheme.onPrimary.withValues(alpha: 0.78)
         : scheme.onSurfaceVariant;
-    return M3ECard(
-      variant: M3ECardVariant.filled,
+    return AppCard(
       color: background,
       borderRadius: BorderRadius.circular(12),
       padding: EdgeInsets.zero,
@@ -1477,8 +1491,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final maxSeconds = books.isEmpty ? 0 : books.first.seconds;
-    return M3ECard(
-      variant: M3ECardVariant.filled,
+    return AppCard(
       borderRadius: BorderRadius.circular(16),
       padding: EdgeInsets.zero,
       child: Padding(
@@ -1519,11 +1532,11 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                               const SizedBox(height: 6),
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(2),
-                                child: M3EProgressIndicator.linear(
+                                child: LinearProgressIndicator(
                                   value: maxSeconds == 0
                                       ? 0
                                       : book.seconds / maxSeconds,
-                                  strokeWidth: 4,
+                                  minHeight: 4,
                                 ),
                               ),
                             ],
@@ -1564,8 +1577,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final anyFallback = groups.any((group) => group.paceIsFallback);
-    return M3ECard(
-      variant: M3ECardVariant.filled,
+    return AppCard(
       borderRadius: BorderRadius.circular(16),
       padding: EdgeInsets.zero,
       child: Padding(
@@ -1684,8 +1696,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
 
   Widget _emptyState(BuildContext context, {bool dayFiltered = false}) {
     final theme = Theme.of(context);
-    return M3ECard(
-      variant: M3ECardVariant.filled,
+    return AppCard(
       borderRadius: BorderRadius.circular(16),
       padding: EdgeInsets.zero,
       child: Padding(
@@ -1783,11 +1794,11 @@ class _StatsDrawer extends StatelessWidget {
                         style: theme.textTheme.titleLarge,
                       ),
                     ),
-                    M3EIconButton(
+                    AppIconButton(
                       tooltip: localizations.closeButtonTooltip,
                       onPressed: () => Navigator.of(context).pop(),
-                      variant: M3EIconButtonVariant.tonal,
-                      size: M3EIconButtonSize.sm,
+                      variant: AppIconButtonVariant.tonal,
+                      size: AppIconButtonSize.sm,
                       icon: const AppIcon(AppIcons.close, size: 20),
                     ),
                   ],
@@ -1856,8 +1867,7 @@ class _MetricCard extends StatelessWidget {
         ? scheme.onPrimaryContainer.withValues(alpha: 0.78)
         : scheme.onSurfaceVariant;
     final iconColor = accent ? scheme.onPrimaryContainer : scheme.primary;
-    return M3ECard(
-      variant: M3ECardVariant.filled,
+    return AppCard(
       color: accent ? scheme.primaryContainer : null,
       borderRadius: BorderRadius.circular(16),
       padding: EdgeInsets.zero,

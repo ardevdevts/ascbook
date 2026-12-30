@@ -1,4 +1,3 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
@@ -6,6 +5,7 @@ import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 import '../library/library_location.dart';
 import 'drive_sync_controller.dart';
+import '../../core/app_icon_button.dart';
 
 /// Shows how much Google Drive storage the connected account has used.
 ///
@@ -30,20 +30,20 @@ class DriveStorageMeter extends StatelessWidget {
     );
     final quota = controller.quota;
     final refresh = showRefresh
-        ? M3EIconButton(
+        ? AppIconButton(
             tooltip: AppStrings.googleDriveStorageRefresh,
             icon: controller.storageRefreshing
                 ? const SizedBox(
                     width: 16,
                     height: 16,
-                    child: M3EProgressIndicator.circular(strokeWidth: 2),
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const AppIcon(AppIcons.sync, size: 18),
             onPressed: controller.storageRefreshing || !controller.connected
                 ? null
                 : () => controller.refreshStorageQuota(),
-            variant: M3EIconButtonVariant.tonal,
-            size: M3EIconButtonSize.xs,
+            variant: AppIconButtonVariant.tonal,
+            size: AppIconButtonSize.xs,
           )
         : null;
     if (quota == null) {
@@ -79,7 +79,7 @@ class DriveStorageMeter extends StatelessWidget {
         if (fraction != null)
           ClipRRect(
             borderRadius: const BorderRadius.all(Radius.circular(2)),
-            child: M3EProgressIndicator.linear(value: fraction, strokeWidth: 4),
+            child: LinearProgressIndicator(value: fraction, minHeight: 4),
           ),
         if (fraction != null) const SizedBox(height: 8),
         Row(

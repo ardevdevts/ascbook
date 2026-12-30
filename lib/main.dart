@@ -55,11 +55,39 @@ class AscBookApp extends StatelessWidget {
   }
 
   M3EThemeData _m3eTheme(ColorScheme scheme) {
+    final accent = AppColors.darkAccentScheme(scheme.primary);
     return M3EThemeData(
       colorScheme: M3EColorScheme.fromColorScheme(scheme),
       typography: M3ETypography.material3().apply(
         fontFamily: 'Google Sans',
         fontFamilyFallback: _fontFallback,
+      ),
+      buttonTheme: const M3EButtonTheme(focusRingWidth: 3),
+      chipTheme: const M3EChipTheme(cornerRadius: 10),
+      switchTheme: const M3ESwitchTheme(
+        trackWidth: 48,
+        trackHeight: 28,
+        thumbSizeSelected: 20,
+        thumbSizeUnselected: 14,
+        borderWidth: 1,
+      ),
+      textFieldTheme: const M3ETextFieldTheme(
+        filledShape: BorderRadius.all(Radius.circular(12)),
+        outlinedShape: BorderRadius.all(Radius.circular(12)),
+        iconSize: 20,
+      ),
+      appBarTheme: M3EAppBarTheme.defaults.copyWith(
+        elevation: 0,
+        scrolledElevation: 0,
+      ),
+      bottomSheetTheme: M3EBottomSheetTheme.defaults.copyWith(
+        topCornerRadius: 20,
+        colors: M3EBottomSheetColors(
+          containerColor: AppColors.surface,
+          surfaceTintColor: Colors.transparent,
+          handleColor: accent.onSurfaceVariant,
+          focusRingColor: accent.primary,
+        ),
       ),
     );
   }
@@ -119,7 +147,9 @@ class AscBookApp extends StatelessWidget {
         style: FilledButton.styleFrom(
           minimumSize: const Size(0, 40),
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -127,7 +157,9 @@ class AscBookApp extends StatelessWidget {
         style: ElevatedButton.styleFrom(
           minimumSize: const Size(0, 40),
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -135,7 +167,9 @@ class AscBookApp extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 40),
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -143,7 +177,9 @@ class AscBookApp extends StatelessWidget {
         style: TextButton.styleFrom(
           minimumSize: const Size(0, 40),
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
@@ -151,7 +187,7 @@ class AscBookApp extends StatelessWidget {
         style: IconButton.styleFrom(
           foregroundColor: scheme.onSurface,
           shape: const CircleBorder(),
-          minimumSize: const Size(40, 40),
+          minimumSize: const Size(36, 36),
           padding: const EdgeInsets.all(8),
         ),
       ),
@@ -159,10 +195,13 @@ class AscBookApp extends StatelessWidget {
         variant: StyleVariant.material3Expressive,
         backgroundColor: scheme.primaryContainer,
         foregroundColor: scheme.onPrimaryContainer,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: scheme.surfaceContainerHighest,
+        fillColor: brightness == Brightness.dark
+            ? AppColors.surfaceHigh
+            : scheme.surfaceContainerHighest,
         hintStyle: textTheme.bodyLarge?.copyWith(
           color: scheme.onSurfaceVariant,
         ),
@@ -179,31 +218,34 @@ class AscBookApp extends StatelessWidget {
           vertical: 14,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
-          borderSide: BorderSide(color: scheme.primary, width: 2),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: scheme.primary, width: 1),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: scheme.error, width: 1),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
-          borderSide: BorderSide(color: scheme.error, width: 2),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: scheme.error, width: 1),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: AppColors.surface,
         surfaceTintColor: Colors.transparent,
-        elevation: 3,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
         titleTextStyle: textTheme.headlineSmallEmphasized?.copyWith(
           color: darkAccent.onSurface,
         ),
@@ -214,27 +256,27 @@ class AscBookApp extends StatelessWidget {
       popupMenuTheme: PopupMenuThemeData(
         color: AppColors.surfaceHigh,
         surfaceTintColor: Colors.transparent,
-        elevation: 3,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        elevation: 1,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         textStyle: textTheme.labelLarge?.copyWith(color: darkAccent.onSurface),
       ),
       menuTheme: MenuThemeData(
         style: MenuStyle(
           backgroundColor: const WidgetStatePropertyAll(AppColors.surfaceHigh),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-          elevation: const WidgetStatePropertyAll(3),
+          elevation: const WidgetStatePropertyAll(1),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
       ),
       menuBarTheme: MenuBarThemeData(
         style: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainer),
+          backgroundColor: const WidgetStatePropertyAll(AppColors.surfaceHigh),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
           elevation: const WidgetStatePropertyAll(0),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
       ),
@@ -248,31 +290,31 @@ class AscBookApp extends StatelessWidget {
             vertical: 14,
           ),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide.none,
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide.none,
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(4),
-            borderSide: BorderSide(color: scheme.primary, width: 2),
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: scheme.primary, width: 1),
           ),
         ),
         menuStyle: MenuStyle(
           backgroundColor: const WidgetStatePropertyAll(AppColors.surfaceHigh),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-          elevation: const WidgetStatePropertyAll(3),
+          elevation: const WidgetStatePropertyAll(1),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
           minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
           padding: const WidgetStatePropertyAll(
@@ -330,7 +372,7 @@ class AscBookApp extends StatelessWidget {
         ),
       ),
       sliderTheme: SliderThemeData(
-        trackHeight: 16,
+        trackHeight: 4,
         activeTrackColor: scheme.primary,
         inactiveTrackColor: scheme.secondaryContainer,
         thumbColor: scheme.primary,
@@ -338,7 +380,7 @@ class AscBookApp extends StatelessWidget {
         showValueIndicator: ShowValueIndicator.never,
       ),
       listTileTheme: ListTileThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         tileColor: Colors.transparent,
         selectedTileColor: scheme.secondaryContainer,
         textColor: scheme.onSurface,
@@ -374,28 +416,26 @@ class AscBookApp extends StatelessWidget {
         showDragHandle: true,
         dragHandleColor: darkAccent.onSurfaceVariant,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
         clipBehavior: Clip.antiAlias,
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: scheme.inverseSurface,
+        backgroundColor: AppColors.surfaceHigh,
         contentTextStyle: textTheme.bodyMedium?.copyWith(
-          color: scheme.onInverseSurface,
+          color: darkAccent.onSurface,
         ),
-        actionTextColor: scheme.inversePrimary,
-        elevation: 3,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        actionTextColor: darkAccent.primary,
+        elevation: 1,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
-          color: scheme.inverseSurface,
+          color: AppColors.surfaceHigh,
           borderRadius: BorderRadius.circular(8),
         ),
-        textStyle: textTheme.bodySmall?.copyWith(
-          color: scheme.onInverseSurface,
-        ),
+        textStyle: textTheme.bodySmall?.copyWith(color: darkAccent.onSurface),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         waitDuration: const Duration(milliseconds: 400),
       ),
@@ -405,7 +445,7 @@ class AscBookApp extends StatelessWidget {
         elevation: 0,
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       textSelectionTheme: TextSelectionThemeData(
         cursorColor: scheme.primary,
@@ -419,8 +459,8 @@ class AscBookApp extends StatelessWidget {
         linearMinHeight: 4,
       ),
       scrollbarTheme: ScrollbarThemeData(
-        thickness: const WidgetStatePropertyAll(8),
-        radius: const Radius.circular(4),
+        thickness: const WidgetStatePropertyAll(4),
+        radius: const Radius.circular(999),
         thumbColor: WidgetStatePropertyAll(
           scheme.outline.withValues(alpha: 0.7),
         ),

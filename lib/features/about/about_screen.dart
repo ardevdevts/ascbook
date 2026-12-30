@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
+import '../../core/m3_surface.dart';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
@@ -180,8 +181,7 @@ class AboutScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    M3EButton.icon(
-                      style: M3EButtonStyle.text,
+                    TextButton.icon(
                       onPressed: () => showLicensePage(
                         context: context,
                         applicationName: AppStrings.appTitle,
@@ -221,8 +221,7 @@ class AboutScreen extends StatelessWidget {
     BuildContext context, {
     required String label,
     required Uri url,
-  }) => M3EButton.icon(
-    style: M3EButtonStyle.outlined,
+  }) => OutlinedButton.icon(
     onPressed: () => _openLink(context, url),
     icon: const AppIcon(AppIcons.externalLink, size: 18),
     label: Text(label),
@@ -263,8 +262,7 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return M3ECard(
-      variant: M3ECardVariant.filled,
+    return AppCard(
       padding: padding,
       child: child,
     );

@@ -122,8 +122,7 @@ class _DebugScreenState extends State<DebugScreen> {
                 ],
               ),
               const SizedBox(height: 24),
-              M3EButton.icon(
-                style: M3EButtonStyle.outlined,
+              OutlinedButton.icon(
                 onPressed: _reset,
                 icon: const AppIcon(AppIcons.rotate, size: 18),
                 label: const Text(AppStrings.debugResetButton),

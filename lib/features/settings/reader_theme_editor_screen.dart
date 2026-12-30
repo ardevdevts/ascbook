@@ -7,6 +7,7 @@ import 'app_settings.dart';
 import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
 import 'settings_widgets.dart';
+import '../../core/app_icon_button.dart';
 
 const List<String> _swatches = [
   '#FFFFFF',
@@ -113,11 +114,11 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
         title: const Text(AppStrings.deleteTheme),
         content: Text(theme.name),
         actions: [
-          M3EButton.text(
+          TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text(AppStrings.cancel),
           ),
-          M3EButton.filled(
+          FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text(AppStrings.delete),
           ),
@@ -162,7 +163,7 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
             ),
             const SizedBox(width: 8),
           ],
-          M3EButton.text(onPressed: _save, child: const Text(AppStrings.save)),
+          TextButton(onPressed: _save, child: const Text(AppStrings.save)),
         ],
       ),
       body: Form(
@@ -278,11 +279,11 @@ class _TonalIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return M3EIconButton(
+    return AppIconButton(
       icon: AppIcon(icon, size: 20),
       tooltip: tooltip,
-      variant: M3EIconButtonVariant.tonal,
-      size: M3EIconButtonSize.sm,
+      variant: AppIconButtonVariant.tonal,
+      size: AppIconButtonSize.sm,
       onPressed: onPressed,
     );
   }

@@ -72,11 +72,11 @@ class _PdfPasswordDialogState extends State<_PdfPasswordDialog> {
         ),
       ),
       actions: [
-        M3EButton.text(
+        TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text(AppStrings.cancel),
         ),
-        M3EButton.filled(onPressed: _submit, child: const Text(AppStrings.ok)),
+        FilledButton(onPressed: _submit, child: const Text(AppStrings.ok)),
       ],
     );
   }
