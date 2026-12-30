@@ -213,6 +213,25 @@ void main() {
     expect(find.text(AppStrings.settingsAppearanceSection), findsNothing);
     expect(find.text(AppStrings.manageAuthors), findsNothing);
 
+    Finder labelText(String text) => find.byWidgetPredicate(
+      (widget) => widget is Text && widget.data == text,
+    );
+
+    await tester.enterText(find.byType(TextField), 'Appearance');
+    await tester.pump();
+    expect(labelText(AppStrings.settingsAppearanceSection), findsOneWidget);
+    expect(labelText(AppStrings.appThemeSection), findsOneWidget);
+    expect(labelText(AppStrings.readerThemesSection), findsOneWidget);
+    expect(labelText(AppStrings.settingsLibrarySection), findsNothing);
+    expect(labelText(AppStrings.manageAuthors), findsNothing);
+
+    await tester.enterText(find.byType(TextField), 'Backup & sync');
+    await tester.pump();
+    expect(labelText(AppStrings.settingsBackupSyncSection), findsOneWidget);
+    expect(labelText(AppStrings.backupSection), findsOneWidget);
+    expect(labelText(AppStrings.googleDriveSection), findsOneWidget);
+    expect(labelText(AppStrings.settingsAppearanceSection), findsNothing);
+
     await tester.enterText(find.byType(TextField), '');
     await tester.pump();
     expect(find.text(AppStrings.settingsAppearanceSection), findsOneWidget);

@@ -25,7 +25,7 @@ import 'reader_themes_settings_screen.dart';
 import 'settings_widgets.dart';
 import 'speech_settings_screen.dart';
 
-/// Settings hub: one card per settings category, each opening its own screen.
+/// Settings hub: grouped sections of entries, each opening its own screen or dialog.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({
     super.key,
@@ -222,12 +222,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     String query,
   ) {
     if (query.isEmpty) return sections;
-    return [
-      for (final section in sections)
-        if (section.entries.where((entry) => entry.matches(query)).toList()
-            case final entries when entries.isNotEmpty)
-          _SettingsSection(title: section.title, entries: entries),
-    ];
+    final visible = <_SettingsSection>[];
+    for (final section in sections) {
+      final entries = section.title.toLowerCase().contains(query)
+          ? section.entries
+          : section.entries.where((entry) => entry.matches(query)).toList();
+      if (entries.isNotEmpty) {
+        visible.add(_SettingsSection(title: section.title, entries: entries));
+      }
+    }
+    return visible;
   }
 
   @override
