@@ -158,7 +158,7 @@ Reading never touches the network. The only outbound requests are:
 
 - Fetching the dictionary catalog and downloading a chosen dictionary package
   (HTTPS, with host allowlists and checksum verification).
-- The About screen's external links and GitHub avatar.
+- Opening external links from the About screen.
 
 There is no account system, sync service, analytics, crash upload, or update
 checker in the code.

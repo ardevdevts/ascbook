@@ -14,22 +14,15 @@ abstract final class AppStrings {
   static const seriesTab = 'Series';
   static const authorsTab = 'Authors';
   static const noSeries = 'No series yet.';
-  static const about = 'About me';
+  static const about = 'About';
   static const aboutDescription =
       'App information, project links, and licenses.';
-  static const aboutTitle = 'Raúl Alejandro Pérez Acosta';
-  static const aboutInitials = 'RA';
-  static const aboutHandle = '@ardevdevts';
-  static const aboutBio = '“Trying stuff.”';
-  static const aboutProjectsSection = 'What I build';
-  static const aboutProjectsDescription =
-      'Building Mestiora, a personal library for reading EPUB, PDF, and text files, keeping reading history, notes, and dictionaries together.';
-  static const aboutContributionsSection = 'Contributions';
-  static const aboutContributionsSummary =
-      '32 commits attributed to you in Mestiora.';
-  static const aboutGitHubProfile = 'GitHub profile';
-  static const aboutMestioraSource = 'Mestiora source';
-  static const aboutContributionGraph = 'View contribution graph';
+  static const aboutTagline =
+      'A local-first library and reader for EPUB and PDF books.';
+  static const aboutOverviewSection = 'Overview';
+  static const aboutOverviewDescription =
+      'Mestiora brings your books, reading progress, notes, collections, and reading statistics together in one app. Your library and reading history stay on your device.';
+  static const aboutSourceCode = 'Source code';
   static const aboutStackSection = 'Built with';
   static const aboutStackFlutter = 'Flutter and Dart';
   static const aboutStackEpub = 'Galley for EPUB reading';

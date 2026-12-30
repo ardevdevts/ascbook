@@ -45,7 +45,7 @@ without stopping the rest of the batch.
 - **Statistics** — the stats dashboard, embedded without its own app bar.
 - **Extra options** — a floating menu that grows out of and covers the
   navigation pill, with Library, Search, Statistics, Manage authors, Manage
-  tags, Manage collections, Settings, and About me.
+  tags, Manage collections, Settings, and About.
 
 ### Views
 
