@@ -248,7 +248,7 @@ void main() {
     expect(fabRect.right, 344);
 
     final material = tester.widget<Material>(pillFinder);
-    expect(material.elevation, 0);
+    expect(material.elevation, 3);
     expect(material.shape, isA<RoundedRectangleBorder>());
     expect(
       (material.shape as RoundedRectangleBorder).borderRadius,
@@ -469,7 +469,7 @@ void main() {
     expect(tester.widget<Scaffold>(find.byType(Scaffold)).extendBody, isTrue);
     expect(tester.getSize(pillFinder), const Size(264, 64));
     final pill = tester.widget<Material>(pillFinder);
-    expect(pill.elevation, 0);
+    expect(pill.elevation, 3);
     final shape = pill.shape;
     expect(shape, isA<RoundedRectangleBorder>());
     expect(
