@@ -26,6 +26,7 @@ class LibraryFabMenu extends StatefulWidget {
 }
 
 class _LibraryFabMenuState extends State<LibraryFabMenu> {
+  static const double _fabSize = 64;
   final GlobalKey _fabKey = GlobalKey();
   final OverlayPortalController _portal = OverlayPortalController();
   bool _open = false;
@@ -74,7 +75,7 @@ class _LibraryFabMenuState extends State<LibraryFabMenu> {
               hoverColor: accent.onSurface.withValues(alpha: 0.08),
               focusColor: accent.onSurface.withValues(alpha: 0.12),
               child: SizedBox.square(
-                dimension: 56,
+                dimension: _fabSize,
                 child: Center(
                   child: AppIcon(
                     _open ? AppIcons.close : AppIcons.add,
@@ -96,7 +97,7 @@ class _LibraryFabMenuState extends State<LibraryFabMenu> {
     final items = widget.items.reversed.toList();
     final fabBox = _fabKey.currentContext?.findRenderObject() as RenderBox?;
     final fabTopLeft = fabBox?.localToGlobal(Offset.zero) ?? Offset.zero;
-    final fabSize = fabBox?.size ?? const Size.square(56);
+    final fabSize = fabBox?.size ?? const Size.square(_fabSize);
     final screen = MediaQuery.sizeOf(context);
     final right = screen.width - (fabTopLeft.dx + fabSize.width);
     final bottom = screen.height - fabTopLeft.dy + 8;

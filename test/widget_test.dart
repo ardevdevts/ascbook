@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:ascbook/core/app_colors.dart';
 import 'package:ascbook/core/app_icons.dart';
 import 'package:ascbook/features/library/library_compact_navigation_bar.dart';
+import 'package:ascbook/features/library/library_fab_menu.dart';
 import 'package:ascbook/features/library/library_store.dart';
 import 'package:ascbook/features/settings/app_settings.dart';
 import 'package:ascbook/features/settings/settings_screen.dart';
@@ -235,7 +236,7 @@ void main() {
           bottomNavigationBar: LibraryCompactNavigationBar(
             selectedIndex: 0,
             onDestinationSelected: (_) {},
-            fab: const SizedBox(key: ValueKey('fab'), width: 56, height: 56),
+            fab: const SizedBox(key: ValueKey('fab'), width: 64, height: 64),
           ),
         ),
       ),
@@ -247,8 +248,9 @@ void main() {
     expect(pillFinder, findsOneWidget);
     final barRect = tester.getRect(pillFinder);
     final fabRect = tester.getRect(find.byKey(const ValueKey('fab')));
-    expect(barRect.width, 264);
+    expect(barRect.width, 256);
     expect(barRect.height, 64);
+    expect(fabRect.height, barRect.height);
     expect(barRect.left, 16);
     expect(fabRect.left, greaterThan(barRect.right));
     expect(fabRect.overlaps(barRect), isFalse);
@@ -289,7 +291,7 @@ void main() {
     final blur = tester.widget<InspireBackdropBlur>(blurFinder);
     expect(blur.config.sigma, 10);
     expect(blur.useRepaintBoundary, isTrue);
-    expect(tester.getSize(blurFinder), const Size(264, 64));
+    expect(tester.getSize(blurFinder), const Size(256, 64));
     final expectedTint = Theme.of(tester.element(pillFinder))
         .colorScheme
         .surfaceContainerHighest
@@ -362,6 +364,34 @@ void main() {
     expect(find.bySemanticsLabel(AppStrings.statistics), findsOneWidget);
   });
 
+  testWidgets('FAB matches the compact navigation bar height', (tester) async {
+    tester.view.physicalSize = const Size(412, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: LibraryCompactNavigationBar(
+            selectedIndex: 0,
+            onDestinationSelected: (_) {},
+            fab: const LibraryFabMenu(items: []),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final barRect = tester.getRect(
+      find.byKey(LibraryCompactNavigationBar.pillKey),
+    );
+    final fabRect = tester.getRect(find.byType(LibraryFabMenu));
+    expect(barRect.size, const Size(264, 64));
+    expect(fabRect.size, const Size(64, 64));
+    expect(fabRect.height, barRect.height);
+  });
+
   testWidgets('compact navigation bar fits narrow widths', (tester) async {
     tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1.0;
@@ -384,11 +414,11 @@ void main() {
     expect(tester.takeException(), isNull);
     final pillFinder = find.byKey(LibraryCompactNavigationBar.pillKey);
     final barRect = tester.getRect(pillFinder);
-    expect(barRect.width, 224);
+    expect(barRect.width, 216);
     expect(barRect.height, 64);
     expect(
       tester.getSize(find.byType(InspireBackdropBlur)),
-      const Size(224, 64),
+      const Size(216, 64),
     );
     final labelFinder = find.descendant(
       of: pillFinder,
@@ -415,7 +445,7 @@ void main() {
           bottomNavigationBar: LibraryCompactNavigationBar(
             selectedIndex: 0,
             onDestinationSelected: (_) {},
-            fab: const SizedBox(key: ValueKey('fab'), width: 56, height: 56),
+            fab: const SizedBox(key: ValueKey('fab'), width: 64, height: 64),
           ),
         ),
       ),
@@ -426,7 +456,8 @@ void main() {
     expect(tester.takeException(), isNull);
     final narrowBarRect = tester.getRect(pillFinder);
     final fabRect = tester.getRect(find.byKey(const ValueKey('fab')));
-    expect(narrowBarRect.width, 224);
+    expect(narrowBarRect.width, 216);
+    expect(fabRect.height, narrowBarRect.height);
     expect(narrowBarRect.left, 16);
     expect(narrowBarRect, barRect);
     expect(fabRect.left, greaterThan(narrowBarRect.right));
@@ -461,7 +492,7 @@ void main() {
       );
     }
 
-    const fab = SizedBox(key: ValueKey('fab'), width: 56, height: 56);
+    const fab = SizedBox(key: ValueKey('fab'), width: 64, height: 64);
 
     await tester.pumpWidget(buildBar(selectedIndex: 0, fab: fab));
     await tester.pump();
@@ -470,8 +501,9 @@ void main() {
     final fabFinder = find.byKey(const ValueKey('fab'));
     final libraryRect = tester.getRect(pillFinder);
     final fabRect = tester.getRect(fabFinder);
-    expect(libraryRect.size, const Size(264, 64));
+    expect(libraryRect.size, const Size(256, 64));
     expect(libraryRect.left, 16);
+    expect(fabRect.height, libraryRect.height);
     expect(fabRect.left, greaterThan(libraryRect.right));
     expect(fabRect.right, 344);
 

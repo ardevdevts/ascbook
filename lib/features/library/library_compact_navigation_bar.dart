@@ -53,7 +53,7 @@ class LibraryCompactNavigationBar extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         child: LayoutBuilder(
           builder: (context, constraints) {
-            const double fabSize = 56;
+            const double fabSize = 64;
             const double fabGap = 8;
             const double barHeight = 64;
             const double barPadding = 4;
