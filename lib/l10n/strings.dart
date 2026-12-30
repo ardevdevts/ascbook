@@ -389,6 +389,11 @@ abstract final class AppStrings {
       'Configure the app, reader, library, and backup options.';
   static const searchSettingsHint = 'Search settings';
   static const settingsNoResults = 'No settings match your search.';
+  static const settingsAppearanceSection = 'Appearance';
+  static const settingsReadingSection = 'Reader';
+  static const settingsLibrarySection = 'Library';
+  static const settingsBackupSyncSection = 'Backup & sync';
+  static const settingsSystemSection = 'System';
   static const appThemeSection = 'App theme';
   static const appThemeDescription =
       'Choose light, dark, or match the system. The reader colors are separate.';
