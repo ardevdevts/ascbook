@@ -60,7 +60,7 @@ dependencies:
   material_3_expressive: ^1.2.5
   inspire_blur: ^0.4.1
   hugeicons: ^4.5.0
-
+  material_new_shapes: ^1.0.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

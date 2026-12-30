@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
+import '../../core/app_empty_state.dart';
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 import '../settings/app_settings.dart';
@@ -176,7 +177,7 @@ class _TagsBrowseScreenState extends State<TagsBrowseScreen> {
       );
     }
     if (tags.isEmpty) {
-      return const _BrowseEmpty(AppStrings.noTags);
+      return const _BrowseEmpty(icon: AppIcons.tags, text: AppStrings.noTags);
     }
     return _BrowseList(
       itemCount: tags.length,
@@ -259,7 +260,10 @@ class _CollectionsBrowseScreenState extends State<CollectionsBrowseScreen> {
       );
     }
     if (collections.isEmpty) {
-      return const _BrowseEmpty(AppStrings.noCollections);
+      return const _BrowseEmpty(
+        icon: AppIcons.collections,
+        text: AppStrings.noCollections,
+      );
     }
     return _BrowseList(
       itemCount: collections.length,
@@ -331,7 +335,10 @@ class _SeriesBrowseScreenState extends State<SeriesBrowseScreen> {
     final series = counts.entries.toList()
       ..sort((a, b) => a.key.toLowerCase().compareTo(b.key.toLowerCase()));
     if (series.isEmpty) {
-      return const _BrowseEmpty(AppStrings.noSeries);
+      return const _BrowseEmpty(
+        icon: AppIcons.series,
+        text: AppStrings.noSeries,
+      );
     }
     return _BrowseList(
       itemCount: series.length,
@@ -413,7 +420,10 @@ class _AuthorsBrowseScreenState extends State<AuthorsBrowseScreen> {
       );
     }
     if (authors.isEmpty) {
-      return const _BrowseEmpty(AppStrings.noAuthors);
+      return const _BrowseEmpty(
+        icon: AppIcons.authors,
+        text: AppStrings.noAuthors,
+      );
     }
     return _BrowseList(
       itemCount: authors.length,
@@ -461,20 +471,14 @@ class _BrowseLoading extends StatelessWidget {
 }
 
 class _BrowseEmpty extends StatelessWidget {
-  const _BrowseEmpty(this.text);
+  const _BrowseEmpty({required this.icon, required this.text});
 
+  final AppIconData icon;
   final String text;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.bodyMedium
-            ?.copyWith(color: scheme.onSurfaceVariant),
-      ),
-    );
+    return AppEmptyState(icon: icon, title: text);
   }
 }
 

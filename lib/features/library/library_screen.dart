@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
@@ -9,6 +10,7 @@ import 'package:path/path.dart' as p;
 
 import '../../core/app_colors.dart';
 import '../../core/app_drawer_theme.dart';
+import '../../core/app_empty_state.dart';
 import '../../core/app_icons.dart';
 import '../../core/app_m3e_theme.dart';
 import '../../core/app_splash_mark.dart';
@@ -89,6 +91,7 @@ class _LibraryScreenState extends State<LibraryScreen>
   final FocusNode _searchFocusNode = FocusNode();
   int _tabIndex = 0;
   int _libraryTabIndex = 0;
+  int _libraryTabDirection = 0;
   final ScrollController _libraryScrollController = ScrollController();
   final Set<String> _selectedBookIds = {};
 
@@ -1165,6 +1168,9 @@ class _LibraryScreenState extends State<LibraryScreen>
   void _clearScope() => _selectScope();
 
   void _selectLibraryTab(int index) {
+    if (index != _libraryTabIndex) {
+      _libraryTabDirection = index > _libraryTabIndex ? 1 : -1;
+    }
     setState(() => _libraryTabIndex = index);
   }
 
@@ -1817,61 +1823,79 @@ class _LibraryScreenState extends State<LibraryScreen>
                     _selectLibraryTab(_libraryTabIndex - 1);
                   }
                 },
-                child: SpringFadeThrough(
-                  transitionKey: ValueKey(
-                    '$_libraryTabIndex|'
-                    '${widget.settings.libraryPrefs.viewMode}',
+                child: AnimatedSwitcher(
+                  duration: Duration(
+                    milliseconds: MediaQuery.disableAnimationsOf(context)
+                        ? 0
+                        : 320,
                   ),
-                  animate: !MediaQuery.disableAnimationsOf(context),
-                  child: CustomScrollView(
-                    controller: _libraryScrollController,
-                    slivers: [
-                      if (_loading || store == null)
-                        const SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: _LibraryLoading(),
-                        )
-                      else
-                        ...switch (_libraryTabIndex) {
-                          0 => _booksSlivers(context, books: allBooks),
-                          1 => _browsePage(
-                            TagsBrowseScreen(
-                              store: store,
-                              prefs: widget.settings.libraryPrefs,
-                              bookSyncStatus: _bookSyncStatus,
-                              onOpen: _openBook,
-                              onMenu: _showBookMenu,
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) {
+                    final offset = Tween<Offset>(
+                      begin: Offset(_libraryTabDirection * 0.08, 0),
+                      end: Offset.zero,
+                    ).animate(animation);
+                    return FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(position: offset, child: child),
+                    );
+                  },
+                  child: KeyedSubtree(
+                    key: ValueKey(
+                      '$_libraryTabIndex|'
+                      '${widget.settings.libraryPrefs.viewMode}',
+                    ),
+                    child: CustomScrollView(
+                      controller: _libraryScrollController,
+                      slivers: [
+                        if (_loading || store == null)
+                          const SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: _LibraryLoading(),
+                          )
+                        else
+                          ...switch (_libraryTabIndex) {
+                            0 => _booksSlivers(context, books: allBooks),
+                            1 => _browsePage(
+                              TagsBrowseScreen(
+                                store: store,
+                                prefs: widget.settings.libraryPrefs,
+                                bookSyncStatus: _bookSyncStatus,
+                                onOpen: _openBook,
+                                onMenu: _showBookMenu,
+                              ),
                             ),
-                          ),
-                          2 => _browsePage(
-                            CollectionsBrowseScreen(
-                              store: store,
-                              prefs: widget.settings.libraryPrefs,
-                              bookSyncStatus: _bookSyncStatus,
-                              onOpen: _openBook,
-                              onMenu: _showBookMenu,
+                            2 => _browsePage(
+                              CollectionsBrowseScreen(
+                                store: store,
+                                prefs: widget.settings.libraryPrefs,
+                                bookSyncStatus: _bookSyncStatus,
+                                onOpen: _openBook,
+                                onMenu: _showBookMenu,
+                              ),
                             ),
-                          ),
-                          3 => _browsePage(
-                            SeriesBrowseScreen(
-                              store: store,
-                              prefs: widget.settings.libraryPrefs,
-                              bookSyncStatus: _bookSyncStatus,
-                              onOpen: _openBook,
-                              onMenu: _showBookMenu,
+                            3 => _browsePage(
+                              SeriesBrowseScreen(
+                                store: store,
+                                prefs: widget.settings.libraryPrefs,
+                                bookSyncStatus: _bookSyncStatus,
+                                onOpen: _openBook,
+                                onMenu: _showBookMenu,
+                              ),
                             ),
-                          ),
-                          _ => _browsePage(
-                            AuthorsBrowseScreen(
-                              store: store,
-                              prefs: widget.settings.libraryPrefs,
-                              bookSyncStatus: _bookSyncStatus,
-                              onOpen: _openBook,
-                              onMenu: _showBookMenu,
+                            _ => _browsePage(
+                              AuthorsBrowseScreen(
+                                store: store,
+                                prefs: widget.settings.libraryPrefs,
+                                bookSyncStatus: _bookSyncStatus,
+                                onOpen: _openBook,
+                                onMenu: _showBookMenu,
+                              ),
                             ),
-                          ),
-                        },
-                    ],
+                          },
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -2178,42 +2202,56 @@ class _LibraryScreenState extends State<LibraryScreen>
     );
 
     final showHeaderBackdrop = _tabIndex == 0;
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (showHeaderBackdrop)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: LibraryHeaderBackdrop.heightFor(context),
-            child: const LibraryHeaderBackdrop(),
-          ),
-        Scaffold(
-          backgroundColor: showHeaderBackdrop ? Colors.transparent : null,
-          extendBody: !useRail,
-          appBar: _appBar(context, hasLibrary: hasLibrary),
-          body: Stack(
-            fit: StackFit.expand,
-            children: [
-              mainRow,
-              ValueListenableBuilder<bool>(
-                valueListenable: ExternalImports.dragging,
-                builder: (context, dragging, _) => dragging
-                    ? const Positioned.fill(child: _DropTargetOverlay())
-                    : const SizedBox.shrink(),
-              ),
-            ],
-          ),
-          bottomNavigationBar: useRail
-              ? null
-              : LibraryCompactNavigationBar(
-                  selectedIndex: _tabIndex,
-                  onDestinationSelected: _selectTab,
-                  fab: showFab ? _libraryFabMenu(canImport) : null,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // The library header/app bars are always dark surfaces, so system
+      // icons stay light regardless of the app light/dark mode.
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarDividerColor: Colors.transparent,
+        systemNavigationBarIconBrightness: Brightness.light,
+        systemStatusBarContrastEnforced: false,
+        systemNavigationBarContrastEnforced: false,
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (showHeaderBackdrop)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: LibraryHeaderBackdrop.heightFor(context),
+              child: const LibraryHeaderBackdrop(),
+            ),
+          Scaffold(
+            backgroundColor: showHeaderBackdrop ? Colors.transparent : null,
+            extendBody: !useRail,
+            appBar: _appBar(context, hasLibrary: hasLibrary),
+            body: Stack(
+              fit: StackFit.expand,
+              children: [
+                mainRow,
+                ValueListenableBuilder<bool>(
+                  valueListenable: ExternalImports.dragging,
+                  builder: (context, dragging, _) => dragging
+                      ? const Positioned.fill(child: _DropTargetOverlay())
+                      : const SizedBox.shrink(),
                 ),
-        ),
-      ],
+              ],
+            ),
+            bottomNavigationBar: useRail
+                ? null
+                : LibraryCompactNavigationBar(
+                    selectedIndex: _tabIndex,
+                    onDestinationSelected: _selectTab,
+                    fab: showFab ? _libraryFabMenu(canImport) : null,
+                  ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -2422,32 +2460,7 @@ class _SearchMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppIcon(icon, size: 64, color: theme.colorScheme.outline),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              style: theme.textTheme.titleLargeEmphasized,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              body,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    return AppEmptyState(icon: icon, title: title, description: body);
   }
 }
 
@@ -2459,44 +2472,20 @@ class _EmptyLibrary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppIcon(AppIcons.book, size: 64, color: theme.colorScheme.outline),
-            const SizedBox(height: 16),
-            Text(
-              AppStrings.emptyLibraryTitle,
-              style: theme.textTheme.titleLargeEmphasized,
-            ),
-            const SizedBox(height: 8),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Text(
-                AppStrings.emptyLibraryBody,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            FilledButton.icon(
-              onPressed: onAdd,
-              icon: importing
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const AppIcon(AppIcons.library),
-              label: const Text(AppStrings.addBooks),
-            ),
-          ],
-        ),
+    return AppEmptyState(
+      icon: AppIcons.book,
+      title: AppStrings.emptyLibraryTitle,
+      description: AppStrings.emptyLibraryBody,
+      action: FilledButton.icon(
+        onPressed: onAdd,
+        icon: importing
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const AppIcon(AppIcons.library),
+        label: const Text(AppStrings.addBooks),
       ),
     );
   }

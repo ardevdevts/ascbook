@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart'
 import '../../core/app_back_button.dart';
 import '../../core/app_colors.dart';
 import '../../core/app_drawer_theme.dart';
+import '../../core/app_empty_state.dart';
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 import '../about/about_screen.dart';
@@ -298,24 +299,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 const SizedBox(height: 12),
                 if (visible.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 48),
-                    child: Column(
-                      children: [
-                        AppIcon(
-                          AppIcons.searchOff,
-                          size: 40,
-                          color: accent.onSurfaceVariant,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          AppStrings.settingsNoResults,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: accent.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 48),
+                    child: AppEmptyState(
+                      icon: AppIcons.searchOff,
+                      title: AppStrings.settingsNoResults,
                     ),
                   )
                 else

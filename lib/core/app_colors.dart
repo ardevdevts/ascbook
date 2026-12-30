@@ -59,4 +59,31 @@ abstract final class AppColors {
   /// rather than the possibly-light ambient scheme.
   static ColorScheme darkAccentScheme(Color seed) =>
       accentScheme(seed, Brightness.dark);
+
+  /// Sheet/app surface for [scheme]'s brightness: the fixed dark surface in
+  /// dark mode, the scheme's low container in light mode.
+  static Color sheetColor(ColorScheme scheme) => scheme.brightness == Brightness.dark
+      ? surface
+      : scheme.surfaceContainerLow;
+
+  /// Raised surface one step above [sheetColor] (drawer cards, header,
+  /// floating pill): the fixed high surface in dark mode, the scheme's
+  /// high container in light mode.
+  static Color raisedColor(ColorScheme scheme) =>
+      scheme.brightness == Brightness.dark
+      ? surfaceHigh
+      : scheme.surfaceContainerHighest;
+
+  /// Header surface: [raisedColor] in both modes (the library header sits
+  /// one step above the content panel in dark mode and reads as the app-bar
+  /// container in light mode).
+  static Color headerColor(ColorScheme scheme) => raisedColor(scheme);
+
+  /// Accent scheme matching [scheme]'s brightness: the dark variant drives
+  /// dark islands in dark mode; in light mode the ambient scheme already
+  /// carries the exact accent primaries.
+  static ColorScheme accentFor(ColorScheme scheme) =>
+      scheme.brightness == Brightness.dark
+      ? darkAccentScheme(scheme.primary)
+      : scheme;
 }
