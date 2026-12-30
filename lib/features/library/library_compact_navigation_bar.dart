@@ -56,7 +56,7 @@ class LibraryCompactNavigationBar extends StatelessWidget {
             const double fabSize = 56;
             const double fabGap = 8;
             const double barHeight = 64;
-            const double barPadding = 8;
+            const double barPadding = 4;
             const double minTouchTarget = 48;
             final double barWidth = math.max(
               0,
@@ -74,6 +74,7 @@ class LibraryCompactNavigationBar extends StatelessWidget {
             final textTheme = Theme.of(context).textTheme;
             final labelStyle =
                 textTheme.labelMediumEmphasized ?? textTheme.labelMedium;
+            final labelWidths = <double>[];
             double maxLabelWidth = 0;
             for (final destination in _destinations) {
               final painter = TextPainter(
@@ -82,6 +83,7 @@ class LibraryCompactNavigationBar extends StatelessWidget {
                 textScaler: MediaQuery.textScalerOf(context),
                 maxLines: 1,
               )..layout();
+              labelWidths.add(painter.width);
               maxLabelWidth = math.max(maxLabelWidth, painter.width);
               painter.dispose();
             }
@@ -95,6 +97,30 @@ class LibraryCompactNavigationBar extends StatelessWidget {
             final double activeInset = math.max(
               0,
               math.min(preferredInset, requiredInset),
+            );
+            final double selectedLabelWidth = labelWidths[selectedIndex];
+            final double naturalActiveWidth =
+                activeInset * 2 +
+                _iconSize +
+                _horizontalIconLabelGap +
+                selectedLabelWidth;
+            // Keep the destination spacing from the original 8px-inset
+            // space-evenly layout, and let the active pill absorb the outer
+            // padding instead.
+            const double originalOuterPadding = 8;
+            final double itemGap = math.max(
+              0,
+              (barWidth -
+                      originalOuterPadding * 2 -
+                      minTouchTarget * (_destinations.length - 1) -
+                      naturalActiveWidth) /
+                  (_destinations.length + 1),
+            );
+            final double activeWidth = math.max(
+              minTouchTarget,
+              innerWidth -
+                  minTouchTarget * (_destinations.length - 1) -
+                  itemGap * (_destinations.length - 1),
             );
             return Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -125,16 +151,14 @@ class LibraryCompactNavigationBar extends StatelessWidget {
                               horizontal: barPadding,
                             ),
                             child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 for (var i = 0; i < _destinations.length; i++)
-                                  ConstrainedBox(
-                                    constraints: BoxConstraints(
-                                      minWidth: minTouchTarget,
-                                      maxWidth: i == selectedIndex
-                                          ? maxActiveWidth
-                                          : minTouchTarget,
-                                    ),
+                                  SizedBox(
+                                    width: i == selectedIndex
+                                        ? activeWidth
+                                        : minTouchTarget,
+                                    height: barHeight - barPadding * 2,
                                     child: _CompactNavigationDestination(
                                       icon: _destinations[i].icon,
                                       label: _destinations[i].label,
@@ -178,7 +202,7 @@ class _CompactNavigationDestination extends StatelessWidget {
   final VoidCallback onTap;
 
   static const double _iconSize = 24;
-  static const double _indicatorHeight = 40;
+  static const double _indicatorHeight = 56;
   static const double _iconLabelGap = 4;
   static const double _focusRingThickness = 3;
   static const double _hoverOpacity = 0.08;
@@ -229,6 +253,7 @@ class _CompactNavigationDestination extends StatelessWidget {
                   : accent.onSurface.withValues(alpha: layerOpacity);
               final Widget content = Row(
                 mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   AppIcon(icon, size: _iconSize, color: contentColor),
                   if (selected)
@@ -256,6 +281,7 @@ class _CompactNavigationDestination extends StatelessWidget {
                 ],
               );
               Widget pill = Container(
+                width: double.infinity,
                 height: _indicatorHeight,
                 padding: EdgeInsets.symmetric(
                   horizontal: selected ? activeInset : inactiveInset,
@@ -280,10 +306,7 @@ class _CompactNavigationDestination extends StatelessWidget {
                   child: pill,
                 );
               }
-              return SizedBox(
-                height: 48,
-                child: Center(widthFactor: 1, child: pill),
-              );
+              return pill;
             },
           );
         },

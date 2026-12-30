@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:ascbook/core/app_colors.dart';
 import 'package:ascbook/core/app_icons.dart';
 import 'package:ascbook/features/library/library_compact_navigation_bar.dart';
 import 'package:ascbook/features/library/library_store.dart';
@@ -261,6 +262,24 @@ void main() {
       const BorderRadius.all(Radius.circular(44)),
     );
     expect(material.color, Colors.transparent);
+
+    final scheme = Theme.of(tester.element(pillFinder)).colorScheme;
+    final activeFinder = find.descendant(
+      of: pillFinder,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Container &&
+            widget.decoration is ShapeDecoration &&
+            (widget.decoration! as ShapeDecoration).color ==
+                AppColors.activeColor(scheme),
+      ),
+    );
+    expect(activeFinder, findsOneWidget);
+    final activeRect = tester.getRect(activeFinder);
+    expect(activeRect.height, 56);
+    expect(activeRect.top - barRect.top, 4);
+    expect(barRect.bottom - activeRect.bottom, 4);
+    expect(activeRect.left - barRect.left, 4);
 
     final blurFinder = find.descendant(
       of: pillFinder,
