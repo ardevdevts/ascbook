@@ -423,9 +423,9 @@ abstract final class AppStrings {
   static const readerGesturesSection = 'Reader gestures';
   static const readerGesturesDescription =
       'Customize tap zones, page swipes, and edge controls for every reader.';
-  static const readerGesturesEnableLabel = 'Enable reader gestures';
+  static const readerGesturesEnableLabel = 'Enable gestures';
   static const readerGesturesEnableDescription =
-      'Turn off to use the standard reader controls.';
+      'Use the standard reader controls when off.';
   static const readerGesturesTapZones = 'Tap zones';
   static const readerGesturesSwipes = 'Page swipes';
   static const readerGesturesEdges = 'Edge swipes';

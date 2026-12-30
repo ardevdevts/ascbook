@@ -6,6 +6,7 @@ import 'package:ascbook/features/reader/reader_quick_actions_sheet.dart';
 import 'package:ascbook/features/settings/app_settings.dart';
 import 'package:ascbook/features/settings/reader_gestures_settings_screen.dart';
 import 'package:ascbook/l10n/strings.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
@@ -498,9 +499,47 @@ void main() {
       );
       expect(settings.readerGestures.isDefault, isFalse);
 
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('reader-gestures-reset')),
+      );
       await tester.tap(find.byKey(const ValueKey('reader-gestures-reset')));
       await tester.pumpAndSettle();
       expect(settings.readerGestures, ReaderGestureSettings());
     });
+
+    testWidgets(
+      'phone-width layout keeps the full title and single-line rows',
+      (tester) async {
+        tester.view.physicalSize = const Size(384, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final settings = AppSettingsController();
+        await tester.pumpWidget(
+          MaterialApp(home: ReaderGesturesSettingsScreen(settings: settings)),
+        );
+        await tester.pumpAndSettle();
+
+        final title = find.descendant(
+          of: find.byType(AppBar),
+          matching: find.text(AppStrings.readerGesturesSection),
+        );
+        expect(title, findsOneWidget);
+        final titleParagraph = tester.renderObject<RenderParagraph>(title);
+        expect(titleParagraph.didExceedMaxLines, isFalse);
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text(AppStrings.readerGesturesReset),
+          ),
+          findsNothing,
+        );
+
+        expect(find.text(AppStrings.readerGesturesTapRight), findsOneWidget);
+        expect(find.text(AppStrings.gestureActionToggleChrome), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

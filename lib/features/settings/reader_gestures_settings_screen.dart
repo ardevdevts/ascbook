@@ -57,17 +57,11 @@ class _ReaderGesturesSettingsScreenState
         return Scaffold(
           appBar: AppBar(
             leading: const AppBackButton(),
-            title: const Text(AppStrings.readerGesturesSection),
-            actions: [
-              TextButton(
-                key: const ValueKey('reader-gestures-reset'),
-                onPressed: prefs.isDefault
-                    ? null
-                    : settings.resetReaderGestures,
-                child: const Text(AppStrings.readerGesturesReset),
-              ),
-              const SizedBox(width: 8),
-            ],
+            title: const FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(AppStrings.readerGesturesSection),
+            ),
           ),
           body: Center(
             child: ConstrainedBox(
@@ -88,8 +82,8 @@ class _ReaderGesturesSettingsScreenState
                           AppStrings.readerGesturesEnableDescription,
                         ),
                         contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
+                          horizontal: 12,
+                          vertical: 8,
                         ),
                         controlAffinity: ListTileControlAffinity.trailing,
                         value: prefs.enabled,
@@ -97,7 +91,21 @@ class _ReaderGesturesSettingsScreenState
                       ),
                     ],
                   ),
-                  const SizedBox(height: 20),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 4, right: 4),
+                      child: TextButton.icon(
+                        key: const ValueKey('reader-gestures-reset'),
+                        onPressed: prefs.isDefault
+                            ? null
+                            : settings.resetReaderGestures,
+                        icon: const AppIcon(AppIcons.restore, size: 18),
+                        label: const Text(AppStrings.readerGesturesReset),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   _GestureSection(
                     title: AppStrings.readerGesturesTapZones,
                     gestures: const [
@@ -220,19 +228,21 @@ class _GestureBindingRow extends StatelessWidget {
     final scheme = theme.colorScheme;
     final options = ReaderGestureSettings.allowedActionsFor(gesture);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Row(
         children: [
           Expanded(
-            flex: 2,
+            flex: 5,
             child: Text(
               _ReaderGesturesSettingsScreenState.gestureLabel(gesture),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: theme.textTheme.bodyLargeEmphasized,
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 8),
           Expanded(
-            flex: 3,
+            flex: 6,
             child: DropdownButtonHideUnderline(
               child: DropdownButton<ReaderGestureAction>(
                 key: ValueKey('gesture-binding-${gesture.name}'),
