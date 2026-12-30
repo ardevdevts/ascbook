@@ -1,4 +1,3 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 import 'package:url_launcher/url_launcher.dart';
@@ -37,7 +36,7 @@ class AboutScreen extends StatelessWidget {
     final scheme = theme.colorScheme;
 
     return Scaffold(
-      appBar: M3EAppBar.top(
+      appBar: AppBar(
         leading: const AppBackButton(),
         title: const Text(AppStrings.about),
       ),
@@ -262,9 +261,6 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppCard(
-      padding: padding,
-      child: child,
-    );
+    return AppCard(padding: padding, child: child);
   }
 }

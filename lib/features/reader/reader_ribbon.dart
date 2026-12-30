@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:battery_plus/battery_plus.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
@@ -10,7 +9,7 @@ import '../../core/app_icons.dart';
 import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
 import '../settings/app_settings.dart';
-import '../../core/m3_switch_tile.dart';
+import '../../core/app_switch_tile.dart';
 import 'reader_chrome_style.dart';
 import '../../core/app_icon_button.dart';
 
@@ -487,7 +486,7 @@ class ReaderTopBar extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        M3EAppBar.top(
+        AppBar(
           backgroundColor: colors.backgroundColor,
           foregroundColor: fg,
           elevation: 0,
@@ -656,7 +655,7 @@ Future<void> showReaderThemeDrawer(
                           },
                         ),
                         const SizedBox(height: 8),
-                        M3SwitchTile(
+                        AppSwitchTile(
                           secondary: const AppIcon(
                             AppIcons.keepAwake,
                             size: 20,
@@ -792,12 +791,11 @@ class _DimSliderState extends State<_DimSlider> {
                 const AppIcon(AppIcons.brightness, size: 20),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: M3ESlider(
+                  child: Slider(
                     value: _value,
                     min: 0,
                     max: 0.7,
                     divisions: 14,
-                    size: M3ESliderSize.s,
                     onChanged: _schedule,
                   ),
                 ),
@@ -1094,7 +1092,7 @@ Future<void> showReaderFontDrawer(
                               ),
                               if (t.fontFamily != null) ...[
                                 const SizedBox(height: 8),
-                                M3SwitchTile(
+                                AppSwitchTile(
                                   title: const Text(
                                     AppStrings.preserveHeadingFontsLabel,
                                   ),
@@ -1355,10 +1353,10 @@ class _SegmentedRow<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      child: M3ESegmentedButton<T>(
+      child: SegmentedButton<T>(
         segments: [
           for (final option in options)
-            M3ESegment<T>(value: option.$1, label: option.$2),
+            ButtonSegment<T>(value: option.$1, label: Text(option.$2)),
         ],
         selected: {selected},
         showSelectedIcon: false,
@@ -1496,7 +1494,7 @@ class _NumberFieldState extends State<_NumberField> {
 
   @override
   Widget build(BuildContext context) {
-    return M3ETextField(
+    return TextField(
       controller: _controller,
       keyboardType: const TextInputType.numberWithOptions(
         decimal: true,
@@ -1504,24 +1502,26 @@ class _NumberFieldState extends State<_NumberField> {
       ),
       textInputAction: TextInputAction.done,
       onChanged: _onChanged,
-      placeholder: widget.hint,
-      suffixText: widget.suffix,
-      errorText: _invalid ? AppStrings.invalidNumber : null,
-      trailing: widget.allowEmpty && widget.value != null
-          ? AppIconButton(
-              tooltip: AppStrings.resetDefaults,
-              icon: const AppIcon(AppIcons.close, size: 18),
-              variant: AppIconButtonVariant.standard,
-              size: AppIconButtonSize.xs,
-              onPressed: () {
-                setState(() {
-                  _invalid = false;
-                  _controller.text = '';
-                });
-                widget.onChanged(null);
-              },
-            )
-          : null,
+      decoration: InputDecoration(
+        hintText: widget.hint,
+        suffixText: widget.suffix,
+        errorText: _invalid ? AppStrings.invalidNumber : null,
+        suffixIcon: widget.allowEmpty && widget.value != null
+            ? AppIconButton(
+                tooltip: AppStrings.resetDefaults,
+                icon: const AppIcon(AppIcons.close, size: 18),
+                variant: AppIconButtonVariant.standard,
+                size: AppIconButtonSize.xs,
+                onPressed: () {
+                  setState(() {
+                    _invalid = false;
+                    _controller.text = '';
+                  });
+                  widget.onChanged(null);
+                },
+              )
+            : null,
+      ),
     );
   }
 }
@@ -1624,12 +1624,14 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: M3ESearchBar(
+              child: TextField(
                 controller: _search,
-                leading: const AppIcon(AppIcons.search, size: 18),
-                hintText: AppStrings.searchFontsHint,
-                expandOnFocus: false,
                 onChanged: (_) => setState(() {}),
+                decoration: appSearchDecoration(
+                  context,
+                  hintText: AppStrings.searchFontsHint,
+                  prefixIcon: const AppIcon(AppIcons.search, size: 18),
+                ),
               ),
             ),
             Expanded(
@@ -1848,7 +1850,7 @@ class _ReaderStatusBarState extends State<ReaderStatusBar> {
       surfaceTintColor: Colors.transparent,
       child: SafeArea(
         top: false,
-        child: M3ETooltip(
+        child: Tooltip(
           message: AppStrings.statusBarSettingsTooltip,
           child: InkWell(
             onTap: () => unawaited(
@@ -1922,7 +1924,7 @@ Future<void> showReaderStatusBarSheet(
                 for (final item in ReaderStatusItem.values) ...[
                   if (item != ReaderStatusItem.values.first)
                     const SizedBox(height: 8),
-                  M3SwitchTile(
+                  AppSwitchTile(
                     secondary: AppIcon(_statusBarIcon(item), size: 20),
                     title: Text(_statusBarLabel(item)),
                     value: selected.contains(item),

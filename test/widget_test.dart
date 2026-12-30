@@ -11,15 +11,17 @@ import 'package:ascbook/main.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inspire_blur/inspire_blur.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     show
+        AppBar,
         BorderRadius,
         ColorScheme,
         Colors,
         FilledButton,
         Material,
         MaterialApp,
+        NavigationBar,
+        NavigationRail,
         Radius,
         RoundedRectangleBorder,
         Scaffold,
@@ -34,7 +36,7 @@ void main() {
 
     expect(
       find.descendant(
-        of: find.byType(M3EAppBar),
+        of: find.byType(AppBar),
         matching: find.text(AppStrings.libraryTitle),
       ),
       findsOneWidget,
@@ -114,7 +116,7 @@ void main() {
 
     expect(
       find.descendant(
-        of: find.byType(M3EAppBar),
+        of: find.byType(AppBar),
         matching: find.text(AppStrings.statistics),
       ),
       findsOneWidget,
@@ -128,7 +130,7 @@ void main() {
 
     expect(
       find.descendant(
-        of: find.byType(M3EAppBar),
+        of: find.byType(AppBar),
         matching: find.text(AppStrings.searchTab),
       ),
       findsOneWidget,
@@ -249,7 +251,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byType(M3ENavigationBar), findsNothing);
+    expect(find.byType(NavigationBar), findsNothing);
     final pillFinder = find.byKey(LibraryCompactNavigationBar.pillKey);
     expect(pillFinder, findsOneWidget);
     final barRect = tester.getRect(pillFinder);
@@ -498,8 +500,8 @@ void main() {
 
     final pillFinder = find.byKey(LibraryCompactNavigationBar.pillKey);
     expect(pillFinder, findsOneWidget);
-    expect(find.byType(M3ENavigationBar), findsNothing);
-    expect(find.byType(M3ENavigationRail), findsNothing);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(NavigationRail), findsNothing);
     expect(tester.widget<Scaffold>(find.byType(Scaffold)).extendBody, isTrue);
     expect(tester.getSize(pillFinder), const Size(264, 64));
     final pill = tester.widget<Material>(pillFinder);
@@ -540,22 +542,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
 
     expect(pillFinder, findsNothing);
-    expect(find.byType(M3ENavigationRail), findsOneWidget);
+    expect(find.byType(NavigationRail), findsOneWidget);
     expect(tester.widget<Scaffold>(find.byType(Scaffold)).extendBody, isFalse);
-    final rail = tester.widget<M3ENavigationRail>(
-      find.byType(M3ENavigationRail),
-    );
-    expect(rail.type, M3ENavigationRailType.collapsed);
-    expect(rail.sections.single.destinations.length, 3);
-    expect(rail.sections.single.destinations.last.label, AppStrings.statistics);
+    final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+    expect(rail.extended, isFalse);
+    expect(rail.destinations.length, 3);
+    expect((rail.destinations.last.label as Text).data, AppStrings.statistics);
 
     tester.view.physicalSize = const Size(1300, 800);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
     expect(
-      tester.widget<M3ENavigationRail>(find.byType(M3ENavigationRail)).type,
-      M3ENavigationRailType.expanded,
+      tester.widget<NavigationRail>(find.byType(NavigationRail)).extended,
+      isTrue,
     );
   });
 }

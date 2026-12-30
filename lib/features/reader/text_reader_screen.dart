@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 import 'package:path/path.dart' as p;
@@ -421,7 +420,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
         onPopInvokedWithResult: _onPopInvoked,
         child: Scaffold(
           backgroundColor: colors.backgroundColor,
-          appBar: M3EAppBar.top(
+          appBar: AppBar(
             backgroundColor: colors.backgroundColor,
             foregroundColor: colors.foregroundColor,
             elevation: 0,

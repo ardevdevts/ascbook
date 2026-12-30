@@ -1,4 +1,3 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
@@ -170,7 +169,7 @@ class _ReaderNavigationScreenState extends State<ReaderNavigationScreen>
 
     return AppDrawerTheme(
       child: Scaffold(
-        appBar: M3EAppBar.top(
+        appBar: AppBar(
           leading: const AppBackButton(),
           centerTitle: true,
           title: Text(_titleForTab(_tabs.index)),
@@ -633,9 +632,9 @@ class _NoteList extends StatelessWidget {
         final subtitle = _subtitleFor(note);
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: M3EListItem(
-            headline: _titleFor(note),
-            supportingText: subtitle,
+          child: ListTile(
+            title: Text(_titleFor(note)),
+            subtitle: subtitle == null ? null : Text(subtitle),
             leading: AppIcon(icon, size: 20, color: scheme.onSurfaceVariant),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
@@ -733,10 +732,12 @@ class _RenameBookmarkDialogState extends State<_RenameBookmarkDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text(AppStrings.renameBookmarkTitle),
-      content: M3ETextField(
+      content: TextField(
         controller: _controller,
         autofocus: true,
-        placeholder: AppStrings.readerBookmarkUntitled,
+        decoration: InputDecoration(
+          hintText: AppStrings.readerBookmarkUntitled,
+        ),
         onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
       ),
       actions: [

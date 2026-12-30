@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 import 'package:galley/galley.dart' hide HighlightStyle;
@@ -1210,12 +1209,12 @@ class _NoteDialogState extends State<_NoteDialog> {
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
-            M3ETextField(
+            TextField(
               controller: _controller,
               autofocus: true,
               minLines: 3,
               maxLines: 6,
-              placeholder: AppStrings.noteHint,
+              decoration: InputDecoration(hintText: AppStrings.noteHint),
             ),
           ],
         ),

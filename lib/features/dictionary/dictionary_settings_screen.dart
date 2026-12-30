@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
@@ -128,7 +127,7 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
     final scheme = theme.colorScheme;
     final activeId = _library.activeDictionary?.id;
     return Scaffold(
-      appBar: M3EAppBar.top(
+      appBar: AppBar(
         leading: const AppBackButton(),
         title: const Text(AppStrings.dictionaryManageTitle),
       ),
@@ -143,9 +142,7 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
                     if (_importing) ...[
                       ClipRRect(
                         borderRadius: BorderRadius.circular(2),
-                        child: const LinearProgressIndicator(
-                          minHeight: 4,
-                        ),
+                        child: const LinearProgressIndicator(minHeight: 4),
                       ),
                       const SizedBox(height: 8),
                       Text(

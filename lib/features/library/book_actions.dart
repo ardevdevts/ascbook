@@ -1,4 +1,3 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
@@ -236,10 +235,15 @@ Future<bool> showBookCollectionsDialog(
               Row(
                 children: [
                   Expanded(
-                    child: M3ETextField(
+                    child: TextField(
                       controller: newName,
-                      placeholder: AppStrings.newCollection,
-                      density: -3,
+                      decoration: const InputDecoration(
+                        hintText: AppStrings.newCollection,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                      ),
                       onSubmitted: (_) => createLocal(setDialogState),
                     ),
                   ),
@@ -315,9 +319,8 @@ Future<bool> showBookTagsDialog(
                   runSpacing: 8,
                   children: [
                     for (final tag in tags)
-                      M3EChip(
-                        label: tag,
-                        type: M3EChipType.input,
+                      InputChip(
+                        label: Text(tag),
                         onDeleted: () => setDialogState(() {
                           tags.remove(tag);
                         }),
@@ -329,10 +332,15 @@ Future<bool> showBookTagsDialog(
               Row(
                 children: [
                   Expanded(
-                    child: M3ETextField(
+                    child: TextField(
                       controller: input,
-                      placeholder: AppStrings.tagHint,
-                      density: -3,
+                      decoration: const InputDecoration(
+                        hintText: AppStrings.tagHint,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                      ),
                       onSubmitted: (_) => addTag(setDialogState),
                     ),
                   ),
@@ -415,12 +423,22 @@ Future<bool> showBookAuthorsDialog(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (known.isNotEmpty) ...[
-                  M3ETextField(
+                  TextField(
                     controller: filter,
-                    leading: const AppIcon(AppIcons.search, size: 18),
-                    placeholder: AppStrings.searchAuthorsHint,
-                    density: -3,
                     onChanged: (_) => setDialogState(() {}),
+                    decoration: const InputDecoration(
+                      hintText: AppStrings.searchAuthorsHint,
+                      prefixIcon: SizedBox.square(
+                        dimension: 48,
+                        child: Center(
+                          child: AppIcon(AppIcons.search, size: 18),
+                        ),
+                      ),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 8),
                 ],
@@ -458,10 +476,15 @@ Future<bool> showBookAuthorsDialog(
                 Row(
                   children: [
                     Expanded(
-                      child: M3ETextField(
+                      child: TextField(
                         controller: input,
-                        placeholder: AppStrings.newAuthor,
-                        density: -3,
+                        decoration: const InputDecoration(
+                          hintText: AppStrings.newAuthor,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                        ),
                         onSubmitted: (_) => addNewAuthor(setDialogState),
                       ),
                     ),

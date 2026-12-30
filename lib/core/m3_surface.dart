@@ -7,7 +7,7 @@ import 'app_drawer_theme.dart';
 
 /// M3 Expressive filled surface.
 ///
-/// Thin wrapper over [M3ECard] used by screens that need a padded tonal panel.
+/// Thin wrapper over [AppCard] used by screens that need a padded tonal panel.
 class M3Surface extends StatelessWidget {
   const M3Surface({
     super.key,
@@ -89,8 +89,7 @@ class AppCard extends StatelessWidget {
 
 /// Material 3 dialog shell.
 ///
-/// Use inside [showDialog] builders for custom dialog content. New code should
-/// prefer [M3EDialog.show].
+/// Use inside [showDialog] builders for custom dialog content.
 class M3Dialog extends StatelessWidget {
   const M3Dialog({
     super.key,
@@ -127,6 +126,42 @@ class M3Dialog extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Pill-shaped search field decoration on the theme's highest surface
+/// (remapped to `surfaceHigh` inside drawer themes), with a hairline accent
+/// focus border.
+InputDecoration appSearchDecoration(
+  BuildContext context, {
+  required String hintText,
+  Widget? prefixIcon,
+  Widget? suffixIcon,
+}) {
+  final theme = Theme.of(context);
+  final scheme = theme.colorScheme;
+  final pill = OutlineInputBorder(
+    borderRadius: BorderRadius.circular(999),
+    borderSide: BorderSide.none,
+  );
+  return InputDecoration(
+    hintText: hintText,
+    hintStyle: theme.textTheme.bodyLarge?.copyWith(
+      color: scheme.onSurfaceVariant,
+    ),
+    filled: true,
+    fillColor: scheme.surfaceContainerHighest,
+    border: pill,
+    enabledBorder: pill,
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(999),
+      borderSide: BorderSide(color: scheme.primary.withValues(alpha: 0.6)),
+    ),
+    prefixIcon: prefixIcon == null
+        ? null
+        : SizedBox.square(dimension: 48, child: Center(child: prefixIcon)),
+    suffixIcon: suffixIcon,
+    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+  );
 }
 
 /// Shows a modal M3 Expressive bottom sheet.

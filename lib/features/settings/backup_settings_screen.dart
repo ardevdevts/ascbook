@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
@@ -119,7 +118,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
       ),
     ];
     return Scaffold(
-      appBar: M3EAppBar.top(
+      appBar: AppBar(
         leading: const AppBackButton(),
         title: const Text(AppStrings.backupSection),
       ),
@@ -266,15 +265,15 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                       style: theme.textTheme.labelLarge,
                     ),
                     const SizedBox(height: 8),
-                    M3ESegmentedButton<RestoreMode>(
+                    SegmentedButton<RestoreMode>(
                       segments: const [
-                        M3ESegment(
+                        ButtonSegment(
                           value: RestoreMode.merge,
-                          label: AppStrings.restoreModeMerge,
+                          label: Text(AppStrings.restoreModeMerge),
                         ),
-                        M3ESegment(
+                        ButtonSegment(
                           value: RestoreMode.replace,
-                          label: AppStrings.restoreModeReplace,
+                          label: Text(AppStrings.restoreModeReplace),
                         ),
                       ],
                       selected: {mode},

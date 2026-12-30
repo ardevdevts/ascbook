@@ -1,4 +1,3 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
@@ -21,10 +20,10 @@ Future<String?> _promptName(
       title: Text(title),
       content: SizedBox(
         width: 360,
-        child: M3ETextField(
+        child: TextField(
           controller: controller,
           autofocus: true,
-          label: AppStrings.nameLabel,
+          decoration: InputDecoration(labelText: AppStrings.nameLabel),
           onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
         ),
       ),
@@ -339,10 +338,15 @@ class _TagsDialogState extends State<TagsDialog> {
               child: Row(
                 children: [
                   Expanded(
-                    child: M3ETextField(
+                    child: TextField(
                       controller: _newTag,
-                      placeholder: AppStrings.newTagLabel,
-                      density: -3,
+                      decoration: const InputDecoration(
+                        hintText: AppStrings.newTagLabel,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                      ),
                       onSubmitted: (_) => _create(),
                     ),
                   ),
@@ -563,10 +567,15 @@ class _CollectionsDialogState extends State<CollectionsDialog> {
               child: Row(
                 children: [
                   Expanded(
-                    child: M3ETextField(
+                    child: TextField(
                       controller: _newCollection,
-                      placeholder: AppStrings.newCollection,
-                      density: -3,
+                      decoration: const InputDecoration(
+                        hintText: AppStrings.newCollection,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                      ),
                       onSubmitted: (_) => _create(),
                     ),
                   ),
@@ -588,9 +597,7 @@ class _CollectionsDialogState extends State<CollectionsDialog> {
                         ? const SizedBox(
                             width: 16,
                             height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                            ),
+                            child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const AppIcon(AppIcons.search, size: 18),
                     label: Text(

@@ -1,4 +1,3 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
@@ -37,7 +36,7 @@ class _DeleteAllDataSettingsScreenState
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Scaffold(
-      appBar: M3EAppBar.top(
+      appBar: AppBar(
         leading: const AppBackButton(),
         title: const Text(AppStrings.deleteAllDataSection),
       ),

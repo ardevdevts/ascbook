@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 import 'package:path/path.dart' as p;
@@ -220,7 +219,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
     final details = _details;
     final book = _book;
     return Scaffold(
-      appBar: M3EAppBar.top(
+      appBar: AppBar(
         leading: const AppBackButton(),
         title: Text(
           details?.title ?? AppStrings.details,
@@ -874,7 +873,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
             Wrap(
               spacing: 6,
               runSpacing: 6,
-              children: [for (final chip in chips) M3EChip(label: chip)],
+              children: [for (final chip in chips) Chip(label: Text(chip))],
             )
           else
             Text(value!, style: theme.textTheme.bodyMedium),

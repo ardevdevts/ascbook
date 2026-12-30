@@ -1,4 +1,3 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
@@ -88,7 +87,7 @@ class _AppThemeSettingsScreenState extends State<AppThemeSettingsScreen> {
     return ListenableBuilder(
       listenable: settings,
       builder: (context, _) => Scaffold(
-        appBar: M3EAppBar.top(
+        appBar: AppBar(
           leading: const AppBackButton(),
           title: const Text(AppStrings.appThemeSection),
         ),
@@ -109,22 +108,22 @@ class _AppThemeSettingsScreenState extends State<AppThemeSettingsScreen> {
                         horizontal: 16,
                         vertical: 12,
                       ),
-                      child: M3ESegmentedButton<String>(
+                      child: SegmentedButton<String>(
                         segments: const [
-                          M3ESegment(
+                          ButtonSegment(
                             value: 'light',
                             icon: AppIcon(AppIcons.lightMode, size: 18),
-                            label: AppStrings.themeLight,
+                            label: Text(AppStrings.themeLight),
                           ),
-                          M3ESegment(
+                          ButtonSegment(
                             value: 'dark',
                             icon: AppIcon(AppIcons.darkMode, size: 18),
-                            label: AppStrings.themeDark,
+                            label: Text(AppStrings.themeDark),
                           ),
-                          M3ESegment(
+                          ButtonSegment(
                             value: 'system',
                             icon: AppIcon(AppIcons.systemMode, size: 18),
-                            label: AppStrings.themeSystem,
+                            label: Text(AppStrings.themeSystem),
                           ),
                         ],
                         selected: {settings.appThemeMode},
@@ -265,7 +264,7 @@ class _AccentSwatch extends StatelessWidget {
         ThemeData.estimateBrightnessForColor(color) == Brightness.dark
         ? Colors.white
         : Colors.black;
-    return M3ETooltip(
+    return Tooltip(
       message: hex,
       child: Semantics(
         button: true,

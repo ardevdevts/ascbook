@@ -63,23 +63,6 @@ class AscBookApp extends StatelessWidget {
         fontFamilyFallback: _fontFallback,
       ),
       buttonTheme: const M3EButtonTheme(focusRingWidth: 3),
-      chipTheme: const M3EChipTheme(cornerRadius: 10),
-      switchTheme: const M3ESwitchTheme(
-        trackWidth: 48,
-        trackHeight: 28,
-        thumbSizeSelected: 20,
-        thumbSizeUnselected: 14,
-        borderWidth: 1,
-      ),
-      textFieldTheme: const M3ETextFieldTheme(
-        filledShape: BorderRadius.all(Radius.circular(12)),
-        outlinedShape: BorderRadius.all(Radius.circular(12)),
-        iconSize: 20,
-      ),
-      appBarTheme: M3EAppBarTheme.defaults.copyWith(
-        elevation: 0,
-        scrolledElevation: 0,
-      ),
       bottomSheetTheme: M3EBottomSheetTheme.defaults.copyWith(
         topCornerRadius: 20,
         colors: M3EBottomSheetColors(
@@ -133,7 +116,7 @@ class AscBookApp extends StatelessWidget {
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
-        centerTitle: true,
+        centerTitle: false,
         toolbarHeight: 64,
         leadingWidth: 64,
         titleSpacing: 16,

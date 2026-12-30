@@ -1,4 +1,3 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
@@ -145,7 +144,7 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
     final canDelete =
         widget.theme != null && widget.settings.readerThemes.length > 1;
     return Scaffold(
-      appBar: M3EAppBar.top(
+      appBar: AppBar(
         leading: const AppBackButton(),
         title: Text(
           widget.theme == null
@@ -315,7 +314,7 @@ class _ColorField extends StatelessWidget {
           runSpacing: 8,
           children: [
             for (final hex in _swatches)
-              M3ETooltip(
+              Tooltip(
                 message: hex,
                 child: InkWell(
                   customBorder: RoundedRectangleBorder(

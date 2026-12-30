@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart'
 import 'app_icons.dart';
 import '../core/app_icon_button.dart';
 
-/// Circular tonal back button for pushed screens' app bars.
+/// Flat back button for pushed screens' app bars: a plain chevron with no
+/// filled container.
 class AppBackButton extends StatelessWidget {
   const AppBackButton({super.key, this.onPressed});
 
@@ -15,9 +16,9 @@ class AppBackButton extends StatelessWidget {
     return AppIconButton(
       tooltip: MaterialLocalizations.of(context).backButtonTooltip,
       onPressed: onPressed ?? () => Navigator.of(context).maybePop(),
-      variant: AppIconButtonVariant.tonal,
+      variant: AppIconButtonVariant.standard,
       size: AppIconButtonSize.sm,
-      icon: const AppIcon(AppIcons.back, size: 20),
+      icon: const AppIcon(AppIcons.back, size: 24),
     );
   }
 }

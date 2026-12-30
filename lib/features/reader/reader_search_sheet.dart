@@ -245,16 +245,19 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: M3ESearchBar(
+          child: TextField(
             controller: _query,
-            autoFocus: true,
+            autofocus: true,
             textInputAction: TextInputAction.search,
-            hintText: AppStrings.bookSearchHint,
-            leading: const AppIcon(AppIcons.search, size: 18),
-            trailing: _query.text.isEmpty
-                ? null
-                : [
-                    AppIconButton(
+            onChanged: _onQueryChanged,
+            style: theme.textTheme.bodyLarge?.copyWith(color: scheme.onSurface),
+            decoration: appSearchDecoration(
+              context,
+              hintText: AppStrings.bookSearchHint,
+              prefixIcon: const AppIcon(AppIcons.search, size: 18),
+              suffixIcon: _query.text.isEmpty
+                  ? null
+                  : AppIconButton(
                       icon: const AppIcon(AppIcons.clear, size: 18),
                       tooltip: AppStrings.clearSearch,
                       variant: AppIconButtonVariant.standard,
@@ -264,9 +267,7 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
                         _onQueryChanged('');
                       },
                     ),
-                  ],
-            expandOnFocus: false,
-            onChanged: _onQueryChanged,
+            ),
           ),
         ),
         if (status != null || progressValue != null)
@@ -286,10 +287,7 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
                   ),
                 if (progressValue != null) ...[
                   const SizedBox(height: 6),
-                  LinearProgressIndicator(
-                    value: progressValue,
-                    minHeight: 2,
-                  ),
+                  LinearProgressIndicator(value: progressValue, minHeight: 2),
                 ],
               ],
             ),

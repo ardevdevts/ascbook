@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
@@ -12,7 +11,7 @@ import '../sync/drive_storage_meter.dart';
 import '../sync/drive_sync_controller.dart';
 import 'app_settings.dart';
 import 'settings_widgets.dart';
-import '../../core/m3_switch_tile.dart';
+import '../../core/app_switch_tile.dart';
 
 /// Connect a Google account and sync the selected books through the user's
 /// Drive.
@@ -256,7 +255,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
             onTap: _syncNow,
           ),
         divider,
-        M3SwitchTile(
+        AppSwitchTile(
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 12,
@@ -275,7 +274,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
               : (value) => unawaited(_sync.setBackgroundSync(value)),
         ),
         divider,
-        M3SwitchTile(
+        AppSwitchTile(
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 12,
@@ -288,7 +287,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
           onChanged: (value) => unawaited(_sync.setWifiOnly(value)),
         ),
         divider,
-        M3SwitchTile(
+        AppSwitchTile(
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 12,
@@ -380,7 +379,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
       ],
     ];
     return Scaffold(
-      appBar: M3EAppBar.top(
+      appBar: AppBar(
         leading: const AppBackButton(),
         title: const Text(AppStrings.googleDriveSection),
       ),

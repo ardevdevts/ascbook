@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
@@ -13,7 +12,7 @@ import '../tts/speech_engine.dart';
 import '../tts/tts_controller.dart';
 import 'reader_chrome_style.dart';
 import 'reader_ribbon.dart';
-import '../../core/m3_switch_tile.dart';
+import '../../core/app_switch_tile.dart';
 import '../../core/app_icon_button.dart';
 
 /// Height of the read-aloud mini player, not counting the safe area.
@@ -336,7 +335,7 @@ class _TtsSheetState extends State<_TtsSheet> {
               height: 420,
               child: Column(
                 children: [
-                  M3SwitchTile(
+                  AppSwitchTile(
                     title: const Text(AppStrings.speechShowAllVoices),
                     value: showAll,
                     onChanged: (value) {
@@ -600,35 +599,35 @@ class _TtsSheetState extends State<_TtsSheet> {
                           ],
                         ),
                         _SettingLabel(AppStrings.speechContentLabel),
-                        M3SwitchTile(
+                        AppSwitchTile(
                           title: const Text(AppStrings.speechSkipNotesLabel),
                           value: _tts.skipNotes,
                           onChanged: (value) =>
                               _update(_tts.copyWith(skipNotes: value)),
                         ),
                         const SizedBox(height: 8),
-                        M3SwitchTile(
+                        AppSwitchTile(
                           title: const Text(AppStrings.speechSkipRubyLabel),
                           value: _tts.skipRuby,
                           onChanged: (value) =>
                               _update(_tts.copyWith(skipRuby: value)),
                         ),
                         const SizedBox(height: 8),
-                        M3SwitchTile(
+                        AppSwitchTile(
                           title: const Text(AppStrings.speechReadImageAltLabel),
                           value: _tts.readImageAlt,
                           onChanged: (value) =>
                               _update(_tts.copyWith(readImageAlt: value)),
                         ),
                         _SettingLabel(AppStrings.speechHighlightLabel),
-                        M3SwitchTile(
+                        AppSwitchTile(
                           title: const Text(AppStrings.speechHighlightLabel),
                           value: _tts.highlightSentence,
                           onChanged: (value) =>
                               _update(_tts.copyWith(highlightSentence: value)),
                         ),
                         const SizedBox(height: 8),
-                        M3SwitchTile(
+                        AppSwitchTile(
                           title: const Text(AppStrings.speechFollowLabel),
                           value: _tts.followSpeech,
                           onChanged: (value) =>
@@ -650,11 +649,10 @@ class _TtsSheetState extends State<_TtsSheet> {
                                 if (widget.supportChapterSleep)
                                   ('chapter', AppStrings.speechSleepChapterEnd),
                               ])
-                                M3EChip(
-                                  label: option.$2,
-                                  type: M3EChipType.filter,
+                                FilterChip(
+                                  label: Text(option.$2),
                                   selected: _sleepChoice == option.$1,
-                                  onPressed: () {
+                                  onSelected: (_) {
                                     setState(() => _sleepChoice = option.$1);
                                     if (option.$1 == 'chapter') {
                                       controller.setSleepTimer(
@@ -717,13 +715,12 @@ class _SliderRow extends StatelessWidget {
         Expanded(
           child: Semantics(
             value: label,
-            child: M3ESlider(
+            child: Slider(
               value: value.clamp(min, max).toDouble(),
               min: min,
               max: max,
               divisions: divisions,
               label: label,
-              size: M3ESliderSize.s,
               onChanged: onChanged,
             ),
           ),

@@ -1,4 +1,3 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
@@ -30,7 +29,7 @@ class _DailyGoalSettingsScreenState extends State<DailyGoalSettingsScreen> {
     return ListenableBuilder(
       listenable: settings,
       builder: (context, _) => Scaffold(
-        appBar: M3EAppBar.top(
+        appBar: AppBar(
           leading: const AppBackButton(),
           title: const Text(AppStrings.dailyGoalSection),
         ),
@@ -68,13 +67,12 @@ class _DailyGoalSettingsScreenState extends State<DailyGoalSettingsScreen> {
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-                      child: M3ESlider(
+                      child: Slider(
                         value: goal.toDouble(),
                         min: 5,
                         max: 120,
                         divisions: 23,
                         label: AppStrings.dailyGoalValue(goal),
-                        size: M3ESliderSize.s,
                         onChanged: (value) {
                           settings.setDailyGoalMinutes(value.round());
                         },

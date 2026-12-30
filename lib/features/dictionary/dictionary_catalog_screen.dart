@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
@@ -229,7 +228,7 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
     return PopScope(
       canPop: !_installing,
       child: Scaffold(
-        appBar: M3EAppBar.top(
+        appBar: AppBar(
           leading: const AppBackButton(),
           title: const Text(AppStrings.dictionaryCatalogTitle),
         ),
@@ -265,16 +264,20 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                         ),
                       ),
                       const SizedBox(height: 12),
-                      M3ESearchBar(
+                      TextField(
                         controller: _searchController,
                         onChanged: (_) => setState(() {}),
                         textInputAction: TextInputAction.search,
-                        hintText: AppStrings.dictionaryCatalogSearchHint,
-                        leading: const AppIcon(AppIcons.search, size: 18),
-                        trailing: _searchController.text.isEmpty
-                            ? null
-                            : [
-                                AppIconButton(
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: scheme.onSurface,
+                        ),
+                        decoration: appSearchDecoration(
+                          context,
+                          hintText: AppStrings.dictionaryCatalogSearchHint,
+                          prefixIcon: const AppIcon(AppIcons.search, size: 18),
+                          suffixIcon: _searchController.text.isEmpty
+                              ? null
+                              : AppIconButton(
                                   icon: const AppIcon(AppIcons.clear, size: 18),
                                   tooltip: AppStrings.clearSearch,
                                   variant: AppIconButtonVariant.standard,
@@ -284,8 +287,7 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                                     setState(() {});
                                   },
                                 ),
-                              ],
-                        expandOnFocus: false,
+                        ),
                       ),
                       if (_downloadingId != null) ...[
                         const SizedBox(height: 12),

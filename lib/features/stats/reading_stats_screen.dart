@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
@@ -438,19 +437,17 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                           },
                           style: FilledButton.styleFrom(
                             minimumSize: const Size(0, 40),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
                             backgroundColor: _granularity == granularity
                                 ? Theme.of(context).colorScheme.primary
-                                : Theme.of(
-                                    context,
-                                  ).colorScheme.secondaryContainer,
+                                : Theme.of(context)
+                                      .colorScheme
+                                      .secondaryContainer,
                             foregroundColor: _granularity == granularity
                                 ? Theme.of(context).colorScheme.onPrimary
-                                : Theme.of(
-                                    context,
-                                  ).colorScheme.onSecondaryContainer,
+                                : Theme.of(context)
+                                      .colorScheme
+                                      .onSecondaryContainer,
                           ),
                           child: Text(label),
                         ),
@@ -628,7 +625,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
 
     if (widget.embedded) return content;
     return Scaffold(
-      appBar: M3EAppBar.top(
+      appBar: AppBar(
         leading: const AppBackButton(),
         title: Text(
           widget.drawerMode
@@ -688,10 +685,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
               animate: !MediaQuery.disableAnimationsOf(context),
               builder: (context, value, _) => ClipRRect(
                 borderRadius: BorderRadius.circular(2),
-                child: LinearProgressIndicator(
-                  value: value,
-                  minHeight: 4,
-                ),
+                child: LinearProgressIndicator(value: value, minHeight: 4),
               ),
             ),
             const SizedBox(height: 8),
@@ -1597,11 +1591,10 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                   for (final (dimension, label) in _dimensions) ...[
                     if (dimension != _dimensions.first.$1)
                       const SizedBox(width: 8),
-                    M3EChip(
-                      label: label,
-                      type: M3EChipType.filter,
+                    FilterChip(
+                      label: Text(label),
                       selected: _dimension == dimension,
-                      onPressed: () {
+                      onSelected: (_) {
                         setState(() => _dimension = dimension);
                       },
                     ),

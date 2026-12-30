@@ -1,4 +1,3 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
@@ -214,7 +213,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
   Widget build(BuildContext context) {
     final details = _details;
     return Scaffold(
-      appBar: M3EAppBar.top(
+      appBar: AppBar(
         leading: const AppBackButton(),
         title: const Text(AppStrings.editMetadata),
         actions: [
@@ -447,9 +446,8 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                                         b.toLowerCase(),
                                       ),
                                     ))
-                                  M3EChip(
-                                    label: tag,
-                                    type: M3EChipType.input,
+                                  InputChip(
+                                    label: Text(tag),
                                     onDeleted: () => setState(() {
                                       _tags.remove(tag);
                                     }),
@@ -461,10 +459,15 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                           Row(
                             children: [
                               Expanded(
-                                child: M3ETextField(
+                                child: TextField(
                                   controller: _tagInput,
-                                  placeholder: AppStrings.tagHint,
-                                  density: -3,
+                                  decoration: const InputDecoration(
+                                    hintText: AppStrings.tagHint,
+                                    contentPadding: EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+                                  ),
                                   onSubmitted: (_) => _addTag(),
                                   onChanged: (_) => setState(() {}),
                                 ),
@@ -514,9 +517,8 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
         runSpacing: 8,
         children: [
           for (final tag in matches)
-            M3EChip(
-              label: '${tag.name} (${tag.count})',
-              type: M3EChipType.assist,
+            ActionChip(
+              label: Text('${tag.name} (${tag.count})'),
               onPressed: () => _addTag(tag.name),
             ),
         ],
