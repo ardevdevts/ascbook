@@ -29,7 +29,7 @@ class LibraryCompactNavigationBar extends StatelessWidget {
   static final InspireBlurConfig _blurConfig = InspireBlurConfig.solid(
     sigma: 10,
   );
-  static const double _pillTintOpacity = 0.72;
+  static const double _pillTintOpacity = 0.88;
   static const double _iconSize = 24;
   static const double _horizontalIndicatorInset = 16;
   static const double _horizontalIconLabelGap = 4;
@@ -118,7 +118,7 @@ class LibraryCompactNavigationBar extends StatelessWidget {
                           ),
                           Positioned.fill(
                             child: ColoredBox(
-                              color: AppColors.surface.withValues(
+                              color: AppColors.surfaceHigh.withValues(
                                 alpha: _pillTintOpacity,
                               ),
                             ),

@@ -17,7 +17,6 @@ import 'package:material_ui/material_ui.dart'
         BorderRadius,
         ColorScheme,
         Colors,
-        FilledButton,
         Material,
         MaterialApp,
         NavigationBar,
@@ -25,9 +24,7 @@ import 'package:material_ui/material_ui.dart'
         Radius,
         RoundedRectangleBorder,
         Scaffold,
-        Theme,
-        ThemeData,
-        WidgetState;
+        ThemeData;
 
 void main() {
   testWidgets('app opens on the library screen', (tester) async {
@@ -55,42 +52,34 @@ void main() {
       expect(find.text(AppStrings.collectionsTab), findsOneWidget);
       expect(find.text(AppStrings.seriesTab), findsOneWidget);
       expect(find.text(AppStrings.authorsTab), findsOneWidget);
-      Color selectedTabBackground(String label) {
+      bool isTabSelected(String label) {
         return tester
-            .widget<FilledButton>(
+            .widget<Semantics>(
               find.ancestor(
                 of: find.text(label),
-                matching: find.byType(FilledButton),
+                matching: find.byWidgetPredicate(
+                  (widget) =>
+                      widget is Semantics && widget.properties.selected != null,
+                ),
               ),
             )
-            .style!
-            .backgroundColor!
-            .resolve({WidgetState.selected})!;
+            .properties
+            .selected!;
       }
 
-      final selectedScheme = Theme.of(
-        tester.element(find.text(AppStrings.booksTab)),
-      ).colorScheme;
-      expect(
-        selectedTabBackground(AppStrings.booksTab),
-        selectedScheme.primary,
-      );
+      expect(isTabSelected(AppStrings.booksTab), isTrue);
+      expect(isTabSelected(AppStrings.collectionsTab), isFalse);
 
       await tester.tap(find.text(AppStrings.collectionsTab));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
-      expect(
-        selectedTabBackground(AppStrings.collectionsTab),
-        selectedScheme.primary,
-      );
+      expect(isTabSelected(AppStrings.collectionsTab), isTrue);
+      expect(isTabSelected(AppStrings.booksTab), isFalse);
 
       await tester.tap(find.text(AppStrings.booksTab));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
-      expect(
-        selectedTabBackground(AppStrings.booksTab),
-        selectedScheme.primary,
-      );
+      expect(isTabSelected(AppStrings.booksTab), isTrue);
     },
   );
 
@@ -287,7 +276,7 @@ void main() {
         matching: find.byWidgetPredicate(
           (widget) =>
               widget is ColoredBox &&
-              widget.color == const Color(0xFF1A1A1A).withValues(alpha: 0.72),
+              widget.color == const Color(0xFF2C2C2C).withValues(alpha: 0.88),
         ),
       ),
       findsOneWidget,

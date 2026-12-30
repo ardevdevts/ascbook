@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
+import '../../core/app_colors.dart';
 import '../../core/app_icons.dart';
 import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
@@ -51,13 +52,18 @@ class _DriveSyncStatusButtonState extends State<DriveSyncStatusButton> {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        final scheme = Theme.of(context).colorScheme;
+        final accent = AppColors.darkAccentScheme(
+          Theme.of(context).colorScheme.primary,
+        );
         final Widget icon;
         if (controller.syncing || controller.connecting) {
-          icon = const SizedBox(
-            width: 16,
-            height: 16,
-            child: CircularProgressIndicator(strokeWidth: 2),
+          icon = SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: accent.onSurface,
+            ),
           );
         } else {
           final hasError =
@@ -65,12 +71,12 @@ class _DriveSyncStatusButtonState extends State<DriveSyncStatusButton> {
           final offline = controller.connected && controller.offline;
           icon = AppIcon(
             offline ? AppIcons.cloudOff : AppIcons.cloud,
-            size: 20,
+            size: 24,
             color: hasError
-                ? scheme.error
+                ? accent.error
                 : controller.connected && !controller.paused
-                ? scheme.onSurface
-                : scheme.onSurfaceVariant,
+                ? accent.onSurface
+                : accent.onSurfaceVariant,
           );
         }
         final tooltip = controller.connected && controller.offline
@@ -84,7 +90,7 @@ class _DriveSyncStatusButtonState extends State<DriveSyncStatusButton> {
           tooltip: tooltip,
           icon: icon,
           onPressed: () => _openPanel(context),
-          variant: AppIconButtonVariant.tonal,
+          variant: AppIconButtonVariant.standard,
           size: AppIconButtonSize.sm,
         );
       },

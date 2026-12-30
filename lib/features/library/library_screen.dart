@@ -1485,28 +1485,37 @@ class _LibraryScreenState extends State<LibraryScreen>
     );
   }
 
-  ButtonStyle _appBarButtonStyle(ColorScheme scheme) => IconButton.styleFrom(
-    backgroundColor: scheme.surfaceContainerHighest,
-    foregroundColor: scheme.onSurface,
-    fixedSize: const Size(36, 36),
-    minimumSize: const Size(36, 36),
-    maximumSize: const Size(36, 36),
-    padding: EdgeInsets.zero,
-    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    shape: const CircleBorder(),
-  );
+  ButtonStyle _appBarButtonStyle(ColorScheme scheme) {
+    final accent = AppColors.darkAccentScheme(scheme.primary);
+    return IconButton.styleFrom(
+      backgroundColor: Colors.transparent,
+      foregroundColor: accent.onSurface,
+      fixedSize: const Size(40, 40),
+      minimumSize: const Size(40, 40),
+      maximumSize: const Size(40, 40),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      shape: const CircleBorder(),
+    );
+  }
 
   Widget _appBarAction({
     required String tooltip,
     required AppIconData icon,
     required VoidCallback onPressed,
   }) {
+    final accent = AppColors.darkAccentScheme(
+      Theme.of(context).colorScheme.primary,
+    );
     return AppIconButton(
       tooltip: tooltip,
       onPressed: onPressed,
-      variant: AppIconButtonVariant.tonal,
+      variant: AppIconButtonVariant.standard,
       size: AppIconButtonSize.sm,
-      icon: AppIcon(icon, size: 20),
+      decoration: AppIconButtonDecoration(
+        foregroundColor: WidgetStatePropertyAll(accent.onSurface),
+      ),
+      icon: AppIcon(icon, size: 24),
     );
   }
 
@@ -1539,7 +1548,7 @@ class _LibraryScreenState extends State<LibraryScreen>
       if (_selectionMode)
         PopupMenuButton<String>(
           tooltip: AppStrings.bookMenuTooltip,
-          icon: const AppIcon(AppIcons.more, size: 20),
+          icon: const AppIcon(AppIcons.more, size: 24),
           style: _appBarButtonStyle(scheme),
           onOpened: _closeMoreMenu,
           onSelected: _runSelectionAction,
@@ -1718,21 +1727,18 @@ class _LibraryScreenState extends State<LibraryScreen>
                             children: [
                               Text(
                                 tabs[i].label,
-                                style:
-                                    theme.textTheme.titleSmallEmphasized
-                                        ?.copyWith(
-                                          color: _libraryTabIndex == i
-                                              ? accent.onSurface
-                                              : accent.onSurfaceVariant,
-                                        ),
+                                style: theme.textTheme.titleSmallEmphasized
+                                    ?.copyWith(
+                                      color: _libraryTabIndex == i
+                                          ? accent.onSurface
+                                          : accent.onSurfaceVariant,
+                                    ),
                               ),
                               if (tabs[i].count != null) ...[
                                 const SizedBox(width: 6),
                                 Text(
                                   '${tabs[i].count}',
-                                  style: theme
-                                      .textTheme
-                                      .labelMediumEmphasized
+                                  style: theme.textTheme.labelMediumEmphasized
                                       ?.copyWith(
                                         color: accent.onSurfaceVariant,
                                         fontFeatures: const [
@@ -1781,68 +1787,76 @@ class _LibraryScreenState extends State<LibraryScreen>
         children: [
           _libraryTabBar(context),
           Expanded(
-            child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(24),
+            child: Material(
+              // One step lighter than the flat header in dark mode, with a
+              // hairline border tracing the rounded top so the header/panel
+              // boundary reads clearly.
+              color: scheme.brightness == Brightness.dark
+                  ? AppColors.surfaceHigh
+                  : scheme.surface,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
+                side: const BorderSide(color: AppColors.surfaceHigh),
               ),
-              child: ColoredBox(
-                color: scheme.surface,
-                child: SpringFadeThrough(
-                  transitionKey: ValueKey(
-                    '$_libraryTabIndex|'
-                    '${widget.settings.libraryPrefs.viewMode}',
-                  ),
-                  animate: !MediaQuery.disableAnimationsOf(context),
-                  child: CustomScrollView(
-                    controller: _libraryScrollController,
-                    slivers: [
-                      if (_loading || store == null)
-                        const SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: _LibraryLoading(),
-                        )
-                      else
-                        ...switch (_libraryTabIndex) {
-                          0 => _booksSlivers(context, books: allBooks),
-                          1 => _browsePage(
-                            TagsBrowseScreen(
-                              store: store,
-                              prefs: widget.settings.libraryPrefs,
-                              bookSyncStatus: _bookSyncStatus,
-                              onOpen: _openBook,
-                              onMenu: _showBookMenu,
-                            ),
+              clipBehavior: Clip.antiAlias,
+              child: SpringFadeThrough(
+                transitionKey: ValueKey(
+                  '$_libraryTabIndex|'
+                  '${widget.settings.libraryPrefs.viewMode}',
+                ),
+                animate: !MediaQuery.disableAnimationsOf(context),
+                child: CustomScrollView(
+                  controller: _libraryScrollController,
+                  slivers: [
+                    if (_loading || store == null)
+                      const SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: _LibraryLoading(),
+                      )
+                    else
+                      ...switch (_libraryTabIndex) {
+                        0 => _booksSlivers(context, books: allBooks),
+                        1 => _browsePage(
+                          TagsBrowseScreen(
+                            store: store,
+                            prefs: widget.settings.libraryPrefs,
+                            bookSyncStatus: _bookSyncStatus,
+                            onOpen: _openBook,
+                            onMenu: _showBookMenu,
                           ),
-                          2 => _browsePage(
-                            CollectionsBrowseScreen(
-                              store: store,
-                              prefs: widget.settings.libraryPrefs,
-                              bookSyncStatus: _bookSyncStatus,
-                              onOpen: _openBook,
-                              onMenu: _showBookMenu,
-                            ),
+                        ),
+                        2 => _browsePage(
+                          CollectionsBrowseScreen(
+                            store: store,
+                            prefs: widget.settings.libraryPrefs,
+                            bookSyncStatus: _bookSyncStatus,
+                            onOpen: _openBook,
+                            onMenu: _showBookMenu,
                           ),
-                          3 => _browsePage(
-                            SeriesBrowseScreen(
-                              store: store,
-                              prefs: widget.settings.libraryPrefs,
-                              bookSyncStatus: _bookSyncStatus,
-                              onOpen: _openBook,
-                              onMenu: _showBookMenu,
-                            ),
+                        ),
+                        3 => _browsePage(
+                          SeriesBrowseScreen(
+                            store: store,
+                            prefs: widget.settings.libraryPrefs,
+                            bookSyncStatus: _bookSyncStatus,
+                            onOpen: _openBook,
+                            onMenu: _showBookMenu,
                           ),
-                          _ => _browsePage(
-                            AuthorsBrowseScreen(
-                              store: store,
-                              prefs: widget.settings.libraryPrefs,
-                              bookSyncStatus: _bookSyncStatus,
-                              onOpen: _openBook,
-                              onMenu: _showBookMenu,
-                            ),
+                        ),
+                        _ => _browsePage(
+                          AuthorsBrowseScreen(
+                            store: store,
+                            prefs: widget.settings.libraryPrefs,
+                            bookSyncStatus: _bookSyncStatus,
+                            onOpen: _openBook,
+                            onMenu: _showBookMenu,
                           ),
-                        },
-                    ],
-                  ),
+                        ),
+                      },
+                  ],
                 ),
               ),
             ),

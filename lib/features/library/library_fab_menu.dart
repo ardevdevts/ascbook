@@ -65,7 +65,7 @@ class _LibraryFabMenuState extends State<LibraryFabMenu> {
           expanded: _open,
           label: 'Toggle menu',
           child: Material(
-            color: AppColors.surface,
+            color: AppColors.surfaceHigh,
             elevation: 3,
             shape: const CircleBorder(),
             clipBehavior: Clip.antiAlias,
@@ -158,7 +158,7 @@ class _LibraryFabMenuState extends State<LibraryFabMenu> {
         );
       },
       child: Material(
-        color: AppColors.surface,
+        color: AppColors.surfaceHigh,
         elevation: 3,
         shape: const StadiumBorder(),
         clipBehavior: Clip.antiAlias,
