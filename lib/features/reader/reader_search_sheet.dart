@@ -5,6 +5,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
+import '../../core/app_drawer_theme.dart';
 import '../../core/app_icons.dart';
 import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
@@ -19,7 +20,8 @@ Future<SearchHit?> showBookSearchSheet(
     isScrollControlled: true,
     useSafeArea: true,
     initialValue: M3EBottomSheetValue.fullScreen,
-    builder: (_) => _BookSearchSheet(reader: reader),
+    theme: appDrawerBottomSheetTheme(context),
+    builder: (_) => AppDrawerTheme(child: _BookSearchSheet(reader: reader)),
   );
 }
 

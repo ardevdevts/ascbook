@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 import 'package:path/path.dart' as p;
 
+import '../../core/app_colors.dart';
+import '../../core/app_drawer_theme.dart';
 import '../../core/app_icons.dart';
 import '../../core/app_m3e_theme.dart';
 import '../../core/app_splash_mark.dart';
@@ -1279,8 +1281,9 @@ class _LibraryScreenState extends State<LibraryScreen>
       context: context,
       isScrollControlled: true,
       initialValue: M3EBottomSheetValue.fullScreen,
-      builder: (sheetContext) {
-        return StatefulBuilder(
+      theme: appDrawerBottomSheetTheme(context),
+      builder: (sheetContext) => AppDrawerTheme(
+        child: StatefulBuilder(
           builder: (context, setSheetState) {
             final prefs = widget.settings.libraryPrefs;
             final isGrid = prefs.viewMode == 'grid';
@@ -1474,8 +1477,8 @@ class _LibraryScreenState extends State<LibraryScreen>
               ),
             );
           },
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -1510,6 +1513,7 @@ class _LibraryScreenState extends State<LibraryScreen>
   }) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final accent = AppColors.darkAccentScheme(scheme.primary);
     final title = switch (_tabIndex) {
       0 => AppStrings.libraryTitle,
       1 => AppStrings.searchTab,
@@ -1626,7 +1630,7 @@ class _LibraryScreenState extends State<LibraryScreen>
           onPressed: _openSettings,
         ),
     ];
-    return M3EAppBar.top(
+    final appBar = M3EAppBar.top(
       automaticallyImplyLeading: false,
       leading: _selectionMode
           ? _appBarAction(
@@ -1638,7 +1642,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               },
             )
           : null,
-      backgroundColor: _tabIndex == 0 ? Colors.transparent : scheme.surface,
+      backgroundColor: _tabIndex == 0 ? Colors.transparent : AppColors.surface,
       title: Text(
         _selectionMode
             ? AppStrings.selectedBooksCount(_selectedBookIds.length)
@@ -1647,7 +1651,7 @@ class _LibraryScreenState extends State<LibraryScreen>
         overflow: TextOverflow.ellipsis,
         style: isLibraryTab
             ? theme.textTheme.headlineLargeEmphasized?.copyWith(
-                color: scheme.primary,
+                color: accent.primary,
               )
             : null,
       ),
@@ -1658,6 +1662,12 @@ class _LibraryScreenState extends State<LibraryScreen>
           else
             Padding(padding: const EdgeInsets.only(left: 4), child: actions[i]),
       ],
+    );
+    // The app bar always sits on the flat drawer palette: transparent over
+    // the flat header wash on the Library tab, opaque surface elsewhere.
+    return PreferredSize(
+      preferredSize: appBar.preferredSize,
+      child: AppDrawerTheme(child: appBar),
     );
   }
 
@@ -1671,36 +1681,40 @@ class _LibraryScreenState extends State<LibraryScreen>
       (label: AppStrings.seriesTab, count: _badgeCount(_seriesCount)),
       (label: AppStrings.authorsTab, count: _badgeCount(_authorCount)),
     ];
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: Row(
-        children: [
-          for (var i = 0; i < tabs.length; i++) ...[
-            if (i > 0) const SizedBox(width: 8),
-            M3EButton.filled(
-              onPressed: () => _selectLibraryTab(i),
-              isSelected: _libraryTabIndex == i,
-              size: M3EButtonSize.sm,
-              label: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(tabs[i].label),
-                  if (tabs[i].count != null) ...[
-                    const SizedBox(width: 6),
-                    Text(
-                      '${tabs[i].count}',
-                      style: Theme.of(context).textTheme.labelMediumEmphasized
-                          ?.copyWith(
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                    ),
+    return AppDrawerTheme(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        child: Row(
+          children: [
+            for (var i = 0; i < tabs.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              M3EButton.filled(
+                onPressed: () => _selectLibraryTab(i),
+                isSelected: _libraryTabIndex == i,
+                size: M3EButtonSize.sm,
+                label: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(tabs[i].label),
+                    if (tabs[i].count != null) ...[
+                      const SizedBox(width: 6),
+                      Text(
+                        '${tabs[i].count}',
+                        style: Theme.of(context).textTheme.labelMediumEmphasized
+                            ?.copyWith(
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -2140,38 +2154,42 @@ class _LibraryScreenState extends State<LibraryScreen>
     );
     await showM3Sheet<void>(
       context: context,
-      builder: (sheetContext) {
-        void closeAnd(String action) {
-          Navigator.of(sheetContext).pop();
-          _runBookAction(action, book);
-        }
+      theme: appDrawerBottomSheetTheme(context),
+      builder: (sheetContext) => AppDrawerTheme(
+        child: Builder(
+          builder: (context) {
+            void closeAnd(String action) {
+              Navigator.of(context).pop();
+              _runBookAction(action, book);
+            }
 
-        return SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _sheetTitle(sheetContext, AppStrings.bookMenuTooltip),
-                for (var i = 0; i < entries.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 8),
-                  _sheetCard(
-                    sheetContext,
-                    icon: entries[i].$2,
-                    label: entries[i].$3,
-                    first: i == 0,
-                    last: i == entries.length - 1,
-                    showChevron: false,
-                    dangerous: entries[i].$4,
-                    onTap: () => closeAnd(entries[i].$1),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
+            return SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < entries.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 8),
+                      _sheetCard(
+                        context,
+                        icon: entries[i].$2,
+                        label: entries[i].$3,
+                        first: i == 0,
+                        last: i == entries.length - 1,
+                        showChevron: false,
+                        dangerous: entries[i].$4,
+                        onTap: () => closeAnd(entries[i].$1),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 

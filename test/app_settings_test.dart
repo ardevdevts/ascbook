@@ -126,7 +126,7 @@ void main() {
       background: '#1A1B22',
       foreground: '#E4E6F0',
     );
-    settings.setDynamicReaderColors(light: lightColors, dark: darkColors);
+    settings.setReaderColors(light: lightColors, dark: darkColors);
     settings.selectReaderTheme(AppSettingsController.dynamicThemeId);
     expect(settings.selectedReaderThemeId, 'dynamic');
     expect(settings.activeReaderColors.background, '#EEF2FF');
@@ -305,37 +305,25 @@ void main() {
     },
   );
 
-  test(
-    'dynamic palette tonal variant persists and round trips backup',
-    () async {
-      final db = AppDatabase.inMemory();
-      addTearDown(db.close);
-      final repo = LibraryRepository(db);
-      final settings = AppSettingsController();
-      await settings.load(repo);
-      expect(settings.appDynamicVariant, AppDynamicColorVariant.tonalSpot);
+  test('legacy dynamic palette snapshot keys are ignored', () async {
+    final db = AppDatabase.inMemory();
+    addTearDown(db.close);
+    final repo = LibraryRepository(db);
+    final settings = AppSettingsController();
+    await settings.load(repo);
+    settings.setAppAccentColor('#2E7D32');
 
-      settings.setAppColorScheme('dynamic');
-      settings.setAppDynamicVariant(AppDynamicColorVariant.vibrant);
-
-      final reloaded = AppSettingsController();
-      await reloaded.load(repo);
-      expect(reloaded.usesDynamicColors, isTrue);
-      expect(reloaded.appDynamicVariant, AppDynamicColorVariant.vibrant);
-
-      final snapshot = reloaded.backupSnapshot();
-      expect(snapshot['appDynamicVariant'], 'vibrant');
-      final restored = AppSettingsController();
-      await restored.load(repo);
-      restored.resetForNewLibrary(repo);
-      expect(restored.appDynamicVariant, AppDynamicColorVariant.tonalSpot);
-      restored.applyBackupSnapshot(snapshot);
-      expect(restored.appDynamicVariant, AppDynamicColorVariant.vibrant);
-
-      restored.applyBackupSnapshot({'appDynamicVariant': 'unknown'});
-      expect(restored.appDynamicVariant, AppDynamicColorVariant.vibrant);
-    },
-  );
+    // Old backups carried dynamic palette keys; they must not break restore
+    // or resurrect dynamic theming.
+    settings.applyBackupSnapshot({
+      'appColorScheme': 'dynamic',
+      'appDynamicVariant': 'vibrant',
+    });
+    expect(settings.appAccentHex, '#2E7D32');
+    final snapshot = settings.backupSnapshot();
+    expect(snapshot.containsKey('appColorScheme'), isFalse);
+    expect(snapshot.containsKey('appDynamicVariant'), isFalse);
+  });
 
   test('contrast ratio warns on unreadable color pairs', () {
     const good = ReaderColors(background: '#FFFFFF', foreground: '#000000');

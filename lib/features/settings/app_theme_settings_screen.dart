@@ -65,6 +65,15 @@ class _AppThemeSettingsScreenState extends State<AppThemeSettingsScreen> {
     setState(() {});
   }
 
+  Future<void> _openColorPicker() async {
+    final hex = await showDialog<String>(
+      context: context,
+      builder: (_) =>
+          _AccentColorPickerDialog(initialColor: settings.appAccentColor),
+    );
+    if (hex != null && mounted) _selectAccent(hex);
+  }
+
   void _onAccentHexChanged(String value) {
     if (isValidHexColor(value)) {
       settings.setAppAccentColor(value);
@@ -131,50 +140,7 @@ class _AppThemeSettingsScreenState extends State<AppThemeSettingsScreen> {
                       indent: 16,
                       color: scheme.outlineVariant,
                     ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            AppStrings.appPaletteSection,
-                            style: theme.textTheme.bodyLargeEmphasized,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            AppStrings.appPaletteDescription,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                      child: M3ESegmentedButton<bool>(
-                        segments: const [
-                          M3ESegment(
-                            value: false,
-                            icon: AppIcon(AppIcons.tune, size: 18),
-                            label: AppStrings.paletteNeutral,
-                          ),
-                          M3ESegment(
-                            value: true,
-                            icon: AppIcon(AppIcons.palette, size: 18),
-                            label: AppStrings.paletteDynamic,
-                          ),
-                        ],
-                        selected: {settings.usesDynamicColors},
-                        showSelectedIcon: false,
-                        onSelectionChanged: (selection) {
-                          settings.setAppColorScheme(
-                            selection.first ? 'dynamic' : 'neutral',
-                          );
-                        },
-                      ),
-                    ),
-                    if (!settings.usesDynamicColors) ...[
+                    ...[
                       Divider(
                         height: 0.6,
                         thickness: 0.6,
@@ -242,6 +208,17 @@ class _AppThemeSettingsScreenState extends State<AppThemeSettingsScreen> {
                                         : AppStrings.invalidColor,
                                   ),
                                 ),
+                                M3EButton.text(
+                                  onPressed: _openColorPicker,
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      AppIcon(AppIcons.palette, size: 18),
+                                      SizedBox(width: 6),
+                                      Text(AppStrings.appAccentPickColor),
+                                    ],
+                                  ),
+                                ),
                                 if (settings.appAccentHex !=
                                     AppSettingsController.defaultAccentHex)
                                   M3EButton.text(
@@ -255,57 +232,6 @@ class _AppThemeSettingsScreenState extends State<AppThemeSettingsScreen> {
                               ],
                             ),
                           ],
-                        ),
-                      ),
-                    ],
-                    if (settings.usesDynamicColors) ...[
-                      Divider(
-                        height: 0.6,
-                        thickness: 0.6,
-                        indent: 16,
-                        color: scheme.outlineVariant,
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              AppStrings.appDynamicVariantSection,
-                              style: theme.textTheme.bodyLargeEmphasized,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              AppStrings.appDynamicVariantDescription,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                        child: M3EChipGroup(
-                          groupLabel: AppStrings.appDynamicVariantSection,
-                          child: Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final variant
-                                  in AppDynamicColorVariant.values)
-                                M3EChip(
-                                  label: AppStrings.appDynamicVariantLabel(
-                                    variant.id,
-                                  ),
-                                  type: M3EChipType.filter,
-                                  selected:
-                                      settings.appDynamicVariant == variant,
-                                  onPressed: () =>
-                                      settings.setAppDynamicVariant(variant),
-                                ),
-                            ],
-                          ),
                         ),
                       ),
                     ],
@@ -365,6 +291,169 @@ class _AccentSwatch extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Custom accent picker: live preview plus hue/saturation/lightness sliders
+/// and a synced hex field. Returns the chosen `#RRGGBB` on confirmation.
+class _AccentColorPickerDialog extends StatefulWidget {
+  const _AccentColorPickerDialog({required this.initialColor});
+
+  final Color initialColor;
+
+  @override
+  State<_AccentColorPickerDialog> createState() =>
+      _AccentColorPickerDialogState();
+}
+
+class _AccentColorPickerDialogState extends State<_AccentColorPickerDialog> {
+  late Color _color;
+  late HSLColor _hsl;
+  late final TextEditingController _hexController;
+
+  @override
+  void initState() {
+    super.initState();
+    _color = widget.initialColor;
+    _hsl = HSLColor.fromColor(_color);
+    _hexController = TextEditingController(text: colorToHex(_color));
+  }
+
+  @override
+  void dispose() {
+    _hexController.dispose();
+    super.dispose();
+  }
+
+  void _setHsl(HSLColor hsl) {
+    setState(() {
+      _hsl = hsl;
+      _color = hsl.toColor();
+      _hexController.text = colorToHex(_color);
+    });
+  }
+
+  void _onHexChanged(String value) {
+    if (!isValidHexColor(value)) return;
+    final picked = parseHexColor(value);
+    setState(() {
+      _color = picked;
+      _hsl = HSLColor.fromColor(picked);
+    });
+  }
+
+  Widget _sliderRow(
+    BuildContext context,
+    String label,
+    double value,
+    double min,
+    double max,
+    String display,
+    ValueChanged<double> onChanged,
+  ) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        SizedBox(
+          width: 72,
+          child: Text(label, style: theme.textTheme.labelLarge),
+        ),
+        Expanded(
+          child: Slider(
+            value: value.clamp(min, max),
+            min: min,
+            max: max,
+            activeColor: _color,
+            onChanged: onChanged,
+          ),
+        ),
+        SizedBox(
+          width: 44,
+          child: Text(
+            display,
+            textAlign: TextAlign.end,
+            style: theme.textTheme.labelLarge,
+          ),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return AlertDialog(
+      title: const Text(AppStrings.appAccentSection),
+      content: SizedBox(
+        width: 340,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              height: 56,
+              decoration: BoxDecoration(
+                color: _color,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: scheme.outlineVariant),
+              ),
+            ),
+            const SizedBox(height: 16),
+            _sliderRow(
+              context,
+              'Hue',
+              _hsl.hue,
+              0,
+              360,
+              '${_hsl.hue.round()}°',
+              (value) => _setHsl(_hsl.withHue(value)),
+            ),
+            _sliderRow(
+              context,
+              'Saturation',
+              _hsl.saturation,
+              0,
+              1,
+              '${(_hsl.saturation * 100).round()}%',
+              (value) => _setHsl(_hsl.withSaturation(value)),
+            ),
+            _sliderRow(
+              context,
+              'Lightness',
+              _hsl.lightness,
+              0,
+              1,
+              '${(_hsl.lightness * 100).round()}%',
+              (value) => _setHsl(_hsl.withLightness(value)),
+            ),
+            const SizedBox(height: 8),
+            TextFormField(
+              controller: _hexController,
+              autocorrect: false,
+              enableSuggestions: false,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              onChanged: _onHexChanged,
+              decoration: const InputDecoration(
+                labelText: AppStrings.appAccentHexLabel,
+              ),
+              validator: (value) =>
+                  isValidHexColor(value ?? '') ? null : AppStrings.invalidColor,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        M3EButton.text(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text(AppStrings.cancel),
+        ),
+        M3EButton.filled(
+          onPressed: () => Navigator.of(context).pop(colorToHex(_color)),
+          child: const Text(AppStrings.ok),
+        ),
+      ],
     );
   }
 }

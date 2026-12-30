@@ -68,10 +68,11 @@ class SettingsPanel extends StatelessWidget {
   }
 }
 
-/// Tonal role used by the circular icon badge on a settings category card.
+/// Tonal role used by the icon color on a settings category row.
 enum SettingsCategoryTone { primary, secondary, tertiary, neutral, error }
 
-/// Category card used by the settings hub.
+/// Flat category row used by the settings hub: no card, no badge — a plain
+/// tone-colored icon, title, muted description, and a trailing chevron.
 class SettingsCategoryTile extends StatelessWidget {
   const SettingsCategoryTile({
     super.key,
@@ -92,63 +93,49 @@ class SettingsCategoryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final (badgeColor, iconColor) = switch (tone) {
-      SettingsCategoryTone.primary => (
-        scheme.primaryContainer,
-        scheme.onPrimaryContainer,
-      ),
-      SettingsCategoryTone.secondary => (
-        scheme.secondaryContainer,
-        scheme.onSecondaryContainer,
-      ),
-      SettingsCategoryTone.tertiary => (
-        scheme.tertiaryContainer,
-        scheme.onTertiaryContainer,
-      ),
-      SettingsCategoryTone.neutral => (
-        scheme.surfaceContainerHighest,
-        scheme.onSurfaceVariant,
-      ),
-      SettingsCategoryTone.error => (
-        scheme.errorContainer,
-        scheme.onErrorContainer,
-      ),
+    final iconColor = switch (tone) {
+      SettingsCategoryTone.primary => scheme.primary,
+      SettingsCategoryTone.secondary => scheme.secondary,
+      SettingsCategoryTone.tertiary => scheme.tertiary,
+      SettingsCategoryTone.neutral => scheme.onSurfaceVariant,
+      SettingsCategoryTone.error => scheme.error,
     };
-    return M3ECard(
-      variant: M3ECardVariant.filled,
-      color: scheme.surfaceContainerHigh,
-      borderRadius: BorderRadius.circular(16),
-      padding: const EdgeInsets.all(16),
-      onPressed: onTap,
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: badgeColor,
-              shape: BoxShape.circle,
-            ),
-            child: AppIcon(icon, size: 24, color: iconColor),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(title, style: theme.textTheme.titleMediumEmphasized),
-                const SizedBox(height: 2),
-                Text(
-                  description,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      splashColor: scheme.primary.withValues(alpha: 0.12),
+      highlightColor: scheme.primary.withValues(alpha: 0.08),
+      hoverColor: scheme.primary.withValues(alpha: 0.08),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+        child: Row(
+          children: [
+            AppIcon(icon, size: 24, color: iconColor),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(title, style: theme.textTheme.titleMediumEmphasized),
+                  const SizedBox(height: 2),
+                  Text(
+                    description,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: 8),
+            AppIcon(
+              AppIcons.chevronRight,
+              size: 20,
+              color: scheme.onSurfaceVariant,
+            ),
+          ],
+        ),
       ),
     );
   }

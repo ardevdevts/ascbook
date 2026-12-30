@@ -1,5 +1,9 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
+
+import 'app_colors.dart';
+import 'app_drawer_theme.dart';
 
 /// M3 Expressive filled surface.
 ///
@@ -62,9 +66,8 @@ class M3Dialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Dialog(
-      backgroundColor: scheme.surfaceContainerHigh,
+      backgroundColor: AppColors.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 3,
       insetPadding: insetPadding,
@@ -72,7 +75,11 @@ class M3Dialog extends StatelessWidget {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),
-        child: padding == null ? child : Padding(padding: padding!, child: child),
+        child: AppDrawerTheme(
+          child: padding == null
+              ? child
+              : Padding(padding: padding!, child: child),
+        ),
       ),
     );
   }
@@ -86,14 +93,14 @@ Future<T?> showM3Sheet<T>({
   bool useSafeArea = false,
   BoxConstraints? constraints,
   M3EBottomSheetValue initialValue = M3EBottomSheetValue.collapsed,
+  M3EBottomSheetTheme? theme,
 }) {
   return M3EBottomSheet.show<T>(
     context,
-    builder: (sheetContext) => Material(
-      type: MaterialType.transparency,
-      child: builder(sheetContext),
-    ),
+    builder: (sheetContext) =>
+        Material(type: MaterialType.transparency, child: builder(sheetContext)),
     expandToFullScreen: isScrollControlled,
     initialValue: initialValue,
+    theme: theme,
   );
 }

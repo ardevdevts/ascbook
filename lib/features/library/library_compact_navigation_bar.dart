@@ -190,7 +190,9 @@ class _CompactNavigationDestination extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+    final theme = Theme.of(context);
+    final accent = AppColors.darkAccentScheme(theme.colorScheme.primary);
+    final textTheme = theme.textTheme;
     final bool animate = !MediaQuery.disableAnimationsOf(context);
     final double inactiveInset = math.max(0, (48 - _iconSize) / 2);
     return Semantics(
@@ -220,14 +222,14 @@ class _CompactNavigationDestination extends StatelessWidget {
                   ? progress.clamp(0.0, 1.0)
                   : 0.0;
               final Color contentColor = selected
-                  ? AppColors.activeForeground
-                  : AppColors.onSurfaceMuted;
+                  ? accent.onPrimary
+                  : accent.onSurfaceVariant;
               final Color background = selected
                   ? Color.alphaBlend(
                       AppColors.surface.withValues(alpha: layerOpacity),
-                      AppColors.activeBackground,
+                      accent.primary,
                     )
-                  : AppColors.onSurface.withValues(alpha: layerOpacity);
+                  : accent.onSurface.withValues(alpha: layerOpacity);
               final Widget content = Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -273,7 +275,7 @@ class _CompactNavigationDestination extends StatelessWidget {
                   decoration: ShapeDecoration(
                     shape: StadiumBorder(
                       side: BorderSide(
-                        color: AppColors.focusRing,
+                        color: accent.primary,
                         width: _focusRingThickness,
                       ),
                     ),

@@ -4,6 +4,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
+import '../../core/app_drawer_theme.dart';
 import '../../core/app_icons.dart';
 import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
@@ -212,11 +213,14 @@ Future<void> showTtsSheet(
   return showM3Sheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => _TtsSheet(
-      settings: settings,
-      controller: controller,
-      bookLanguage: bookLanguage,
-      supportChapterSleep: supportChapterSleep,
+    theme: appDrawerBottomSheetTheme(context),
+    builder: (_) => AppDrawerTheme(
+      child: _TtsSheet(
+        settings: settings,
+        controller: controller,
+        bookLanguage: bookLanguage,
+        supportChapterSleep: supportChapterSleep,
+      ),
     ),
   );
 }
@@ -438,12 +442,7 @@ class _TtsSheetState extends State<_TtsSheet> {
                   padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
                   child: Row(
                     children: [
-                      Expanded(
-                        child: Text(
-                          AppStrings.speechTitle,
-                          style: theme.textTheme.headlineSmallEmphasized,
-                        ),
-                      ),
+                      const Spacer(),
                       M3EButton.text(
                         onPressed: () {
                           const defaults = TtsSettings();

@@ -5,6 +5,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
+import '../../core/app_drawer_theme.dart';
 import '../../core/app_icons.dart';
 import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
@@ -587,12 +588,26 @@ class _BookOverrideBar extends StatelessWidget {
   }
 }
 
+/// Shows a reader quick drawer on the fixed custom drawer palette.
+Future<void> _showReaderDrawerSheet({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool isScrollControlled = false,
+}) {
+  return showM3Sheet<void>(
+    context: context,
+    isScrollControlled: isScrollControlled,
+    theme: appDrawerBottomSheetTheme(context),
+    builder: (sheetContext) => AppDrawerTheme(child: builder(sheetContext)),
+  );
+}
+
 Future<void> showReaderThemeDrawer(
   BuildContext context, {
   required AppSettingsController settings,
   String? bookId,
 }) {
-  return showM3Sheet<void>(
+  return _showReaderDrawerSheet(
     context: context,
     builder: (sheetContext) => ListenableBuilder(
       listenable: settings,
@@ -613,7 +628,6 @@ Future<void> showReaderThemeDrawer(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _SheetHeader(title: AppStrings.readerThemesSection),
                 if (hasOverride)
                   _BookOverrideBar(
                     onReset: () => settings.resetBookOverrides(bookId),
@@ -818,7 +832,7 @@ Future<void> showReaderLayoutDrawer(
 }) {
   var selectedMode = mode;
   var selectedMargins = margins;
-  return showM3Sheet<void>(
+  return _showReaderDrawerSheet(
     context: context,
     builder: (sheetContext) => StatefulBuilder(
       builder: (context, setSheetState) {
@@ -873,7 +887,6 @@ Future<void> showReaderLayoutDrawer(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _SheetHeader(title: AppStrings.readerDrawerLayout),
                 if (!isEpub)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
@@ -941,7 +954,7 @@ Future<void> showReaderFontDrawer(
   required VoidCallback onChanged,
   String? bookId,
 }) {
-  return showM3Sheet<void>(
+  return _showReaderDrawerSheet(
     context: context,
     isScrollControlled: true,
     builder: (sheetContext) => ListenableBuilder(
@@ -973,12 +986,7 @@ Future<void> showReaderFontDrawer(
                   padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
                   child: Row(
                     children: [
-                      Expanded(
-                        child: Text(
-                          AppStrings.readerDrawerFont,
-                          style: theme.textTheme.headlineSmallEmphasized,
-                        ),
-                      ),
+                      const Spacer(),
                       if (isEpub)
                         M3EButton.text(
                           onPressed: () {
@@ -1252,21 +1260,6 @@ Future<void> showReaderFontDrawer(
       },
     ),
   );
-}
-
-class _SheetHeader extends StatelessWidget {
-  const _SheetHeader({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Text(title, style: theme.textTheme.headlineSmallEmphasized),
-    );
-  }
 }
 
 /// 56px sheet card used by reader sheets.
@@ -1899,7 +1892,7 @@ Future<void> showReaderStatusBarSheet(
   BuildContext context, {
   required AppSettingsController settings,
 }) {
-  return showM3Sheet<void>(
+  return _showReaderDrawerSheet(
     context: context,
     builder: (sheetContext) => ListenableBuilder(
       listenable: settings,
@@ -1913,7 +1906,6 @@ Future<void> showReaderStatusBarSheet(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _SheetHeader(title: AppStrings.statusBarConfigure),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Text(

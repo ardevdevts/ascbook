@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_back_button.dart';
+import '../../core/app_drawer_theme.dart';
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
@@ -165,72 +166,74 @@ class _ReaderNavigationScreenState extends State<ReaderNavigationScreen>
       }.contains(note.noteType);
     }).toList();
 
-    return Scaffold(
-      appBar: M3EAppBar.top(
-        leading: const AppBackButton(),
-        centerTitle: true,
-        title: Text(_titleForTab(_tabs.index)),
-        actions: [
-          _TonalIconButton(
-            tooltip: AppStrings.close,
-            icon: AppIcons.close,
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          TabBar(
-            controller: _tabs,
-            isScrollable: true,
-            labelPadding: const EdgeInsets.symmetric(horizontal: 12),
-            tabs: const [
-              Tab(text: AppStrings.readerTabContents),
-              Tab(text: AppStrings.readerTabNotes),
-              Tab(text: AppStrings.readerTabHighlights),
-              Tab(text: AppStrings.readerTabBookmarks),
-            ],
-          ),
-          Expanded(
-            child: TabBarView(
+    return AppDrawerTheme(
+      child: Scaffold(
+        appBar: M3EAppBar.top(
+          leading: const AppBackButton(),
+          centerTitle: true,
+          title: Text(_titleForTab(_tabs.index)),
+          actions: [
+            _TonalIconButton(
+              tooltip: AppStrings.close,
+              icon: AppIcons.close,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            TabBar(
               controller: _tabs,
-              children: [
-                _ContentsList(
-                  entries: widget.contents,
-                  emptyMessage: widget.emptyContentsMessage,
-                  currentTitle: widget.currentTitle,
-                  currentPageLabel: widget.currentPageLabel,
-                  progress: widget.progress,
-                ),
-                _NoteList(
-                  notes: generalNotes,
-                  icon: AppIcons.note,
-                  emptyMessage: AppStrings.readerNotesEmpty,
-                  preferNoteBody: true,
-                  onOpen: widget.onOpenNote,
-                ),
-                _NoteList(
-                  notes: highlights,
-                  icon: AppIcons.highlight,
-                  emptyMessage: AppStrings.readerHighlightsEmpty,
-                  onOpen: widget.onOpenNote,
-                ),
-                _NoteList(
-                  notes: bookmarks,
-                  icon: AppIcons.bookmark,
-                  emptyMessage: AppStrings.readerBookmarksEmpty,
-                  onOpen: widget.onOpenNote,
-                  onRename: widget.onUpdateNote == null
-                      ? null
-                      : _renameBookmark,
-                  onDelete: widget.onDeleteNote == null
-                      ? null
-                      : _deleteBookmark,
-                ),
+              isScrollable: true,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+              tabs: const [
+                Tab(text: AppStrings.readerTabContents),
+                Tab(text: AppStrings.readerTabNotes),
+                Tab(text: AppStrings.readerTabHighlights),
+                Tab(text: AppStrings.readerTabBookmarks),
               ],
             ),
-          ),
-        ],
+            Expanded(
+              child: TabBarView(
+                controller: _tabs,
+                children: [
+                  _ContentsList(
+                    entries: widget.contents,
+                    emptyMessage: widget.emptyContentsMessage,
+                    currentTitle: widget.currentTitle,
+                    currentPageLabel: widget.currentPageLabel,
+                    progress: widget.progress,
+                  ),
+                  _NoteList(
+                    notes: generalNotes,
+                    icon: AppIcons.note,
+                    emptyMessage: AppStrings.readerNotesEmpty,
+                    preferNoteBody: true,
+                    onOpen: widget.onOpenNote,
+                  ),
+                  _NoteList(
+                    notes: highlights,
+                    icon: AppIcons.highlight,
+                    emptyMessage: AppStrings.readerHighlightsEmpty,
+                    onOpen: widget.onOpenNote,
+                  ),
+                  _NoteList(
+                    notes: bookmarks,
+                    icon: AppIcons.bookmark,
+                    emptyMessage: AppStrings.readerBookmarksEmpty,
+                    onOpen: widget.onOpenNote,
+                    onRename: widget.onUpdateNote == null
+                        ? null
+                        : _renameBookmark,
+                    onDelete: widget.onDeleteNote == null
+                        ? null
+                        : _deleteBookmark,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

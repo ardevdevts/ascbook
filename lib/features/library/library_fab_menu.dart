@@ -52,6 +52,9 @@ class _LibraryFabMenuState extends State<LibraryFabMenu> {
 
   @override
   Widget build(BuildContext context) {
+    final accent = AppColors.darkAccentScheme(
+      Theme.of(context).colorScheme.primary,
+    );
     return OverlayPortal(
       controller: _portal,
       overlayChildBuilder: _buildOverlay,
@@ -68,16 +71,16 @@ class _LibraryFabMenuState extends State<LibraryFabMenu> {
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: _toggle,
-              splashColor: AppColors.onSurface.withValues(alpha: 0.12),
-              highlightColor: AppColors.onSurface.withValues(alpha: 0.08),
-              hoverColor: AppColors.onSurface.withValues(alpha: 0.08),
-              focusColor: AppColors.onSurface.withValues(alpha: 0.12),
+              splashColor: accent.onSurface.withValues(alpha: 0.12),
+              highlightColor: accent.onSurface.withValues(alpha: 0.08),
+              hoverColor: accent.onSurface.withValues(alpha: 0.08),
+              focusColor: accent.onSurface.withValues(alpha: 0.12),
               child: SizedBox.square(
                 dimension: 56,
                 child: Center(
                   child: AppIcon(
                     _open ? AppIcons.close : AppIcons.add,
-                    color: AppColors.onSurface,
+                    color: accent.onSurface,
                     size: 24,
                   ),
                 ),
@@ -136,10 +139,11 @@ class _LibraryFabMenuState extends State<LibraryFabMenu> {
     TextStyle? labelStyle,
     bool animate,
   ) {
+    final accent = AppColors.darkAccentScheme(
+      Theme.of(context).colorScheme.primary,
+    );
     final enabled = item.onPressed != null;
-    final contentColor = enabled
-        ? AppColors.onSurface
-        : AppColors.onSurfaceMuted;
+    final contentColor = enabled ? accent.onSurface : accent.onSurfaceVariant;
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: animate ? 0 : 1, end: 1),
       duration: Duration(milliseconds: animate ? 180 : 0),
@@ -160,10 +164,10 @@ class _LibraryFabMenuState extends State<LibraryFabMenu> {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: enabled ? () => _onItemTap(item) : null,
-          splashColor: AppColors.onSurface.withValues(alpha: 0.12),
-          highlightColor: AppColors.onSurface.withValues(alpha: 0.08),
-          hoverColor: AppColors.onSurface.withValues(alpha: 0.08),
-          focusColor: AppColors.onSurface.withValues(alpha: 0.12),
+          splashColor: accent.onSurface.withValues(alpha: 0.12),
+          highlightColor: accent.onSurface.withValues(alpha: 0.08),
+          hoverColor: accent.onSurface.withValues(alpha: 0.08),
+          focusColor: accent.onSurface.withValues(alpha: 0.12),
           child: SizedBox(
             height: 56,
             child: Padding(

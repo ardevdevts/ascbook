@@ -5,6 +5,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
+import '../../core/app_drawer_theme.dart';
 import '../../core/app_icons.dart';
 import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
@@ -20,9 +21,12 @@ Future<void> showDictionaryLookupSheet({
     isScrollControlled: true,
     useSafeArea: true,
     constraints: const BoxConstraints(maxWidth: 720),
-    builder: (_) => FractionallySizedBox(
-      heightFactor: 0.88,
-      child: DictionaryLookupSheet(library: library, query: query),
+    theme: appDrawerBottomSheetTheme(context),
+    builder: (_) => AppDrawerTheme(
+      child: FractionallySizedBox(
+        heightFactor: 0.88,
+        child: DictionaryLookupSheet(library: library, query: query),
+      ),
     ),
   );
 }

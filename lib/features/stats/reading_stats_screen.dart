@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_back_button.dart';
+import '../../core/app_drawer_theme.dart';
 import '../../core/app_icons.dart';
 import '../../core/m3_motion.dart';
 import '../../l10n/strings.dart';
@@ -310,13 +311,15 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
         duration: Duration(milliseconds: 380),
         reverseDuration: Duration(milliseconds: 280),
       ),
-      builder: (sheetContext) => _StatsDrawer(
-        repository: widget.repository,
-        rootDirectory: widget.rootDirectory,
-        settings: widget.settings,
-        onOpenBook: widget.onOpenBook,
-        granularity: granularity,
-        anchor: selected,
+      builder: (sheetContext) => AppDrawerTheme(
+        child: _StatsDrawer(
+          repository: widget.repository,
+          rootDirectory: widget.rootDirectory,
+          settings: widget.settings,
+          onOpenBook: widget.onOpenBook,
+          granularity: granularity,
+          anchor: selected,
+        ),
       ),
     );
   }

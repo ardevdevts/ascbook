@@ -430,6 +430,7 @@ abstract final class AppStrings {
   static const appAccentDescription =
       'Choose the accent color used for buttons, highlights, and other app elements.';
   static const appAccentHexLabel = 'Custom color';
+  static const appAccentPickColor = 'Pick a color';
   static const appAccentReset = 'Reset';
   static const appDynamicVariantSection = 'Tonal variant';
   static const appDynamicVariantDescription =
@@ -952,8 +953,7 @@ abstract final class AppStrings {
   static const manageTags = 'Manage tags';
   static const manageAuthorsDescription =
       'Rename authors or merge duplicate entries.';
-  static const manageTagsDescription =
-      'Create, rename, merge, or delete tags.';
+  static const manageTagsDescription = 'Create, rename, merge, or delete tags.';
   static const manageCollectionsDescription =
       'Create, rename, merge, or delete collections.';
   static const authorsDialogTitle = 'Authors';
