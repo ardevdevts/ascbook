@@ -1806,61 +1806,73 @@ class _LibraryScreenState extends State<LibraryScreen>
                 side: const BorderSide(color: AppColors.surfaceHigh),
               ),
               clipBehavior: Clip.antiAlias,
-              child: SpringFadeThrough(
-                transitionKey: ValueKey(
-                  '$_libraryTabIndex|'
-                  '${widget.settings.libraryPrefs.viewMode}',
-                ),
-                animate: !MediaQuery.disableAnimationsOf(context),
-                child: CustomScrollView(
-                  controller: _libraryScrollController,
-                  slivers: [
-                    if (_loading || store == null)
-                      const SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: _LibraryLoading(),
-                      )
-                    else
-                      ...switch (_libraryTabIndex) {
-                        0 => _booksSlivers(context, books: allBooks),
-                        1 => _browsePage(
-                          TagsBrowseScreen(
-                            store: store,
-                            prefs: widget.settings.libraryPrefs,
-                            bookSyncStatus: _bookSyncStatus,
-                            onOpen: _openBook,
-                            onMenu: _showBookMenu,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragEnd: (details) {
+                  if (_selectionMode) return;
+                  final velocity = details.primaryVelocity ?? 0;
+                  if (velocity < -300 && _libraryTabIndex < 4) {
+                    _selectLibraryTab(_libraryTabIndex + 1);
+                  } else if (velocity > 300 && _libraryTabIndex > 0) {
+                    _selectLibraryTab(_libraryTabIndex - 1);
+                  }
+                },
+                child: SpringFadeThrough(
+                  transitionKey: ValueKey(
+                    '$_libraryTabIndex|'
+                    '${widget.settings.libraryPrefs.viewMode}',
+                  ),
+                  animate: !MediaQuery.disableAnimationsOf(context),
+                  child: CustomScrollView(
+                    controller: _libraryScrollController,
+                    slivers: [
+                      if (_loading || store == null)
+                        const SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: _LibraryLoading(),
+                        )
+                      else
+                        ...switch (_libraryTabIndex) {
+                          0 => _booksSlivers(context, books: allBooks),
+                          1 => _browsePage(
+                            TagsBrowseScreen(
+                              store: store,
+                              prefs: widget.settings.libraryPrefs,
+                              bookSyncStatus: _bookSyncStatus,
+                              onOpen: _openBook,
+                              onMenu: _showBookMenu,
+                            ),
                           ),
-                        ),
-                        2 => _browsePage(
-                          CollectionsBrowseScreen(
-                            store: store,
-                            prefs: widget.settings.libraryPrefs,
-                            bookSyncStatus: _bookSyncStatus,
-                            onOpen: _openBook,
-                            onMenu: _showBookMenu,
+                          2 => _browsePage(
+                            CollectionsBrowseScreen(
+                              store: store,
+                              prefs: widget.settings.libraryPrefs,
+                              bookSyncStatus: _bookSyncStatus,
+                              onOpen: _openBook,
+                              onMenu: _showBookMenu,
+                            ),
                           ),
-                        ),
-                        3 => _browsePage(
-                          SeriesBrowseScreen(
-                            store: store,
-                            prefs: widget.settings.libraryPrefs,
-                            bookSyncStatus: _bookSyncStatus,
-                            onOpen: _openBook,
-                            onMenu: _showBookMenu,
+                          3 => _browsePage(
+                            SeriesBrowseScreen(
+                              store: store,
+                              prefs: widget.settings.libraryPrefs,
+                              bookSyncStatus: _bookSyncStatus,
+                              onOpen: _openBook,
+                              onMenu: _showBookMenu,
+                            ),
                           ),
-                        ),
-                        _ => _browsePage(
-                          AuthorsBrowseScreen(
-                            store: store,
-                            prefs: widget.settings.libraryPrefs,
-                            bookSyncStatus: _bookSyncStatus,
-                            onOpen: _openBook,
-                            onMenu: _showBookMenu,
+                          _ => _browsePage(
+                            AuthorsBrowseScreen(
+                              store: store,
+                              prefs: widget.settings.libraryPrefs,
+                              bookSyncStatus: _bookSyncStatus,
+                              onOpen: _openBook,
+                              onMenu: _showBookMenu,
+                            ),
                           ),
-                        ),
-                      },
-                  ],
+                        },
+                    ],
+                  ),
                 ),
               ),
             ),
