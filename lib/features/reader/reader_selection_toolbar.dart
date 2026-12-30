@@ -51,13 +51,17 @@ class ReaderSelectionToolbar extends StatelessWidget {
         selection.anchorRect == Rect.zero) {
       return const SizedBox.shrink();
     }
-    Widget actionButton(IconData icon, String tooltip, VoidCallback onPressed) {
+    Widget actionButton(
+      AppIconData icon,
+      String tooltip,
+      VoidCallback onPressed,
+    ) {
       return M3EIconButton(
         tooltip: tooltip,
         onPressed: onPressed,
         variant: M3EIconButtonVariant.standard,
         size: M3EIconButtonSize.sm,
-        icon: Icon(icon, size: 20),
+        icon: AppIcon(icon, size: 20),
       );
     }
 

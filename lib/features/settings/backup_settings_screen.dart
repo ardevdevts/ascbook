@@ -2,7 +2,8 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
@@ -65,7 +66,9 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                               _progress!.completed,
                               _progress!.total,
                             )),
-                style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
               if (_progress?.currentItem case final item?) ...[
                 const SizedBox(height: 2),
@@ -73,7 +76,9 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                   AppStrings.progressCurrentItem(item),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ],
@@ -91,7 +96,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
           horizontal: 16,
           vertical: 12,
         ),
-        leading: const Icon(AppIcons.archive, size: 20),
+        leading: const AppIcon(AppIcons.archive, size: 20),
         title: const Text(AppStrings.createBackup),
         enabled: !_busy,
         onTap: _createBackup,
@@ -107,7 +112,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
           horizontal: 16,
           vertical: 12,
         ),
-        leading: const Icon(AppIcons.restore, size: 20),
+        leading: const AppIcon(AppIcons.restore, size: 20),
         title: const Text(AppStrings.restoreBackup),
         enabled: !_busy,
         onTap: _restoreBackup,

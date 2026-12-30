@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
@@ -140,7 +141,9 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
                     if (_importing) ...[
                       ClipRRect(
                         borderRadius: BorderRadius.circular(2),
-                        child: const M3EProgressIndicator.linear(strokeWidth: 4),
+                        child: const M3EProgressIndicator.linear(
+                          strokeWidth: 4,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Text(
@@ -155,14 +158,16 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
                       spacing: 12,
                       runSpacing: 12,
                       children: [
-                        M3EButton.icon(style: M3EButtonStyle.filled, 
+                        M3EButton.icon(
+                          style: M3EButtonStyle.filled,
                           onPressed: _importing ? null : _import,
-                          icon: const Icon(AppIcons.add, size: 18),
+                          icon: const AppIcon(AppIcons.add, size: 18),
                           label: const Text(AppStrings.dictionaryAdd),
                         ),
-                        M3EButton.icon(style: M3EButtonStyle.outlined, 
+                        M3EButton.icon(
+                          style: M3EButtonStyle.outlined,
                           onPressed: _importing ? null : _browseCatalog,
-                          icon: const Icon(AppIcons.fontDownload, size: 18),
+                          icon: const AppIcon(AppIcons.fontDownload, size: 18),
                           label: const Text(AppStrings.dictionaryBrowseCatalog),
                         ),
                       ],
@@ -171,7 +176,9 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
                       const SizedBox(height: 12),
                       Text(
                         error,
-                        style: theme.textTheme.bodyMedium?.copyWith(color: scheme.error),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.error,
+                        ),
                       ),
                     ],
                     const SizedBox(height: 16),
@@ -181,14 +188,14 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
                         borderRadius: BorderRadius.circular(16),
                         padding: const EdgeInsets.all(24),
                         child: Center(
-                            child: Text(
-                              AppStrings.dictionaryNoInstalled,
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
+                          child: Text(
+                            AppStrings.dictionaryNoInstalled,
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
                             ),
                           ),
+                        ),
                       )
                     else
                       M3ECard(
@@ -232,7 +239,7 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
     final selected = dictionary.id == activeId;
     return ListTile(
       selected: selected,
-      leading: Icon(
+      leading: AppIcon(
         selected ? AppIcons.checkCircle : AppIcons.book,
         size: 20,
         color: selected ? scheme.primary : scheme.onSurfaceVariant,
@@ -255,7 +262,7 @@ class _DictionarySettingsScreenState extends State<DictionarySettingsScreen> {
       onTap: () => _select(dictionary.id),
       trailing: M3EIconButton(
         tooltip: AppStrings.dictionaryRemove,
-        icon: const Icon(AppIcons.delete, size: 18),
+        icon: const AppIcon(AppIcons.delete, size: 18),
         onPressed: _importing ? null : () => _remove(dictionary),
         variant: M3EIconButtonVariant.standard,
         size: M3EIconButtonSize.xs,

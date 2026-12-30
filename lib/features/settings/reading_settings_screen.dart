@@ -1,5 +1,6 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
@@ -91,7 +92,7 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                       color: scheme.outlineVariant,
                     ),
                     M3SwitchTile(
-                      secondary: const Icon(AppIcons.keepAwake, size: 20),
+                      secondary: const AppIcon(AppIcons.keepAwake, size: 20),
                       title: const Text(AppStrings.readingKeepAwakeLabel),
                       subtitle: const Text(
                         AppStrings.readingKeepAwakeDescription,
@@ -120,7 +121,7 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                         children: [
                           const Padding(
                             padding: EdgeInsets.only(top: 1),
-                            child: Icon(AppIcons.timer, size: 20),
+                            child: AppIcon(AppIcons.timer, size: 20),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -134,7 +135,9 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                                 const SizedBox(height: 2),
                                 Text(
                                   AppStrings.readingAutoHideDescription,
-                                  style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ],
                             ),
@@ -148,12 +151,14 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                               dropdownColor: scheme.surfaceContainerHigh,
                               borderRadius: BorderRadius.circular(14),
                               underline: const SizedBox.shrink(),
-                              icon: Icon(
+                              icon: AppIcon(
                                 AppIcons.chevronDown,
                                 size: 20,
                                 color: scheme.onSurfaceVariant,
                               ),
-                              style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurface),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: scheme.onSurface,
+                              ),
                               onChanged: (value) {
                                 if (value != null) {
                                   settings.setAutoHideSeconds(value);
@@ -193,7 +198,7 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                         children: [
                           Row(
                             children: [
-                              const Icon(AppIcons.brightness, size: 20),
+                              const AppIcon(AppIcons.brightness, size: 20),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(
@@ -205,7 +210,9 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                                 AppStrings.readingDimPercent(
                                   (prefs.dimLevel * 100).round(),
                                 ),
-                                style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
                             ],
                           ),
@@ -221,7 +228,9 @@ class _ReadingSettingsScreenState extends State<ReadingSettingsScreen> {
                           const SizedBox(height: 4),
                           Text(
                             AppStrings.readingDimDescription,
-                            style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),

@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:html_unescape/html_unescape.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
 import '../../core/m3_surface.dart';
@@ -124,7 +125,7 @@ class _DictionaryLookupSheetState extends State<DictionaryLookupSheet> {
                 onPressed: () => Navigator.of(context).pop(),
                 variant: M3EIconButtonVariant.tonal,
                 size: M3EIconButtonSize.sm,
-                icon: const Icon(AppIcons.close, size: 20),
+                icon: const AppIcon(AppIcons.close, size: 20),
               ),
             ],
           ),

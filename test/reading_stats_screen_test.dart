@@ -160,7 +160,11 @@ void main() {
     );
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.byIcon(AppIcons.close));
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) => widget is AppIcon && identical(widget.icon, AppIcons.close),
+      ),
+    );
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(BottomSheet), findsNothing);
@@ -227,7 +231,13 @@ void main() {
     );
 
     await tester.tap(
-      find.descendant(of: topDaySheet, matching: find.byIcon(AppIcons.close)),
+      find.descendant(
+        of: topDaySheet,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is AppIcon && identical(widget.icon, AppIcons.close),
+        ),
+      ),
     );
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
@@ -243,7 +253,10 @@ void main() {
     await tester.tap(
       find.descendant(
         of: find.byType(BottomSheet),
-        matching: find.byIcon(AppIcons.close),
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is AppIcon && identical(widget.icon, AppIcons.close),
+        ),
       ),
     );
     await tester.pump();
@@ -274,7 +287,11 @@ void main() {
       ),
       findsOneWidget,
     );
-    await tester.tap(find.byIcon(AppIcons.close));
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) => widget is AppIcon && identical(widget.icon, AppIcons.close),
+      ),
+    );
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(BottomSheet), findsNothing);

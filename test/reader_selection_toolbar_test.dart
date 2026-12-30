@@ -80,10 +80,32 @@ void main() {
     expect(_tooltip(AppStrings.noteAction), findsOneWidget);
     expect(_tooltip(AppStrings.dictionaryAction), findsOneWidget);
     expect(_tooltip(AppStrings.copyAction), findsOneWidget);
-    expect(find.byIcon(AppIcons.highlight), findsOneWidget);
-    expect(find.byIcon(AppIcons.note), findsOneWidget);
-    expect(find.byIcon(AppIcons.dictionary), findsOneWidget);
-    expect(find.byIcon(AppIcons.copy), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is AppIcon && identical(widget.icon, AppIcons.highlight),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is AppIcon && identical(widget.icon, AppIcons.note),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is AppIcon && identical(widget.icon, AppIcons.dictionary),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is AppIcon && identical(widget.icon, AppIcons.copy),
+      ),
+      findsOneWidget,
+    );
     for (final action in [
       AppStrings.highlightAction,
       AppStrings.noteAction,

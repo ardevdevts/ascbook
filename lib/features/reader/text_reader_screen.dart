@@ -438,7 +438,8 @@ class _TextReaderScreenState extends State<TextReaderScreen>
               widget.book.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleLargeEmphasized?.copyWith(color: colors.foregroundColor),
+              style: Theme.of(context).textTheme.titleLargeEmphasized
+                  ?.copyWith(color: colors.foregroundColor),
             ),
             actions: _actions(colors),
           ),
@@ -466,7 +467,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
 
   Widget _appBarButton(
     ReaderColors colors,
-    IconData icon,
+    AppIconData icon,
     String tooltip,
     VoidCallback? onPressed, {
     Widget? child,
@@ -483,7 +484,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
           onPressed == null ? fg.withValues(alpha: 0.3) : fg,
         ),
       ),
-      icon: child ?? Icon(icon, size: 20),
+      icon: child ?? AppIcon(icon, size: 20),
     );
   }
 
@@ -559,7 +560,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
+              AppIcon(
                 AppIcons.warning,
                 size: 32,
                 color: readerMutedTextColor(colors),
@@ -568,9 +569,8 @@ class _TextReaderScreenState extends State<TextReaderScreen>
               Text(
                 AppStrings.textReaderOpenFailed,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: colors.foregroundColor,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: colors.foregroundColor),
               ),
             ],
           ),

@@ -1,5 +1,6 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
@@ -57,16 +58,14 @@ class _DeleteAllDataSettingsScreenState
                       horizontal: 16,
                       vertical: 12,
                     ),
-                    leading: Icon(
+                    leading: AppIcon(
                       AppIcons.delete,
                       size: 20,
                       color: scheme.error,
                     ),
                     title: Text(
                       AppStrings.deleteAllData,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodyLargeEmphasized
+                      style: Theme.of(context).textTheme.bodyLargeEmphasized
                           ?.copyWith(color: scheme.error),
                     ),
                     enabled: !_busy,
@@ -116,7 +115,9 @@ class _DeleteAllDataSettingsScreenState
                   const SizedBox(height: 12),
                   Text(
                     AppStrings.deleteAllCannotUndo,
-                    style: theme.textTheme.bodySmallEmphasized?.copyWith(color: theme.colorScheme.error),
+                    style: theme.textTheme.bodySmallEmphasized?.copyWith(
+                      color: theme.colorScheme.error,
+                    ),
                   ),
                 ],
               ),

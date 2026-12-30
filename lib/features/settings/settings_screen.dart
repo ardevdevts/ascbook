@@ -231,12 +231,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               M3ESearchBar(
                 controller: _searchController,
                 hintText: AppStrings.searchSettingsHint,
-                leading: const Icon(AppIcons.search, size: 20),
+                leading: const AppIcon(AppIcons.search, size: 20),
                 trailing: _query.isEmpty
                     ? null
                     : [
                         M3EIconButton(
-                          icon: const Icon(AppIcons.clear, size: 18),
+                          icon: const AppIcon(AppIcons.clear, size: 18),
                           tooltip: AppStrings.clearSearch,
                           variant: M3EIconButtonVariant.standard,
                           size: M3EIconButtonSize.xs,
@@ -254,7 +254,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 48),
                   child: Column(
                     children: [
-                      Icon(
+                      AppIcon(
                         AppIcons.searchOff,
                         size: 40,
                         color: scheme.onSurfaceVariant,
@@ -298,7 +298,7 @@ class _SettingsCategory {
     required this.onTap,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final String title;
   final String description;
   final SettingsCategoryTone tone;

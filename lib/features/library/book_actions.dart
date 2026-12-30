@@ -1,5 +1,6 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
 import '../../core/m3_surface.dart';
@@ -150,10 +151,10 @@ Future<String?> showBookStatusDialog(BuildContext context, String current) {
                 ListTile(
                   minTileHeight: 48,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                  leading: Icon(options[i].$3, size: 20),
+                  leading: AppIcon(options[i].$3, size: 20),
                   title: Text(options[i].$2),
                   trailing: current == options[i].$1
-                      ? const Icon(AppIcons.check, size: 18)
+                      ? const AppIcon(AppIcons.check, size: 18)
                       : null,
                   selected: current == options[i].$1,
                   onTap: () => Navigator.of(dialogContext).pop(options[i].$1),
@@ -415,7 +416,7 @@ Future<bool> showBookAuthorsDialog(
                 if (known.isNotEmpty) ...[
                   M3ETextField(
                     controller: filter,
-                    leading: const Icon(AppIcons.search, size: 18),
+                    leading: const AppIcon(AppIcons.search, size: 18),
                     placeholder: AppStrings.searchAuthorsHint,
                     density: -3,
                     onChanged: (_) => setDialogState(() {}),
@@ -512,14 +513,14 @@ class _TonalIconButton extends StatelessWidget {
     required this.onPressed,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     return M3EIconButton(
-      icon: Icon(icon, size: 20),
+      icon: AppIcon(icon, size: 20),
       tooltip: tooltip,
       variant: M3EIconButtonVariant.tonal,
       size: M3EIconButtonSize.sm,

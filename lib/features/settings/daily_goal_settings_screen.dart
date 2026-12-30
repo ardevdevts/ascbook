@@ -1,5 +1,6 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
@@ -49,7 +50,7 @@ class _DailyGoalSettingsScreenState extends State<DailyGoalSettingsScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                       child: Row(
                         children: [
-                          const Icon(AppIcons.trending, size: 20),
+                          const AppIcon(AppIcons.trending, size: 20),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
@@ -59,7 +60,8 @@ class _DailyGoalSettingsScreenState extends State<DailyGoalSettingsScreen> {
                           ),
                           Text(
                             AppStrings.dailyGoalValue(goal),
-                            style: theme.textTheme.labelLargeEmphasized?.copyWith(color: scheme.primary),
+                            style: theme.textTheme.labelLargeEmphasized
+                                ?.copyWith(color: scheme.primary),
                           ),
                         ],
                       ),

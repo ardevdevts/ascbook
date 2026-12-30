@@ -52,7 +52,7 @@ class _BrowseDetail extends StatelessWidget {
               children: [
                 M3EIconButton(
                   tooltip: AppStrings.back,
-                  icon: const Icon(AppIcons.back, size: 20),
+                  icon: const AppIcon(AppIcons.back, size: 20),
                   variant: M3EIconButtonVariant.tonal,
                   size: M3EIconButtonSize.sm,
                   onPressed: onBack,
@@ -69,7 +69,9 @@ class _BrowseDetail extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   AppStrings.bookCount(books.length),
-                  style: theme.textTheme.bodySmallEmphasized?.copyWith(color: scheme.onSurfaceVariant),
+                  style: theme.textTheme.bodySmallEmphasized?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -477,7 +479,7 @@ class _BrowseEmpty extends StatelessWidget {
 
 Widget _entryCard(
   BuildContext context, {
-  required IconData icon,
+  required AppIconData icon,
   required String label,
   required int count,
   required VoidCallback onTap,
@@ -503,7 +505,7 @@ Widget _entryCard(
                 color: scheme.surfaceContainerHighest,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 18, color: scheme.onSurfaceVariant),
+              child: AppIcon(icon, size: 18, color: scheme.onSurfaceVariant),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -517,10 +519,12 @@ Widget _entryCard(
             const SizedBox(width: 8),
             Text(
               '$count',
-              style: theme.textTheme.bodySmallEmphasized?.copyWith(color: scheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmallEmphasized?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(width: 8),
-            Icon(
+            AppIcon(
               AppIcons.chevronRight,
               size: 18,
               color: scheme.onSurfaceVariant,

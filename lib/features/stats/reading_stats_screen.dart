@@ -347,7 +347,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
+            AppIcon(
               AppIcons.graph,
               size: 40,
               color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -456,7 +456,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                       IconButton(
                         onPressed: () => _shiftRange(-1),
                         tooltip: AppStrings.statsPreviousPeriod,
-                        icon: const Icon(AppIcons.chevronLeft),
+                        icon: const AppIcon(AppIcons.chevronLeft),
                         visualDensity: VisualDensity.compact,
                       ),
                       Expanded(
@@ -477,7 +477,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                       IconButton(
                         onPressed: canGoNext ? () => _shiftRange(1) : null,
                         tooltip: AppStrings.statsNextPeriod,
-                        icon: const Icon(AppIcons.chevronRight),
+                        icon: const AppIcon(AppIcons.chevronRight),
                         visualDensity: VisualDensity.compact,
                       ),
                     ],
@@ -643,7 +643,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
           children: [
             Row(
               children: [
-                Icon(
+                AppIcon(
                   met ? AppIcons.checkCircle : AppIcons.trending,
                   size: 20,
                   color: scheme.primary,
@@ -1216,7 +1216,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                 ),
               ),
               const SizedBox(width: 4),
-              Icon(
+              AppIcon(
                 AppIcons.chevronRight,
                 size: 16,
                 color: scheme.onSurfaceVariant,
@@ -1536,7 +1536,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
                         ),
                         if (widget.onOpenBook != null) ...[
                           const SizedBox(width: 4),
-                          Icon(
+                          AppIcon(
                             AppIcons.chevronRight,
                             size: 16,
                             color: scheme.onSurfaceVariant,
@@ -1690,7 +1690,7 @@ class _ReadingStatsScreenState extends State<ReadingStatsScreen> {
         child: Center(
           child: Column(
             children: [
-              Icon(
+              AppIcon(
                 AppIcons.graph,
                 size: 40,
                 color: theme.colorScheme.onSurfaceVariant,
@@ -1785,7 +1785,7 @@ class _StatsDrawer extends StatelessWidget {
                       onPressed: () => Navigator.of(context).pop(),
                       variant: M3EIconButtonVariant.tonal,
                       size: M3EIconButtonSize.sm,
-                      icon: const Icon(AppIcons.close, size: 20),
+                      icon: const AppIcon(AppIcons.close, size: 20),
                     ),
                   ],
                 ),
@@ -1841,7 +1841,7 @@ class _MetricCard extends StatelessWidget {
 
   final String label;
   final String value;
-  final IconData icon;
+  final AppIconData icon;
   final bool accent;
 
   @override
@@ -1868,7 +1868,7 @@ class _MetricCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(icon, size: 16, color: iconColor),
+                  AppIcon(icon, size: 16, color: iconColor),
                   const SizedBox(width: 6),
                   Expanded(
                     child: FittedBox(
@@ -1936,7 +1936,7 @@ String _rangeLabel(
 typedef _MetricData = ({
   String label,
   String value,
-  IconData icon,
+  AppIconData icon,
   bool accent,
 });
 

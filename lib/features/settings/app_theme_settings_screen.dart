@@ -104,17 +104,17 @@ class _AppThemeSettingsScreenState extends State<AppThemeSettingsScreen> {
                         segments: const [
                           M3ESegment(
                             value: 'light',
-                            icon: Icon(AppIcons.lightMode, size: 18),
+                            icon: AppIcon(AppIcons.lightMode, size: 18),
                             label: AppStrings.themeLight,
                           ),
                           M3ESegment(
                             value: 'dark',
-                            icon: Icon(AppIcons.darkMode, size: 18),
+                            icon: AppIcon(AppIcons.darkMode, size: 18),
                             label: AppStrings.themeDark,
                           ),
                           M3ESegment(
                             value: 'system',
-                            icon: Icon(AppIcons.systemMode, size: 18),
+                            icon: AppIcon(AppIcons.systemMode, size: 18),
                             label: AppStrings.themeSystem,
                           ),
                         ],
@@ -143,7 +143,9 @@ class _AppThemeSettingsScreenState extends State<AppThemeSettingsScreen> {
                           const SizedBox(height: 4),
                           Text(
                             AppStrings.appPaletteDescription,
-                            style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
@@ -154,12 +156,12 @@ class _AppThemeSettingsScreenState extends State<AppThemeSettingsScreen> {
                         segments: const [
                           M3ESegment(
                             value: false,
-                            icon: Icon(AppIcons.tune, size: 18),
+                            icon: AppIcon(AppIcons.tune, size: 18),
                             label: AppStrings.paletteNeutral,
                           ),
                           M3ESegment(
                             value: true,
-                            icon: Icon(AppIcons.palette, size: 18),
+                            icon: AppIcon(AppIcons.palette, size: 18),
                             label: AppStrings.paletteDynamic,
                           ),
                         ],
@@ -358,7 +360,7 @@ class _AccentSwatch extends StatelessWidget {
               ),
             ),
             child: selected
-                ? Icon(AppIcons.check, size: 20, color: checkColor)
+                ? AppIcon(AppIcons.check, size: 20, color: checkColor)
                 : null,
           ),
         ),

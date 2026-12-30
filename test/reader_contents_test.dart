@@ -92,8 +92,25 @@ void main() {
     await tester.tap(find.text(AppStrings.readerDrawerContents));
     await tester.tap(find.text(AppStrings.searchTab));
     await tester.tap(find.text(AppStrings.readerDrawerFont));
-    await tester.tap(find.widgetWithIcon(IconButton, AppIcons.chevronLeft));
-    await tester.tap(find.widgetWithIcon(IconButton, AppIcons.chevronRight));
+    await tester.tap(
+      find.ancestor(
+        of: find.byWidgetPredicate(
+          (widget) =>
+              widget is AppIcon && identical(widget.icon, AppIcons.chevronLeft),
+        ),
+        matching: find.byType(IconButton),
+      ),
+    );
+    await tester.tap(
+      find.ancestor(
+        of: find.byWidgetPredicate(
+          (widget) =>
+              widget is AppIcon &&
+              identical(widget.icon, AppIcons.chevronRight),
+        ),
+        matching: find.byType(IconButton),
+      ),
+    );
     expect(contents, 1);
     expect(search, 1);
     expect(font, 1);
@@ -151,10 +168,23 @@ void main() {
     );
 
     final previous = tester.widget<IconButton>(
-      find.widgetWithIcon(IconButton, AppIcons.chevronLeft),
+      find.ancestor(
+        of: find.byWidgetPredicate(
+          (widget) =>
+              widget is AppIcon && identical(widget.icon, AppIcons.chevronLeft),
+        ),
+        matching: find.byType(IconButton),
+      ),
     );
     final next = tester.widget<IconButton>(
-      find.widgetWithIcon(IconButton, AppIcons.chevronRight),
+      find.ancestor(
+        of: find.byWidgetPredicate(
+          (widget) =>
+              widget is AppIcon &&
+              identical(widget.icon, AppIcons.chevronRight),
+        ),
+        matching: find.byType(IconButton),
+      ),
     );
     expect(previous.onPressed, isNull);
     expect(next.onPressed, isNull);
@@ -326,7 +356,11 @@ void main() {
     await tester.tap(find.text(AppStrings.readerTabBookmarks));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(AppIcons.more));
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) => widget is AppIcon && identical(widget.icon, AppIcons.more),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text(AppStrings.rename));
     await tester.pumpAndSettle();
@@ -337,7 +371,11 @@ void main() {
     expect(updated?.note, 'New start');
     expect(find.text('New start'), findsOneWidget);
 
-    await tester.tap(find.byIcon(AppIcons.more));
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) => widget is AppIcon && identical(widget.icon, AppIcons.more),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text(AppStrings.delete));
     await tester.pumpAndSettle();

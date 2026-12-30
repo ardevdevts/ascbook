@@ -1,4 +1,7 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
+
+import '../../core/app_icons.dart';
+
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
@@ -24,12 +27,16 @@ class SettingsSectionHeader extends StatelessWidget {
         children: [
           Text(
             title,
-            style: theme.textTheme.labelMediumEmphasized?.copyWith(color: scheme.onSurfaceVariant),
+            style: theme.textTheme.labelMediumEmphasized?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 4),
           Text(
             description,
-            style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),
@@ -75,7 +82,7 @@ class SettingsCategoryTile extends StatelessWidget {
     this.tone = SettingsCategoryTone.primary,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final String title;
   final String description;
   final VoidCallback onTap;
@@ -122,7 +129,7 @@ class SettingsCategoryTile extends StatelessWidget {
               color: badgeColor,
               shape: BoxShape.circle,
             ),
-            child: Icon(icon, size: 24, color: iconColor),
+            child: AppIcon(icon, size: 24, color: iconColor),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -130,14 +137,13 @@ class SettingsCategoryTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  title,
-                  style: theme.textTheme.titleMediumEmphasized,
-                ),
+                Text(title, style: theme.textTheme.titleMediumEmphasized),
                 const SizedBox(height: 2),
                 Text(
                   description,
-                  style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),

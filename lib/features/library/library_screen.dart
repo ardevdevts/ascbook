@@ -32,6 +32,7 @@ import 'cover_hero.dart';
 import 'external_document.dart';
 import 'library_browse_screens.dart';
 import 'library_compact_navigation_bar.dart';
+import 'library_fab_menu.dart';
 import 'library_filter.dart';
 import 'library_header_backdrop.dart';
 import 'library_layout.dart';
@@ -52,7 +53,7 @@ const List<(String, String)> _sortOptions = [
   ('size', AppStrings.sortSize),
 ];
 
-const List<(String, String, IconData)> _statusOptions = [
+const List<(String, String, AppIconData)> _statusOptions = [
   ('unread', AppStrings.statusUnread, AppIcons.statusUnread),
   ('reading', AppStrings.statusReading, AppIcons.statusReading),
   ('finished', AppStrings.statusFinished, AppIcons.statusFinished),
@@ -500,7 +501,7 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   Widget _sheetCard(
     BuildContext context, {
-    required IconData icon,
+    required AppIconData icon,
     required String label,
     required VoidCallback onTap,
     int? count,
@@ -552,7 +553,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                       : scheme.surfaceContainerHighest,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, size: 18, color: iconForeground),
+                child: AppIcon(icon, size: 18, color: iconForeground),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -579,7 +580,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               if (radio || selected || showChevron) ...[
                 const SizedBox(width: 8),
                 if (radio)
-                  Icon(
+                  AppIcon(
                     selected
                         ? AppIcons.radioSelected
                         : AppIcons.radioUnselected,
@@ -587,9 +588,13 @@ class _LibraryScreenState extends State<LibraryScreen>
                     color: trailingColor,
                   )
                 else if (selected)
-                  Icon(AppIcons.check, size: 18, color: trailingColor)
+                  AppIcon(AppIcons.check, size: 18, color: trailingColor)
                 else if (showChevron)
-                  Icon(AppIcons.chevronRight, size: 18, color: trailingColor),
+                  AppIcon(
+                    AppIcons.chevronRight,
+                    size: 18,
+                    color: trailingColor,
+                  ),
               ],
             ],
           ),
@@ -1487,7 +1492,7 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   Widget _appBarAction({
     required String tooltip,
-    required IconData icon,
+    required AppIconData icon,
     required VoidCallback onPressed,
   }) {
     return M3EIconButton(
@@ -1495,7 +1500,7 @@ class _LibraryScreenState extends State<LibraryScreen>
       onPressed: onPressed,
       variant: M3EIconButtonVariant.tonal,
       size: M3EIconButtonSize.sm,
-      icon: Icon(icon, size: 20),
+      icon: AppIcon(icon, size: 20),
     );
   }
 
@@ -1527,7 +1532,7 @@ class _LibraryScreenState extends State<LibraryScreen>
       if (_selectionMode)
         PopupMenuButton<String>(
           tooltip: AppStrings.bookMenuTooltip,
-          icon: const Icon(AppIcons.more, size: 20),
+          icon: const AppIcon(AppIcons.more, size: 20),
           style: _appBarButtonStyle(scheme),
           onOpened: _closeMoreMenu,
           onSelected: _runSelectionAction,
@@ -1537,7 +1542,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.checkCircle),
+                leading: const AppIcon(AppIcons.checkCircle),
                 title: const Text(AppStrings.changeStatus),
               ),
             ),
@@ -1546,7 +1551,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.collections),
+                leading: const AppIcon(AppIcons.collections),
                 title: const Text(AppStrings.addToCollection),
               ),
             ),
@@ -1555,7 +1560,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.tags),
+                leading: const AppIcon(AppIcons.tags),
                 title: const Text(AppStrings.addTagAction),
               ),
             ),
@@ -1564,7 +1569,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.authors),
+                leading: const AppIcon(AppIcons.authors),
                 title: const Text(AppStrings.addAuthorAction),
               ),
             ),
@@ -1573,7 +1578,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.cloud),
+                leading: const AppIcon(AppIcons.cloud),
                 title: const Text(AppStrings.googleDriveSyncBookActionOn),
               ),
             ),
@@ -1582,7 +1587,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.checkCircle),
+                leading: const AppIcon(AppIcons.checkCircle),
                 title: const Text(AppStrings.googleDriveSyncBookActionOff),
               ),
             ),
@@ -1591,7 +1596,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.delete),
+                leading: const AppIcon(AppIcons.delete),
                 title: const Text(AppStrings.removeBook),
               ),
             ),
@@ -1633,9 +1638,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               },
             )
           : null,
-      backgroundColor: _tabIndex == 0
-          ? Colors.transparent
-          : scheme.surface,
+      backgroundColor: _tabIndex == 0 ? Colors.transparent : scheme.surface,
       title: Text(
         _selectionMode
             ? AppStrings.selectedBooksCount(_selectedBookIds.length)
@@ -1653,10 +1656,7 @@ class _LibraryScreenState extends State<LibraryScreen>
           if (i == 0)
             actions[i]
           else
-            Padding(
-              padding: const EdgeInsets.only(left: 4),
-              child: actions[i],
-            ),
+            Padding(padding: const EdgeInsets.only(left: 4), child: actions[i]),
       ],
     );
   }
@@ -1926,12 +1926,12 @@ class _LibraryScreenState extends State<LibraryScreen>
             controller: _searchController,
             focusNode: _searchFocusNode,
             hintText: AppStrings.searchLibraryHint,
-            leading: const Icon(AppIcons.search, size: 20),
+            leading: const AppIcon(AppIcons.search, size: 20),
             trailing: _searchController.text.isEmpty
                 ? null
                 : [
                     M3EIconButton(
-                      icon: const Icon(AppIcons.clear, size: 18),
+                      icon: const AppIcon(AppIcons.clear, size: 18),
                       tooltip: AppStrings.clearSearch,
                       variant: M3EIconButtonVariant.standard,
                       size: M3EIconButtonSize.xs,
@@ -2000,18 +2000,15 @@ class _LibraryScreenState extends State<LibraryScreen>
   }
 
   Widget _libraryFabMenu(bool canImport) {
-    return M3EFabMenu(
-      size: M3EFabSize.regular,
-      expandIcon: const Icon(AppIcons.add),
-      collapseIcon: const Icon(AppIcons.close),
+    return LibraryFabMenu(
       items: [
-        M3EFabMenuItem(
-          icon: const Icon(AppIcons.folder),
+        (
+          icon: AppIcons.folder,
           label: AppStrings.importFolder,
           onPressed: canImport ? _addFolder : null,
         ),
-        M3EFabMenuItem(
-          icon: const Icon(AppIcons.add),
+        (
+          icon: AppIcons.add,
           label: AppStrings.addBooks,
           onPressed: canImport ? _addBooks : null,
         ),
@@ -2071,15 +2068,15 @@ class _LibraryScreenState extends State<LibraryScreen>
               M3ENavigationRailSection(
                 destinations: [
                   M3ENavigationRailDestination(
-                    icon: Icon(AppIcons.library),
+                    icon: AppIcon(AppIcons.library),
                     label: AppStrings.libraryTitle,
                   ),
                   M3ENavigationRailDestination(
-                    icon: Icon(AppIcons.search),
+                    icon: AppIcon(AppIcons.search),
                     label: AppStrings.searchTab,
                   ),
                   M3ENavigationRailDestination(
-                    icon: Icon(AppIcons.graph),
+                    icon: AppIcon(AppIcons.graph),
                     label: AppStrings.statistics,
                   ),
                 ],
@@ -2253,7 +2250,7 @@ class _DropTargetOverlay extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(AppIcons.upload, size: 44, color: scheme.primary),
+                    AppIcon(AppIcons.upload, size: 44, color: scheme.primary),
                     const SizedBox(height: 12),
                     Text(
                       AppStrings.dropToImportTitle,
@@ -2291,7 +2288,7 @@ class _NoResults extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
+            AppIcon(
               AppIcons.searchOff,
               size: 64,
               color: theme.colorScheme.outline,
@@ -2328,7 +2325,7 @@ class _SearchMessage extends StatelessWidget {
     required this.body,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final String title;
   final String body;
 
@@ -2341,7 +2338,7 @@ class _SearchMessage extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 64, color: theme.colorScheme.outline),
+            AppIcon(icon, size: 64, color: theme.colorScheme.outline),
             const SizedBox(height: 16),
             Text(
               title,
@@ -2378,7 +2375,7 @@ class _EmptyLibrary extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(AppIcons.book, size: 64, color: theme.colorScheme.outline),
+            AppIcon(AppIcons.book, size: 64, color: theme.colorScheme.outline),
             const SizedBox(height: 16),
             Text(
               AppStrings.emptyLibraryTitle,
@@ -2405,7 +2402,7 @@ class _EmptyLibrary extends StatelessWidget {
                       height: 18,
                       child: M3EProgressIndicator.circular(strokeWidth: 2),
                     )
-                  : const Icon(AppIcons.library),
+                  : const AppIcon(AppIcons.library),
               label: const Text(AppStrings.addBooks),
             ),
           ],
@@ -2625,7 +2622,7 @@ class _BookList extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     if (selected)
-                      Icon(
+                      AppIcon(
                         AppIcons.checkCircle,
                         size: 18,
                         color: theme.colorScheme.primary,
@@ -2634,7 +2631,7 @@ class _BookList extends StatelessWidget {
                       const SizedBox(width: 4),
                       M3ETooltip(
                         message: AppStrings.googleDriveCloudOnly,
-                        child: Icon(
+                        child: AppIcon(
                           AppIcons.cloudDownload,
                           size: 16,
                           color: theme.colorScheme.primary,
@@ -2647,7 +2644,7 @@ class _BookList extends StatelessWidget {
                     Builder(
                       builder: (buttonContext) => M3EIconButton(
                         tooltip: AppStrings.bookMenuTooltip,
-                        icon: const Icon(AppIcons.more, size: 20),
+                        icon: const AppIcon(AppIcons.more, size: 20),
                         variant: M3EIconButtonVariant.standard,
                         size: M3EIconButtonSize.xs,
                         onPressed: () => onMenu(buttonContext, book),
@@ -2688,7 +2685,7 @@ class _BookList extends StatelessWidget {
   }
 }
 
-List<(String, IconData, String, bool)> _bookMenuEntries({
+List<(String, AppIconData, String, bool)> _bookMenuEntries({
   required bool synced,
   bool cloudOnly = false,
 }) => [
@@ -2806,7 +2803,7 @@ class BookCard extends StatelessWidget {
                   child: Builder(
                     builder: (buttonContext) => M3EIconButton(
                       tooltip: AppStrings.bookMenuTooltip,
-                      icon: const Icon(AppIcons.more, size: 18),
+                      icon: const AppIcon(AppIcons.more, size: 18),
                       variant: M3EIconButtonVariant.tonal,
                       size: M3EIconButtonSize.xs,
                       inflateHitTarget: false,
@@ -2924,7 +2921,7 @@ class _SyncBadge extends StatelessWidget {
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
-            child: Icon(
+            child: AppIcon(
               AppIcons.cloudDownload,
               size: 13,
               color: scheme.onPrimary,
@@ -2965,7 +2962,7 @@ class _SyncBadge extends StatelessWidget {
                 : Border.all(color: scheme.outlineVariant, width: 0.6),
           ),
           alignment: Alignment.center,
-          child: Icon(
+          child: AppIcon(
             icon,
             size: 13,
             color: synced || syncing
@@ -3089,7 +3086,11 @@ class _CoverPlaceholder extends StatelessWidget {
         ),
       ),
       child: Center(
-        child: Icon(AppIcons.book, size: 40, color: theme.colorScheme.outline),
+        child: AppIcon(
+          AppIcons.book,
+          size: 40,
+          color: theme.colorScheme.outline,
+        ),
       ),
     );
   }

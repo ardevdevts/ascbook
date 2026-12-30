@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
@@ -257,7 +258,9 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                     children: [
                       Text(
                         AppStrings.dictionaryCatalogDescription,
-                        style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                       const SizedBox(height: 12),
                       M3ESearchBar(
@@ -265,12 +268,12 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                         onChanged: (_) => setState(() {}),
                         textInputAction: TextInputAction.search,
                         hintText: AppStrings.dictionaryCatalogSearchHint,
-                        leading: const Icon(AppIcons.search, size: 18),
+                        leading: const AppIcon(AppIcons.search, size: 18),
                         trailing: _searchController.text.isEmpty
                             ? null
                             : [
                                 M3EIconButton(
-                                  icon: const Icon(AppIcons.clear, size: 18),
+                                  icon: const AppIcon(AppIcons.clear, size: 18),
                                   tooltip: AppStrings.clearSearch,
                                   variant: M3EIconButtonVariant.standard,
                                   size: M3EIconButtonSize.xs,
@@ -318,14 +321,18 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
                         const SizedBox(height: 12),
                         Text(
                           warning,
-                          style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ],
                       if (_error case final error?) ...[
                         const SizedBox(height: 12),
                         Text(
                           error,
-                          style: theme.textTheme.bodyMedium?.copyWith(color: scheme.error),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: scheme.error,
+                          ),
                         ),
                         if (_entries.isEmpty)
                           M3EButton.text(
@@ -382,7 +389,9 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isDownloading = _downloadingId == entry.id;
-    final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
     final metadata = [
       if (entry.headwords case final headwords?)
         AppStrings.dictionaryWordCount(headwords),
@@ -405,7 +414,7 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
           color: scheme.surfaceContainerHighest,
           shape: BoxShape.circle,
         ),
-        child: Icon(AppIcons.checkCircle, size: 20, color: scheme.primary),
+        child: AppIcon(AppIcons.checkCircle, size: 20, color: scheme.primary),
       );
     } else if (isDownloading) {
       trailing = Container(
@@ -426,7 +435,7 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
         onPressed: _downloadingId != null ? null : () => _download(entry),
         variant: M3EIconButtonVariant.tonal,
         size: M3EIconButtonSize.sm,
-        icon: const Icon(AppIcons.fontDownload, size: 20),
+        icon: const AppIcon(AppIcons.fontDownload, size: 20),
       );
     }
     return M3ECard(
@@ -434,35 +443,35 @@ class _DictionaryCatalogScreenState extends State<DictionaryCatalogScreen> {
       borderRadius: BorderRadius.circular(16),
       padding: const EdgeInsets.all(16),
       child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        entry.title,
-                        style: theme.textTheme.bodyLargeEmphasized,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(entry.providerName, style: muted),
-                      if (entry.description case final description?) ...[
-                        const SizedBox(height: 8),
-                        Text(description, style: muted),
-                      ],
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.title,
+                      style: theme.textTheme.bodyLargeEmphasized,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(entry.providerName, style: muted),
+                    if (entry.description case final description?) ...[
+                      const SizedBox(height: 8),
+                      Text(description, style: muted),
                     ],
-                  ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                trailing,
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(metadata, style: muted),
-          ],
+              ),
+              const SizedBox(width: 12),
+              trailing,
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(metadata, style: muted),
+        ],
       ),
     );
   }

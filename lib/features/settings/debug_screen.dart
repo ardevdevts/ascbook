@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
@@ -66,7 +67,9 @@ class _DebugScreenState extends State<DebugScreen> {
                 padding: const EdgeInsets.only(left: 4, right: 4, bottom: 12),
                 child: Text(
                   AppStrings.debugDescription,
-                  style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               SettingsPanel(
@@ -119,9 +122,10 @@ class _DebugScreenState extends State<DebugScreen> {
                 ],
               ),
               const SizedBox(height: 24),
-              M3EButton.icon(style: M3EButtonStyle.outlined, 
+              M3EButton.icon(
+                style: M3EButtonStyle.outlined,
                 onPressed: _reset,
-                icon: const Icon(AppIcons.rotate, size: 18),
+                icon: const AppIcon(AppIcons.rotate, size: 18),
                 label: const Text(AppStrings.debugResetButton),
               ),
             ],
@@ -160,7 +164,7 @@ class _MetricRow extends StatelessWidget {
     required this.subtitle,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final String label;
   final String value;
   final String subtitle;
@@ -175,21 +179,20 @@ class _MetricRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Row(
           children: [
-            Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+            AppIcon(icon, size: 20, color: scheme.onSurfaceVariant),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    label,
-                    style: theme.textTheme.bodyLargeEmphasized,
-                  ),
+                  Text(label, style: theme.textTheme.bodyLargeEmphasized),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ),
@@ -197,7 +200,10 @@ class _MetricRow extends StatelessWidget {
             const SizedBox(width: 12),
             Text(
               value,
-              style: theme.textTheme.labelLargeEmphasized?.copyWith(color: scheme.primary, fontFeatures: const [FontFeature.tabularFigures()]),
+              style: theme.textTheme.labelLargeEmphasized?.copyWith(
+                color: scheme.primary,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ],
         ),

@@ -1,5 +1,6 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
@@ -24,7 +25,9 @@ class DriveStorageMeter extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
     final quota = controller.quota;
     final refresh = showRefresh
         ? M3EIconButton(
@@ -35,7 +38,7 @@ class DriveStorageMeter extends StatelessWidget {
                     height: 16,
                     child: M3EProgressIndicator.circular(strokeWidth: 2),
                   )
-                : const Icon(AppIcons.sync, size: 18),
+                : const AppIcon(AppIcons.sync, size: 18),
             onPressed: controller.storageRefreshing || !controller.connected
                 ? null
                 : () => controller.refreshStorageQuota(),

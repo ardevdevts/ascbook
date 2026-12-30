@@ -1,5 +1,6 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../l10n/strings.dart';
 import 'app_settings.dart';
@@ -184,7 +185,9 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
                 const SizedBox(height: 24),
                 Text(
                   AppStrings.previewLabel,
-                  style: theme.textTheme.labelMediumEmphasized?.copyWith(color: scheme.onSurfaceVariant),
+                  style: theme.textTheme.labelMediumEmphasized?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -269,14 +272,14 @@ class _TonalIconButton extends StatelessWidget {
     required this.onPressed,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     return M3EIconButton(
-      icon: Icon(icon, size: 20),
+      icon: AppIcon(icon, size: 20),
       tooltip: tooltip,
       variant: M3EIconButtonVariant.tonal,
       size: M3EIconButtonSize.sm,
@@ -304,10 +307,7 @@ class _ColorField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: theme.textTheme.bodyLargeEmphasized,
-        ),
+        Text(label, style: theme.textTheme.bodyLargeEmphasized),
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
@@ -382,7 +382,9 @@ class _Preview extends StatelessWidget {
       children: [
         Text(
           title,
-          style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 6),
         Container(
@@ -418,7 +420,7 @@ class _ContrastWarning extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 1),
-            child: Icon(AppIcons.warning, size: 18, color: scheme.error),
+            child: AppIcon(AppIcons.warning, size: 18, color: scheme.error),
           ),
           const SizedBox(width: 8),
           Expanded(

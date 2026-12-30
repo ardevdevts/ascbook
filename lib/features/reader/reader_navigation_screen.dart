@@ -244,14 +244,14 @@ class _TonalIconButton extends StatelessWidget {
     required this.onPressed,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     return M3EIconButton(
-      icon: Icon(icon, size: 20),
+      icon: AppIcon(icon, size: 20),
       tooltip: tooltip,
       variant: M3EIconButtonVariant.tonal,
       size: M3EIconButtonSize.sm,
@@ -284,7 +284,7 @@ class _Panel extends StatelessWidget {
 class _EmptyState extends StatelessWidget {
   const _EmptyState({required this.icon, required this.message});
 
-  final IconData icon;
+  final AppIconData icon;
   final String message;
 
   @override
@@ -297,7 +297,7 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 36, color: muted),
+            AppIcon(icon, size: 36, color: muted),
             const SizedBox(height: 12),
             Text(
               message,
@@ -436,18 +436,22 @@ class _CurrentLocationCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(AppIcons.book, size: 16, color: scheme.primary),
+                  AppIcon(AppIcons.book, size: 16, color: scheme.primary),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       AppStrings.currentlyReadingLabel,
-                      style: theme.textTheme.labelMediumEmphasized?.copyWith(color: scheme.primary),
+                      style: theme.textTheme.labelMediumEmphasized?.copyWith(
+                        color: scheme.primary,
+                      ),
                     ),
                   ),
                   if (value != null)
                     Text(
                       '${(value * 100).round()}%',
-                      style: theme.textTheme.labelMediumEmphasized?.copyWith(color: scheme.onSurfaceVariant),
+                      style: theme.textTheme.labelMediumEmphasized?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                 ],
               ),
@@ -513,14 +517,15 @@ class _ContentsTile extends StatelessWidget {
         entry.title,
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
-        style: (entry.selected
-                ? theme.textTheme.bodyMediumEmphasized
-                : theme.textTheme.bodyMedium)
-            ?.copyWith(
-              color: entry.selected
-                  ? scheme.onPrimaryContainer
-                  : scheme.onSurface,
-            ),
+        style:
+            (entry.selected
+                    ? theme.textTheme.bodyMediumEmphasized
+                    : theme.textTheme.bodyMedium)
+                ?.copyWith(
+                  color: entry.selected
+                      ? scheme.onPrimaryContainer
+                      : scheme.onSurface,
+                ),
       ),
       trailing: entry.selected || entry.trailing != null
           ? Row(
@@ -538,7 +543,9 @@ class _ContentsTile extends StatelessWidget {
                     ),
                     child: Text(
                       AppStrings.currentBadge,
-                      style: theme.textTheme.labelSmallEmphasized?.copyWith(color: scheme.onPrimary),
+                      style: theme.textTheme.labelSmallEmphasized?.copyWith(
+                        color: scheme.onPrimary,
+                      ),
                     ),
                   ),
                 if (entry.selected && entry.trailing != null)
@@ -577,7 +584,7 @@ class _NoteList extends StatelessWidget {
   });
 
   final List<BookNote> notes;
-  final IconData icon;
+  final AppIconData icon;
   final String emptyMessage;
   final void Function(BookNote note) onOpen;
   final bool preferNoteBody;
@@ -625,12 +632,16 @@ class _NoteList extends StatelessWidget {
           child: M3EListItem(
             headline: _titleFor(note),
             supportingText: subtitle,
-            leading: Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+            leading: AppIcon(icon, size: 20, color: scheme.onSurfaceVariant),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (note.page == null)
-                  Icon(AppIcons.chevronRight, size: 18, color: scheme.outline)
+                  AppIcon(
+                    AppIcons.chevronRight,
+                    size: 18,
+                    color: scheme.outline,
+                  )
                 else
                   Text(
                     AppStrings.pageNumberLabel(note.page!),
@@ -641,7 +652,7 @@ class _NoteList extends StatelessWidget {
                 if (hasMenu)
                   PopupMenuButton<_NoteMenuAction>(
                     tooltip: AppStrings.moreOptions,
-                    icon: Icon(
+                    icon: AppIcon(
                       AppIcons.more,
                       size: 18,
                       color: scheme.onSurfaceVariant,
@@ -660,7 +671,7 @@ class _NoteList extends StatelessWidget {
                           value: _NoteMenuAction.rename,
                           child: ListTile(
                             contentPadding: EdgeInsets.zero,
-                            leading: Icon(AppIcons.edit, size: 18),
+                            leading: AppIcon(AppIcons.edit, size: 18),
                             title: Text(AppStrings.rename),
                           ),
                         ),
@@ -669,7 +680,7 @@ class _NoteList extends StatelessWidget {
                           value: _NoteMenuAction.delete,
                           child: ListTile(
                             contentPadding: EdgeInsets.zero,
-                            leading: Icon(AppIcons.delete, size: 18),
+                            leading: AppIcon(AppIcons.delete, size: 18),
                             title: Text(AppStrings.delete),
                           ),
                         ),

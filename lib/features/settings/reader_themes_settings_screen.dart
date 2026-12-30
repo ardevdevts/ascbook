@@ -1,5 +1,6 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
@@ -62,12 +63,16 @@ class _ReaderThemesSettingsScreenState
               if (selected)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: Icon(AppIcons.check, size: 20, color: scheme.primary),
+                  child: AppIcon(
+                    AppIcons.check,
+                    size: 20,
+                    color: scheme.primary,
+                  ),
                 ),
               if (preset.id != AppSettingsController.dynamicThemeId)
                 M3EIconButton(
                   tooltip: AppStrings.editReaderTheme,
-                  icon: const Icon(AppIcons.edit, size: 20),
+                  icon: const AppIcon(AppIcons.edit, size: 20),
                   variant: M3EIconButtonVariant.standard,
                   size: M3EIconButtonSize.xs,
                   onPressed: () => _openEditor(context, preset),
@@ -99,13 +104,11 @@ class _ReaderThemesSettingsScreenState
             color: scheme.surfaceContainerHighest,
             shape: BoxShape.circle,
           ),
-          child: Icon(AppIcons.add, size: 20, color: scheme.primary),
+          child: AppIcon(AppIcons.add, size: 20, color: scheme.primary),
         ),
         title: Text(
           AppStrings.newReaderTheme,
-          style: Theme.of(context)
-              .textTheme
-              .bodyLargeEmphasized
+          style: Theme.of(context).textTheme.bodyLargeEmphasized
               ?.copyWith(color: scheme.primary),
         ),
         onTap: () => _openEditor(context, null),
@@ -198,9 +201,7 @@ class _Half extends StatelessWidget {
       child: Center(
         child: Text(
           'A',
-          style: Theme.of(context)
-              .textTheme
-              .labelMediumEmphasized
+          style: Theme.of(context).textTheme.labelMediumEmphasized
               ?.copyWith(color: colors.foregroundColor),
         ),
       ),

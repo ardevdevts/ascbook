@@ -235,7 +235,7 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
                 onPressed: () => Navigator.of(context).pop(),
                 variant: M3EIconButtonVariant.standard,
                 size: M3EIconButtonSize.sm,
-                icon: const Icon(AppIcons.close, size: 20),
+                icon: const AppIcon(AppIcons.close, size: 20),
               ),
             ],
           ),
@@ -247,12 +247,12 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
             autoFocus: true,
             textInputAction: TextInputAction.search,
             hintText: AppStrings.bookSearchHint,
-            leading: const Icon(AppIcons.search, size: 18),
+            leading: const AppIcon(AppIcons.search, size: 18),
             trailing: _query.text.isEmpty
                 ? null
                 : [
                     M3EIconButton(
-                      icon: const Icon(AppIcons.clear, size: 18),
+                      icon: const AppIcon(AppIcons.clear, size: 18),
                       tooltip: AppStrings.clearSearch,
                       variant: M3EIconButtonVariant.standard,
                       size: M3EIconButtonSize.xs,

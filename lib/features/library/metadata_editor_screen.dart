@@ -1,5 +1,6 @@
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../l10n/strings.dart';
 import '../metadata/metadata_rules.dart';
@@ -241,9 +242,10 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                       if (details.locks.isNotEmpty) ...[
                         Align(
                           alignment: Alignment.centerRight,
-                          child: M3EButton.icon(style: M3EButtonStyle.text, 
+                          child: M3EButton.icon(
+                            style: M3EButtonStyle.text,
                             onPressed: _unlockAll,
-                            icon: const Icon(AppIcons.lockOpen, size: 18),
+                            icon: const AppIcon(AppIcons.lockOpen, size: 18),
                             label: const Text(AppStrings.unlockAll),
                           ),
                         ),
@@ -287,9 +289,10 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
                                       .titleSmallEmphasized,
                                 ),
                               ),
-                              M3EButton.icon(style: M3EButtonStyle.text, 
+                              M3EButton.icon(
+                                style: M3EButtonStyle.text,
                                 onPressed: _addAuthor,
-                                icon: const Icon(AppIcons.add, size: 18),
+                                icon: const AppIcon(AppIcons.add, size: 18),
                                 label: const Text(AppStrings.addAuthor),
                               ),
                             ],
@@ -587,7 +590,7 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
       padding: const EdgeInsets.only(top: 6, bottom: 2),
       child: Row(
         children: [
-          Icon(
+          AppIcon(
             locked ? AppIcons.lock : AppIcons.info,
             size: 14,
             color: theme.colorScheme.onSurfaceVariant,
@@ -595,7 +598,9 @@ class _MetadataEditorScreenState extends State<MetadataEditorScreen> {
           const SizedBox(width: 4),
           Text(
             label,
-            style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
           if (locked) ...[
             const SizedBox(width: 8),
@@ -629,14 +634,14 @@ class _TonalIconButton extends StatelessWidget {
     required this.onPressed,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     return M3EIconButton(
-      icon: Icon(icon, size: 20),
+      icon: AppIcon(icon, size: 20),
       tooltip: tooltip,
       variant: M3EIconButtonVariant.tonal,
       size: M3EIconButtonSize.sm,

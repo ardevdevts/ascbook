@@ -77,7 +77,7 @@ class ReaderTtsBar extends StatelessWidget {
                       final compact = constraints.maxWidth < 480;
                       final tiny = constraints.maxWidth < 360;
                       Widget iconButton(
-                        IconData icon,
+                        AppIconData icon,
                         String tooltip,
                         VoidCallback? onTap,
                       ) => M3EIconButton(
@@ -90,10 +90,10 @@ class ReaderTtsBar extends StatelessWidget {
                             onTap == null ? fg.withValues(alpha: 0.3) : fg,
                           ),
                         ),
-                        icon: Icon(icon, size: 18),
+                        icon: AppIcon(icon, size: 18),
                       );
                       Widget playButton(
-                        IconData icon,
+                        AppIconData icon,
                         String tooltip,
                         VoidCallback? onTap,
                       ) => M3EIconButton(
@@ -107,11 +107,11 @@ class ReaderTtsBar extends StatelessWidget {
                           ),
                           foregroundColor: WidgetStatePropertyAll(fg),
                         ),
-                        icon: Icon(icon, size: 18),
+                        icon: AppIcon(icon, size: 18),
                       );
                       return Row(
                         children: [
-                          Icon(
+                          AppIcon(
                             error != null
                                 ? AppIcons.warning
                                 : playing
@@ -126,7 +126,9 @@ class ReaderTtsBar extends StatelessWidget {
                               label,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelMedium?.copyWith(color: error != null ? fg : muted),
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: error != null ? fg : muted,
+                              ),
                             ),
                           ),
                           if (!tiny)
@@ -168,7 +170,8 @@ class ReaderTtsBar extends StatelessWidget {
                                 AppStrings.speechSpeed(
                                   controller.settings.rate,
                                 ),
-                                style: theme.textTheme.labelMediumEmphasized?.copyWith(color: muted),
+                                style: theme.textTheme.labelMediumEmphasized
+                                    ?.copyWith(color: muted),
                               ),
                             ),
                           iconButton(
@@ -346,7 +349,7 @@ class _TtsSheetState extends State<_TtsSheet> {
                           selected: !_tts.hasVoice,
                           trailing: _tts.hasVoice
                               ? null
-                              : const Icon(AppIcons.check, size: 18),
+                              : const AppIcon(AppIcons.check, size: 18),
                           onTap: () => Navigator.of(dialogContext).pop(''),
                         ),
                         for (final voice in filtered)
@@ -367,7 +370,7 @@ class _TtsSheetState extends State<_TtsSheet> {
                                 _tts.voiceId == voice.id &&
                                     (_tts.voiceLocale ?? '').toLowerCase() ==
                                         voice.locale.toLowerCase()
-                                ? const Icon(AppIcons.check, size: 18)
+                                ? const AppIcon(AppIcons.check, size: 18)
                                 : null,
                             onTap: () =>
                                 Navigator.of(dialogContext)
@@ -455,7 +458,7 @@ class _TtsSheetState extends State<_TtsSheet> {
                         onPressed: () => Navigator.of(context).pop(),
                         variant: M3EIconButtonVariant.standard,
                         size: M3EIconButtonSize.sm,
-                        icon: const Icon(AppIcons.close, size: 20),
+                        icon: const AppIcon(AppIcons.close, size: 20),
                       ),
                     ],
                   ),
@@ -483,7 +486,7 @@ class _TtsSheetState extends State<_TtsSheet> {
                         _Panel(
                           children: [
                             ListTile(
-                              leading: const Icon(AppIcons.voice, size: 20),
+                              leading: const AppIcon(AppIcons.voice, size: 20),
                               title: Text(
                                 voice?.displayName ??
                                     _tts.voiceName ??
@@ -492,7 +495,7 @@ class _TtsSheetState extends State<_TtsSheet> {
                               subtitle: voice == null
                                   ? null
                                   : Text(voice.locale),
-                              trailing: const Icon(
+                              trailing: const AppIcon(
                                 AppIcons.chevronRight,
                                 size: 18,
                               ),
@@ -506,9 +509,9 @@ class _TtsSheetState extends State<_TtsSheet> {
                               color: scheme.outlineVariant,
                             ),
                             ListTile(
-                              leading: const Icon(AppIcons.play, size: 20),
+                              leading: const AppIcon(AppIcons.play, size: 20),
                               title: const Text(AppStrings.speechPreview),
-                              trailing: const Icon(
+                              trailing: const AppIcon(
                                 AppIcons.chevronRight,
                                 size: 18,
                               ),
@@ -697,7 +700,7 @@ class _SliderRow extends StatelessWidget {
     required this.onChanged,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final double value;
   final double min;
   final double max;
@@ -710,7 +713,7 @@ class _SliderRow extends StatelessWidget {
     final theme = Theme.of(context);
     return Row(
       children: [
-        Icon(icon, size: 20),
+        AppIcon(icon, size: 20),
         const SizedBox(width: 8),
         Expanded(
           child: Semantics(
@@ -751,10 +754,7 @@ class _SettingLabel extends StatelessWidget {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
-      child: Text(
-        text,
-        style: theme.textTheme.titleMediumEmphasized,
-      ),
+      child: Text(text, style: theme.textTheme.titleMediumEmphasized),
     );
   }
 }

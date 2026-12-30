@@ -17,7 +17,7 @@ class AppBackButton extends StatelessWidget {
       onPressed: onPressed ?? () => Navigator.of(context).maybePop(),
       variant: M3EIconButtonVariant.tonal,
       size: M3EIconButtonSize.sm,
-      icon: const Icon(AppIcons.back, size: 20),
+      icon: const AppIcon(AppIcons.back, size: 20),
     );
   }
 }

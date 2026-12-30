@@ -311,21 +311,22 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                details.title,
-                style: theme.textTheme.titleLargeEmphasized,
-              ),
+              Text(details.title, style: theme.textTheme.titleLargeEmphasized),
               if (details.subtitle != null) ...[
                 const SizedBox(height: 4),
                 Text(
                   details.subtitle!,
-                  style: theme.textTheme.titleMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
               const SizedBox(height: 6),
               Text(
                 authors,
-                style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 10),
               _StatusPill(status: details.status),
@@ -337,7 +338,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                   M3EButton.icon(
                     style: M3EButtonStyle.filled,
                     onPressed: book == null ? null : () => widget.onOpen(book),
-                    icon: const Icon(AppIcons.book),
+                    icon: const AppIcon(AppIcons.book),
                     label: Text(
                       book?.cloudOnly == true
                           ? AppStrings.googleDriveDownloadAndRead
@@ -347,7 +348,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                   M3EButton.icon(
                     style: M3EButtonStyle.outlined,
                     onPressed: _editMetadata,
-                    icon: const Icon(AppIcons.edit),
+                    icon: const AppIcon(AppIcons.edit),
                     label: const Text(AppStrings.editMetadata),
                   ),
                 ],
@@ -418,7 +419,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         final scheme = theme.colorScheme;
         final status = sync.bookStatus(widget.bookId);
         final selected = status != BookSyncStatus.notSelected;
-        final (IconData icon, String label, Color color) = switch (status) {
+        final (AppIconData icon, String label, Color color) = switch (status) {
           BookSyncStatus.synced => (
             AppIcons.checkCircle,
             AppStrings.googleDriveSyncBookOn,
@@ -454,7 +455,9 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         final syncedAt = sync.bookLastSyncedAt(widget.bookId);
         final cloudOnly = _book?.cloudOnly ?? false;
         final downloading = sync.isDownloadingBook(widget.bookId);
-        final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+        final muted = theme.textTheme.bodySmall?.copyWith(
+          color: scheme.onSurfaceVariant,
+        );
         final actionLabel = selected
             ? AppStrings.googleDriveSyncBookActionOff
             : AppStrings.googleDriveSyncBookActionOn;
@@ -468,14 +471,16 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                 children: [
                   Row(
                     children: [
-                      Icon(icon, size: 20, color: color),
+                      AppIcon(icon, size: 20, color: color),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           label,
-                          style: theme.textTheme.bodyMediumEmphasized?.copyWith(color: status == BookSyncStatus.failed
+                          style: theme.textTheme.bodyMediumEmphasized?.copyWith(
+                            color: status == BookSyncStatus.failed
                                 ? scheme.error
-                                : null),
+                                : null,
+                          ),
                         ),
                       ),
                     ],
@@ -497,7 +502,9 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                     const SizedBox(height: 6),
                     Text(
                       AppStrings.googleDriveSyncFailed(sync.lastError!),
-                      style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.error,
+                      ),
                     ),
                   ],
                   if (syncedAt != null) ...[
@@ -515,7 +522,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        Icon(
+                        AppIcon(
                           AppIcons.cloudDownload,
                           size: 18,
                           color: scheme.primary,
@@ -549,7 +556,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                                     strokeWidth: 2,
                                   ),
                                 )
-                              : const Icon(AppIcons.download, size: 18),
+                              : const AppIcon(AppIcons.download, size: 18),
                           label: Text(
                             downloading
                                 ? AppStrings.googleDriveDownloading
@@ -559,7 +566,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                       M3EButton.icon(
                         style: M3EButtonStyle.outlined,
                         onPressed: _toggleSync,
-                        icon: Icon(
+                        icon: AppIcon(
                           selected ? AppIcons.close : AppIcons.cloud,
                           size: 18,
                         ),
@@ -569,7 +576,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                         M3EButton.icon(
                           style: M3EButtonStyle.tonal,
                           onPressed: sync.syncing ? null : _syncNow,
-                          icon: const Icon(AppIcons.sync, size: 18),
+                          icon: const AppIcon(AppIcons.sync, size: 18),
                           label: const Text(AppStrings.googleDriveSyncNow),
                         ),
                     ],
@@ -668,7 +675,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           ListTile(
             minTileHeight: 48,
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(AppIcons.bookmark, size: 18),
+            leading: const AppIcon(AppIcons.bookmark, size: 18),
             title: Text(
               _bookmarkTitle(bookmark),
               maxLines: 2,
@@ -861,7 +868,9 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
         children: [
           Text(
             label,
-            style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: 4),
           if (chips != null)
@@ -871,16 +880,13 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
               children: [for (final chip in chips) M3EChip(label: chip)],
             )
           else
-            Text(
-              value!,
-              style: theme.textTheme.bodyMedium,
-            ),
+            Text(value!, style: theme.textTheme.bodyMedium),
           if (source != null) ...[
             const SizedBox(height: 4),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
+                AppIcon(
                   locked ? AppIcons.lock : AppIcons.info,
                   size: 12,
                   color: theme.colorScheme.onSurfaceVariant,
@@ -963,7 +969,9 @@ class _Section extends StatelessWidget {
           padding: const EdgeInsets.only(left: 4, bottom: 8),
           child: Text(
             title,
-            style: theme.textTheme.labelMediumEmphasized?.copyWith(color: scheme.onSurfaceVariant),
+            style: theme.textTheme.labelMediumEmphasized?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
         ),
         M3ECard(
@@ -989,7 +997,7 @@ class _ActionRow extends StatelessWidget {
     this.color,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final String label;
   final VoidCallback onTap;
   final String? value;
@@ -1007,7 +1015,7 @@ class _ActionRow extends StatelessWidget {
         height: 48,
         child: Row(
           children: [
-            Icon(icon, size: 20, color: foreground),
+            AppIcon(icon, size: 20, color: foreground),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
@@ -1018,12 +1026,14 @@ class _ActionRow extends StatelessWidget {
             if (value != null) ...[
               Text(
                 value!,
-                style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(width: 4),
             ],
             if (color == null)
-              Icon(AppIcons.chevronRight, size: 16, color: scheme.outline),
+              AppIcon(AppIcons.chevronRight, size: 16, color: scheme.outline),
           ],
         ),
       ),
@@ -1065,7 +1075,9 @@ class _StatusPill extends StatelessWidget {
         ),
         child: Text(
           AppStrings.statusLabelFor(status),
-          style: theme.textTheme.labelMediumEmphasized?.copyWith(color: foreground),
+          style: theme.textTheme.labelMediumEmphasized?.copyWith(
+            color: foreground,
+          ),
         ),
       ),
     );
@@ -1079,14 +1091,14 @@ class _TonalIconButton extends StatelessWidget {
     required this.onPressed,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     return M3EIconButton(
-      icon: Icon(icon, size: 20),
+      icon: AppIcon(icon, size: 20),
       tooltip: tooltip,
       variant: M3EIconButtonVariant.tonal,
       size: M3EIconButtonSize.sm,
@@ -1104,7 +1116,11 @@ class _CoverFallback extends StatelessWidget {
     return ColoredBox(
       color: theme.colorScheme.surfaceContainerHighest,
       child: Center(
-        child: Icon(AppIcons.book, size: 40, color: theme.colorScheme.outline),
+        child: AppIcon(
+          AppIcons.book,
+          size: 40,
+          color: theme.colorScheme.outline,
+        ),
       ),
     );
   }

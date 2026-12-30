@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
@@ -122,15 +123,17 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
       indent: 16,
       color: scheme.outlineVariant,
     );
-    final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
-    Widget banner(IconData icon, String text) => Padding(
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    Widget banner(AppIconData icon, String text) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 1),
-            child: Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+            child: AppIcon(icon, size: 20, color: scheme.onSurfaceVariant),
           ),
           const SizedBox(width: 12),
           Expanded(child: Text(text, style: muted)),
@@ -177,7 +180,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
             horizontal: 16,
             vertical: 12,
           ),
-          leading: Icon(
+          leading: AppIcon(
             _sync.offline ? AppIcons.cloudOff : AppIcons.cloud,
             size: 20,
           ),
@@ -194,7 +197,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
             horizontal: 16,
             vertical: 12,
           ),
-          leading: const Icon(AppIcons.storage, size: 20),
+          leading: const AppIcon(AppIcons.storage, size: 20),
           title: const Text(AppStrings.googleDriveStorageTitle),
           subtitle: Padding(
             padding: const EdgeInsets.only(top: 4),
@@ -215,7 +218,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
               horizontal: 16,
               vertical: 12,
             ),
-            leading: const Icon(AppIcons.pause, size: 20),
+            leading: const AppIcon(AppIcons.pause, size: 20),
             title: const Text(AppStrings.googleDrivePause),
             subtitle: Text(
               statusText,
@@ -230,7 +233,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
               horizontal: 16,
               vertical: 12,
             ),
-            leading: const Icon(AppIcons.play, size: 20),
+            leading: const AppIcon(AppIcons.play, size: 20),
             title: const Text(AppStrings.googleDriveResume),
             onTap: () => unawaited(_sync.resumeSync()),
           )
@@ -240,14 +243,12 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
               horizontal: 16,
               vertical: 12,
             ),
-            leading: const Icon(AppIcons.sync, size: 20),
+            leading: const AppIcon(AppIcons.sync, size: 20),
             title: const Text(AppStrings.googleDriveSyncNow),
             subtitle: _sync.lastError != null && !_sync.offline
                 ? Text(
                     AppStrings.googleDriveSyncFailed(_sync.lastError!),
-                    style: Theme.of(context)
-                        .textTheme
-                        .bodyMedium
+                    style: Theme.of(context).textTheme.bodyMedium
                         ?.copyWith(color: scheme.error),
                   )
                 : null,
@@ -261,7 +262,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
             vertical: 12,
           ),
           controlAffinity: ListTileControlAffinity.trailing,
-          secondary: const Icon(AppIcons.cloud, size: 20),
+          secondary: const AppIcon(AppIcons.cloud, size: 20),
           title: const Text(AppStrings.googleDriveBackgroundSync),
           subtitle: Text(
             _sync.backgroundSupported
@@ -280,7 +281,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
             vertical: 12,
           ),
           controlAffinity: ListTileControlAffinity.trailing,
-          secondary: const Icon(AppIcons.wifi, size: 20),
+          secondary: const AppIcon(AppIcons.wifi, size: 20),
           title: const Text(AppStrings.googleDriveWifiOnly),
           subtitle: const Text(AppStrings.googleDriveWifiOnlyDescription),
           value: _sync.config.wifiOnly,
@@ -293,7 +294,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
             vertical: 12,
           ),
           controlAffinity: ListTileControlAffinity.trailing,
-          secondary: const Icon(AppIcons.download, size: 20),
+          secondary: const AppIcon(AppIcons.download, size: 20),
           title: const Text(AppStrings.googleDriveAutoDownload),
           subtitle: const Text(AppStrings.googleDriveAutoDownloadHint),
           value: _sync.config.autoDownload,
@@ -305,7 +306,7 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
             horizontal: 16,
             vertical: 12,
           ),
-          leading: const Icon(AppIcons.book, size: 20),
+          leading: const AppIcon(AppIcons.book, size: 20),
           title: Text(
             AppStrings.googleDriveSyncSelectedCount(
               _sync.selectedHashes.length,
@@ -319,12 +320,10 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
             horizontal: 16,
             vertical: 12,
           ),
-          leading: Icon(AppIcons.delete, size: 20, color: scheme.error),
+          leading: AppIcon(AppIcons.delete, size: 20, color: scheme.error),
           title: Text(
             AppStrings.googleDriveDisconnect,
-            style: Theme.of(context)
-                .textTheme
-                .bodyLarge
+            style: Theme.of(context).textTheme.bodyLarge
                 ?.copyWith(color: scheme.error),
           ),
           enabled: !busy,
@@ -337,12 +336,14 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(AppIcons.warning, size: 20, color: scheme.error),
+                AppIcon(AppIcons.warning, size: 20, color: scheme.error),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     AppStrings.googleDriveConnectFailed(_sync.connectError!),
-                    style: theme.textTheme.bodyMedium?.copyWith(color: scheme.error),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.error,
+                    ),
                   ),
                 ),
               ],
@@ -360,7 +361,9 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
             _sync.hasClientId
                 ? AppStrings.googleDriveSetupHelp
                 : AppStrings.googleDriveBuildMissingClientId,
-            style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
         ),
         divider,

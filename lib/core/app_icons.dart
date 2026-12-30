@@ -1,122 +1,144 @@
-import 'package:flutter/widgets.dart' show IconData;
-import 'package:material_symbols_icons/symbols.dart';
+import 'package:flutter/widgets.dart';
+import 'package:hugeicons/hugeicons.dart';
 
-/// App-wide icon set (Material Symbols Rounded).
+/// Icon data for [AppIcon]: HugeIcons stroke-rounded path data.
+typedef AppIconData = List<List<dynamic>>;
+
+/// App-wide icon set (HugeIcons, stroke-rounded).
 ///
-/// Use these constants instead of `Symbols.*` directly so the whole app can
-/// change icon family or style from one place.
+/// Use these constants instead of `HugeIcons.*` directly so the whole app
+/// can change icon family or style from one place. Render them with
+/// [AppIcon], not `Icon`, because HugeIcons paths are SVG data rather than
+/// font glyphs.
 abstract final class AppIcons {
   // Navigation and chevrons.
-  static const IconData back = Symbols.arrow_back_rounded;
-  static const IconData chevronLeft = Symbols.chevron_left_rounded;
-  static const IconData chevronRight = Symbols.chevron_right_rounded;
-  static const IconData chevronDown = Symbols.expand_more_rounded;
+  static const AppIconData back = HugeIcons.strokeRoundedArrowLeft01;
+  static const AppIconData chevronLeft = HugeIcons.strokeRoundedChevronLeft;
+  static const AppIconData chevronRight = HugeIcons.strokeRoundedChevronRight;
+  static const AppIconData chevronDown = HugeIcons.strokeRoundedChevronDown;
 
   // Common actions.
-  static const IconData close = Symbols.close_rounded;
-  static const IconData clear = Symbols.close_rounded;
-  static const IconData add = Symbols.add_rounded;
-  static const IconData check = Symbols.check_rounded;
-  static const IconData checkCircle = Symbols.check_circle_rounded;
-  static const IconData radioUnselected =
-      Symbols.radio_button_unchecked_rounded;
-  static const IconData radioSelected = Symbols.radio_button_checked_rounded;
-  static const IconData more = Symbols.more_vert_rounded;
-  static const IconData edit = Symbols.edit_rounded;
-  static const IconData delete = Symbols.delete_rounded;
-  static const IconData search = Symbols.search_rounded;
-  static const IconData searchOff = Symbols.search_off_rounded;
-  static const IconData externalLink = Symbols.open_in_new_rounded;
-  static const IconData info = Symbols.info_rounded;
-  static const IconData warning = Symbols.warning_rounded;
-  static const IconData lock = Symbols.lock_rounded;
-  static const IconData lockOpen = Symbols.lock_open_rounded;
+  static const AppIconData close = HugeIcons.strokeRoundedCancel01;
+  static const AppIconData clear = HugeIcons.strokeRoundedCancel01;
+  static const AppIconData add = HugeIcons.strokeRoundedAdd01;
+  static const AppIconData check = HugeIcons.strokeRoundedTick01;
+  static const AppIconData checkCircle =
+      HugeIcons.strokeRoundedCheckmarkCircle01;
+  static const AppIconData radioUnselected = HugeIcons.strokeRoundedCircle;
+  static const AppIconData radioSelected = HugeIcons.strokeRoundedCircleDot;
+  static const AppIconData more = HugeIcons.strokeRoundedMoreVertical;
+  static const AppIconData edit = HugeIcons.strokeRoundedEdit02;
+  static const AppIconData delete = HugeIcons.strokeRoundedDelete02;
+  static const AppIconData search = HugeIcons.strokeRoundedSearch01;
+  static const AppIconData searchOff = HugeIcons.strokeRoundedFileNotFound;
+  static const AppIconData externalLink = HugeIcons.strokeRoundedLinkSquare01;
+  static const AppIconData info = HugeIcons.strokeRoundedInformationCircle;
+  static const AppIconData warning = HugeIcons.strokeRoundedAlert02;
+  static const AppIconData lock = HugeIcons.strokeRoundedLock;
+  static const AppIconData lockOpen = HugeIcons.strokeRoundedLockOpen;
 
   // Library, books, and sidebar sections.
-  static const IconData library = Symbols.book_rounded;
-  static const IconData statusUnread = Symbols.circle_rounded;
-  static const IconData statusReading = Symbols.auto_stories_rounded;
-  static const IconData statusFinished = Symbols.check_circle_rounded;
-  static const IconData statusAbandoned = Symbols.cancel_rounded;
-  static const IconData formatEpub = Symbols.menu_book_rounded;
-  static const IconData formatPdf = Symbols.picture_as_pdf_rounded;
-  static const IconData formatText = Symbols.description_rounded;
-  static const IconData tags = Symbols.sell_rounded;
-  static const IconData authors = Symbols.group_rounded;
-  static const IconData book = Symbols.menu_book_rounded;
-  static const IconData collections = Symbols.collections_bookmark_rounded;
-  static const IconData series = Symbols.stacks_rounded;
-  static const IconData bookmark = Symbols.bookmark_rounded;
-  static const IconData bookmarkAdd = Symbols.bookmark_add_rounded;
-  static const IconData highlight = Symbols.format_ink_highlighter_rounded;
-  static const IconData note = Symbols.edit_note_rounded;
-  static const IconData dictionary = Symbols.translate_rounded;
-  static const IconData copy = Symbols.content_copy_rounded;
-  static const IconData sort = Symbols.sort_rounded;
-  static const IconData viewList = Symbols.view_list_rounded;
-  static const IconData viewGrid = Symbols.grid_view_rounded;
-  static const IconData viewSize = Symbols.grid_4x4_rounded;
-  static const IconData filters = Symbols.filter_alt_rounded;
-  static const IconData upload = Symbols.upload_rounded;
-  static const IconData folder = Symbols.folder_open_rounded;
+  static const AppIconData library = HugeIcons.strokeRoundedBook01;
+  static const AppIconData statusUnread = HugeIcons.strokeRoundedCircle;
+  static const AppIconData statusReading = HugeIcons.strokeRoundedBook02;
+  static const AppIconData statusFinished =
+      HugeIcons.strokeRoundedCheckmarkCircle01;
+  static const AppIconData statusAbandoned =
+      HugeIcons.strokeRoundedCancelCircle;
+  static const AppIconData formatEpub = HugeIcons.strokeRoundedBook02;
+  static const AppIconData formatPdf = HugeIcons.strokeRoundedPdf01;
+  static const AppIconData formatText = HugeIcons.strokeRoundedFileText;
+  static const AppIconData tags = HugeIcons.strokeRoundedTag01;
+  static const AppIconData authors = HugeIcons.strokeRoundedUserMultiple;
+  static const AppIconData book = HugeIcons.strokeRoundedBook02;
+  static const AppIconData collections = HugeIcons.strokeRoundedBookBookmark01;
+  static const AppIconData series = HugeIcons.strokeRoundedLayers01;
+  static const AppIconData bookmark = HugeIcons.strokeRoundedBookmark01;
+  static const AppIconData bookmarkAdd = HugeIcons.strokeRoundedBookmarkAdd01;
+  static const AppIconData highlight = HugeIcons.strokeRoundedHighlighter;
+  static const AppIconData note = HugeIcons.strokeRoundedNote01;
+  static const AppIconData dictionary = HugeIcons.strokeRoundedTranslate;
+  static const AppIconData copy = HugeIcons.strokeRoundedCopy02;
+  static const AppIconData sort = HugeIcons.strokeRoundedSorting01;
+  static const AppIconData viewList = HugeIcons.strokeRoundedListView;
+  static const AppIconData viewGrid = HugeIcons.strokeRoundedGridView;
+  static const AppIconData viewSize = HugeIcons.strokeRoundedGridTable;
+  static const AppIconData filters = HugeIcons.strokeRoundedFilter;
+  static const AppIconData upload = HugeIcons.strokeRoundedUpload01;
+  static const AppIconData folder = HugeIcons.strokeRoundedFolder01;
 
   // Reader ribbon and settings.
-  static const IconData layout = Symbols.view_agenda_rounded;
-  static const IconData theme = Symbols.palette_rounded;
-  static const IconData font = Symbols.format_size_rounded;
-  static const IconData fontIncrease = Symbols.add_circle_rounded;
-  static const IconData fontDecrease = Symbols.remove_circle_rounded;
-  static const IconData fontDownload = Symbols.font_download_rounded;
-  static const IconData zoomIn = Symbols.zoom_in_rounded;
-  static const IconData zoomOut = Symbols.zoom_out_rounded;
-  static const IconData fitWidth = Symbols.swap_horiz_rounded;
-  static const IconData fitPage = Symbols.fit_screen_rounded;
-  static const IconData contents = Symbols.toc_rounded;
-  static const IconData colorFill = Symbols.format_color_fill_rounded;
-  static const IconData tune = Symbols.tune_rounded;
-  static const IconData settings = Symbols.settings_rounded;
-  static const IconData palette = Symbols.palette_rounded;
-  static const IconData lightMode = Symbols.light_mode_rounded;
-  static const IconData darkMode = Symbols.dark_mode_rounded;
-  static const IconData systemMode = Symbols.computer_rounded;
-  static const IconData rotate = Symbols.refresh_rounded;
-  static const IconData brightness = Symbols.brightness_6_rounded;
-  static const IconData keepAwake = Symbols.visibility_rounded;
-  static const IconData timer = Symbols.timer_rounded;
-  static const IconData battery = Symbols.battery_5_bar_rounded;
-  static const IconData statusBar = Symbols.vertical_align_bottom_rounded;
-  static const IconData preview = Symbols.visibility_rounded;
-  static const IconData code = Symbols.code_rounded;
+  static const AppIconData layout = HugeIcons.strokeRoundedLayout01;
+  static const AppIconData theme = HugeIcons.strokeRoundedPalette;
+  static const AppIconData font = HugeIcons.strokeRoundedTextFont;
+  static const AppIconData fontIncrease = HugeIcons.strokeRoundedAddCircle;
+  static const AppIconData fontDecrease = HugeIcons.strokeRoundedRemoveCircle;
+  static const AppIconData fontDownload = HugeIcons.strokeRoundedDownload01;
+  static const AppIconData zoomIn = HugeIcons.strokeRoundedZoomIn;
+  static const AppIconData zoomOut = HugeIcons.strokeRoundedZoomOut;
+  static const AppIconData fitWidth = HugeIcons.strokeRoundedHorizontalResize;
+  static const AppIconData fitPage = HugeIcons.strokeRoundedFitToScreen;
+  static const AppIconData contents = HugeIcons.strokeRoundedMenu01;
+  static const AppIconData colorFill = HugeIcons.strokeRoundedPaintBucket;
+  static const AppIconData tune = HugeIcons.strokeRoundedSlidersHorizontal;
+  static const AppIconData settings = HugeIcons.strokeRoundedSettings01;
+  static const AppIconData palette = HugeIcons.strokeRoundedPalette;
+  static const AppIconData lightMode = HugeIcons.strokeRoundedSun01;
+  static const AppIconData darkMode = HugeIcons.strokeRoundedMoon02;
+  static const AppIconData systemMode = HugeIcons.strokeRoundedComputer;
+  static const AppIconData rotate = HugeIcons.strokeRoundedRefresh01;
+  static const AppIconData brightness = HugeIcons.strokeRoundedContrast;
+  static const AppIconData keepAwake = HugeIcons.strokeRoundedEye;
+  static const AppIconData timer = HugeIcons.strokeRoundedTimer01;
+  static const AppIconData battery = HugeIcons.strokeRoundedBatteryFull;
+  static const AppIconData statusBar = HugeIcons.strokeRoundedAlignBottom;
+  static const AppIconData preview = HugeIcons.strokeRoundedEye;
+  static const AppIconData code = HugeIcons.strokeRoundedCode;
 
   // Debugging.
-  static const IconData debug = Symbols.bug_report_rounded;
-  static const IconData memory = Symbols.memory_rounded;
-  static const IconData processor = Symbols.memory_alt_rounded;
+  static const AppIconData debug = HugeIcons.strokeRoundedBug01;
+  static const AppIconData memory = HugeIcons.strokeRoundedCpu;
+  static const AppIconData processor = HugeIcons.strokeRoundedCpuCharge;
 
   // Stats, metadata, and backup.
-  static const IconData trending = Symbols.trending_up_rounded;
-  static const IconData graph = Symbols.show_chart_rounded;
-  static const IconData calendar = Symbols.calendar_month_rounded;
-  static const IconData clock = Symbols.schedule_rounded;
-  static const IconData archive = Symbols.archive_rounded;
-  static const IconData restore = Symbols.restore_rounded;
-  static const IconData cloud = Symbols.cloud_rounded;
-  static const IconData cloudDownload = Symbols.cloud_download_rounded;
-  static const IconData download = Symbols.download_rounded;
-  static const IconData cloudOff = Symbols.cloud_off_rounded;
-  static const IconData sync = Symbols.sync_rounded;
-  static const IconData wifi = Symbols.wifi_rounded;
-  static const IconData mobileData = Symbols.signal_cellular_alt_rounded;
-  static const IconData storage = Symbols.storage_rounded;
+  static const AppIconData trending = HugeIcons.strokeRoundedTrendingUp;
+  static const AppIconData graph = HugeIcons.strokeRoundedAnalyticsUp;
+  static const AppIconData calendar = HugeIcons.strokeRoundedCalendar01;
+  static const AppIconData clock = HugeIcons.strokeRoundedClock01;
+  static const AppIconData archive = HugeIcons.strokeRoundedArchive01;
+  static const AppIconData restore = HugeIcons.strokeRoundedArchiveRestore;
+  static const AppIconData cloud = HugeIcons.strokeRoundedCloud;
+  static const AppIconData cloudDownload = HugeIcons.strokeRoundedCloudDownload;
+  static const AppIconData download = HugeIcons.strokeRoundedDownload01;
+  static const AppIconData cloudOff = HugeIcons.strokeRoundedCloudOff;
+  static const AppIconData sync = HugeIcons.strokeRoundedCloudSync;
+  static const AppIconData wifi = HugeIcons.strokeRoundedWifi01;
+  static const AppIconData mobileData = HugeIcons.strokeRoundedSignal;
+  static const AppIconData storage = HugeIcons.strokeRoundedDatabase;
 
   // Read aloud.
-  static const IconData headphones = Symbols.headphones_rounded;
-  static const IconData play = Symbols.play_arrow_rounded;
-  static const IconData pause = Symbols.pause_rounded;
-  static const IconData stop = Symbols.stop_rounded;
-  static const IconData skipPrevious = Symbols.skip_previous_rounded;
-  static const IconData skipNext = Symbols.skip_next_rounded;
-  static const IconData voice = Symbols.mic_rounded;
-  static const IconData volume = Symbols.volume_up_rounded;
-  static const IconData speech = Symbols.graphic_eq_rounded;
+  static const AppIconData headphones = HugeIcons.strokeRoundedHeadphones;
+  static const AppIconData play = HugeIcons.strokeRoundedPlay;
+  static const AppIconData pause = HugeIcons.strokeRoundedPause;
+  static const AppIconData stop = HugeIcons.strokeRoundedStop;
+  static const AppIconData skipPrevious = HugeIcons.strokeRoundedSkipBack;
+  static const AppIconData skipNext = HugeIcons.strokeRoundedSkipForward;
+  static const AppIconData voice = HugeIcons.strokeRoundedMic01;
+  static const AppIconData volume = HugeIcons.strokeRoundedVolumeHigh;
+  static const AppIconData speech = HugeIcons.strokeRoundedAudioWaveform;
+}
+
+/// Renders an [AppIcons] glyph, mirroring the subset of `Icon` used in this
+/// app (`size` and `color`, both falling back to the ambient `IconTheme`).
+class AppIcon extends StatelessWidget {
+  const AppIcon(this.icon, {super.key, this.size, this.color});
+
+  final AppIconData icon;
+  final double? size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return HugeIcon(icon: icon, size: size, color: color);
+  }
 }

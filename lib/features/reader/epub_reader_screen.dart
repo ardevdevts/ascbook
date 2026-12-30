@@ -305,7 +305,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                             CircleAvatar(
                               radius: 20,
                               backgroundColor: Color(highlightColorArgb(color)),
-                              child: Icon(
+                              child: AppIcon(
                                 AppIcons.colorFill,
                                 size: 20,
                                 color: scheme.onSurface,
@@ -975,9 +975,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                       child: Text(
                         '${AppStrings.readerFailed}\n$_error',
                         textAlign: TextAlign.center,
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodyMedium
+                        style: Theme.of(context).textTheme.bodyMedium
                             ?.copyWith(color: colors.foregroundColor),
                       ),
                     ),
@@ -993,10 +991,8 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                         const SizedBox(height: 16),
                         Text(
                           AppStrings.readerLoading,
-                          style: Theme.of(context)
-                            .textTheme
-                            .bodyMedium
-                            ?.copyWith(color: colors.foregroundColor),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: colors.foregroundColor),
                         ),
                       ],
                     ),

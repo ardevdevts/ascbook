@@ -6,6 +6,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
+import '../../core/app_colors.dart';
 import '../../core/app_icons.dart';
 import '../../core/m3_motion.dart';
 import '../../l10n/strings.dart';
@@ -29,8 +30,14 @@ class LibraryCompactNavigationBar extends StatelessWidget {
     sigma: 10,
   );
   static const double _pillTintOpacity = 0.72;
+  static const double _iconSize = 24;
+  static const double _horizontalIndicatorInset = 16;
+  static const double _horizontalIconLabelGap = 4;
+  static const ShapeBorder _pillShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.all(Radius.circular(44)),
+  );
 
-  static const List<({IconData icon, String label})> _destinations = [
+  static const List<({AppIconData icon, String label})> _destinations = [
     (icon: AppIcons.library, label: AppStrings.libraryTitle),
     (icon: AppIcons.search, label: AppStrings.searchTab),
     (icon: AppIcons.graph, label: AppStrings.statistics),
@@ -60,9 +67,7 @@ class LibraryCompactNavigationBar extends StatelessWidget {
               minTouchTarget,
               innerWidth - minTouchTarget * (_destinations.length - 1),
             );
-            final m3eTheme = M3ETheme.of(context);
-            final navTheme = m3eTheme.navigationBarTheme;
-            final shape = navTheme.containerShape(M3ENavBarShapeFamily.round);
+            const shape = _pillShape;
             final textTheme = Theme.of(context).textTheme;
             final labelStyle =
                 textTheme.labelMediumEmphasized ?? textTheme.labelMedium;
@@ -77,11 +82,11 @@ class LibraryCompactNavigationBar extends StatelessWidget {
               maxLabelWidth = math.max(maxLabelWidth, painter.width);
               painter.dispose();
             }
-            final double preferredInset = navTheme.horizontalIndicatorInset;
+            const double preferredInset = _horizontalIndicatorInset;
             final double requiredInset =
                 (maxActiveWidth -
-                    navTheme.iconSize -
-                    navTheme.horizontalIconLabelGap -
+                    _iconSize -
+                    _horizontalIconLabelGap -
                     maxLabelWidth) /
                 2;
             final double activeInset = math.max(
@@ -113,9 +118,9 @@ class LibraryCompactNavigationBar extends StatelessWidget {
                           ),
                           Positioned.fill(
                             child: ColoredBox(
-                              color: navTheme
-                                  .containerColor(m3eTheme.colorScheme)
-                                  .withValues(alpha: _pillTintOpacity),
+                              color: AppColors.surface.withValues(
+                                alpha: _pillTintOpacity,
+                              ),
                             ),
                           ),
                           Padding(
@@ -169,19 +174,25 @@ class _CompactNavigationDestination extends StatelessWidget {
     required this.onTap,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final String label;
   final bool selected;
   final double activeInset;
   final VoidCallback onTap;
 
+  static const double _iconSize = 24;
+  static const double _indicatorHeight = 40;
+  static const double _iconLabelGap = 4;
+  static const double _focusRingThickness = 3;
+  static const double _hoverOpacity = 0.08;
+  static const double _focusOpacity = 0.1;
+  static const double _pressedOpacity = 0.1;
+
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final navTheme = M3ETheme.of(context).navigationBarTheme;
     final bool animate = !MediaQuery.disableAnimationsOf(context);
-    final double inactiveInset = math.max(0, (48 - navTheme.iconSize) / 2);
+    final double inactiveInset = math.max(0, (48 - _iconSize) / 2);
     return Semantics(
       role: SemanticsRole.tab,
       selected: selected,
@@ -194,11 +205,11 @@ class _CompactNavigationDestination extends StatelessWidget {
         excludeSemantics: true,
         builder: (context, state) {
           final double layerOpacity = state.pressed
-              ? navTheme.pressedOpacity
+              ? _pressedOpacity
               : state.focused
-              ? navTheme.focusOpacity
+              ? _focusOpacity
               : state.hovered
-              ? navTheme.hoverOpacity
+              ? _hoverOpacity
               : 0;
           return SpringAnimated(
             value: selected ? 1 : 0,
@@ -209,20 +220,18 @@ class _CompactNavigationDestination extends StatelessWidget {
                   ? progress.clamp(0.0, 1.0)
                   : 0.0;
               final Color contentColor = selected
-                  ? scheme.onSecondaryContainer
-                  : scheme.onSurfaceVariant;
+                  ? AppColors.activeForeground
+                  : AppColors.onSurfaceMuted;
               final Color background = selected
                   ? Color.alphaBlend(
-                      scheme.onSecondaryContainer.withValues(
-                        alpha: layerOpacity,
-                      ),
-                      scheme.secondaryContainer,
+                      AppColors.surface.withValues(alpha: layerOpacity),
+                      AppColors.activeBackground,
                     )
-                  : scheme.onSecondaryContainer.withValues(alpha: layerOpacity);
+                  : AppColors.onSurface.withValues(alpha: layerOpacity);
               final Widget content = Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: navTheme.iconSize, color: contentColor),
+                  AppIcon(icon, size: _iconSize, color: contentColor),
                   if (selected)
                     Flexible(
                       child: ClipRect(
@@ -230,9 +239,7 @@ class _CompactNavigationDestination extends StatelessWidget {
                           alignment: Alignment.centerLeft,
                           widthFactor: expansion,
                           child: Padding(
-                            padding: EdgeInsets.only(
-                              left: navTheme.horizontalIconLabelGap,
-                            ),
+                            padding: const EdgeInsets.only(left: _iconLabelGap),
                             child: Text(
                               label,
                               maxLines: 1,
@@ -250,7 +257,7 @@ class _CompactNavigationDestination extends StatelessWidget {
                 ],
               );
               Widget pill = Container(
-                height: navTheme.horizontalIndicatorHeight,
+                height: _indicatorHeight,
                 padding: EdgeInsets.symmetric(
                   horizontal: selected ? activeInset : inactiveInset,
                 ),
@@ -266,8 +273,8 @@ class _CompactNavigationDestination extends StatelessWidget {
                   decoration: ShapeDecoration(
                     shape: StadiumBorder(
                       side: BorderSide(
-                        color: scheme.secondary,
-                        width: navTheme.focusRingThickness,
+                        color: AppColors.focusRing,
+                        width: _focusRingThickness,
                       ),
                     ),
                   ),

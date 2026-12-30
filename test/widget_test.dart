@@ -22,7 +22,6 @@ import 'package:material_ui/material_ui.dart'
         Radius,
         RoundedRectangleBorder,
         Scaffold,
-        Theme,
         ThemeData;
 
 void main() {
@@ -137,7 +136,13 @@ void main() {
       findsOneWidget,
     );
     expect(find.text(AppStrings.searchTab), findsNWidgets(2));
-    expect(find.byIcon(AppIcons.settings), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is AppIcon && identical(widget.icon, AppIcons.settings),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('app bar has a single settings button and no more overflow', (
@@ -152,8 +157,19 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
-    expect(find.byIcon(AppIcons.settings), findsOneWidget);
-    expect(find.byIcon(AppIcons.more), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is AppIcon && identical(widget.icon, AppIcons.settings),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is AppIcon && identical(widget.icon, AppIcons.more),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('settings screen hosts library management', (tester) async {
@@ -271,18 +287,20 @@ void main() {
         matching: find.byWidgetPredicate(
           (widget) =>
               widget is ColoredBox &&
-              widget.color ==
-                  Theme.of(tester.element(pillFinder))
-                      .colorScheme
-                      .surfaceContainerHigh
-                      .withValues(alpha: 0.72),
+              widget.color == const Color(0xFF1A1A1A).withValues(alpha: 0.72),
         ),
       ),
       findsOneWidget,
     );
 
     final activeIconRect = tester.getRect(
-      find.descendant(of: pillFinder, matching: find.byIcon(AppIcons.library)),
+      find.descendant(
+        of: pillFinder,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is AppIcon && identical(widget.icon, AppIcons.library),
+        ),
+      ),
     );
     final activeLabelFinder = find.descendant(
       of: pillFinder,
@@ -310,11 +328,23 @@ void main() {
       findsNothing,
     );
     expect(
-      find.descendant(of: pillFinder, matching: find.byIcon(AppIcons.search)),
+      find.descendant(
+        of: pillFinder,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is AppIcon && identical(widget.icon, AppIcons.search),
+        ),
+      ),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: pillFinder, matching: find.byIcon(AppIcons.graph)),
+      find.descendant(
+        of: pillFinder,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is AppIcon && identical(widget.icon, AppIcons.graph),
+        ),
+      ),
       findsOneWidget,
     );
     expect(find.bySemanticsLabel(AppStrings.searchTab), findsOneWidget);
@@ -356,7 +386,13 @@ void main() {
     expect(labelFinder, findsOneWidget);
     final labelRect = tester.getRect(labelFinder);
     final iconRect = tester.getRect(
-      find.descendant(of: pillFinder, matching: find.byIcon(AppIcons.graph)),
+      find.descendant(
+        of: pillFinder,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is AppIcon && identical(widget.icon, AppIcons.graph),
+        ),
+      ),
     );
     expect(iconRect.right, lessThan(labelRect.left));
     expect(labelRect.left, greaterThanOrEqualTo(barRect.left));
