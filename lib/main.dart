@@ -1,4 +1,3 @@
-import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/services.dart';
 import 'package:inspire_blur/inspire_blur.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
@@ -6,6 +5,7 @@ import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 import 'package:pdfrx/pdfrx.dart';
 
+import 'core/app_colors.dart';
 import 'core/app_m3e_theme.dart';
 import 'core/app_status_colors.dart';
 import 'core/performance_monitor.dart';
@@ -32,50 +32,22 @@ class AscBookApp extends StatelessWidget {
 
   static const _fontFallback = ['Roboto', 'Noto Sans'];
 
-  DynamicSchemeVariant _dynamicVariant(AppDynamicColorVariant variant) =>
-      switch (variant) {
-        AppDynamicColorVariant.tonalSpot => DynamicSchemeVariant.tonalSpot,
-        AppDynamicColorVariant.fidelity => DynamicSchemeVariant.fidelity,
-        AppDynamicColorVariant.monochrome => DynamicSchemeVariant.monochrome,
-        AppDynamicColorVariant.neutral => DynamicSchemeVariant.neutral,
-        AppDynamicColorVariant.vibrant => DynamicSchemeVariant.vibrant,
-        AppDynamicColorVariant.expressive => DynamicSchemeVariant.expressive,
-        AppDynamicColorVariant.content => DynamicSchemeVariant.content,
-        AppDynamicColorVariant.rainbow => DynamicSchemeVariant.rainbow,
-        AppDynamicColorVariant.fruitSalad => DynamicSchemeVariant.fruitSalad,
-      };
-
-  ColorScheme _scheme(Brightness brightness, ColorScheme? dynamicScheme) {
-    if (settings.usesDynamicColors && dynamicScheme != null) {
-      final variant = settings.appDynamicVariant;
-      if (variant == AppDynamicColorVariant.tonalSpot) {
-        return dynamicScheme.harmonized();
-      }
-      return ColorScheme.fromSeed(
-        seedColor: dynamicScheme.primary,
-        brightness: brightness,
-        dynamicSchemeVariant: _dynamicVariant(variant),
-      ).harmonized();
-    }
-    final scheme = ColorScheme.fromSeed(
-      seedColor: settings.appAccentColor,
-      brightness: brightness,
-      dynamicSchemeVariant: settings.usesDynamicColors
-          ? _dynamicVariant(settings.appDynamicVariant)
-          : DynamicSchemeVariant.tonalSpot,
-    );
+  ColorScheme _scheme(Brightness brightness) {
+    final scheme = AppColors.accentScheme(brightness);
     if (brightness != Brightness.dark) return scheme;
     return scheme.copyWith(
-      surface: const Color(0xFF121213),
-      surfaceDim: const Color(0xFF0F0F10),
-      surfaceBright: const Color(0xFF262628),
-      surfaceContainerLowest: const Color(0xFF0E0E0F),
-      surfaceContainerLow: const Color(0xFF151516),
-      surfaceContainer: const Color(0xFF181819),
-      surfaceContainerHigh: const Color(0xFF1A1A1B),
-      surfaceContainerHighest: const Color(0xFF1F1F21),
+      surface: const Color(0xFF0F0F0F),
+      surfaceDim: const Color(0xFF080808),
+      surfaceBright: const Color(0xFF1A1A1C),
+      surfaceContainerLowest: const Color(0xFF070707),
+      surfaceContainerLow: const Color(0xFF0D0D0E),
+      surfaceContainer: const Color(0xFF101011),
+      surfaceContainerHigh: const Color(0xFF131315),
+      surfaceContainerHighest: const Color(0xFF17181A),
       onSurface: const Color(0xFFEAEAEC),
       onSurfaceVariant: const Color(0xFFB5B5B9),
+      onPrimaryContainer: const Color(0xFFEAEAEC),
+      onSecondaryContainer: const Color(0xFFEAEAEC),
       outline: const Color(0xFF86868B),
       outlineVariant: const Color(0xFF2F2F32),
       inverseSurface: const Color(0xFFEAEAEC),
@@ -85,11 +57,22 @@ class AscBookApp extends StatelessWidget {
   }
 
   M3EThemeData _m3eTheme(ColorScheme scheme) {
+    final accent = AppColors.accentFor(scheme);
     return M3EThemeData(
       colorScheme: M3EColorScheme.fromColorScheme(scheme),
       typography: M3ETypography.material3().apply(
         fontFamily: 'Google Sans',
         fontFamilyFallback: _fontFallback,
+      ),
+      buttonTheme: const M3EButtonTheme(focusRingWidth: 3),
+      bottomSheetTheme: M3EBottomSheetTheme.defaults.copyWith(
+        topCornerRadius: 20,
+        colors: M3EBottomSheetColors(
+          containerColor: AppColors.sheetColor(scheme),
+          surfaceTintColor: Colors.transparent,
+          handleColor: accent.onSurfaceVariant,
+          focusRingColor: accent.primary,
+        ),
       ),
     );
   }
@@ -115,6 +98,9 @@ class AscBookApp extends StatelessWidget {
     final textTheme = base.typography.englishLike
         .merge(base.textTheme)
         .apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface);
+    // Snack bars always sit on the fixed dark surface, so their content
+    // uses the dark scheme regardless of the app light/dark mode.
+    final darkAccent = AppColors.darkAccentScheme();
 
     return base.copyWith(
       scaffoldBackgroundColor: scheme.surface,
@@ -130,7 +116,7 @@ class AscBookApp extends StatelessWidget {
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
-        centerTitle: true,
+        centerTitle: false,
         toolbarHeight: 64,
         leadingWidth: 64,
         titleSpacing: 16,
@@ -144,7 +130,9 @@ class AscBookApp extends StatelessWidget {
         style: FilledButton.styleFrom(
           minimumSize: const Size(0, 40),
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -152,7 +140,9 @@ class AscBookApp extends StatelessWidget {
         style: ElevatedButton.styleFrom(
           minimumSize: const Size(0, 40),
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
@@ -160,7 +150,9 @@ class AscBookApp extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(0, 40),
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -168,7 +160,9 @@ class AscBookApp extends StatelessWidget {
         style: TextButton.styleFrom(
           minimumSize: const Size(0, 40),
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          shape: const StadiumBorder(),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
@@ -176,7 +170,7 @@ class AscBookApp extends StatelessWidget {
         style: IconButton.styleFrom(
           foregroundColor: scheme.onSurface,
           shape: const CircleBorder(),
-          minimumSize: const Size(40, 40),
+          minimumSize: const Size(36, 36),
           padding: const EdgeInsets.all(8),
         ),
       ),
@@ -184,10 +178,13 @@ class AscBookApp extends StatelessWidget {
         variant: StyleVariant.material3Expressive,
         backgroundColor: scheme.primaryContainer,
         foregroundColor: scheme.onPrimaryContainer,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: scheme.surfaceContainerHighest,
+        fillColor: brightness == Brightness.dark
+            ? AppColors.surfaceHigh
+            : scheme.surfaceContainerHighest,
         hintStyle: textTheme.bodyLarge?.copyWith(
           color: scheme.onSurfaceVariant,
         ),
@@ -204,31 +201,34 @@ class AscBookApp extends StatelessWidget {
           vertical: 14,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
-          borderSide: BorderSide(color: scheme.primary, width: 2),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: scheme.primary, width: 1),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: scheme.error, width: 1),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(4),
-          borderSide: BorderSide(color: scheme.error, width: 2),
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: scheme.error, width: 1),
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: scheme.surfaceContainerHigh,
+        backgroundColor: AppColors.sheetColor(scheme),
         surfaceTintColor: Colors.transparent,
-        elevation: 3,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
         titleTextStyle: textTheme.headlineSmallEmphasized?.copyWith(
           color: scheme.onSurface,
         ),
@@ -237,29 +237,33 @@ class AscBookApp extends StatelessWidget {
         ),
       ),
       popupMenuTheme: PopupMenuThemeData(
-        color: scheme.surfaceContainer,
+        color: AppColors.raisedColor(scheme),
         surfaceTintColor: Colors.transparent,
-        elevation: 3,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        elevation: 1,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         textStyle: textTheme.labelLarge?.copyWith(color: scheme.onSurface),
       ),
       menuTheme: MenuThemeData(
         style: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainer),
+          backgroundColor: WidgetStatePropertyAll(
+            AppColors.raisedColor(scheme),
+          ),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-          elevation: const WidgetStatePropertyAll(3),
+          elevation: const WidgetStatePropertyAll(1),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
       ),
       menuBarTheme: MenuBarThemeData(
         style: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainer),
+          backgroundColor: WidgetStatePropertyAll(
+            AppColors.raisedColor(scheme),
+          ),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
           elevation: const WidgetStatePropertyAll(0),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
       ),
@@ -273,31 +277,33 @@ class AscBookApp extends StatelessWidget {
             vertical: 14,
           ),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide.none,
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(12),
             borderSide: BorderSide.none,
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(4),
-            borderSide: BorderSide(color: scheme.primary, width: 2),
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: scheme.primary, width: 1),
           ),
         ),
         menuStyle: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(scheme.surfaceContainer),
+          backgroundColor: WidgetStatePropertyAll(
+            AppColors.raisedColor(scheme),
+          ),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-          elevation: const WidgetStatePropertyAll(3),
+          elevation: const WidgetStatePropertyAll(1),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
           minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
           padding: const WidgetStatePropertyAll(
@@ -355,7 +361,7 @@ class AscBookApp extends StatelessWidget {
         ),
       ),
       sliderTheme: SliderThemeData(
-        trackHeight: 16,
+        trackHeight: 4,
         activeTrackColor: scheme.primary,
         inactiveTrackColor: scheme.secondaryContainer,
         thumbColor: scheme.primary,
@@ -363,7 +369,7 @@ class AscBookApp extends StatelessWidget {
         showValueIndicator: ShowValueIndicator.never,
       ),
       listTileTheme: ListTileThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         tileColor: Colors.transparent,
         selectedTileColor: scheme.secondaryContainer,
         textColor: scheme.onSurface,
@@ -391,36 +397,34 @@ class AscBookApp extends StatelessWidget {
         unselectedLabelStyle: textTheme.titleSmall,
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: scheme.surfaceContainerLow,
-        modalBackgroundColor: scheme.surfaceContainerLow,
+        backgroundColor: AppColors.sheetColor(scheme),
+        modalBackgroundColor: AppColors.sheetColor(scheme),
         surfaceTintColor: Colors.transparent,
         elevation: 1,
         modalElevation: 1,
         showDragHandle: true,
         dragHandleColor: scheme.onSurfaceVariant,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
         clipBehavior: Clip.antiAlias,
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: scheme.inverseSurface,
+        backgroundColor: AppColors.surfaceHigh,
         contentTextStyle: textTheme.bodyMedium?.copyWith(
-          color: scheme.onInverseSurface,
+          color: darkAccent.onSurface,
         ),
-        actionTextColor: scheme.inversePrimary,
-        elevation: 3,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        actionTextColor: darkAccent.primary,
+        elevation: 1,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
-          color: scheme.inverseSurface,
+          color: AppColors.raisedColor(scheme),
           borderRadius: BorderRadius.circular(8),
         ),
-        textStyle: textTheme.bodySmall?.copyWith(
-          color: scheme.onInverseSurface,
-        ),
+        textStyle: textTheme.bodySmall?.copyWith(color: scheme.onSurface),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         waitDuration: const Duration(milliseconds: 400),
       ),
@@ -430,7 +434,7 @@ class AscBookApp extends StatelessWidget {
         elevation: 0,
         margin: EdgeInsets.zero,
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       textSelectionTheme: TextSelectionThemeData(
         cursorColor: scheme.primary,
@@ -444,8 +448,8 @@ class AscBookApp extends StatelessWidget {
         linearMinHeight: 4,
       ),
       scrollbarTheme: ScrollbarThemeData(
-        thickness: const WidgetStatePropertyAll(8),
-        radius: const Radius.circular(4),
+        thickness: const WidgetStatePropertyAll(4),
+        radius: const Radius.circular(999),
         thumbColor: WidgetStatePropertyAll(
           scheme.outline.withValues(alpha: 0.7),
         ),
@@ -455,77 +459,56 @@ class AscBookApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DynamicColorBuilder(
-      builder: (lightDynamic, darkDynamic) {
-        final systemLight = lightDynamic?.harmonized();
-        final systemDark = darkDynamic?.harmonized();
-        return ListenableBuilder(
-          listenable: settings,
-          builder: (context, _) {
-            final lightScheme = _scheme(Brightness.light, systemLight);
-            final darkScheme = _scheme(Brightness.dark, systemDark);
-            settings.setDynamicReaderColors(
-              light: _readerColors(
-                settings.usesDynamicColors
-                    ? lightScheme
-                    : systemLight ??
-                          ColorScheme.fromSeed(
-                            seedColor: settings.appAccentColor,
-                          ),
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) {
+        final lightScheme = _scheme(Brightness.light);
+        final darkScheme = _scheme(Brightness.dark);
+        settings.setReaderColors(
+          light: _readerColors(lightScheme),
+          dark: _readerColors(darkScheme),
+        );
+        return MaterialApp(
+          title: AppStrings.appTitle,
+          debugShowCheckedModeBanner: false,
+          builder: (context, child) {
+            final theme = Theme.of(context);
+            final isDark = theme.brightness == Brightness.dark;
+            final background = theme.colorScheme.surface;
+            return AppM3ETheme(
+              data: _m3eTheme(theme.colorScheme),
+              child: AnnotatedRegion<SystemUiOverlayStyle>(
+                value: SystemUiOverlayStyle(
+                  statusBarColor: Colors.transparent,
+                  statusBarIconBrightness: isDark
+                      ? Brightness.light
+                      : Brightness.dark,
+                  statusBarBrightness: isDark
+                      ? Brightness.dark
+                      : Brightness.light,
+                  systemNavigationBarColor: Colors.transparent,
+                  systemNavigationBarDividerColor: Colors.transparent,
+                  systemNavigationBarIconBrightness: isDark
+                      ? Brightness.light
+                      : Brightness.dark,
+                  systemStatusBarContrastEnforced: false,
+                  systemNavigationBarContrastEnforced: false,
+                ),
+                child: ColoredBox(
+                  color: background,
+                  child: child ?? const SizedBox.shrink(),
+                ),
               ),
-              dark: _readerColors(
-                settings.usesDynamicColors
-                    ? darkScheme
-                    : systemDark ??
-                          ColorScheme.fromSeed(
-                            seedColor: settings.appAccentColor,
-                            brightness: Brightness.dark,
-                          ),
-              ),
-            );
-            return MaterialApp(
-              title: AppStrings.appTitle,
-              debugShowCheckedModeBanner: false,
-              builder: (context, child) {
-                final theme = Theme.of(context);
-                final isDark = theme.brightness == Brightness.dark;
-                final background = theme.colorScheme.surface;
-                return AppM3ETheme(
-                  data: _m3eTheme(theme.colorScheme),
-                  child: AnnotatedRegion<SystemUiOverlayStyle>(
-                    value: SystemUiOverlayStyle(
-                      statusBarColor: Colors.transparent,
-                      statusBarIconBrightness: isDark
-                          ? Brightness.light
-                          : Brightness.dark,
-                      statusBarBrightness: isDark
-                          ? Brightness.dark
-                          : Brightness.light,
-                      systemNavigationBarColor: Colors.transparent,
-                      systemNavigationBarDividerColor: Colors.transparent,
-                      systemNavigationBarIconBrightness: isDark
-                          ? Brightness.light
-                          : Brightness.dark,
-                      systemStatusBarContrastEnforced: false,
-                      systemNavigationBarContrastEnforced: false,
-                    ),
-                    child: ColoredBox(
-                      color: background,
-                      child: child ?? const SizedBox.shrink(),
-                    ),
-                  ),
-                );
-              },
-              theme: _theme(Brightness.light, scheme: lightScheme),
-              darkTheme: _theme(Brightness.dark, scheme: darkScheme),
-              themeMode: switch (settings.appThemeMode) {
-                'dark' => ThemeMode.dark,
-                'system' => ThemeMode.system,
-                _ => ThemeMode.light,
-              },
-              home: LibraryScreen(settings: settings),
             );
           },
+          theme: _theme(Brightness.light, scheme: lightScheme),
+          darkTheme: _theme(Brightness.dark, scheme: darkScheme),
+          themeMode: switch (settings.appThemeMode) {
+            'dark' => ThemeMode.dark,
+            'system' => ThemeMode.system,
+            _ => ThemeMode.light,
+          },
+          home: LibraryScreen(settings: settings),
         );
       },
     );

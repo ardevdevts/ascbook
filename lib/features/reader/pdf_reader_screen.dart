@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 import 'package:path/path.dart' as p;
@@ -836,9 +835,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                                     ? AppStrings.pdfPasswordIncorrect
                                     : AppStrings.passwordProtectedPdf,
                                 textAlign: TextAlign.center,
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium
+                                style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(color: colors.foregroundColor),
                               ),
                             ),
@@ -850,10 +847,8 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                             child: Text(
                               AppStrings.readerFailed,
                               textAlign: TextAlign.center,
-                              style: Theme.of(context)
-                                    .textTheme
-                                    .bodyMedium
-                                    ?.copyWith(color: colors.foregroundColor),
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(color: colors.foregroundColor),
                             ),
                           ),
                         );
@@ -1071,21 +1066,23 @@ class _PageJumpDialogState extends State<_PageJumpDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text(AppStrings.goToPageTitle),
-      content: M3ETextField(
+      content: TextField(
         controller: _controller,
         autofocus: true,
         keyboardType: TextInputType.number,
         textInputAction: TextInputAction.go,
-        placeholder: AppStrings.pageNumberHint,
-        errorText: _error,
+        decoration: InputDecoration(
+          hintText: AppStrings.pageNumberHint,
+          errorText: _error,
+        ),
         onSubmitted: (_) => _submit(),
       ),
       actions: [
-        M3EButton.text(
+        TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text(AppStrings.cancel),
         ),
-        M3EButton.text(onPressed: _submit, child: const Text(AppStrings.go)),
+        TextButton(onPressed: _submit, child: const Text(AppStrings.go)),
       ],
     );
   }

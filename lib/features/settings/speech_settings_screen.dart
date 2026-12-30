@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
@@ -20,7 +20,7 @@ class SpeechSettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: M3EAppBar.top(
+      appBar: AppBar(
         leading: const AppBackButton(),
         title: const Text(AppStrings.speechSection),
       ),
@@ -41,9 +41,9 @@ class SpeechSettingsScreen extends StatelessWidget {
                       horizontal: 16,
                       vertical: 12,
                     ),
-                    leading: const Icon(AppIcons.headphones, size: 20),
+                    leading: const AppIcon(AppIcons.headphones, size: 20),
                     title: const Text(AppStrings.speechSettingsAction),
-                    trailing: Icon(
+                    trailing: AppIcon(
                       AppIcons.chevronRight,
                       size: 18,
                       color: scheme.outline,

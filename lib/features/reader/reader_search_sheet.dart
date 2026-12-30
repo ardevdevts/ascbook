@@ -5,9 +5,11 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
+import '../../core/app_drawer_theme.dart';
 import '../../core/app_icons.dart';
 import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
+import '../../core/app_icon_button.dart';
 
 /// Searches the open EPUB and returns the chosen hit, or `null` when closed.
 Future<SearchHit?> showBookSearchSheet(
@@ -19,7 +21,8 @@ Future<SearchHit?> showBookSearchSheet(
     isScrollControlled: true,
     useSafeArea: true,
     initialValue: M3EBottomSheetValue.fullScreen,
-    builder: (_) => _BookSearchSheet(reader: reader),
+    theme: appDrawerBottomSheetTheme(context),
+    builder: (_) => AppDrawerTheme(child: _BookSearchSheet(reader: reader)),
   );
 }
 
@@ -230,40 +233,41 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
                   style: theme.textTheme.headlineSmallEmphasized,
                 ),
               ),
-              M3EIconButton(
+              AppIconButton(
                 tooltip: AppStrings.close,
                 onPressed: () => Navigator.of(context).pop(),
-                variant: M3EIconButtonVariant.standard,
-                size: M3EIconButtonSize.sm,
-                icon: const Icon(AppIcons.close, size: 20),
+                variant: AppIconButtonVariant.standard,
+                size: AppIconButtonSize.sm,
+                icon: const AppIcon(AppIcons.close, size: 20),
               ),
             ],
           ),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: M3ESearchBar(
+          child: TextField(
             controller: _query,
-            autoFocus: true,
+            autofocus: true,
             textInputAction: TextInputAction.search,
-            hintText: AppStrings.bookSearchHint,
-            leading: const Icon(AppIcons.search, size: 18),
-            trailing: _query.text.isEmpty
-                ? null
-                : [
-                    M3EIconButton(
-                      icon: const Icon(AppIcons.clear, size: 18),
+            onChanged: _onQueryChanged,
+            style: theme.textTheme.bodyLarge?.copyWith(color: scheme.onSurface),
+            decoration: appSearchDecoration(
+              context,
+              hintText: AppStrings.bookSearchHint,
+              prefixIcon: const AppIcon(AppIcons.search, size: 18),
+              suffixIcon: _query.text.isEmpty
+                  ? null
+                  : AppIconButton(
+                      icon: const AppIcon(AppIcons.clear, size: 18),
                       tooltip: AppStrings.clearSearch,
-                      variant: M3EIconButtonVariant.standard,
-                      size: M3EIconButtonSize.xs,
+                      variant: AppIconButtonVariant.standard,
+                      size: AppIconButtonSize.xs,
                       onPressed: () {
                         _query.clear();
                         _onQueryChanged('');
                       },
                     ),
-                  ],
-            expandOnFocus: false,
-            onChanged: _onQueryChanged,
+            ),
           ),
         ),
         if (status != null || progressValue != null)
@@ -283,10 +287,7 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
                   ),
                 if (progressValue != null) ...[
                   const SizedBox(height: 6),
-                  M3EProgressIndicator.linear(
-                    value: progressValue,
-                    strokeWidth: 2,
-                  ),
+                  LinearProgressIndicator(value: progressValue, minHeight: 2),
                 ],
               ],
             ),
@@ -306,8 +307,7 @@ class _BookSearchSheetState extends State<_BookSearchSheet> {
                         : chapter;
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 8),
-                      child: M3ECard(
-                        variant: M3ECardVariant.filled,
+                      child: AppCard(
                         color: scheme.surfaceContainerHigh,
                         borderRadius: BorderRadius.circular(16),
                         padding: const EdgeInsets.all(16),

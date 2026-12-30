@@ -7,6 +7,9 @@ import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 import 'package:path/path.dart' as p;
 
+import '../../core/app_colors.dart';
+import '../../core/app_drawer_theme.dart';
+import '../../core/app_empty_state.dart';
 import '../../core/app_icons.dart';
 import '../../core/app_m3e_theme.dart';
 import '../../core/app_splash_mark.dart';
@@ -32,6 +35,7 @@ import 'cover_hero.dart';
 import 'external_document.dart';
 import 'library_browse_screens.dart';
 import 'library_compact_navigation_bar.dart';
+import 'library_fab_menu.dart';
 import 'library_filter.dart';
 import 'library_header_backdrop.dart';
 import 'library_layout.dart';
@@ -39,7 +43,8 @@ import 'library_location.dart';
 import 'library_store.dart';
 import 'metadata_editor_screen.dart';
 import 'pdf_password_dialog.dart';
-import '../../core/m3_switch_tile.dart';
+import '../../core/app_switch_tile.dart';
+import '../../core/app_icon_button.dart';
 
 const List<(String, String)> _sortOptions = [
   ('recent', AppStrings.sortRecent),
@@ -52,7 +57,7 @@ const List<(String, String)> _sortOptions = [
   ('size', AppStrings.sortSize),
 ];
 
-const List<(String, String, IconData)> _statusOptions = [
+const List<(String, String, AppIconData)> _statusOptions = [
   ('unread', AppStrings.statusUnread, AppIcons.statusUnread),
   ('reading', AppStrings.statusReading, AppIcons.statusReading),
   ('finished', AppStrings.statusFinished, AppIcons.statusFinished),
@@ -85,6 +90,7 @@ class _LibraryScreenState extends State<LibraryScreen>
   final FocusNode _searchFocusNode = FocusNode();
   int _tabIndex = 0;
   int _libraryTabIndex = 0;
+  int _libraryTabDirection = 0;
   final ScrollController _libraryScrollController = ScrollController();
   final Set<String> _selectedBookIds = {};
 
@@ -223,11 +229,11 @@ class _LibraryScreenState extends State<LibraryScreen>
           ),
         ),
         actions: [
-          M3EButton.text(
+          TextButton(
             onPressed: () => Navigator.of(dialogContext).pop('default'),
             child: const Text(AppStrings.keepDefault),
           ),
-          M3EButton.filled(
+          FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop('choose'),
             child: const Text(AppStrings.chooseFolder),
           ),
@@ -315,11 +321,11 @@ class _LibraryScreenState extends State<LibraryScreen>
         title: const Text(AppStrings.importFolderTitle),
         content: Text(AppStrings.importFolderConfirm(files.length)),
         actions: [
-          M3EButton.text(
+          TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text(AppStrings.cancel),
           ),
-          M3EButton.filled(
+          FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text(AppStrings.import),
           ),
@@ -500,7 +506,7 @@ class _LibraryScreenState extends State<LibraryScreen>
 
   Widget _sheetCard(
     BuildContext context, {
-    required IconData icon,
+    required AppIconData icon,
     required String label,
     required VoidCallback onTap,
     int? count,
@@ -528,8 +534,7 @@ class _LibraryScreenState extends State<LibraryScreen>
         : selected
         ? scheme.onPrimaryContainer
         : scheme.onSurfaceVariant;
-    return M3ECard(
-      variant: M3ECardVariant.filled,
+    return AppCard(
       color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
       borderRadius: BorderRadius.vertical(
         top: Radius.circular(last ? 8 : 16),
@@ -552,7 +557,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                       : scheme.surfaceContainerHighest,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(icon, size: 18, color: iconForeground),
+                child: AppIcon(icon, size: 18, color: iconForeground),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -579,7 +584,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               if (radio || selected || showChevron) ...[
                 const SizedBox(width: 8),
                 if (radio)
-                  Icon(
+                  AppIcon(
                     selected
                         ? AppIcons.radioSelected
                         : AppIcons.radioUnselected,
@@ -587,9 +592,13 @@ class _LibraryScreenState extends State<LibraryScreen>
                     color: trailingColor,
                   )
                 else if (selected)
-                  Icon(AppIcons.check, size: 18, color: trailingColor)
+                  AppIcon(AppIcons.check, size: 18, color: trailingColor)
                 else if (showChevron)
-                  Icon(AppIcons.chevronRight, size: 18, color: trailingColor),
+                  AppIcon(
+                    AppIcons.chevronRight,
+                    size: 18,
+                    color: trailingColor,
+                  ),
               ],
             ],
           ),
@@ -767,11 +776,11 @@ class _LibraryScreenState extends State<LibraryScreen>
         title: const Text(AppStrings.deleteTitle),
         content: Text(AppStrings.selectedBooksCount(count)),
         actions: [
-          M3EButton.text(
+          TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text(AppStrings.cancel),
           ),
-          M3EButton.filled(
+          FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text(AppStrings.delete),
           ),
@@ -869,9 +878,11 @@ class _LibraryScreenState extends State<LibraryScreen>
                 Row(
                   children: [
                     Expanded(
-                      child: M3ETextField(
+                      child: TextField(
                         controller: newName,
-                        label: AppStrings.newCollection,
+                        decoration: InputDecoration(
+                          labelText: AppStrings.newCollection,
+                        ),
                       ),
                     ),
                   ],
@@ -880,11 +891,11 @@ class _LibraryScreenState extends State<LibraryScreen>
             ),
           ),
           actions: [
-            M3EButton.text(
+            TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
               child: const Text(AppStrings.cancel),
             ),
-            M3EButton.filled(
+            FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text(AppStrings.save),
             ),
@@ -938,9 +949,8 @@ class _LibraryScreenState extends State<LibraryScreen>
                     runSpacing: 8,
                     children: [
                       for (final tag in tags)
-                        M3EChip(
-                          label: tag,
-                          type: M3EChipType.input,
+                        InputChip(
+                          label: Text(tag),
                           onDeleted: () => setDialogState(() {
                             tags.remove(tag);
                           }),
@@ -952,9 +962,11 @@ class _LibraryScreenState extends State<LibraryScreen>
                 Row(
                   children: [
                     Expanded(
-                      child: M3ETextField(
+                      child: TextField(
                         controller: input,
-                        label: AppStrings.tagHint,
+                        decoration: InputDecoration(
+                          labelText: AppStrings.tagHint,
+                        ),
                         onSubmitted: (_) {
                           final cleaned = input.text.trim();
                           if (cleaned.isNotEmpty &&
@@ -969,7 +981,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                       ),
                     ),
                     const SizedBox(width: 8),
-                    M3EButton.filled(
+                    FilledButton(
                       onPressed: () {
                         final cleaned = input.text.trim();
                         if (cleaned.isNotEmpty &&
@@ -989,11 +1001,11 @@ class _LibraryScreenState extends State<LibraryScreen>
             ),
           ),
           actions: [
-            M3EButton.text(
+            TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
               child: const Text(AppStrings.cancel),
             ),
-            M3EButton.filled(
+            FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text(AppStrings.save),
             ),
@@ -1045,9 +1057,8 @@ class _LibraryScreenState extends State<LibraryScreen>
                     runSpacing: 8,
                     children: [
                       for (final author in authors)
-                        M3EChip(
-                          label: author,
-                          type: M3EChipType.input,
+                        InputChip(
+                          label: Text(author),
                           onDeleted: () => setDialogState(() {
                             authors.remove(author);
                           }),
@@ -1059,9 +1070,11 @@ class _LibraryScreenState extends State<LibraryScreen>
                 Row(
                   children: [
                     Expanded(
-                      child: M3ETextField(
+                      child: TextField(
                         controller: input,
-                        label: AppStrings.newAuthor,
+                        decoration: InputDecoration(
+                          labelText: AppStrings.newAuthor,
+                        ),
                         onSubmitted: (_) {
                           final cleaned = input.text.trim();
                           if (cleaned.isNotEmpty &&
@@ -1076,7 +1089,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                       ),
                     ),
                     const SizedBox(width: 8),
-                    M3EButton.filled(
+                    FilledButton(
                       onPressed: () {
                         final cleaned = input.text.trim();
                         if (cleaned.isNotEmpty &&
@@ -1096,11 +1109,11 @@ class _LibraryScreenState extends State<LibraryScreen>
             ),
           ),
           actions: [
-            M3EButton.text(
+            TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
               child: const Text(AppStrings.cancel),
             ),
-            M3EButton.filled(
+            FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text(AppStrings.save),
             ),
@@ -1154,6 +1167,9 @@ class _LibraryScreenState extends State<LibraryScreen>
   void _clearScope() => _selectScope();
 
   void _selectLibraryTab(int index) {
+    if (index != _libraryTabIndex) {
+      _libraryTabDirection = index > _libraryTabIndex ? 1 : -1;
+    }
     setState(() => _libraryTabIndex = index);
   }
 
@@ -1204,7 +1220,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                   Text(
                     isGrid ? AppStrings.columnsLabel : AppStrings.listSizeLabel,
                   ),
-                  M3ESlider(
+                  Slider(
                     value: isGrid ? gridValue : listValue,
                     min: isGrid ? 1 : 48,
                     max: isGrid ? maxColumns.toDouble() : 140,
@@ -1214,7 +1230,6 @@ class _LibraryScreenState extends State<LibraryScreen>
                     label: isGrid
                         ? '${gridValue.round()}'
                         : '${prefs.listSize.round()}',
-                    size: M3ESliderSize.s,
                     onChanged: (next) {
                       if (isGrid) {
                         widget.settings.setLibraryColumns(next.round());
@@ -1242,7 +1257,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                   ],
                   if (isGrid) ...[
                     const SizedBox(height: 12),
-                    M3SwitchTile(
+                    AppSwitchTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text(AppStrings.coverOnlyLabel),
                       subtitle: const Text(AppStrings.coverOnlyDescription),
@@ -1257,7 +1272,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               ),
             ),
             actions: [
-              M3EButton.text(
+              TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
                 child: const Text(AppStrings.close),
               ),
@@ -1274,8 +1289,9 @@ class _LibraryScreenState extends State<LibraryScreen>
       context: context,
       isScrollControlled: true,
       initialValue: M3EBottomSheetValue.fullScreen,
-      builder: (sheetContext) {
-        return StatefulBuilder(
+      theme: appDrawerBottomSheetTheme(context),
+      builder: (sheetContext) => AppDrawerTheme(
+        child: StatefulBuilder(
           builder: (context, setSheetState) {
             final prefs = widget.settings.libraryPrefs;
             final isGrid = prefs.viewMode == 'grid';
@@ -1308,7 +1324,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                             ),
                           ),
                           if (_hasScope)
-                            M3EButton.text(
+                            TextButton(
                               onPressed: () => select(_clearScope),
                               child: const Text(AppStrings.clear),
                             ),
@@ -1469,33 +1485,40 @@ class _LibraryScreenState extends State<LibraryScreen>
               ),
             );
           },
-        );
-      },
+        ),
+      ),
     );
   }
 
-  ButtonStyle _appBarButtonStyle(ColorScheme scheme) => IconButton.styleFrom(
-    backgroundColor: scheme.surfaceContainerHighest,
-    foregroundColor: scheme.onSurface,
-    fixedSize: const Size(36, 36),
-    minimumSize: const Size(36, 36),
-    maximumSize: const Size(36, 36),
-    padding: EdgeInsets.zero,
-    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-    shape: const CircleBorder(),
-  );
+  ButtonStyle _appBarButtonStyle(ColorScheme scheme) {
+    final accent = AppColors.accentFor(scheme);
+    return IconButton.styleFrom(
+      backgroundColor: Colors.transparent,
+      foregroundColor: accent.onSurface,
+      fixedSize: const Size(40, 40),
+      minimumSize: const Size(40, 40),
+      maximumSize: const Size(40, 40),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      shape: const CircleBorder(),
+    );
+  }
 
   Widget _appBarAction({
     required String tooltip,
-    required IconData icon,
+    required AppIconData icon,
     required VoidCallback onPressed,
   }) {
-    return M3EIconButton(
+    final accent = AppColors.accentFor(Theme.of(context).colorScheme);
+    return AppIconButton(
       tooltip: tooltip,
       onPressed: onPressed,
-      variant: M3EIconButtonVariant.tonal,
-      size: M3EIconButtonSize.sm,
-      icon: Icon(icon, size: 20),
+      variant: AppIconButtonVariant.standard,
+      size: AppIconButtonSize.sm,
+      decoration: AppIconButtonDecoration(
+        foregroundColor: WidgetStatePropertyAll(accent.onSurface),
+      ),
+      icon: AppIcon(icon, size: 24),
     );
   }
 
@@ -1505,6 +1528,7 @@ class _LibraryScreenState extends State<LibraryScreen>
   }) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final accent = AppColors.accentFor(scheme);
     final title = switch (_tabIndex) {
       0 => AppStrings.libraryTitle,
       1 => AppStrings.searchTab,
@@ -1520,14 +1544,14 @@ class _LibraryScreenState extends State<LibraryScreen>
             child: SizedBox(
               width: 20,
               height: 20,
-              child: M3EProgressIndicator.circular(strokeWidth: 2),
+              child: CircularProgressIndicator(strokeWidth: 2),
             ),
           ),
         ),
       if (_selectionMode)
         PopupMenuButton<String>(
           tooltip: AppStrings.bookMenuTooltip,
-          icon: const Icon(AppIcons.more, size: 20),
+          icon: const AppIcon(AppIcons.more, size: 24),
           style: _appBarButtonStyle(scheme),
           onOpened: _closeMoreMenu,
           onSelected: _runSelectionAction,
@@ -1537,7 +1561,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.checkCircle),
+                leading: const AppIcon(AppIcons.checkCircle),
                 title: const Text(AppStrings.changeStatus),
               ),
             ),
@@ -1546,7 +1570,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.collections),
+                leading: const AppIcon(AppIcons.collections),
                 title: const Text(AppStrings.addToCollection),
               ),
             ),
@@ -1555,7 +1579,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.tags),
+                leading: const AppIcon(AppIcons.tags),
                 title: const Text(AppStrings.addTagAction),
               ),
             ),
@@ -1564,7 +1588,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.authors),
+                leading: const AppIcon(AppIcons.authors),
                 title: const Text(AppStrings.addAuthorAction),
               ),
             ),
@@ -1573,7 +1597,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.cloud),
+                leading: const AppIcon(AppIcons.cloud),
                 title: const Text(AppStrings.googleDriveSyncBookActionOn),
               ),
             ),
@@ -1582,7 +1606,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.checkCircle),
+                leading: const AppIcon(AppIcons.checkCircle),
                 title: const Text(AppStrings.googleDriveSyncBookActionOff),
               ),
             ),
@@ -1591,7 +1615,7 @@ class _LibraryScreenState extends State<LibraryScreen>
               child: ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(AppIcons.delete),
+                leading: const AppIcon(AppIcons.delete),
                 title: const Text(AppStrings.removeBook),
               ),
             ),
@@ -1621,7 +1645,7 @@ class _LibraryScreenState extends State<LibraryScreen>
           onPressed: _openSettings,
         ),
     ];
-    return M3EAppBar.top(
+    final appBar = AppBar(
       automaticallyImplyLeading: false,
       leading: _selectionMode
           ? _appBarAction(
@@ -1635,7 +1659,7 @@ class _LibraryScreenState extends State<LibraryScreen>
           : null,
       backgroundColor: _tabIndex == 0
           ? Colors.transparent
-          : scheme.surface,
+          : AppColors.headerColor(scheme),
       title: Text(
         _selectionMode
             ? AppStrings.selectedBooksCount(_selectedBookIds.length)
@@ -1644,7 +1668,12 @@ class _LibraryScreenState extends State<LibraryScreen>
         overflow: TextOverflow.ellipsis,
         style: isLibraryTab
             ? theme.textTheme.headlineLargeEmphasized?.copyWith(
-                color: scheme.primary,
+                color:
+                    scheme.brightness == Brightness.dark ||
+                        ThemeData.estimateBrightnessForColor(accent.primary) ==
+                            Brightness.dark
+                    ? accent.primary
+                    : scheme.onSurface,
               )
             : null,
       ),
@@ -1653,11 +1682,17 @@ class _LibraryScreenState extends State<LibraryScreen>
           if (i == 0)
             actions[i]
           else
-            Padding(
-              padding: const EdgeInsets.only(left: 4),
-              child: actions[i],
-            ),
+            Padding(padding: const EdgeInsets.only(left: 4), child: actions[i]),
       ],
+    );
+    // The app bar always sits on the flat drawer palette: transparent over
+    // the flat header wash on the Library tab, opaque surface elsewhere.
+    return PreferredSize(
+      preferredSize: appBar.preferredSize,
+      child: AppDrawerTheme(
+        backgroundColor: AppColors.headerColor(scheme),
+        child: appBar,
+      ),
     );
   }
 
@@ -1671,36 +1706,88 @@ class _LibraryScreenState extends State<LibraryScreen>
       (label: AppStrings.seriesTab, count: _badgeCount(_seriesCount)),
       (label: AppStrings.authorsTab, count: _badgeCount(_authorCount)),
     ];
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      child: Row(
-        children: [
-          for (var i = 0; i < tabs.length; i++) ...[
-            if (i > 0) const SizedBox(width: 8),
-            M3EButton.filled(
-              onPressed: () => _selectLibraryTab(i),
-              isSelected: _libraryTabIndex == i,
-              size: M3EButtonSize.sm,
-              label: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(tabs[i].label),
-                  if (tabs[i].count != null) ...[
-                    const SizedBox(width: 6),
-                    Text(
-                      '${tabs[i].count}',
-                      style: Theme.of(context).textTheme.labelMediumEmphasized
-                          ?.copyWith(
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
+    final theme = Theme.of(context);
+    final accent = AppColors.accentFor(theme.colorScheme);
+    return AppDrawerTheme(
+      backgroundColor: AppColors.headerColor(theme.colorScheme),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+        child: Row(
+          children: [
+            for (var i = 0; i < tabs.length; i++) ...[
+              Semantics(
+                button: true,
+                selected: _libraryTabIndex == i,
+                label: tabs[i].label,
+                child: InkWell(
+                  onTap: () => _selectLibraryTab(i),
+                  borderRadius: BorderRadius.circular(8),
+                  splashColor: accent.onSurface.withValues(alpha: 0.12),
+                  highlightColor: accent.onSurface.withValues(alpha: 0.08),
+                  hoverColor: accent.onSurface.withValues(alpha: 0.08),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
                     ),
-                  ],
-                ],
+                    child: IntrinsicWidth(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                tabs[i].label,
+                                style: theme.textTheme.titleSmallEmphasized
+                                    ?.copyWith(
+                                      color: _libraryTabIndex == i
+                                          ? accent.onSurface
+                                          : accent.onSurfaceVariant,
+                                    ),
+                              ),
+                              if (tabs[i].count != null) ...[
+                                const SizedBox(width: 6),
+                                Text(
+                                  '${tabs[i].count}',
+                                  style: theme.textTheme.labelMediumEmphasized
+                                      ?.copyWith(
+                                        color: accent.onSurfaceVariant,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Container(
+                            height: 2,
+                            decoration: BoxDecoration(
+                              color: _libraryTabIndex == i
+                                  ? (theme.brightness == Brightness.dark ||
+                                            ThemeData.estimateBrightnessForColor(
+                                                  accent.primary,
+                                                ) ==
+                                                Brightness.dark
+                                        ? accent.primary
+                                        : accent.onSurface)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(1),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -1720,67 +1807,103 @@ class _LibraryScreenState extends State<LibraryScreen>
         children: [
           _libraryTabBar(context),
           Expanded(
-            child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(24),
+            child: Material(
+              // One step darker than the lighter flat header, with a
+              // hairline border (in the header color) tracing the rounded
+              // top so the header/panel boundary reads clearly.
+              color: scheme.surface,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
+                side: const BorderSide(color: AppColors.surfaceHigh),
               ),
-              child: ColoredBox(
-                color: scheme.surface,
-                child: SpringFadeThrough(
-                  transitionKey: ValueKey(
-                    '$_libraryTabIndex|'
-                    '${widget.settings.libraryPrefs.viewMode}',
+              clipBehavior: Clip.antiAlias,
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onHorizontalDragEnd: (details) {
+                  if (_selectionMode) return;
+                  final velocity = details.primaryVelocity ?? 0;
+                  if (velocity < -300 && _libraryTabIndex < 4) {
+                    _selectLibraryTab(_libraryTabIndex + 1);
+                  } else if (velocity > 300 && _libraryTabIndex > 0) {
+                    _selectLibraryTab(_libraryTabIndex - 1);
+                  }
+                },
+                child: AnimatedSwitcher(
+                  duration: Duration(
+                    milliseconds: MediaQuery.disableAnimationsOf(context)
+                        ? 0
+                        : 320,
                   ),
-                  animate: !MediaQuery.disableAnimationsOf(context),
-                  child: CustomScrollView(
-                    controller: _libraryScrollController,
-                    slivers: [
-                      if (_loading || store == null)
-                        const SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: _LibraryLoading(),
-                        )
-                      else
-                        ...switch (_libraryTabIndex) {
-                          0 => _booksSlivers(context, books: allBooks),
-                          1 => _browsePage(
-                            TagsBrowseScreen(
-                              store: store,
-                              prefs: widget.settings.libraryPrefs,
-                              bookSyncStatus: _bookSyncStatus,
-                              onOpen: _openBook,
-                              onMenu: _showBookMenu,
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  transitionBuilder: (child, animation) {
+                    final offset = Tween<Offset>(
+                      begin: Offset(_libraryTabDirection * 0.08, 0),
+                      end: Offset.zero,
+                    ).animate(animation);
+                    return FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(position: offset, child: child),
+                    );
+                  },
+                  child: KeyedSubtree(
+                    key: ValueKey(
+                      '$_libraryTabIndex|'
+                      '${widget.settings.libraryPrefs.viewMode}',
+                    ),
+                    child: CustomScrollView(
+                      controller: _libraryScrollController,
+                      slivers: [
+                        if (_loading || store == null)
+                          const SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: _LibraryLoading(),
+                          )
+                        else
+                          ...switch (_libraryTabIndex) {
+                            0 => _booksSlivers(context, books: allBooks),
+                            1 => _browsePage(
+                              TagsBrowseScreen(
+                                store: store,
+                                prefs: widget.settings.libraryPrefs,
+                                bookSyncStatus: _bookSyncStatus,
+                                onOpen: _openBook,
+                                onMenu: _showBookMenu,
+                              ),
                             ),
-                          ),
-                          2 => _browsePage(
-                            CollectionsBrowseScreen(
-                              store: store,
-                              prefs: widget.settings.libraryPrefs,
-                              bookSyncStatus: _bookSyncStatus,
-                              onOpen: _openBook,
-                              onMenu: _showBookMenu,
+                            2 => _browsePage(
+                              CollectionsBrowseScreen(
+                                store: store,
+                                prefs: widget.settings.libraryPrefs,
+                                bookSyncStatus: _bookSyncStatus,
+                                onOpen: _openBook,
+                                onMenu: _showBookMenu,
+                              ),
                             ),
-                          ),
-                          3 => _browsePage(
-                            SeriesBrowseScreen(
-                              store: store,
-                              prefs: widget.settings.libraryPrefs,
-                              bookSyncStatus: _bookSyncStatus,
-                              onOpen: _openBook,
-                              onMenu: _showBookMenu,
+                            3 => _browsePage(
+                              SeriesBrowseScreen(
+                                store: store,
+                                prefs: widget.settings.libraryPrefs,
+                                bookSyncStatus: _bookSyncStatus,
+                                onOpen: _openBook,
+                                onMenu: _showBookMenu,
+                              ),
                             ),
-                          ),
-                          _ => _browsePage(
-                            AuthorsBrowseScreen(
-                              store: store,
-                              prefs: widget.settings.libraryPrefs,
-                              bookSyncStatus: _bookSyncStatus,
-                              onOpen: _openBook,
-                              onMenu: _showBookMenu,
+                            _ => _browsePage(
+                              AuthorsBrowseScreen(
+                                store: store,
+                                prefs: widget.settings.libraryPrefs,
+                                bookSyncStatus: _bookSyncStatus,
+                                onOpen: _openBook,
+                                onMenu: _showBookMenu,
+                              ),
                             ),
-                          ),
-                        },
-                    ],
+                          },
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1818,9 +1941,9 @@ class _LibraryScreenState extends State<LibraryScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                M3EProgressIndicator.linear(
+                LinearProgressIndicator(
                   value: _importTotal > 0 ? _importDone / _importTotal : null,
-                  strokeWidth: 4,
+                  minHeight: 4,
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -1847,7 +1970,7 @@ class _LibraryScreenState extends State<LibraryScreen>
                     style: theme.textTheme.titleSmallEmphasized,
                   ),
                 ),
-                M3EButton.text(
+                TextButton(
                   onPressed: _clearScope,
                   child: const Text(AppStrings.clear),
                 ),
@@ -1922,26 +2045,27 @@ class _LibraryScreenState extends State<LibraryScreen>
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: M3ESearchBar(
+          child: TextField(
             controller: _searchController,
             focusNode: _searchFocusNode,
-            hintText: AppStrings.searchLibraryHint,
-            leading: const Icon(AppIcons.search, size: 20),
-            trailing: _searchController.text.isEmpty
-                ? null
-                : [
-                    M3EIconButton(
-                      icon: const Icon(AppIcons.clear, size: 18),
-                      tooltip: AppStrings.clearSearch,
-                      variant: M3EIconButtonVariant.standard,
-                      size: M3EIconButtonSize.xs,
-                      onPressed: _clearSearch,
-                    ),
-                  ],
             textInputAction: TextInputAction.search,
-            expandOnFocus: false,
             onTapOutside: (_) => _searchFocusNode.unfocus(),
             onChanged: (_) => setState(() {}),
+            style: theme.textTheme.bodyLarge?.copyWith(color: scheme.onSurface),
+            decoration: appSearchDecoration(
+              context,
+              hintText: AppStrings.searchLibraryHint,
+              prefixIcon: const AppIcon(AppIcons.search, size: 20),
+              suffixIcon: _searchController.text.isEmpty
+                  ? null
+                  : AppIconButton(
+                      icon: const AppIcon(AppIcons.clear, size: 18),
+                      tooltip: AppStrings.clearSearch,
+                      variant: AppIconButtonVariant.standard,
+                      size: AppIconButtonSize.xs,
+                      onPressed: _clearSearch,
+                    ),
+            ),
           ),
         ),
         if (hasQuery && results.isNotEmpty)
@@ -1988,7 +2112,7 @@ class _LibraryScreenState extends State<LibraryScreen>
   Widget _statsTab(BuildContext context) {
     final repository = _store?.repository;
     if (repository == null) {
-      return const Center(child: M3EProgressIndicator.circular());
+      return const Center(child: CircularProgressIndicator());
     }
     return ReadingStatsScreen(
       repository: repository,
@@ -2000,18 +2124,15 @@ class _LibraryScreenState extends State<LibraryScreen>
   }
 
   Widget _libraryFabMenu(bool canImport) {
-    return M3EFabMenu(
-      size: M3EFabSize.regular,
-      expandIcon: const Icon(AppIcons.add),
-      collapseIcon: const Icon(AppIcons.close),
+    return LibraryFabMenu(
       items: [
-        M3EFabMenuItem(
-          icon: const Icon(AppIcons.folder),
+        (
+          icon: AppIcons.folder,
           label: AppStrings.importFolder,
           onPressed: canImport ? _addFolder : null,
         ),
-        M3EFabMenuItem(
-          icon: const Icon(AppIcons.add),
+        (
+          icon: AppIcons.add,
           label: AppStrings.addBooks,
           onPressed: canImport ? _addBooks : null,
         ),
@@ -2062,32 +2183,27 @@ class _LibraryScreenState extends State<LibraryScreen>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (useRail)
-          M3ENavigationRail(
-            type: railExpanded
-                ? M3ENavigationRailType.expanded
-                : M3ENavigationRailType.collapsed,
-            modality: M3ENavigationRailModality.standard,
-            sections: const [
-              M3ENavigationRailSection(
-                destinations: [
-                  M3ENavigationRailDestination(
-                    icon: Icon(AppIcons.library),
-                    label: AppStrings.libraryTitle,
-                  ),
-                  M3ENavigationRailDestination(
-                    icon: Icon(AppIcons.search),
-                    label: AppStrings.searchTab,
-                  ),
-                  M3ENavigationRailDestination(
-                    icon: Icon(AppIcons.graph),
-                    label: AppStrings.statistics,
-                  ),
-                ],
+          NavigationRail(
+            extended: railExpanded,
+            labelType: railExpanded
+                ? NavigationRailLabelType.none
+                : NavigationRailLabelType.all,
+            destinations: const [
+              NavigationRailDestination(
+                icon: AppIcon(AppIcons.library),
+                label: Text(AppStrings.libraryTitle),
+              ),
+              NavigationRailDestination(
+                icon: AppIcon(AppIcons.search),
+                label: Text(AppStrings.searchTab),
+              ),
+              NavigationRailDestination(
+                icon: AppIcon(AppIcons.graph),
+                label: Text(AppStrings.statistics),
               ),
             ],
             selectedIndex: _tabIndex,
             onDestinationSelected: _selectTab,
-            showDivider: true,
           ),
         Expanded(child: tabContent),
       ],
@@ -2143,38 +2259,42 @@ class _LibraryScreenState extends State<LibraryScreen>
     );
     await showM3Sheet<void>(
       context: context,
-      builder: (sheetContext) {
-        void closeAnd(String action) {
-          Navigator.of(sheetContext).pop();
-          _runBookAction(action, book);
-        }
+      theme: appDrawerBottomSheetTheme(context),
+      builder: (sheetContext) => AppDrawerTheme(
+        child: Builder(
+          builder: (context) {
+            void closeAnd(String action) {
+              Navigator.of(context).pop();
+              _runBookAction(action, book);
+            }
 
-        return SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _sheetTitle(sheetContext, AppStrings.bookMenuTooltip),
-                for (var i = 0; i < entries.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 8),
-                  _sheetCard(
-                    sheetContext,
-                    icon: entries[i].$2,
-                    label: entries[i].$3,
-                    first: i == 0,
-                    last: i == entries.length - 1,
-                    showChevron: false,
-                    dangerous: entries[i].$4,
-                    onTap: () => closeAnd(entries[i].$1),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        );
-      },
+            return SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < entries.length; i++) ...[
+                      if (i > 0) const SizedBox(height: 8),
+                      _sheetCard(
+                        context,
+                        icon: entries[i].$2,
+                        label: entries[i].$3,
+                        first: i == 0,
+                        last: i == entries.length - 1,
+                        showChevron: false,
+                        dangerous: entries[i].$4,
+                        onTap: () => closeAnd(entries[i].$1),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 
@@ -2253,7 +2373,7 @@ class _DropTargetOverlay extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(AppIcons.upload, size: 44, color: scheme.primary),
+                    AppIcon(AppIcons.upload, size: 44, color: scheme.primary),
                     const SizedBox(height: 12),
                     Text(
                       AppStrings.dropToImportTitle,
@@ -2291,7 +2411,7 @@ class _NoResults extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
+            AppIcon(
               AppIcons.searchOff,
               size: 64,
               color: theme.colorScheme.outline,
@@ -2310,7 +2430,7 @@ class _NoResults extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            M3EButton.filled(
+            FilledButton(
               onPressed: onClear,
               child: const Text(AppStrings.clearFilters),
             ),
@@ -2328,38 +2448,13 @@ class _SearchMessage extends StatelessWidget {
     required this.body,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final String title;
   final String body;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 64, color: theme.colorScheme.outline),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              style: theme.textTheme.titleLargeEmphasized,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              body,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
+    return AppEmptyState(icon: icon, title: title, description: body);
   }
 }
 
@@ -2371,45 +2466,20 @@ class _EmptyLibrary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(AppIcons.book, size: 64, color: theme.colorScheme.outline),
-            const SizedBox(height: 16),
-            Text(
-              AppStrings.emptyLibraryTitle,
-              style: theme.textTheme.titleLargeEmphasized,
-            ),
-            const SizedBox(height: 8),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Text(
-                AppStrings.emptyLibraryBody,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            M3EButton.icon(
-              style: M3EButtonStyle.filled,
-              onPressed: onAdd,
-              icon: importing
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: M3EProgressIndicator.circular(strokeWidth: 2),
-                    )
-                  : const Icon(AppIcons.library),
-              label: const Text(AppStrings.addBooks),
-            ),
-          ],
-        ),
+    return AppEmptyState(
+      icon: AppIcons.book,
+      title: AppStrings.emptyLibraryTitle,
+      description: AppStrings.emptyLibraryBody,
+      action: FilledButton.icon(
+        onPressed: onAdd,
+        icon: importing
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const AppIcon(AppIcons.library),
+        label: const Text(AppStrings.addBooks),
       ),
     );
   }
@@ -2561,8 +2631,7 @@ class _BookList extends StatelessWidget {
             onSecondaryTapDown: (_) => onMenu(context, book),
             child: Semantics(
               button: true,
-              child: M3ECard(
-                variant: M3ECardVariant.filled,
+              child: AppCard(
                 borderRadius: BorderRadius.circular(16),
                 color: selected
                     ? theme.colorScheme.surfaceContainerHighest
@@ -2615,9 +2684,9 @@ class _BookList extends StatelessWidget {
                           ),
                           if (book.progress > 0) ...[
                             const SizedBox(height: 4),
-                            M3EProgressIndicator.linear(
+                            LinearProgressIndicator(
                               value: book.progress.clamp(0.0, 1.0),
-                              strokeWidth: 3,
+                              minHeight: 3,
                             ),
                           ],
                         ],
@@ -2625,16 +2694,16 @@ class _BookList extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     if (selected)
-                      Icon(
+                      AppIcon(
                         AppIcons.checkCircle,
                         size: 18,
                         color: theme.colorScheme.primary,
                       ),
                     if (book.cloudOnly) ...[
                       const SizedBox(width: 4),
-                      M3ETooltip(
+                      Tooltip(
                         message: AppStrings.googleDriveCloudOnly,
-                        child: Icon(
+                        child: AppIcon(
                           AppIcons.cloudDownload,
                           size: 16,
                           color: theme.colorScheme.primary,
@@ -2645,11 +2714,11 @@ class _BookList extends StatelessWidget {
                     _StatusPill(status: book.status),
                     const SizedBox(width: 4),
                     Builder(
-                      builder: (buttonContext) => M3EIconButton(
+                      builder: (buttonContext) => AppIconButton(
                         tooltip: AppStrings.bookMenuTooltip,
-                        icon: const Icon(AppIcons.more, size: 20),
-                        variant: M3EIconButtonVariant.standard,
-                        size: M3EIconButtonSize.xs,
+                        icon: const AppIcon(AppIcons.more, size: 20),
+                        variant: AppIconButtonVariant.standard,
+                        size: AppIconButtonSize.xs,
                         onPressed: () => onMenu(buttonContext, book),
                       ),
                     ),
@@ -2688,7 +2757,7 @@ class _BookList extends StatelessWidget {
   }
 }
 
-List<(String, IconData, String, bool)> _bookMenuEntries({
+List<(String, AppIconData, String, bool)> _bookMenuEntries({
   required bool synced,
   bool cloudOnly = false,
 }) => [
@@ -2774,8 +2843,7 @@ class BookCard extends StatelessWidget {
                   tag: bookCoverHeroTag(book.id),
                   child: SizedBox(
                     width: double.infinity,
-                    child: M3ECard(
-                      variant: M3ECardVariant.filled,
+                    child: AppCard(
                       borderRadius: BorderRadius.circular(_cardCoverRadius),
                       padding: EdgeInsets.zero,
                       onPressed: onTap,
@@ -2804,13 +2872,13 @@ class BookCard extends StatelessWidget {
                   top: 4,
                   right: 4,
                   child: Builder(
-                    builder: (buttonContext) => M3EIconButton(
+                    builder: (buttonContext) => AppIconButton(
                       tooltip: AppStrings.bookMenuTooltip,
-                      icon: const Icon(AppIcons.more, size: 18),
-                      variant: M3EIconButtonVariant.tonal,
-                      size: M3EIconButtonSize.xs,
+                      icon: const AppIcon(AppIcons.more, size: 18),
+                      variant: AppIconButtonVariant.tonal,
+                      size: AppIconButtonSize.xs,
                       inflateHitTarget: false,
-                      decoration: M3EIconButtonDecoration(
+                      decoration: AppIconButtonDecoration(
                         backgroundColor: WidgetStatePropertyAll(
                           theme.colorScheme.surface.withValues(alpha: 0.55),
                         ),
@@ -2885,11 +2953,11 @@ class BookCard extends StatelessWidget {
             const SizedBox(height: 6),
             ClipRRect(
               borderRadius: BorderRadius.circular(2),
-              child: M3EProgressIndicator.linear(
+              child: LinearProgressIndicator(
                 value: progress,
-                strokeWidth: 3,
+                minHeight: 3,
                 color: progressColor,
-                trackColor: theme.colorScheme.surfaceContainerHighest,
+                backgroundColor: theme.colorScheme.surfaceContainerHighest,
               ),
             ),
           ],
@@ -2912,7 +2980,7 @@ class _SyncBadge extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     if (cloudOnly) {
       const label = AppStrings.googleDriveCloudOnly;
-      return M3ETooltip(
+      return Tooltip(
         message: label,
         child: Semantics(
           label: label,
@@ -2924,7 +2992,7 @@ class _SyncBadge extends StatelessWidget {
               shape: BoxShape.circle,
             ),
             alignment: Alignment.center,
-            child: Icon(
+            child: AppIcon(
               AppIcons.cloudDownload,
               size: 13,
               color: scheme.onPrimary,
@@ -2948,7 +3016,7 @@ class _SyncBadge extends StatelessWidget {
       BookSyncStatus.notConnected => AppStrings.googleDriveSyncBookNotConnected,
       BookSyncStatus.notSelected => AppStrings.googleDriveSyncBookOff,
     };
-    return M3ETooltip(
+    return Tooltip(
       message: label,
       child: Semantics(
         label: label,
@@ -2965,7 +3033,7 @@ class _SyncBadge extends StatelessWidget {
                 : Border.all(color: scheme.outlineVariant, width: 0.6),
           ),
           alignment: Alignment.center,
-          child: Icon(
+          child: AppIcon(
             icon,
             size: 13,
             color: synced || syncing
@@ -3061,7 +3129,7 @@ class _LibraryLoading extends StatelessWidget {
               const SizedBox(height: 24),
               const SizedBox(
                 width: 136,
-                child: M3EProgressIndicator.linear(strokeWidth: 4),
+                child: LinearProgressIndicator(minHeight: 4),
               ),
             ],
           ),
@@ -3089,7 +3157,11 @@ class _CoverPlaceholder extends StatelessWidget {
         ),
       ),
       child: Center(
-        child: Icon(AppIcons.book, size: 40, color: theme.colorScheme.outline),
+        child: AppIcon(
+          AppIcons.book,
+          size: 40,
+          color: theme.colorScheme.outline,
+        ),
       ),
     );
   }

@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
+import '../../core/app_drawer_theme.dart';
 import '../../core/app_icons.dart';
 import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
@@ -12,7 +12,8 @@ import '../tts/speech_engine.dart';
 import '../tts/tts_controller.dart';
 import 'reader_chrome_style.dart';
 import 'reader_ribbon.dart';
-import '../../core/m3_switch_tile.dart';
+import '../../core/app_switch_tile.dart';
+import '../../core/app_icon_button.dart';
 
 /// Height of the read-aloud mini player, not counting the safe area.
 const double readerTtsBarHeight = 48;
@@ -77,41 +78,41 @@ class ReaderTtsBar extends StatelessWidget {
                       final compact = constraints.maxWidth < 480;
                       final tiny = constraints.maxWidth < 360;
                       Widget iconButton(
-                        IconData icon,
+                        AppIconData icon,
                         String tooltip,
                         VoidCallback? onTap,
-                      ) => M3EIconButton(
+                      ) => AppIconButton(
                         tooltip: tooltip,
                         onPressed: onTap,
-                        variant: M3EIconButtonVariant.standard,
-                        size: M3EIconButtonSize.xs,
-                        decoration: M3EIconButtonDecoration(
+                        variant: AppIconButtonVariant.standard,
+                        size: AppIconButtonSize.xs,
+                        decoration: AppIconButtonDecoration(
                           foregroundColor: WidgetStatePropertyAll(
                             onTap == null ? fg.withValues(alpha: 0.3) : fg,
                           ),
                         ),
-                        icon: Icon(icon, size: 18),
+                        icon: AppIcon(icon, size: 18),
                       );
                       Widget playButton(
-                        IconData icon,
+                        AppIconData icon,
                         String tooltip,
                         VoidCallback? onTap,
-                      ) => M3EIconButton(
+                      ) => AppIconButton(
                         tooltip: tooltip,
                         onPressed: onTap,
-                        variant: M3EIconButtonVariant.tonal,
-                        size: M3EIconButtonSize.xs,
-                        decoration: M3EIconButtonDecoration(
+                        variant: AppIconButtonVariant.tonal,
+                        size: AppIconButtonSize.xs,
+                        decoration: AppIconButtonDecoration(
                           backgroundColor: WidgetStatePropertyAll(
                             fg.withValues(alpha: 0.1),
                           ),
                           foregroundColor: WidgetStatePropertyAll(fg),
                         ),
-                        icon: Icon(icon, size: 18),
+                        icon: AppIcon(icon, size: 18),
                       );
                       return Row(
                         children: [
-                          Icon(
+                          AppIcon(
                             error != null
                                 ? AppIcons.warning
                                 : playing
@@ -126,7 +127,9 @@ class ReaderTtsBar extends StatelessWidget {
                               label,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelMedium?.copyWith(color: error != null ? fg : muted),
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: error != null ? fg : muted,
+                              ),
                             ),
                           ),
                           if (!tiny)
@@ -153,11 +156,10 @@ class ReaderTtsBar extends StatelessWidget {
                               () => unawaited(controller.nextSentence()),
                             ),
                           if (!compact)
-                            M3EButton.text(
+                            TextButton(
                               onPressed: onSettings,
-                              size: M3EButtonSize.xs,
-                              decoration: M3EButtonDecoration(
-                                foregroundColor: WidgetStatePropertyAll(muted),
+                              style: TextButton.styleFrom(
+                                foregroundColor: muted,
                                 minimumSize: const Size(44, 32),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 6,
@@ -168,7 +170,8 @@ class ReaderTtsBar extends StatelessWidget {
                                 AppStrings.speechSpeed(
                                   controller.settings.rate,
                                 ),
-                                style: theme.textTheme.labelMediumEmphasized?.copyWith(color: muted),
+                                style: theme.textTheme.labelMediumEmphasized
+                                    ?.copyWith(color: muted),
                               ),
                             ),
                           iconButton(
@@ -209,11 +212,14 @@ Future<void> showTtsSheet(
   return showM3Sheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => _TtsSheet(
-      settings: settings,
-      controller: controller,
-      bookLanguage: bookLanguage,
-      supportChapterSleep: supportChapterSleep,
+    theme: appDrawerBottomSheetTheme(context),
+    builder: (_) => AppDrawerTheme(
+      child: _TtsSheet(
+        settings: settings,
+        controller: controller,
+        bookLanguage: bookLanguage,
+        supportChapterSleep: supportChapterSleep,
+      ),
     ),
   );
 }
@@ -329,7 +335,7 @@ class _TtsSheetState extends State<_TtsSheet> {
               height: 420,
               child: Column(
                 children: [
-                  M3SwitchTile(
+                  AppSwitchTile(
                     title: const Text(AppStrings.speechShowAllVoices),
                     value: showAll,
                     onChanged: (value) {
@@ -346,7 +352,7 @@ class _TtsSheetState extends State<_TtsSheet> {
                           selected: !_tts.hasVoice,
                           trailing: _tts.hasVoice
                               ? null
-                              : const Icon(AppIcons.check, size: 18),
+                              : const AppIcon(AppIcons.check, size: 18),
                           onTap: () => Navigator.of(dialogContext).pop(''),
                         ),
                         for (final voice in filtered)
@@ -367,7 +373,7 @@ class _TtsSheetState extends State<_TtsSheet> {
                                 _tts.voiceId == voice.id &&
                                     (_tts.voiceLocale ?? '').toLowerCase() ==
                                         voice.locale.toLowerCase()
-                                ? const Icon(AppIcons.check, size: 18)
+                                ? const AppIcon(AppIcons.check, size: 18)
                                 : null,
                             onTap: () =>
                                 Navigator.of(dialogContext)
@@ -380,7 +386,7 @@ class _TtsSheetState extends State<_TtsSheet> {
               ),
             ),
             actions: [
-              M3EButton.text(
+              TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
                 child: const Text(AppStrings.cancel),
               ),
@@ -435,13 +441,8 @@ class _TtsSheetState extends State<_TtsSheet> {
                   padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
                   child: Row(
                     children: [
-                      Expanded(
-                        child: Text(
-                          AppStrings.speechTitle,
-                          style: theme.textTheme.headlineSmallEmphasized,
-                        ),
-                      ),
-                      M3EButton.text(
+                      const Spacer(),
+                      TextButton(
                         onPressed: () {
                           const defaults = TtsSettings();
                           _update(defaults);
@@ -450,12 +451,12 @@ class _TtsSheetState extends State<_TtsSheet> {
                         },
                         child: const Text(AppStrings.resetDefaults),
                       ),
-                      M3EIconButton(
+                      AppIconButton(
                         tooltip: AppStrings.close,
                         onPressed: () => Navigator.of(context).pop(),
-                        variant: M3EIconButtonVariant.standard,
-                        size: M3EIconButtonSize.sm,
-                        icon: const Icon(AppIcons.close, size: 20),
+                        variant: AppIconButtonVariant.standard,
+                        size: AppIconButtonSize.sm,
+                        icon: const AppIcon(AppIcons.close, size: 20),
                       ),
                     ],
                   ),
@@ -483,7 +484,7 @@ class _TtsSheetState extends State<_TtsSheet> {
                         _Panel(
                           children: [
                             ListTile(
-                              leading: const Icon(AppIcons.voice, size: 20),
+                              leading: const AppIcon(AppIcons.voice, size: 20),
                               title: Text(
                                 voice?.displayName ??
                                     _tts.voiceName ??
@@ -492,7 +493,7 @@ class _TtsSheetState extends State<_TtsSheet> {
                               subtitle: voice == null
                                   ? null
                                   : Text(voice.locale),
-                              trailing: const Icon(
+                              trailing: const AppIcon(
                                 AppIcons.chevronRight,
                                 size: 18,
                               ),
@@ -506,9 +507,9 @@ class _TtsSheetState extends State<_TtsSheet> {
                               color: scheme.outlineVariant,
                             ),
                             ListTile(
-                              leading: const Icon(AppIcons.play, size: 20),
+                              leading: const AppIcon(AppIcons.play, size: 20),
                               title: const Text(AppStrings.speechPreview),
-                              trailing: const Icon(
+                              trailing: const AppIcon(
                                 AppIcons.chevronRight,
                                 size: 18,
                               ),
@@ -598,35 +599,35 @@ class _TtsSheetState extends State<_TtsSheet> {
                           ],
                         ),
                         _SettingLabel(AppStrings.speechContentLabel),
-                        M3SwitchTile(
+                        AppSwitchTile(
                           title: const Text(AppStrings.speechSkipNotesLabel),
                           value: _tts.skipNotes,
                           onChanged: (value) =>
                               _update(_tts.copyWith(skipNotes: value)),
                         ),
                         const SizedBox(height: 8),
-                        M3SwitchTile(
+                        AppSwitchTile(
                           title: const Text(AppStrings.speechSkipRubyLabel),
                           value: _tts.skipRuby,
                           onChanged: (value) =>
                               _update(_tts.copyWith(skipRuby: value)),
                         ),
                         const SizedBox(height: 8),
-                        M3SwitchTile(
+                        AppSwitchTile(
                           title: const Text(AppStrings.speechReadImageAltLabel),
                           value: _tts.readImageAlt,
                           onChanged: (value) =>
                               _update(_tts.copyWith(readImageAlt: value)),
                         ),
                         _SettingLabel(AppStrings.speechHighlightLabel),
-                        M3SwitchTile(
+                        AppSwitchTile(
                           title: const Text(AppStrings.speechHighlightLabel),
                           value: _tts.highlightSentence,
                           onChanged: (value) =>
                               _update(_tts.copyWith(highlightSentence: value)),
                         ),
                         const SizedBox(height: 8),
-                        M3SwitchTile(
+                        AppSwitchTile(
                           title: const Text(AppStrings.speechFollowLabel),
                           value: _tts.followSpeech,
                           onChanged: (value) =>
@@ -648,11 +649,10 @@ class _TtsSheetState extends State<_TtsSheet> {
                                 if (widget.supportChapterSleep)
                                   ('chapter', AppStrings.speechSleepChapterEnd),
                               ])
-                                M3EChip(
-                                  label: option.$2,
-                                  type: M3EChipType.filter,
+                                FilterChip(
+                                  label: Text(option.$2),
                                   selected: _sleepChoice == option.$1,
-                                  onPressed: () {
+                                  onSelected: (_) {
                                     setState(() => _sleepChoice = option.$1);
                                     if (option.$1 == 'chapter') {
                                       controller.setSleepTimer(
@@ -697,7 +697,7 @@ class _SliderRow extends StatelessWidget {
     required this.onChanged,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final double value;
   final double min;
   final double max;
@@ -710,18 +710,17 @@ class _SliderRow extends StatelessWidget {
     final theme = Theme.of(context);
     return Row(
       children: [
-        Icon(icon, size: 20),
+        AppIcon(icon, size: 20),
         const SizedBox(width: 8),
         Expanded(
           child: Semantics(
             value: label,
-            child: M3ESlider(
+            child: Slider(
               value: value.clamp(min, max).toDouble(),
               min: min,
               max: max,
               divisions: divisions,
               label: label,
-              size: M3ESliderSize.s,
               onChanged: onChanged,
             ),
           ),
@@ -751,10 +750,7 @@ class _SettingLabel extends StatelessWidget {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
-      child: Text(
-        text,
-        style: theme.textTheme.titleMediumEmphasized,
-      ),
+      child: Text(text, style: theme.textTheme.titleMediumEmphasized),
     );
   }
 }
@@ -769,8 +765,7 @@ class _Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return M3ECard(
-      variant: M3ECardVariant.filled,
+    return AppCard(
       color: scheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(16),
       padding: padded

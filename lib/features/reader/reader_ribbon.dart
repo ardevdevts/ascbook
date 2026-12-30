@@ -1,16 +1,17 @@
 import 'dart:async';
 
 import 'package:battery_plus/battery_plus.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
+import '../../core/app_drawer_theme.dart';
 import '../../core/app_icons.dart';
 import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
 import '../settings/app_settings.dart';
-import '../../core/m3_switch_tile.dart';
+import '../../core/app_switch_tile.dart';
 import 'reader_chrome_style.dart';
+import '../../core/app_icon_button.dart';
 
 /// Height of the docked reader top bar, not counting the top safe area.
 const double readerTopBarHeight = 64;
@@ -114,12 +115,12 @@ class ReaderBottomBar extends StatelessWidget {
     const quickActionHeight = 56.0;
     const quickActionRadius = 16.0;
 
-    Widget quickActionContent(IconData icon, String label, Color color) {
+    Widget quickActionContent(AppIconData icon, String label, Color color) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 24, color: color),
+          AppIcon(icon, size: 24, color: color),
           const SizedBox(height: 4),
           Text(
             label,
@@ -132,13 +133,11 @@ class ReaderBottomBar extends StatelessWidget {
       );
     }
 
-    Widget button(IconData icon, String label, VoidCallback? onTap) {
+    Widget button(AppIconData icon, String label, VoidCallback? onTap) {
       return Expanded(
-        child: M3EButton.text(
+        child: TextButton(
           onPressed: onTap,
-          size: M3EButtonSize.md,
-          shape: M3EButtonShape.square,
-          decoration: M3EButtonDecoration(
+          style: ButtonStyle(
             foregroundColor: WidgetStateProperty.resolveWith(
               (states) => states.contains(WidgetState.disabled)
                   ? fg.withValues(alpha: 0.38)
@@ -149,8 +148,17 @@ class ReaderBottomBar extends StatelessWidget {
                 alpha: states.contains(WidgetState.disabled) ? 0.04 : 0.08,
               ),
             ),
-            minimumSize: const Size.fromHeight(quickActionHeight),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            minimumSize: WidgetStateProperty.all(
+              const Size.fromHeight(quickActionHeight),
+            ),
+            padding: WidgetStateProperty.all(
+              const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            ),
+            shape: WidgetStateProperty.all(
+              RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(quickActionRadius),
+              ),
+            ),
           ),
           child: quickActionContent(
             icon,
@@ -161,33 +169,33 @@ class ReaderBottomBar extends StatelessWidget {
       );
     }
 
-    Widget navButton(IconData icon, String tooltip, VoidCallback? onTap) {
-      return M3EIconButton(
+    Widget navButton(AppIconData icon, String tooltip, VoidCallback? onTap) {
+      return AppIconButton(
         tooltip: tooltip,
         onPressed: onTap,
-        variant: M3EIconButtonVariant.standard,
-        size: M3EIconButtonSize.sm,
-        decoration: M3EIconButtonDecoration(
+        variant: AppIconButtonVariant.standard,
+        size: AppIconButtonSize.sm,
+        decoration: AppIconButtonDecoration(
           foregroundColor: WidgetStatePropertyAll(
             onTap == null ? fg.withValues(alpha: 0.38) : fg,
           ),
         ),
-        icon: Icon(icon, size: 24),
+        icon: AppIcon(icon, size: 24),
       );
     }
 
-    Widget miniButton(IconData icon, String tooltip, VoidCallback? onTap) {
-      return M3EIconButton(
+    Widget miniButton(AppIconData icon, String tooltip, VoidCallback? onTap) {
+      return AppIconButton(
         tooltip: tooltip,
         onPressed: onTap,
-        variant: M3EIconButtonVariant.standard,
-        size: M3EIconButtonSize.xs,
-        decoration: M3EIconButtonDecoration(
+        variant: AppIconButtonVariant.standard,
+        size: AppIconButtonSize.xs,
+        decoration: AppIconButtonDecoration(
           foregroundColor: WidgetStatePropertyAll(
             onTap == null ? fg.withValues(alpha: 0.38) : fg,
           ),
         ),
-        icon: Icon(icon, size: 20),
+        icon: AppIcon(icon, size: 20),
       );
     }
 
@@ -215,11 +223,11 @@ class ReaderBottomBar extends StatelessWidget {
               children: [
                 Flexible(child: label),
                 const SizedBox(width: 4),
-                Icon(AppIcons.chevronDown, size: 16, color: muted),
+                AppIcon(AppIcons.chevronDown, size: 16, color: muted),
               ],
             );
     }
-    final overflow = <({IconData icon, String label, VoidCallback onTap})>[
+    final overflow = <({AppIconData icon, String label, VoidCallback onTap})>[
       (
         icon: AppIcons.theme,
         label: AppStrings.readerDrawerTheme,
@@ -254,7 +262,7 @@ class ReaderBottomBar extends StatelessWidget {
     // The fourth slot is a menu for everything that is not one of the three
     // primary actions, keeping the bar from growing with every feature.
     Widget moreButton(
-      List<({IconData icon, String label, VoidCallback onTap})> items,
+      List<({AppIconData icon, String label, VoidCallback onTap})> items,
     ) {
       return Expanded(
         child: PopupMenuButton<int>(
@@ -269,7 +277,7 @@ class ReaderBottomBar extends StatelessWidget {
                 value: i,
                 child: Row(
                   children: [
-                    Icon(items[i].icon, size: 20),
+                    AppIcon(items[i].icon, size: 20),
                     const SizedBox(width: 12),
                     Text(items[i].label),
                   ],
@@ -339,10 +347,10 @@ class ReaderBottomBar extends StatelessWidget {
                               if (value != null)
                                 ClipRRect(
                                   borderRadius: BorderRadius.circular(2),
-                                  child: M3EProgressIndicator.linear(
+                                  child: LinearProgressIndicator(
                                     value: value,
-                                    strokeWidth: 4,
-                                    trackColor: fg.withValues(alpha: 0.12),
+                                    minHeight: 4,
+                                    backgroundColor: fg.withValues(alpha: 0.12),
                                     color: fg,
                                   ),
                                 ),
@@ -458,25 +466,27 @@ class ReaderTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final fg = colors.foregroundColor;
     final theme = Theme.of(context);
-    Widget iconButton(IconData icon, String tooltip, VoidCallback? onTap) {
-      return M3EIconButton(
+    Widget iconButton(AppIconData icon, String tooltip, VoidCallback? onTap) {
+      return AppIconButton(
         tooltip: tooltip,
         onPressed: onTap,
-        variant: M3EIconButtonVariant.tonal,
-        size: M3EIconButtonSize.sm,
-        decoration: M3EIconButtonDecoration(
+        variant: AppIconButtonVariant.tonal,
+        size: AppIconButtonSize.sm,
+        decoration: AppIconButtonDecoration(
           backgroundColor: WidgetStatePropertyAll(fg.withValues(alpha: 0.08)),
           foregroundColor: WidgetStatePropertyAll(fg),
         ),
-        icon: Icon(icon, size: 20),
+        icon: AppIcon(icon, size: 20),
       );
     }
 
-    final titleStyle = theme.textTheme.titleLargeEmphasized?.copyWith(color: fg);
+    final titleStyle = theme.textTheme.titleLargeEmphasized?.copyWith(
+      color: fg,
+    );
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        M3EAppBar.top(
+        AppBar(
           backgroundColor: colors.backgroundColor,
           foregroundColor: fg,
           elevation: 0,
@@ -553,14 +563,17 @@ class _BookOverrideBar extends StatelessWidget {
     final scheme = theme.colorScheme;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: M3ECard(
-        variant: M3ECardVariant.filled,
+      child: AppCard(
         color: scheme.secondaryContainer,
         borderRadius: BorderRadius.circular(16),
         padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
         child: Row(
           children: [
-            Icon(AppIcons.book, size: 18, color: scheme.onSecondaryContainer),
+            AppIcon(
+              AppIcons.book,
+              size: 18,
+              color: scheme.onSecondaryContainer,
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -570,7 +583,7 @@ class _BookOverrideBar extends StatelessWidget {
                 ),
               ),
             ),
-            M3EButton.text(
+            TextButton(
               onPressed: onReset,
               child: const Text(AppStrings.resetToGlobal),
             ),
@@ -581,12 +594,26 @@ class _BookOverrideBar extends StatelessWidget {
   }
 }
 
+/// Shows a reader quick drawer on the fixed custom drawer palette.
+Future<void> _showReaderDrawerSheet({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool isScrollControlled = false,
+}) {
+  return showM3Sheet<void>(
+    context: context,
+    isScrollControlled: isScrollControlled,
+    theme: appDrawerBottomSheetTheme(context),
+    builder: (sheetContext) => AppDrawerTheme(child: builder(sheetContext)),
+  );
+}
+
 Future<void> showReaderThemeDrawer(
   BuildContext context, {
   required AppSettingsController settings,
   String? bookId,
 }) {
-  return showM3Sheet<void>(
+  return _showReaderDrawerSheet(
     context: context,
     builder: (sheetContext) => ListenableBuilder(
       listenable: settings,
@@ -607,7 +634,6 @@ Future<void> showReaderThemeDrawer(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _SheetHeader(title: AppStrings.readerThemesSection),
                 if (hasOverride)
                   _BookOverrideBar(
                     onReset: () => settings.resetBookOverrides(bookId),
@@ -629,8 +655,11 @@ Future<void> showReaderThemeDrawer(
                           },
                         ),
                         const SizedBox(height: 8),
-                        M3SwitchTile(
-                          secondary: const Icon(AppIcons.keepAwake, size: 20),
+                        AppSwitchTile(
+                          secondary: const AppIcon(
+                            AppIcons.keepAwake,
+                            size: 20,
+                          ),
                           title: const Text(AppStrings.readingKeepAwakeLabel),
                           value: readingPrefs.keepAwake,
                           onChanged: bookId == null
@@ -664,8 +693,7 @@ Future<void> showReaderThemeDrawer(
                                     preset.name,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme
-                                        .titleMediumEmphasized
+                                    style: theme.textTheme.titleMediumEmphasized
                                         ?.copyWith(
                                           color: selectedThemeId == preset.id
                                               ? scheme.onPrimaryContainer
@@ -674,7 +702,7 @@ Future<void> showReaderThemeDrawer(
                                   ),
                                 ),
                                 if (selectedThemeId == preset.id)
-                                  Icon(
+                                  AppIcon(
                                     AppIcons.check,
                                     size: 20,
                                     color: scheme.onPrimaryContainer,
@@ -760,15 +788,14 @@ class _DimSliderState extends State<_DimSlider> {
           children: [
             Row(
               children: [
-                const Icon(AppIcons.brightness, size: 20),
+                const AppIcon(AppIcons.brightness, size: 20),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: M3ESlider(
+                  child: Slider(
                     value: _value,
                     min: 0,
                     max: 0.7,
                     divisions: 14,
-                    size: M3ESliderSize.s,
                     onChanged: _schedule,
                   ),
                 ),
@@ -810,7 +837,7 @@ Future<void> showReaderLayoutDrawer(
 }) {
   var selectedMode = mode;
   var selectedMargins = margins;
-  return showM3Sheet<void>(
+  return _showReaderDrawerSheet(
     context: context,
     builder: (sheetContext) => StatefulBuilder(
       builder: (context, setSheetState) {
@@ -865,13 +892,14 @@ Future<void> showReaderLayoutDrawer(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _SheetHeader(title: AppStrings.readerDrawerLayout),
                 if (!isEpub)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Text(
                       AppStrings.layoutPdfNote,
-                      style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   )
                 else ...[
@@ -931,7 +959,7 @@ Future<void> showReaderFontDrawer(
   required VoidCallback onChanged,
   String? bookId,
 }) {
-  return showM3Sheet<void>(
+  return _showReaderDrawerSheet(
     context: context,
     isScrollControlled: true,
     builder: (sheetContext) => ListenableBuilder(
@@ -963,14 +991,9 @@ Future<void> showReaderFontDrawer(
                   padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
                   child: Row(
                     children: [
-                      Expanded(
-                        child: Text(
-                          AppStrings.readerDrawerFont,
-                          style: theme.textTheme.headlineSmallEmphasized,
-                        ),
-                      ),
+                      const Spacer(),
                       if (isEpub)
-                        M3EButton.text(
+                        TextButton(
                           onPressed: () {
                             if (bookId == null) {
                               settings.resetTypography();
@@ -985,12 +1008,12 @@ Future<void> showReaderFontDrawer(
                                 : AppStrings.resetToGlobal,
                           ),
                         ),
-                      M3EIconButton(
+                      AppIconButton(
                         tooltip: AppStrings.close,
                         onPressed: () => Navigator.of(sheetContext).pop(),
-                        variant: M3EIconButtonVariant.standard,
-                        size: M3EIconButtonSize.sm,
-                        icon: const Icon(AppIcons.close, size: 20),
+                        variant: AppIconButtonVariant.standard,
+                        size: AppIconButtonSize.sm,
+                        icon: const AppIcon(AppIcons.close, size: 20),
                       ),
                     ],
                   ),
@@ -1003,7 +1026,9 @@ Future<void> showReaderFontDrawer(
                             padding: const EdgeInsets.only(top: 8),
                             child: Text(
                               AppStrings.fontPdfNote,
-                              style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
                             ),
                           )
                         : Column(
@@ -1040,7 +1065,7 @@ Future<void> showReaderFontDrawer(
                                 },
                                 child: Row(
                                   children: [
-                                    Icon(
+                                    AppIcon(
                                       AppIcons.font,
                                       size: 20,
                                       color: theme.colorScheme.onSurfaceVariant,
@@ -1057,7 +1082,7 @@ Future<void> showReaderFontDrawer(
                                             .titleMediumEmphasized,
                                       ),
                                     ),
-                                    Icon(
+                                    AppIcon(
                                       AppIcons.chevronDown,
                                       size: 18,
                                       color: theme.colorScheme.onSurfaceVariant,
@@ -1067,7 +1092,7 @@ Future<void> showReaderFontDrawer(
                               ),
                               if (t.fontFamily != null) ...[
                                 const SizedBox(height: 8),
-                                M3SwitchTile(
+                                AppSwitchTile(
                                   title: const Text(
                                     AppStrings.preserveHeadingFontsLabel,
                                   ),
@@ -1242,24 +1267,6 @@ Future<void> showReaderFontDrawer(
   );
 }
 
-class _SheetHeader extends StatelessWidget {
-  const _SheetHeader({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Text(
-        title,
-        style: theme.textTheme.headlineSmallEmphasized,
-      ),
-    );
-  }
-}
-
 /// 56px sheet card used by reader sheets.
 class _SheetCard extends StatelessWidget {
   const _SheetCard({
@@ -1275,8 +1282,7 @@ class _SheetCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return M3ECard(
-      variant: M3ECardVariant.filled,
+    return AppCard(
       color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(16),
       padding: EdgeInsets.zero,
@@ -1302,8 +1308,7 @@ class _Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return M3ECard(
-      variant: M3ECardVariant.filled,
+    return AppCard(
       color: scheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(16),
       padding: padded
@@ -1328,10 +1333,7 @@ class _SettingLabel extends StatelessWidget {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(0, 16, 0, 8),
-      child: Text(
-        text,
-        style: theme.textTheme.titleMediumEmphasized,
-      ),
+      child: Text(text, style: theme.textTheme.titleMediumEmphasized),
     );
   }
 }
@@ -1351,10 +1353,10 @@ class _SegmentedRow<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      child: M3ESegmentedButton<T>(
+      child: SegmentedButton<T>(
         segments: [
           for (final option in options)
-            M3ESegment<T>(value: option.$1, label: option.$2),
+            ButtonSegment<T>(value: option.$1, label: Text(option.$2)),
         ],
         selected: {selected},
         showSelectedIcon: false,
@@ -1492,7 +1494,7 @@ class _NumberFieldState extends State<_NumberField> {
 
   @override
   Widget build(BuildContext context) {
-    return M3ETextField(
+    return TextField(
       controller: _controller,
       keyboardType: const TextInputType.numberWithOptions(
         decimal: true,
@@ -1500,24 +1502,26 @@ class _NumberFieldState extends State<_NumberField> {
       ),
       textInputAction: TextInputAction.done,
       onChanged: _onChanged,
-      placeholder: widget.hint,
-      suffixText: widget.suffix,
-      errorText: _invalid ? AppStrings.invalidNumber : null,
-      trailing: widget.allowEmpty && widget.value != null
-          ? M3EIconButton(
-              tooltip: AppStrings.resetDefaults,
-              icon: const Icon(AppIcons.close, size: 18),
-              variant: M3EIconButtonVariant.standard,
-              size: M3EIconButtonSize.xs,
-              onPressed: () {
-                setState(() {
-                  _invalid = false;
-                  _controller.text = '';
-                });
-                widget.onChanged(null);
-              },
-            )
-          : null,
+      decoration: InputDecoration(
+        hintText: widget.hint,
+        suffixText: widget.suffix,
+        errorText: _invalid ? AppStrings.invalidNumber : null,
+        suffixIcon: widget.allowEmpty && widget.value != null
+            ? AppIconButton(
+                tooltip: AppStrings.resetDefaults,
+                icon: const AppIcon(AppIcons.close, size: 18),
+                variant: AppIconButtonVariant.standard,
+                size: AppIconButtonSize.xs,
+                onPressed: () {
+                  setState(() {
+                    _invalid = false;
+                    _controller.text = '';
+                  });
+                  widget.onChanged(null);
+                },
+              )
+            : null,
+      ),
     );
   }
 }
@@ -1603,35 +1607,36 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
                       style: readerSheetTitleStyle(theme),
                     ),
                   ),
-                  M3EButton.icon(
-                    style: M3EButtonStyle.text,
+                  TextButton.icon(
                     onPressed: _import,
-                    icon: const Icon(AppIcons.upload, size: 18),
+                    icon: const AppIcon(AppIcons.upload, size: 18),
                     label: const Text(AppStrings.importFont),
                   ),
-                  M3EIconButton(
+                  AppIconButton(
                     tooltip: AppStrings.close,
-                    icon: const Icon(AppIcons.close, size: 20),
+                    icon: const AppIcon(AppIcons.close, size: 20),
                     onPressed: () => Navigator.of(context).pop(),
-                    variant: M3EIconButtonVariant.standard,
-                    size: M3EIconButtonSize.sm,
+                    variant: AppIconButtonVariant.standard,
+                    size: AppIconButtonSize.sm,
                   ),
                 ],
               ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-              child: M3ESearchBar(
+              child: TextField(
                 controller: _search,
-                leading: const Icon(AppIcons.search, size: 18),
-                hintText: AppStrings.searchFontsHint,
-                expandOnFocus: false,
                 onChanged: (_) => setState(() {}),
+                decoration: appSearchDecoration(
+                  context,
+                  hintText: AppStrings.searchFontsHint,
+                  prefixIcon: const AppIcon(AppIcons.search, size: 18),
+                ),
               ),
             ),
             Expanded(
               child: _loading
-                  ? const Center(child: M3EProgressIndicator.circular())
+                  ? const Center(child: CircularProgressIndicator())
                   : ListView.builder(
                       padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
                       itemCount: rows.length,
@@ -1640,10 +1645,10 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
                         final family = row.text;
                         return switch (row.kind) {
                           0 => ListTile(
-                            leading: const Icon(AppIcons.book, size: 20),
+                            leading: const AppIcon(AppIcons.book, size: 20),
                             title: const Text(AppStrings.publisherDefault),
                             trailing: widget.current == null
-                                ? Icon(
+                                ? AppIcon(
                                     AppIcons.check,
                                     size: 20,
                                     color: theme.colorScheme.primary,
@@ -1653,13 +1658,13 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
                           ),
                           1 => _SettingLabel(family!),
                           2 => ListTile(
-                            leading: const Icon(
+                            leading: const AppIcon(
                               AppIcons.fontDownload,
                               size: 20,
                             ),
                             title: Text(family!),
                             trailing: widget.current == family
-                                ? Icon(
+                                ? AppIcon(
                                     AppIcons.check,
                                     size: 20,
                                     color: theme.colorScheme.primary,
@@ -1671,7 +1676,7 @@ class _FontFamilyDialogState extends State<_FontFamilyDialog> {
                           4 => ListTile(
                             title: Text(family!),
                             trailing: widget.current == family
-                                ? Icon(
+                                ? AppIcon(
                                     AppIcons.check,
                                     size: 20,
                                     color: theme.colorScheme.primary,
@@ -1845,7 +1850,7 @@ class _ReaderStatusBarState extends State<ReaderStatusBar> {
       surfaceTintColor: Colors.transparent,
       child: SafeArea(
         top: false,
-        child: M3ETooltip(
+        child: Tooltip(
           message: AppStrings.statusBarSettingsTooltip,
           child: InkWell(
             onTap: () => unawaited(
@@ -1865,9 +1870,7 @@ class _ReaderStatusBarState extends State<ReaderStatusBar> {
                             labels.join(' · '),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context)
-                                .textTheme
-                                .labelSmall
+                            style: Theme.of(context).textTheme.labelSmall
                                 ?.copyWith(
                                   color: muted,
                                   fontFeatures: const [
@@ -1877,11 +1880,7 @@ class _ReaderStatusBarState extends State<ReaderStatusBar> {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Icon(
-                          AppIcons.tune,
-                          size: 13,
-                          color: muted,
-                        ),
+                        AppIcon(AppIcons.tune, size: 13, color: muted),
                       ],
                     ),
                   ),
@@ -1899,7 +1898,7 @@ Future<void> showReaderStatusBarSheet(
   BuildContext context, {
   required AppSettingsController settings,
 }) {
-  return showM3Sheet<void>(
+  return _showReaderDrawerSheet(
     context: context,
     builder: (sheetContext) => ListenableBuilder(
       listenable: settings,
@@ -1913,19 +1912,20 @@ Future<void> showReaderStatusBarSheet(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _SheetHeader(title: AppStrings.statusBarConfigure),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Text(
                     AppStrings.statusBarConfigureHint,
-                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
                 for (final item in ReaderStatusItem.values) ...[
                   if (item != ReaderStatusItem.values.first)
                     const SizedBox(height: 8),
-                  M3SwitchTile(
-                    secondary: Icon(_statusBarIcon(item), size: 20),
+                  AppSwitchTile(
+                    secondary: AppIcon(_statusBarIcon(item), size: 20),
                     title: Text(_statusBarLabel(item)),
                     value: selected.contains(item),
                     onChanged: (value) {
@@ -1955,7 +1955,7 @@ String _statusBarLabel(ReaderStatusItem item) => switch (item) {
   ReaderStatusItem.battery => AppStrings.statusBarBattery,
 };
 
-IconData _statusBarIcon(ReaderStatusItem item) => switch (item) {
+AppIconData _statusBarIcon(ReaderStatusItem item) => switch (item) {
   ReaderStatusItem.timeLeft => AppIcons.timer,
   ReaderStatusItem.remainingPages => AppIcons.book,
   ReaderStatusItem.progress => AppIcons.trending,
@@ -1974,9 +1974,7 @@ class _Half extends StatelessWidget {
       child: Center(
         child: Text(
           'A',
-          style: Theme.of(context)
-              .textTheme
-              .labelMediumEmphasized
+          style: Theme.of(context).textTheme.labelMediumEmphasized
               ?.copyWith(color: colors.foregroundColor),
         ),
       ),

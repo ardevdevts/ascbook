@@ -1,9 +1,9 @@
 import 'dart:io';
 
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
+import '../../core/app_empty_state.dart';
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 import '../settings/app_settings.dart';
@@ -12,6 +12,8 @@ import 'book_record.dart';
 import 'library_store.dart';
 import 'library_layout.dart';
 import 'library_screen.dart' show BookGrid;
+import '../../core/m3_surface.dart';
+import '../../core/app_icon_button.dart';
 
 /// A library entry page shown inside its tab: the books of one tag,
 /// collection, series, or author, with a back button to the entry list.
@@ -50,11 +52,11 @@ class _BrowseDetail extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(8, 4, 16, 8),
             child: Row(
               children: [
-                M3EIconButton(
+                AppIconButton(
                   tooltip: AppStrings.back,
-                  icon: const Icon(AppIcons.back, size: 20),
-                  variant: M3EIconButtonVariant.tonal,
-                  size: M3EIconButtonSize.sm,
+                  icon: const AppIcon(AppIcons.back, size: 20),
+                  variant: AppIconButtonVariant.tonal,
+                  size: AppIconButtonSize.sm,
                   onPressed: onBack,
                 ),
                 const SizedBox(width: 4),
@@ -69,7 +71,9 @@ class _BrowseDetail extends StatelessWidget {
                 const SizedBox(width: 8),
                 Text(
                   AppStrings.bookCount(books.length),
-                  style: theme.textTheme.bodySmallEmphasized?.copyWith(color: scheme.onSurfaceVariant),
+                  style: theme.textTheme.bodySmallEmphasized?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),
@@ -173,7 +177,7 @@ class _TagsBrowseScreenState extends State<TagsBrowseScreen> {
       );
     }
     if (tags.isEmpty) {
-      return const _BrowseEmpty(AppStrings.noTags);
+      return const _BrowseEmpty(icon: AppIcons.tags, text: AppStrings.noTags);
     }
     return _BrowseList(
       itemCount: tags.length,
@@ -256,7 +260,10 @@ class _CollectionsBrowseScreenState extends State<CollectionsBrowseScreen> {
       );
     }
     if (collections.isEmpty) {
-      return const _BrowseEmpty(AppStrings.noCollections);
+      return const _BrowseEmpty(
+        icon: AppIcons.collections,
+        text: AppStrings.noCollections,
+      );
     }
     return _BrowseList(
       itemCount: collections.length,
@@ -328,7 +335,10 @@ class _SeriesBrowseScreenState extends State<SeriesBrowseScreen> {
     final series = counts.entries.toList()
       ..sort((a, b) => a.key.toLowerCase().compareTo(b.key.toLowerCase()));
     if (series.isEmpty) {
-      return const _BrowseEmpty(AppStrings.noSeries);
+      return const _BrowseEmpty(
+        icon: AppIcons.series,
+        text: AppStrings.noSeries,
+      );
     }
     return _BrowseList(
       itemCount: series.length,
@@ -410,7 +420,10 @@ class _AuthorsBrowseScreenState extends State<AuthorsBrowseScreen> {
       );
     }
     if (authors.isEmpty) {
-      return const _BrowseEmpty(AppStrings.noAuthors);
+      return const _BrowseEmpty(
+        icon: AppIcons.authors,
+        text: AppStrings.noAuthors,
+      );
     }
     return _BrowseList(
       itemCount: authors.length,
@@ -453,39 +466,32 @@ class _BrowseLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(child: M3EProgressIndicator.circular());
+    return const Center(child: CircularProgressIndicator());
   }
 }
 
 class _BrowseEmpty extends StatelessWidget {
-  const _BrowseEmpty(this.text);
+  const _BrowseEmpty({required this.icon, required this.text});
 
+  final AppIconData icon;
   final String text;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.bodyMedium
-            ?.copyWith(color: scheme.onSurfaceVariant),
-      ),
-    );
+    return AppEmptyState(icon: icon, title: text);
   }
 }
 
 Widget _entryCard(
   BuildContext context, {
-  required IconData icon,
+  required AppIconData icon,
   required String label,
   required int count,
   required VoidCallback onTap,
 }) {
   final theme = Theme.of(context);
   final scheme = theme.colorScheme;
-  return M3ECard(
-    variant: M3ECardVariant.filled,
+  return AppCard(
     color: scheme.surfaceContainerHigh,
     borderRadius: const BorderRadius.all(Radius.circular(16)),
     padding: EdgeInsets.zero,
@@ -503,7 +509,7 @@ Widget _entryCard(
                 color: scheme.surfaceContainerHighest,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, size: 18, color: scheme.onSurfaceVariant),
+              child: AppIcon(icon, size: 18, color: scheme.onSurfaceVariant),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -517,10 +523,12 @@ Widget _entryCard(
             const SizedBox(width: 8),
             Text(
               '$count',
-              style: theme.textTheme.bodySmallEmphasized?.copyWith(color: scheme.onSurfaceVariant),
+              style: theme.textTheme.bodySmallEmphasized?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(width: 8),
-            Icon(
+            AppIcon(
               AppIcons.chevronRight,
               size: 18,
               color: scheme.onSurfaceVariant,

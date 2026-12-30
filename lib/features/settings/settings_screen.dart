@@ -1,8 +1,10 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_back_button.dart';
+import '../../core/app_colors.dart';
+import '../../core/app_drawer_theme.dart';
+import '../../core/app_empty_state.dart';
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 import '../about/about_screen.dart';
@@ -206,6 +208,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final accent = AppColors.accentFor(scheme);
     final query = _query.trim().toLowerCase();
     final categories = _categories();
     final visible = query.isEmpty
@@ -217,71 +220,112 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     category.description.toLowerCase().contains(query),
               )
               .toList();
-    return Scaffold(
-      appBar: M3EAppBar.top(
-        leading: const AppBackButton(),
-        title: const Text(AppStrings.settings),
-      ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-            children: [
-              M3ESearchBar(
-                controller: _searchController,
-                hintText: AppStrings.searchSettingsHint,
-                leading: const Icon(AppIcons.search, size: 20),
-                trailing: _query.isEmpty
-                    ? null
-                    : [
-                        M3EIconButton(
-                          icon: const Icon(AppIcons.clear, size: 18),
-                          tooltip: AppStrings.clearSearch,
-                          variant: M3EIconButtonVariant.standard,
-                          size: M3EIconButtonSize.xs,
-                          onPressed: _clearSearch,
-                        ),
-                      ],
-                textInputAction: TextInputAction.search,
-                expandOnFocus: false,
-                onTapOutside: (_) => FocusScope.of(context).unfocus(),
-                onChanged: (value) => setState(() => _query = value),
-              ),
-              const SizedBox(height: 12),
-              if (visible.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 48),
-                  child: Column(
-                    children: [
-                      Icon(
-                        AppIcons.searchOff,
-                        size: 40,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        AppStrings.settingsNoResults,
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+    return AppDrawerTheme(
+      child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          centerTitle: false,
+          leading: const AppBackButton(),
+          titleSpacing: 4,
+          title: Text(
+            AppStrings.settings,
+            style: theme.textTheme.headlineSmallEmphasized?.copyWith(
+              color: accent.onSurface,
+            ),
+          ),
+        ),
+        body: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 760),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              children: [
+                TextField(
+                  controller: _searchController,
+                  textInputAction: TextInputAction.search,
+                  onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                  onChanged: (value) => setState(() => _query = value),
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: accent.onSurface,
                   ),
-                )
-              else
-                for (var i = 0; i < visible.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 8),
-                  SettingsCategoryTile(
-                    icon: visible[i].icon,
-                    title: visible[i].title,
-                    description: visible[i].description,
-                    tone: visible[i].tone,
-                    onTap: visible[i].onTap,
+                  cursorColor: accent.primary,
+                  decoration: InputDecoration(
+                    hintText: AppStrings.searchSettingsHint,
+                    hintStyle: theme.textTheme.bodyLarge?.copyWith(
+                      color: accent.onSurfaceVariant,
+                    ),
+                    filled: true,
+                    fillColor: AppColors.raisedColor(scheme),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(999),
+                      borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(999),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(999),
+                      borderSide: BorderSide(
+                        color: accent.primary.withValues(alpha: 0.6),
+                      ),
+                    ),
+                    prefixIcon: SizedBox.square(
+                      dimension: 48,
+                      child: Center(
+                        child: AppIcon(
+                          AppIcons.search,
+                          size: 20,
+                          color: accent.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                    suffixIcon: _query.isEmpty
+                        ? null
+                        : IconButton(
+                            icon: AppIcon(
+                              AppIcons.clear,
+                              size: 18,
+                              color: accent.onSurfaceVariant,
+                            ),
+                            tooltip: AppStrings.clearSearch,
+                            onPressed: _clearSearch,
+                          ),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
                   ),
-                ],
-            ],
+                ),
+                const SizedBox(height: 12),
+                if (visible.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 48),
+                    child: AppEmptyState(
+                      icon: AppIcons.searchOff,
+                      title: AppStrings.settingsNoResults,
+                    ),
+                  )
+                else
+                  for (var i = 0; i < visible.length; i++) ...[
+                    if (i > 0)
+                      Divider(
+                        height: 1,
+                        thickness: 1,
+                        color: AppColors.raisedColor(scheme),
+                        indent: 48,
+                        endIndent: 8,
+                      ),
+                    SettingsCategoryTile(
+                      icon: visible[i].icon,
+                      title: visible[i].title,
+                      description: visible[i].description,
+                      tone: visible[i].tone,
+                      onTap: visible[i].onTap,
+                    ),
+                  ],
+              ],
+            ),
           ),
         ),
       ),
@@ -298,7 +342,7 @@ class _SettingsCategory {
     required this.onTap,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final String title;
   final String description;
   final SettingsCategoryTone tone;

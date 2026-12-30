@@ -1,5 +1,5 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_icons.dart';
 import '../../core/m3_surface.dart';
@@ -7,6 +7,7 @@ import '../../l10n/strings.dart';
 import '../metadata/metadata_rules.dart';
 import 'book_record.dart';
 import 'library_store.dart';
+import '../../core/app_icon_button.dart';
 
 /// The reader's choices in the delete dialog (FR-LIB-09).
 class DeleteBookChoice {
@@ -59,11 +60,11 @@ Future<DeleteBookChoice?> showDeleteBookDialog(
           ),
         ),
         actions: [
-          M3EButton.text(
+          TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text(AppStrings.cancel),
           ),
-          M3EButton.filled(
+          FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(
               DeleteBookChoice(
                 deleteFile: deleteFile,
@@ -150,10 +151,10 @@ Future<String?> showBookStatusDialog(BuildContext context, String current) {
                 ListTile(
                   minTileHeight: 48,
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                  leading: Icon(options[i].$3, size: 20),
+                  leading: AppIcon(options[i].$3, size: 20),
                   title: Text(options[i].$2),
                   trailing: current == options[i].$1
-                      ? const Icon(AppIcons.check, size: 18)
+                      ? const AppIcon(AppIcons.check, size: 18)
                       : null,
                   selected: current == options[i].$1,
                   onTap: () => Navigator.of(dialogContext).pop(options[i].$1),
@@ -234,10 +235,15 @@ Future<bool> showBookCollectionsDialog(
               Row(
                 children: [
                   Expanded(
-                    child: M3ETextField(
+                    child: TextField(
                       controller: newName,
-                      placeholder: AppStrings.newCollection,
-                      density: -3,
+                      decoration: const InputDecoration(
+                        hintText: AppStrings.newCollection,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                      ),
                       onSubmitted: (_) => createLocal(setDialogState),
                     ),
                   ),
@@ -253,11 +259,11 @@ Future<bool> showBookCollectionsDialog(
           ),
         ),
         actions: [
-          M3EButton.text(
+          TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text(AppStrings.cancel),
           ),
-          M3EButton.filled(
+          FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text(AppStrings.save),
           ),
@@ -313,9 +319,8 @@ Future<bool> showBookTagsDialog(
                   runSpacing: 8,
                   children: [
                     for (final tag in tags)
-                      M3EChip(
-                        label: tag,
-                        type: M3EChipType.input,
+                      InputChip(
+                        label: Text(tag),
                         onDeleted: () => setDialogState(() {
                           tags.remove(tag);
                         }),
@@ -327,15 +332,20 @@ Future<bool> showBookTagsDialog(
               Row(
                 children: [
                   Expanded(
-                    child: M3ETextField(
+                    child: TextField(
                       controller: input,
-                      placeholder: AppStrings.tagHint,
-                      density: -3,
+                      decoration: const InputDecoration(
+                        hintText: AppStrings.tagHint,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                      ),
                       onSubmitted: (_) => addTag(setDialogState),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  M3EButton.filled(
+                  FilledButton(
                     onPressed: () => addTag(setDialogState),
                     child: const Text(AppStrings.addTag),
                   ),
@@ -345,11 +355,11 @@ Future<bool> showBookTagsDialog(
           ),
         ),
         actions: [
-          M3EButton.text(
+          TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text(AppStrings.cancel),
           ),
-          M3EButton.filled(
+          FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text(AppStrings.save),
           ),
@@ -413,12 +423,22 @@ Future<bool> showBookAuthorsDialog(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (known.isNotEmpty) ...[
-                  M3ETextField(
+                  TextField(
                     controller: filter,
-                    leading: const Icon(AppIcons.search, size: 18),
-                    placeholder: AppStrings.searchAuthorsHint,
-                    density: -3,
                     onChanged: (_) => setDialogState(() {}),
+                    decoration: const InputDecoration(
+                      hintText: AppStrings.searchAuthorsHint,
+                      prefixIcon: SizedBox.square(
+                        dimension: 48,
+                        child: Center(
+                          child: AppIcon(AppIcons.search, size: 18),
+                        ),
+                      ),
+                      contentPadding: EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 8),
                 ],
@@ -456,10 +476,15 @@ Future<bool> showBookAuthorsDialog(
                 Row(
                   children: [
                     Expanded(
-                      child: M3ETextField(
+                      child: TextField(
                         controller: input,
-                        placeholder: AppStrings.newAuthor,
-                        density: -3,
+                        decoration: const InputDecoration(
+                          hintText: AppStrings.newAuthor,
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                        ),
                         onSubmitted: (_) => addNewAuthor(setDialogState),
                       ),
                     ),
@@ -475,11 +500,11 @@ Future<bool> showBookAuthorsDialog(
             ),
           ),
           actions: [
-            M3EButton.text(
+            TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
               child: const Text(AppStrings.cancel),
             ),
-            M3EButton.filled(
+            FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text(AppStrings.save),
             ),
@@ -512,17 +537,17 @@ class _TonalIconButton extends StatelessWidget {
     required this.onPressed,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return M3EIconButton(
-      icon: Icon(icon, size: 20),
+    return AppIconButton(
+      icon: AppIcon(icon, size: 20),
       tooltip: tooltip,
-      variant: M3EIconButtonVariant.tonal,
-      size: M3EIconButtonSize.sm,
+      variant: AppIconButtonVariant.tonal,
+      size: AppIconButtonSize.sm,
       onPressed: onPressed,
     );
   }

@@ -1,5 +1,4 @@
 import 'package:galley/galley.dart' show ReaderSelection;
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
@@ -7,6 +6,7 @@ import '../../core/app_icons.dart';
 import '../../core/m3_motion.dart';
 import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
+import '../../core/app_icon_button.dart';
 
 /// Floating highlight/note/copy toolbar anchored to an EPUB text selection.
 ///
@@ -51,13 +51,17 @@ class ReaderSelectionToolbar extends StatelessWidget {
         selection.anchorRect == Rect.zero) {
       return const SizedBox.shrink();
     }
-    Widget actionButton(IconData icon, String tooltip, VoidCallback onPressed) {
-      return M3EIconButton(
+    Widget actionButton(
+      AppIconData icon,
+      String tooltip,
+      VoidCallback onPressed,
+    ) {
+      return AppIconButton(
         tooltip: tooltip,
         onPressed: onPressed,
-        variant: M3EIconButtonVariant.standard,
-        size: M3EIconButtonSize.sm,
-        icon: Icon(icon, size: 20),
+        variant: AppIconButtonVariant.standard,
+        size: AppIconButtonSize.sm,
+        icon: AppIcon(icon, size: 20),
       );
     }
 

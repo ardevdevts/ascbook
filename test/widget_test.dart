@@ -1,7 +1,9 @@
 import 'dart:io';
 
+import 'package:ascbook/core/app_colors.dart';
 import 'package:ascbook/core/app_icons.dart';
 import 'package:ascbook/features/library/library_compact_navigation_bar.dart';
+import 'package:ascbook/features/library/library_fab_menu.dart';
 import 'package:ascbook/features/library/library_store.dart';
 import 'package:ascbook/features/settings/app_settings.dart';
 import 'package:ascbook/features/settings/settings_screen.dart';
@@ -11,14 +13,16 @@ import 'package:ascbook/main.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:inspire_blur/inspire_blur.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     show
+        AppBar,
         BorderRadius,
         ColorScheme,
         Colors,
         Material,
         MaterialApp,
+        NavigationBar,
+        NavigationRail,
         Radius,
         RoundedRectangleBorder,
         Scaffold,
@@ -32,7 +36,7 @@ void main() {
 
     expect(
       find.descendant(
-        of: find.byType(M3EAppBar),
+        of: find.byType(AppBar),
         matching: find.text(AppStrings.libraryTitle),
       ),
       findsOneWidget,
@@ -51,47 +55,34 @@ void main() {
       expect(find.text(AppStrings.collectionsTab), findsOneWidget);
       expect(find.text(AppStrings.seriesTab), findsOneWidget);
       expect(find.text(AppStrings.authorsTab), findsOneWidget);
-      expect(
-        tester
-            .widget<M3EButton>(
+      bool isTabSelected(String label) {
+        return tester
+            .widget<Semantics>(
               find.ancestor(
-                of: find.text(AppStrings.booksTab),
-                matching: find.byType(M3EButton),
+                of: find.text(label),
+                matching: find.byWidgetPredicate(
+                  (widget) =>
+                      widget is Semantics && widget.properties.selected != null,
+                ),
               ),
             )
-            .isSelected,
-        isTrue,
-      );
+            .properties
+            .selected!;
+      }
+
+      expect(isTabSelected(AppStrings.booksTab), isTrue);
+      expect(isTabSelected(AppStrings.collectionsTab), isFalse);
 
       await tester.tap(find.text(AppStrings.collectionsTab));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
-      expect(
-        tester
-            .widget<M3EButton>(
-              find.ancestor(
-                of: find.text(AppStrings.collectionsTab),
-                matching: find.byType(M3EButton),
-              ),
-            )
-            .isSelected,
-        isTrue,
-      );
+      expect(isTabSelected(AppStrings.collectionsTab), isTrue);
+      expect(isTabSelected(AppStrings.booksTab), isFalse);
 
       await tester.tap(find.text(AppStrings.booksTab));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
-      expect(
-        tester
-            .widget<M3EButton>(
-              find.ancestor(
-                of: find.text(AppStrings.booksTab),
-                matching: find.byType(M3EButton),
-              ),
-            )
-            .isSelected,
-        isTrue,
-      );
+      expect(isTabSelected(AppStrings.booksTab), isTrue);
     },
   );
 
@@ -117,7 +108,7 @@ void main() {
 
     expect(
       find.descendant(
-        of: find.byType(M3EAppBar),
+        of: find.byType(AppBar),
         matching: find.text(AppStrings.statistics),
       ),
       findsOneWidget,
@@ -131,13 +122,19 @@ void main() {
 
     expect(
       find.descendant(
-        of: find.byType(M3EAppBar),
+        of: find.byType(AppBar),
         matching: find.text(AppStrings.searchTab),
       ),
       findsOneWidget,
     );
     expect(find.text(AppStrings.searchTab), findsNWidgets(2));
-    expect(find.byIcon(AppIcons.settings), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is AppIcon && identical(widget.icon, AppIcons.settings),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('app bar has a single settings button and no more overflow', (
@@ -152,8 +149,19 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
 
-    expect(find.byIcon(AppIcons.settings), findsOneWidget);
-    expect(find.byIcon(AppIcons.more), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is AppIcon && identical(widget.icon, AppIcons.settings),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is AppIcon && identical(widget.icon, AppIcons.more),
+      ),
+      findsNothing,
+    );
   });
 
   testWidgets('settings screen hosts library management', (tester) async {
@@ -228,20 +236,21 @@ void main() {
           bottomNavigationBar: LibraryCompactNavigationBar(
             selectedIndex: 0,
             onDestinationSelected: (_) {},
-            fab: const SizedBox(key: ValueKey('fab'), width: 56, height: 56),
+            fab: const SizedBox(key: ValueKey('fab'), width: 64, height: 64),
           ),
         ),
       ),
     );
     await tester.pump();
 
-    expect(find.byType(M3ENavigationBar), findsNothing);
+    expect(find.byType(NavigationBar), findsNothing);
     final pillFinder = find.byKey(LibraryCompactNavigationBar.pillKey);
     expect(pillFinder, findsOneWidget);
     final barRect = tester.getRect(pillFinder);
     final fabRect = tester.getRect(find.byKey(const ValueKey('fab')));
-    expect(barRect.width, 264);
+    expect(barRect.width, 256);
     expect(barRect.height, 64);
+    expect(fabRect.height, barRect.height);
     expect(barRect.left, 16);
     expect(fabRect.left, greaterThan(barRect.right));
     expect(fabRect.overlaps(barRect), isFalse);
@@ -256,6 +265,24 @@ void main() {
     );
     expect(material.color, Colors.transparent);
 
+    final scheme = Theme.of(tester.element(pillFinder)).colorScheme;
+    final activeFinder = find.descendant(
+      of: pillFinder,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Container &&
+            widget.decoration is ShapeDecoration &&
+            (widget.decoration! as ShapeDecoration).color ==
+                AppColors.activeColor(scheme),
+      ),
+    );
+    expect(activeFinder, findsOneWidget);
+    final activeRect = tester.getRect(activeFinder);
+    expect(activeRect.height, 56);
+    expect(activeRect.top - barRect.top, 4);
+    expect(barRect.bottom - activeRect.bottom, 4);
+    expect(activeRect.left - barRect.left, 4);
+
     final blurFinder = find.descendant(
       of: pillFinder,
       matching: find.byType(InspireBackdropBlur),
@@ -264,25 +291,29 @@ void main() {
     final blur = tester.widget<InspireBackdropBlur>(blurFinder);
     expect(blur.config.sigma, 10);
     expect(blur.useRepaintBoundary, isTrue);
-    expect(tester.getSize(blurFinder), const Size(264, 64));
+    expect(tester.getSize(blurFinder), const Size(256, 64));
+    final expectedTint = Theme.of(tester.element(pillFinder))
+        .colorScheme
+        .surfaceContainerHighest
+        .withValues(alpha: 0.88);
     expect(
       find.descendant(
         of: pillFinder,
         matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is ColoredBox &&
-              widget.color ==
-                  Theme.of(tester.element(pillFinder))
-                      .colorScheme
-                      .surfaceContainerHigh
-                      .withValues(alpha: 0.72),
+          (widget) => widget is ColoredBox && widget.color == expectedTint,
         ),
       ),
       findsOneWidget,
     );
 
     final activeIconRect = tester.getRect(
-      find.descendant(of: pillFinder, matching: find.byIcon(AppIcons.library)),
+      find.descendant(
+        of: pillFinder,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is AppIcon && identical(widget.icon, AppIcons.library),
+        ),
+      ),
     );
     final activeLabelFinder = find.descendant(
       of: pillFinder,
@@ -310,15 +341,55 @@ void main() {
       findsNothing,
     );
     expect(
-      find.descendant(of: pillFinder, matching: find.byIcon(AppIcons.search)),
+      find.descendant(
+        of: pillFinder,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is AppIcon && identical(widget.icon, AppIcons.search),
+        ),
+      ),
       findsOneWidget,
     );
     expect(
-      find.descendant(of: pillFinder, matching: find.byIcon(AppIcons.graph)),
+      find.descendant(
+        of: pillFinder,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is AppIcon && identical(widget.icon, AppIcons.graph),
+        ),
+      ),
       findsOneWidget,
     );
     expect(find.bySemanticsLabel(AppStrings.searchTab), findsOneWidget);
     expect(find.bySemanticsLabel(AppStrings.statistics), findsOneWidget);
+  });
+
+  testWidgets('FAB matches the compact navigation bar height', (tester) async {
+    tester.view.physicalSize = const Size(412, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: LibraryCompactNavigationBar(
+            selectedIndex: 0,
+            onDestinationSelected: (_) {},
+            fab: const LibraryFabMenu(items: []),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final barRect = tester.getRect(
+      find.byKey(LibraryCompactNavigationBar.pillKey),
+    );
+    final fabRect = tester.getRect(find.byType(LibraryFabMenu));
+    expect(barRect.size, const Size(264, 64));
+    expect(fabRect.size, const Size(64, 64));
+    expect(fabRect.height, barRect.height);
   });
 
   testWidgets('compact navigation bar fits narrow widths', (tester) async {
@@ -343,11 +414,11 @@ void main() {
     expect(tester.takeException(), isNull);
     final pillFinder = find.byKey(LibraryCompactNavigationBar.pillKey);
     final barRect = tester.getRect(pillFinder);
-    expect(barRect.width, 224);
+    expect(barRect.width, 216);
     expect(barRect.height, 64);
     expect(
       tester.getSize(find.byType(InspireBackdropBlur)),
-      const Size(224, 64),
+      const Size(216, 64),
     );
     final labelFinder = find.descendant(
       of: pillFinder,
@@ -356,7 +427,13 @@ void main() {
     expect(labelFinder, findsOneWidget);
     final labelRect = tester.getRect(labelFinder);
     final iconRect = tester.getRect(
-      find.descendant(of: pillFinder, matching: find.byIcon(AppIcons.graph)),
+      find.descendant(
+        of: pillFinder,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is AppIcon && identical(widget.icon, AppIcons.graph),
+        ),
+      ),
     );
     expect(iconRect.right, lessThan(labelRect.left));
     expect(labelRect.left, greaterThanOrEqualTo(barRect.left));
@@ -368,7 +445,7 @@ void main() {
           bottomNavigationBar: LibraryCompactNavigationBar(
             selectedIndex: 0,
             onDestinationSelected: (_) {},
-            fab: const SizedBox(key: ValueKey('fab'), width: 56, height: 56),
+            fab: const SizedBox(key: ValueKey('fab'), width: 64, height: 64),
           ),
         ),
       ),
@@ -379,7 +456,8 @@ void main() {
     expect(tester.takeException(), isNull);
     final narrowBarRect = tester.getRect(pillFinder);
     final fabRect = tester.getRect(find.byKey(const ValueKey('fab')));
-    expect(narrowBarRect.width, 224);
+    expect(narrowBarRect.width, 216);
+    expect(fabRect.height, narrowBarRect.height);
     expect(narrowBarRect.left, 16);
     expect(narrowBarRect, barRect);
     expect(fabRect.left, greaterThan(narrowBarRect.right));
@@ -414,7 +492,7 @@ void main() {
       );
     }
 
-    const fab = SizedBox(key: ValueKey('fab'), width: 56, height: 56);
+    const fab = SizedBox(key: ValueKey('fab'), width: 64, height: 64);
 
     await tester.pumpWidget(buildBar(selectedIndex: 0, fab: fab));
     await tester.pump();
@@ -423,8 +501,9 @@ void main() {
     final fabFinder = find.byKey(const ValueKey('fab'));
     final libraryRect = tester.getRect(pillFinder);
     final fabRect = tester.getRect(fabFinder);
-    expect(libraryRect.size, const Size(264, 64));
+    expect(libraryRect.size, const Size(256, 64));
     expect(libraryRect.left, 16);
+    expect(fabRect.height, libraryRect.height);
     expect(fabRect.left, greaterThan(libraryRect.right));
     expect(fabRect.right, 344);
 
@@ -464,8 +543,8 @@ void main() {
 
     final pillFinder = find.byKey(LibraryCompactNavigationBar.pillKey);
     expect(pillFinder, findsOneWidget);
-    expect(find.byType(M3ENavigationBar), findsNothing);
-    expect(find.byType(M3ENavigationRail), findsNothing);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(NavigationRail), findsNothing);
     expect(tester.widget<Scaffold>(find.byType(Scaffold)).extendBody, isTrue);
     expect(tester.getSize(pillFinder), const Size(264, 64));
     final pill = tester.widget<Material>(pillFinder);
@@ -506,22 +585,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
 
     expect(pillFinder, findsNothing);
-    expect(find.byType(M3ENavigationRail), findsOneWidget);
+    expect(find.byType(NavigationRail), findsOneWidget);
     expect(tester.widget<Scaffold>(find.byType(Scaffold)).extendBody, isFalse);
-    final rail = tester.widget<M3ENavigationRail>(
-      find.byType(M3ENavigationRail),
-    );
-    expect(rail.type, M3ENavigationRailType.collapsed);
-    expect(rail.sections.single.destinations.length, 3);
-    expect(rail.sections.single.destinations.last.label, AppStrings.statistics);
+    final rail = tester.widget<NavigationRail>(find.byType(NavigationRail));
+    expect(rail.extended, isFalse);
+    expect(rail.destinations.length, 3);
+    expect((rail.destinations.last.label as Text).data, AppStrings.statistics);
 
     tester.view.physicalSize = const Size(1300, 800);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
     expect(
-      tester.widget<M3ENavigationRail>(find.byType(M3ENavigationRail)).type,
-      M3ENavigationRailType.expanded,
+      tester.widget<NavigationRail>(find.byType(NavigationRail)).extended,
+      isTrue,
     );
   });
 }

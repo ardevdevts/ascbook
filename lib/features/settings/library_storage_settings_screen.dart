@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
@@ -57,7 +57,7 @@ class _LibraryStorageSettingsScreenState
     final scheme = theme.colorScheme;
     final path = store.rootDirectory.path;
     return Scaffold(
-      appBar: M3EAppBar.top(
+      appBar: AppBar(
         leading: const AppBackButton(),
         title: const Text(AppStrings.libraryStorageSection),
       ),
@@ -78,7 +78,7 @@ class _LibraryStorageSettingsScreenState
                       horizontal: 16,
                       vertical: 12,
                     ),
-                    leading: const Icon(AppIcons.folder, size: 20),
+                    leading: const AppIcon(AppIcons.folder, size: 20),
                     title: const Text(AppStrings.libraryLocationLabel),
                     subtitle: Text(
                       isDesktopPlatform
@@ -97,7 +97,7 @@ class _LibraryStorageSettingsScreenState
                       horizontal: 16,
                       vertical: 12,
                     ),
-                    leading: const Icon(AppIcons.archive, size: 20),
+                    leading: const AppIcon(AppIcons.archive, size: 20),
                     title: const Text(AppStrings.libraryUsedSpaceLabel),
                     trailing: Text(
                       _usedBytes == null
@@ -118,9 +118,9 @@ class _LibraryStorageSettingsScreenState
                         horizontal: 16,
                         vertical: 12,
                       ),
-                      leading: const Icon(AppIcons.folder, size: 20),
+                      leading: const AppIcon(AppIcons.folder, size: 20),
                       title: const Text(AppStrings.changeLocation),
-                      trailing: Icon(
+                      trailing: AppIcon(
                         AppIcons.chevronRight,
                         size: 18,
                         color: scheme.outline,
@@ -164,15 +164,15 @@ class _LibraryStorageSettingsScreenState
           ),
         ),
         actions: [
-          M3EButton.text(
+          TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text(AppStrings.cancel),
           ),
-          M3EButton.text(
+          TextButton(
             onPressed: () => Navigator.of(dialogContext).pop('empty'),
             child: const Text(AppStrings.useEmptyLibrary),
           ),
-          M3EButton.filled(
+          FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop('move'),
             child: const Text(AppStrings.move),
           ),

@@ -3,13 +3,13 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 import 'package:galley/galley.dart' hide HighlightStyle;
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
+import '../../core/app_drawer_theme.dart';
 import '../../core/app_icons.dart';
 import '../../core/device_controls.dart';
 import '../../core/m3_motion.dart';
@@ -270,64 +270,63 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   Future<void> _highlightSelection(ReaderSelection selection) async {
     final color = await showM3Sheet<String>(
       context: context,
-      builder: (sheetContext) {
-        final theme = Theme.of(sheetContext);
-        final scheme = theme.colorScheme;
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(
-                    AppStrings.chooseHighlightColor,
-                    style: theme.textTheme.headlineSmallEmphasized,
-                  ),
-                ),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+      theme: appDrawerBottomSheetTheme(context),
+      builder: (sheetContext) => AppDrawerTheme(
+        child: Builder(
+          builder: (context) {
+            final theme = Theme.of(context);
+            final scheme = theme.colorScheme;
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final color in defaultHighlightColors)
-                      M3ECard(
-                        variant: M3ECardVariant.filled,
-                        color: scheme.surfaceContainerHigh,
-                        borderRadius: BorderRadius.circular(16),
-                        width: 96,
-                        padding: const EdgeInsets.all(12),
-                        onPressed: () => Navigator.of(sheetContext).pop(color),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            CircleAvatar(
-                              radius: 20,
-                              backgroundColor: Color(highlightColorArgb(color)),
-                              child: Icon(
-                                AppIcons.colorFill,
-                                size: 20,
-                                color: scheme.onSurface,
-                              ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final color in defaultHighlightColors)
+                          AppCard(
+                            color: scheme.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(16),
+                            width: 96,
+                            padding: const EdgeInsets.all(12),
+                            onPressed: () => Navigator.of(context).pop(color),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                CircleAvatar(
+                                  radius: 20,
+                                  backgroundColor: Color(
+                                    highlightColorArgb(color),
+                                  ),
+                                  child: AppIcon(
+                                    AppIcons.colorFill,
+                                    size: 20,
+                                    color: scheme.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  AppStrings.highlightColorName(color),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelMedium,
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 6),
-                            Text(
-                              AppStrings.highlightColorName(color),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.labelMedium,
-                            ),
-                          ],
-                        ),
-                      ),
+                          ),
+                      ],
+                    ),
                   ],
                 ),
-              ],
-            ),
-          ),
-        );
-      },
+              ),
+            );
+          },
+        ),
+      ),
     );
     if (color == null || !mounted) return;
     if (isRangeAlreadyHighlighted(
@@ -975,9 +974,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                       child: Text(
                         '${AppStrings.readerFailed}\n$_error',
                         textAlign: TextAlign.center,
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodyMedium
+                        style: Theme.of(context).textTheme.bodyMedium
                             ?.copyWith(color: colors.foregroundColor),
                       ),
                     ),
@@ -987,16 +984,14 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        M3EProgressIndicator.circular(
+                        CircularProgressIndicator(
                           color: colors.foregroundColor,
                         ),
                         const SizedBox(height: 16),
                         Text(
                           AppStrings.readerLoading,
-                          style: Theme.of(context)
-                            .textTheme
-                            .bodyMedium
-                            ?.copyWith(color: colors.foregroundColor),
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: colors.foregroundColor),
                         ),
                       ],
                     ),
@@ -1214,22 +1209,22 @@ class _NoteDialogState extends State<_NoteDialog> {
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
-            M3ETextField(
+            TextField(
               controller: _controller,
               autofocus: true,
               minLines: 3,
               maxLines: 6,
-              placeholder: AppStrings.noteHint,
+              decoration: InputDecoration(hintText: AppStrings.noteHint),
             ),
           ],
         ),
       ),
       actions: [
-        M3EButton.text(
+        TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text(AppStrings.cancel),
         ),
-        M3EButton.text(
+        TextButton(
           onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
           child: const Text(AppStrings.save),
         ),

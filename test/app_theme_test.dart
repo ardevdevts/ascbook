@@ -1,50 +1,100 @@
+import 'package:ascbook/core/app_colors.dart';
 import 'package:ascbook/features/settings/app_settings.dart';
+import 'package:ascbook/features/settings/app_theme_settings_screen.dart';
+import 'package:ascbook/l10n/strings.dart';
 import 'package:ascbook/main.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
-    show Brightness, ColorScheme, MaterialApp;
+    show Brightness, MaterialApp, SegmentedButton, ThemeData;
+
+double _contrast(Color a, Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  final hi = la > lb ? la : lb;
+  final lo = la > lb ? lb : la;
+  return (hi + 0.05) / (lo + 0.05);
+}
 
 void main() {
-  testWidgets('neutral dark theme uses near-black surfaces', (tester) async {
+  testWidgets('dark theme uses near-black surfaces', (tester) async {
     final settings = AppSettingsController()..setAppThemeMode('dark');
     await tester.pumpWidget(AscBookApp(settings: settings));
     await tester.pump();
 
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     final scheme = app.darkTheme!.colorScheme;
-    expect(scheme.surface, const Color(0xFF121213));
-    expect(scheme.surfaceContainerLow, const Color(0xFF151516));
-    expect(scheme.surfaceContainer, const Color(0xFF181819));
-    expect(scheme.surfaceContainerHigh, const Color(0xFF1A1A1B));
-    expect(scheme.surfaceContainerHighest, const Color(0xFF1F1F21));
+    expect(scheme.surface, const Color(0xFF0F0F0F));
+    expect(scheme.surfaceContainerLow, const Color(0xFF0D0D0E));
+    expect(scheme.surfaceContainer, const Color(0xFF101011));
+    expect(scheme.surfaceContainerHigh, const Color(0xFF131315));
+    expect(scheme.surfaceContainerHighest, const Color(0xFF17181A));
     expect(scheme.outlineVariant, const Color(0xFF2F2F32));
   });
 
-  testWidgets('neutral dark tonal roles follow the accent color', (
+  testWidgets('fixed monochrome accent and neutral active fills', (
     tester,
   ) async {
-    final settings = AppSettingsController()
-      ..setAppThemeMode('dark')
-      ..setAppAccentColor('#2E7D32');
+    final settings = AppSettingsController();
     await tester.pumpWidget(AscBookApp(settings: settings));
     await tester.pump();
 
+    expect(AppColors.accent, const Color(0xFFFFFFFF));
+    expect(AppColors.lightAccent, const Color(0xFF0F0F0F));
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
-    final scheme = app.darkTheme!.colorScheme;
-    final seeded = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF2E7D32),
-      brightness: Brightness.dark,
-    );
-    expect(scheme.secondaryContainer, seeded.secondaryContainer);
-    expect(scheme.onSecondaryContainer, seeded.onSecondaryContainer);
+    final light = app.theme!.colorScheme;
+    final dark = app.darkTheme!.colorScheme;
 
-    settings.setAppAccentColor('#B3261E');
-    await tester.pump();
-    final red = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(dark.primary, const Color(0xFFFFFFFF));
+    expect(dark.onPrimary, AppColors.surface);
+    expect(light.primary, const Color(0xFF0F0F0F));
+    expect(light.onPrimary, const Color(0xFFFFFFFF));
+    expect(_contrast(dark.primary, dark.onPrimary), greaterThanOrEqualTo(4.5));
     expect(
-      red.darkTheme!.colorScheme.secondaryContainer,
-      isNot(scheme.secondaryContainer),
+      _contrast(light.primary, light.onPrimary),
+      greaterThanOrEqualTo(4.5),
     );
+
+    // Active/selected fills are neutral surfaces instead of the accent, and
+    // sit lighter than the surfaces behind them.
+    expect(dark.primaryContainer, AppColors.activeDark);
+    expect(dark.secondaryContainer, AppColors.activeDark);
+    expect(dark.primaryContainer, isNot(dark.primary));
+    expect(dark.onPrimaryContainer, dark.onSurface);
+    expect(dark.onSecondaryContainer, dark.onSurface);
+    expect(
+      dark.primaryContainer.computeLuminance(),
+      greaterThan(AppColors.surfaceHigh.computeLuminance()),
+    );
+
+    expect(light.primaryContainer, AppColors.activeLight);
+    expect(light.secondaryContainer, AppColors.activeLight);
+    expect(light.primaryContainer, isNot(light.primary));
+    expect(light.onPrimaryContainer, light.onSurface);
+    expect(light.onSecondaryContainer, light.onSurface);
+    expect(
+      light.primaryContainer.computeLuminance(),
+      greaterThan(light.surfaceContainerHighest.computeLuminance()),
+    );
+  });
+
+  testWidgets('theme settings only offer light, dark, and system', (
+    tester,
+  ) async {
+    final settings = AppSettingsController();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(colorScheme: AppColors.accentScheme(Brightness.light)),
+        home: AppThemeSettingsScreen(settings: settings),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(SegmentedButton<String>), findsOneWidget);
+    expect(find.text(AppStrings.themeLight), findsOneWidget);
+    expect(find.text(AppStrings.themeDark), findsOneWidget);
+    expect(find.text(AppStrings.themeSystem), findsOneWidget);
+    expect(find.text('Accent color'), findsNothing);
+    expect(find.textContaining('#'), findsNothing);
   });
 }

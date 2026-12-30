@@ -3,7 +3,6 @@ import 'package:ascbook/features/reader/reader_selection_toolbar.dart';
 import 'package:ascbook/l10n/strings.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:galley/galley.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 ReaderSelection _selection({
@@ -43,7 +42,7 @@ Future<void> _pump(WidgetTester tester, ReaderSelection? selection) {
 }
 
 Finder _tooltip(String message) => find.byWidgetPredicate(
-  (widget) => widget is M3ETooltip && widget.message == message,
+  (widget) => widget is Tooltip && widget.message == message,
 );
 
 void main() {
@@ -80,10 +79,32 @@ void main() {
     expect(_tooltip(AppStrings.noteAction), findsOneWidget);
     expect(_tooltip(AppStrings.dictionaryAction), findsOneWidget);
     expect(_tooltip(AppStrings.copyAction), findsOneWidget);
-    expect(find.byIcon(AppIcons.highlight), findsOneWidget);
-    expect(find.byIcon(AppIcons.note), findsOneWidget);
-    expect(find.byIcon(AppIcons.dictionary), findsOneWidget);
-    expect(find.byIcon(AppIcons.copy), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is AppIcon && identical(widget.icon, AppIcons.highlight),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is AppIcon && identical(widget.icon, AppIcons.note),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is AppIcon && identical(widget.icon, AppIcons.dictionary),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is AppIcon && identical(widget.icon, AppIcons.copy),
+      ),
+      findsOneWidget,
+    );
     for (final action in [
       AppStrings.highlightAction,
       AppStrings.noteAction,

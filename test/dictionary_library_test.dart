@@ -203,9 +203,8 @@ Uint8List _encodeDictZip(Uint8List data, int chunkLength) {
   header.add(xlen);
   header.add([0x52, 0x41]);
   final slen = Uint8List(2);
-  ByteData.sublistView(
-    slen,
-  ).setUint16(0, 6 + compressed.length * 2, Endian.little);
+  ByteData.sublistView(slen)
+      .setUint16(0, 6 + compressed.length * 2, Endian.little);
   header.add(slen);
   final ra = Uint8List(6 + compressed.length * 2);
   final raData = ByteData.sublistView(ra);

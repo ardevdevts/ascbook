@@ -1,11 +1,13 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
+import '../../core/app_colors.dart';
 import '../../core/app_icons.dart';
 import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
 import 'drive_storage_meter.dart';
 import 'drive_sync_controller.dart';
+import '../../core/app_icon_button.dart';
 
 /// Topbar cloud button that opens a small sync panel with progress, storage,
 /// last sync time, the selected book count, and quick actions.
@@ -50,26 +52,29 @@ class _DriveSyncStatusButtonState extends State<DriveSyncStatusButton> {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        final scheme = Theme.of(context).colorScheme;
+        final accent = AppColors.accentFor(Theme.of(context).colorScheme);
         final Widget icon;
         if (controller.syncing || controller.connecting) {
-          icon = const SizedBox(
-            width: 16,
-            height: 16,
-            child: M3EProgressIndicator.circular(strokeWidth: 2),
+          icon = SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: accent.onSurface,
+            ),
           );
         } else {
           final hasError =
               controller.lastError != null || controller.connectError != null;
           final offline = controller.connected && controller.offline;
-          icon = Icon(
+          icon = AppIcon(
             offline ? AppIcons.cloudOff : AppIcons.cloud,
-            size: 20,
+            size: 24,
             color: hasError
-                ? scheme.error
+                ? accent.error
                 : controller.connected && !controller.paused
-                ? scheme.onSurface
-                : scheme.onSurfaceVariant,
+                ? accent.onSurface
+                : accent.onSurfaceVariant,
           );
         }
         final tooltip = controller.connected && controller.offline
@@ -79,12 +84,12 @@ class _DriveSyncStatusButtonState extends State<DriveSyncStatusButton> {
             : controller.connected && controller.waitingForWifi
             ? AppStrings.googleDriveWaitingForWifiShort
             : AppStrings.googleDriveSection;
-        return M3EIconButton(
+        return AppIconButton(
           tooltip: tooltip,
           icon: icon,
           onPressed: () => _openPanel(context),
-          variant: M3EIconButtonVariant.tonal,
-          size: M3EIconButtonSize.sm,
+          variant: AppIconButtonVariant.standard,
+          size: AppIconButtonSize.sm,
         );
       },
     );
@@ -101,7 +106,9 @@ class _SyncPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
     final config = controller.config;
     final result = controller.lastResult;
     final lastSync = config.lastSyncAt;
@@ -113,21 +120,21 @@ class _SyncPanel extends StatelessWidget {
 
     final Widget primaryAction;
     if (controller.syncing) {
-      primaryAction = M3EButton.icon(style: M3EButtonStyle.filled, 
+      primaryAction = FilledButton.icon(
         onPressed: () => controller.pauseSync(),
-        icon: const Icon(AppIcons.pause, size: 18),
+        icon: const AppIcon(AppIcons.pause, size: 18),
         label: const Text(AppStrings.googleDrivePause),
       );
     } else if (controller.paused) {
-      primaryAction = M3EButton.icon(style: M3EButtonStyle.filled, 
+      primaryAction = FilledButton.icon(
         onPressed: controller.connected ? () => controller.resumeSync() : null,
-        icon: const Icon(AppIcons.play, size: 18),
+        icon: const AppIcon(AppIcons.play, size: 18),
         label: const Text(AppStrings.googleDriveResume),
       );
     } else {
-      primaryAction = M3EButton.icon(style: M3EButtonStyle.filled, 
+      primaryAction = FilledButton.icon(
         onPressed: controller.canSyncNow ? () => controller.syncNow() : null,
-        icon: const Icon(AppIcons.sync, size: 18),
+        icon: const AppIcon(AppIcons.sync, size: 18),
         label: const Text(AppStrings.googleDriveSyncNow),
       );
     }
@@ -142,7 +149,7 @@ class _SyncPanel extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(
+                AppIcon(
                   offline ? AppIcons.cloudOff : AppIcons.cloud,
                   size: 20,
                   color: offline ? scheme.onSurfaceVariant : scheme.primary,
@@ -173,7 +180,7 @@ class _SyncPanel extends StatelessWidget {
               const SizedBox(height: 10),
               const ClipRRect(
                 borderRadius: BorderRadius.all(Radius.circular(2)),
-                child: M3EProgressIndicator.linear(strokeWidth: 4),
+                child: LinearProgressIndicator(minHeight: 4),
               ),
               const SizedBox(height: 8),
               Text(
@@ -186,7 +193,7 @@ class _SyncPanel extends StatelessWidget {
               const SizedBox(height: 10),
               const ClipRRect(
                 borderRadius: BorderRadius.all(Radius.circular(2)),
-                child: M3EProgressIndicator.linear(strokeWidth: 4),
+                child: LinearProgressIndicator(minHeight: 4),
               ),
               const SizedBox(height: 8),
               Text(
@@ -249,7 +256,7 @@ class _SyncPanel extends StatelessWidget {
               const SizedBox(height: 12),
               Row(
                 children: [
-                  Icon(
+                  AppIcon(
                     AppIcons.storage,
                     size: 18,
                     color: scheme.onSurfaceVariant,
@@ -284,9 +291,9 @@ class _SyncPanel extends StatelessWidget {
             const SizedBox(height: 12),
             primaryAction,
             const SizedBox(height: 8),
-            M3EButton.icon(style: M3EButtonStyle.outlined, 
+            OutlinedButton.icon(
               onPressed: onManage,
-              icon: const Icon(AppIcons.tune, size: 18),
+              icon: const AppIcon(AppIcons.tune, size: 18),
               label: const Text(AppStrings.googleDriveManage),
             ),
           ],
@@ -306,7 +313,7 @@ class _SyncPanel extends StatelessWidget {
 class _SyncInfoRow extends StatelessWidget {
   const _SyncInfoRow({required this.icon, required this.title, this.subtitle});
 
-  final IconData icon;
+  final AppIconData icon;
   final String title;
   final String? subtitle;
 
@@ -314,14 +321,16 @@ class _SyncInfoRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final muted = theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: scheme.onSurfaceVariant),
+            AppIcon(icon, size: 18, color: scheme.onSurfaceVariant),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

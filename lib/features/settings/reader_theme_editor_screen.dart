@@ -1,11 +1,12 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../l10n/strings.dart';
 import 'app_settings.dart';
 import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
 import 'settings_widgets.dart';
+import '../../core/app_icon_button.dart';
 
 const List<String> _swatches = [
   '#FFFFFF',
@@ -112,11 +113,11 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
         title: const Text(AppStrings.deleteTheme),
         content: Text(theme.name),
         actions: [
-          M3EButton.text(
+          TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text(AppStrings.cancel),
           ),
-          M3EButton.filled(
+          FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text(AppStrings.delete),
           ),
@@ -143,7 +144,7 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
     final canDelete =
         widget.theme != null && widget.settings.readerThemes.length > 1;
     return Scaffold(
-      appBar: M3EAppBar.top(
+      appBar: AppBar(
         leading: const AppBackButton(),
         title: Text(
           widget.theme == null
@@ -161,7 +162,7 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
             ),
             const SizedBox(width: 8),
           ],
-          M3EButton.text(onPressed: _save, child: const Text(AppStrings.save)),
+          TextButton(onPressed: _save, child: const Text(AppStrings.save)),
         ],
       ),
       body: Form(
@@ -184,7 +185,9 @@ class _ReaderThemeEditorScreenState extends State<ReaderThemeEditorScreen> {
                 const SizedBox(height: 24),
                 Text(
                   AppStrings.previewLabel,
-                  style: theme.textTheme.labelMediumEmphasized?.copyWith(color: scheme.onSurfaceVariant),
+                  style: theme.textTheme.labelMediumEmphasized?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Row(
@@ -269,17 +272,17 @@ class _TonalIconButton extends StatelessWidget {
     required this.onPressed,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return M3EIconButton(
-      icon: Icon(icon, size: 20),
+    return AppIconButton(
+      icon: AppIcon(icon, size: 20),
       tooltip: tooltip,
-      variant: M3EIconButtonVariant.tonal,
-      size: M3EIconButtonSize.sm,
+      variant: AppIconButtonVariant.tonal,
+      size: AppIconButtonSize.sm,
       onPressed: onPressed,
     );
   }
@@ -304,17 +307,14 @@ class _ColorField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: theme.textTheme.bodyLargeEmphasized,
-        ),
+        Text(label, style: theme.textTheme.bodyLargeEmphasized),
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
             for (final hex in _swatches)
-              M3ETooltip(
+              Tooltip(
                 message: hex,
                 child: InkWell(
                   customBorder: RoundedRectangleBorder(
@@ -382,7 +382,9 @@ class _Preview extends StatelessWidget {
       children: [
         Text(
           title,
-          style: theme.textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: 6),
         Container(
@@ -418,7 +420,7 @@ class _ContrastWarning extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 1),
-            child: Icon(AppIcons.warning, size: 18, color: scheme.error),
+            child: AppIcon(AppIcons.warning, size: 18, color: scheme.error),
           ),
           const SizedBox(width: 8),
           Expanded(

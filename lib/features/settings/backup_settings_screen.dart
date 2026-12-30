@@ -1,8 +1,8 @@
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
@@ -48,7 +48,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(2),
-                child: M3EProgressIndicator.linear(value: _progress?.fraction),
+                child: LinearProgressIndicator(value: _progress?.fraction),
               ),
               const SizedBox(height: 8),
               Text(
@@ -65,7 +65,9 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                               _progress!.completed,
                               _progress!.total,
                             )),
-                style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
               if (_progress?.currentItem case final item?) ...[
                 const SizedBox(height: 2),
@@ -73,7 +75,9 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                   AppStrings.progressCurrentItem(item),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ],
@@ -91,7 +95,7 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
           horizontal: 16,
           vertical: 12,
         ),
-        leading: const Icon(AppIcons.archive, size: 20),
+        leading: const AppIcon(AppIcons.archive, size: 20),
         title: const Text(AppStrings.createBackup),
         enabled: !_busy,
         onTap: _createBackup,
@@ -107,14 +111,14 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
           horizontal: 16,
           vertical: 12,
         ),
-        leading: const Icon(AppIcons.restore, size: 20),
+        leading: const AppIcon(AppIcons.restore, size: 20),
         title: const Text(AppStrings.restoreBackup),
         enabled: !_busy,
         onTap: _restoreBackup,
       ),
     ];
     return Scaffold(
-      appBar: M3EAppBar.top(
+      appBar: AppBar(
         leading: const AppBackButton(),
         title: const Text(AppStrings.backupSection),
       ),
@@ -165,11 +169,11 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
             ),
           ),
           actions: [
-            M3EButton.text(
+            TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
               child: const Text(AppStrings.cancel),
             ),
-            M3EButton.filled(
+            FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text(AppStrings.createBackup),
             ),
@@ -261,15 +265,15 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                       style: theme.textTheme.labelLarge,
                     ),
                     const SizedBox(height: 8),
-                    M3ESegmentedButton<RestoreMode>(
+                    SegmentedButton<RestoreMode>(
                       segments: const [
-                        M3ESegment(
+                        ButtonSegment(
                           value: RestoreMode.merge,
-                          label: AppStrings.restoreModeMerge,
+                          label: Text(AppStrings.restoreModeMerge),
                         ),
-                        M3ESegment(
+                        ButtonSegment(
                           value: RestoreMode.replace,
-                          label: AppStrings.restoreModeReplace,
+                          label: Text(AppStrings.restoreModeReplace),
                         ),
                       ],
                       selected: {mode},
@@ -287,11 +291,11 @@ class _BackupSettingsScreenState extends State<BackupSettingsScreen> {
                 ),
               ),
               actions: [
-                M3EButton.text(
+                TextButton(
                   onPressed: () => Navigator.of(dialogContext).pop(false),
                   child: const Text(AppStrings.cancel),
                 ),
-                M3EButton.filled(
+                FilledButton(
                   onPressed: () => Navigator.of(dialogContext).pop(true),
                   child: const Text(AppStrings.restoreBackup),
                 ),

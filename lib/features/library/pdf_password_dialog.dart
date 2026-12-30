@@ -1,5 +1,5 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../l10n/strings.dart';
 
@@ -57,12 +57,14 @@ class _PdfPasswordDialogState extends State<_PdfPasswordDialog> {
           children: [
             const Text(AppStrings.pdfPasswordBody),
             const SizedBox(height: 12),
-            M3ETextField(
+            TextField(
               controller: _controller,
               autofocus: true,
               obscureText: true,
-              placeholder: AppStrings.pdfPasswordHint,
-              errorText: _error,
+              decoration: InputDecoration(
+                hintText: AppStrings.pdfPasswordHint,
+                errorText: _error,
+              ),
               onChanged: (_) {
                 if (_error != null) setState(() => _error = null);
               },
@@ -72,11 +74,11 @@ class _PdfPasswordDialogState extends State<_PdfPasswordDialog> {
         ),
       ),
       actions: [
-        M3EButton.text(
+        TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text(AppStrings.cancel),
         ),
-        M3EButton.filled(onPressed: _submit, child: const Text(AppStrings.ok)),
+        FilledButton(onPressed: _submit, child: const Text(AppStrings.ok)),
       ],
     );
   }

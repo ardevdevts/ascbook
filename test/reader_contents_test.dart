@@ -5,13 +5,12 @@ import 'package:ascbook/features/reader/reader_ribbon.dart';
 import 'package:ascbook/features/settings/app_settings.dart';
 import 'package:ascbook/l10n/strings.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _colors = ReaderColors(background: '#FFFFFF', foreground: '#111111');
 
 Finder _tooltip(String message) => find.byWidgetPredicate(
-  (widget) => widget is M3ETooltip && widget.message == message,
+  (widget) => widget is Tooltip && widget.message == message,
 );
 
 Future<void> _openScreen(
@@ -92,8 +91,25 @@ void main() {
     await tester.tap(find.text(AppStrings.readerDrawerContents));
     await tester.tap(find.text(AppStrings.searchTab));
     await tester.tap(find.text(AppStrings.readerDrawerFont));
-    await tester.tap(find.widgetWithIcon(IconButton, AppIcons.chevronLeft));
-    await tester.tap(find.widgetWithIcon(IconButton, AppIcons.chevronRight));
+    await tester.tap(
+      find.ancestor(
+        of: find.byWidgetPredicate(
+          (widget) =>
+              widget is AppIcon && identical(widget.icon, AppIcons.chevronLeft),
+        ),
+        matching: find.byType(IconButton),
+      ),
+    );
+    await tester.tap(
+      find.ancestor(
+        of: find.byWidgetPredicate(
+          (widget) =>
+              widget is AppIcon &&
+              identical(widget.icon, AppIcons.chevronRight),
+        ),
+        matching: find.byType(IconButton),
+      ),
+    );
     expect(contents, 1);
     expect(search, 1);
     expect(font, 1);
@@ -151,10 +167,23 @@ void main() {
     );
 
     final previous = tester.widget<IconButton>(
-      find.widgetWithIcon(IconButton, AppIcons.chevronLeft),
+      find.ancestor(
+        of: find.byWidgetPredicate(
+          (widget) =>
+              widget is AppIcon && identical(widget.icon, AppIcons.chevronLeft),
+        ),
+        matching: find.byType(IconButton),
+      ),
     );
     final next = tester.widget<IconButton>(
-      find.widgetWithIcon(IconButton, AppIcons.chevronRight),
+      find.ancestor(
+        of: find.byWidgetPredicate(
+          (widget) =>
+              widget is AppIcon &&
+              identical(widget.icon, AppIcons.chevronRight),
+        ),
+        matching: find.byType(IconButton),
+      ),
     );
     expect(previous.onPressed, isNull);
     expect(next.onPressed, isNull);
@@ -289,14 +318,14 @@ void main() {
     await tester.tap(find.text(AppStrings.readerTabNotes));
     await tester.pumpAndSettle();
     expect(
-      (tester.widget<M3EAppBar>(find.byType(M3EAppBar)).title as Text).data,
+      (tester.widget<AppBar>(find.byType(AppBar)).title as Text).data,
       AppStrings.readerTabNotes,
     );
 
     await tester.tap(find.text(AppStrings.readerTabBookmarks));
     await tester.pumpAndSettle();
     expect(
-      (tester.widget<M3EAppBar>(find.byType(M3EAppBar)).title as Text).data,
+      (tester.widget<AppBar>(find.byType(AppBar)).title as Text).data,
       AppStrings.readerTabBookmarks,
     );
   });
@@ -326,18 +355,26 @@ void main() {
     await tester.tap(find.text(AppStrings.readerTabBookmarks));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(AppIcons.more));
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) => widget is AppIcon && identical(widget.icon, AppIcons.more),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text(AppStrings.rename));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(M3ETextField), 'New start');
+    await tester.enterText(find.byType(TextField), 'New start');
     await tester.tap(find.text(AppStrings.save));
     await tester.pumpAndSettle();
     expect(updated?.id, 'bm');
     expect(updated?.note, 'New start');
     expect(find.text('New start'), findsOneWidget);
 
-    await tester.tap(find.byIcon(AppIcons.more));
+    await tester.tap(
+      find.byWidgetPredicate(
+        (widget) => widget is AppIcon && identical(widget.icon, AppIcons.more),
+      ),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text(AppStrings.delete));
     await tester.pumpAndSettle();

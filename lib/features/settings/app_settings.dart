@@ -403,26 +403,6 @@ class ReadingPrefs {
   }
 }
 
-/// Scheme variants available for the dynamic app palette.
-enum AppDynamicColorVariant {
-  tonalSpot('tonalSpot'),
-  fidelity('fidelity'),
-  monochrome('monochrome'),
-  neutral('neutral'),
-  vibrant('vibrant'),
-  expressive('expressive'),
-  content('content'),
-  rainbow('rainbow'),
-  fruitSalad('fruitSalad');
-
-  const AppDynamicColorVariant(this.id);
-
-  final String id;
-
-  static AppDynamicColorVariant fromId(Object? id) =>
-      values.firstWhere((variant) => variant.id == id, orElse: () => tonalSpot);
-}
-
 /// An item the reader can show in its bottom status bar.
 enum ReaderStatusItem { timeLeft, remainingPages, progress, battery }
 
@@ -639,17 +619,10 @@ List<ReaderThemePreset> defaultReaderThemes() => List.of(const [
 
 /// App and reader theme settings, persisted in the `settings` table.
 class AppSettingsController extends ChangeNotifier {
-  /// Built-in reader theme that follows the system accent color.
+  /// Built-in reader theme that follows the app color schemes.
   static const dynamicThemeId = 'dynamic';
 
   static const _kAppTheme = 'app.theme_mode';
-  static const _kAppColorScheme = 'app.color_scheme';
-  static const _kAppAccentColor = 'app.accent_color';
-  static const _kAppDynamicVariant = 'app.dynamic_variant';
-
-  /// Default accent color of the neutral palette.
-  static const defaultAccentHex = '#0B57D0';
-  static const defaultAccentColor = Color(0xFF0B57D0);
   static const _kReaderThemes = 'reader.themes';
   static const _kSelectedTheme = 'reader.selected_theme';
   static const _kTypography = 'reader.typography';
@@ -664,9 +637,6 @@ class AppSettingsController extends ChangeNotifier {
 
   LibraryRepository? _repository;
   String _appThemeMode = 'light';
-  String _appColorScheme = 'neutral';
-  String _appAccentHex = defaultAccentHex;
-  AppDynamicColorVariant _appDynamicVariant = AppDynamicColorVariant.tonalSpot;
   ReadingPrefs _readingPrefs = const ReadingPrefs();
   Set<ReaderStatusItem> _statusBarItems = const {
     ReaderStatusItem.timeLeft,
@@ -687,8 +657,8 @@ class AppSettingsController extends ChangeNotifier {
   final Set<String> _loadedBookOverrides = {};
   static const int _maxCachedBookOverrides = 32;
   LibraryPrefs _libraryPrefs = const LibraryPrefs();
-  ReaderColors? _dynamicLight;
-  ReaderColors? _dynamicDark;
+  ReaderColors? _accentLight;
+  ReaderColors? _accentDark;
 
   String get appThemeMode => _appThemeMode;
   bool get isDark => switch (_appThemeMode) {
@@ -697,17 +667,7 @@ class AppSettingsController extends ChangeNotifier {
     'dark' => true,
     _ => false,
   };
-  bool get usesDynamicColors => _appColorScheme == 'dynamic';
 
-  /// Selected neutral-palette accent as `#RRGGBB`.
-  String get appAccentHex => _appAccentHex;
-
-  /// Selected neutral-palette accent as a color.
-  Color get appAccentColor =>
-      parseHexColor(_appAccentHex, fallback: defaultAccentColor);
-
-  /// Scheme variant used by the dynamic palette.
-  AppDynamicColorVariant get appDynamicVariant => _appDynamicVariant;
   ReadingPrefs get readingPrefs => _readingPrefs;
   Set<ReaderStatusItem> get statusBarItems => _statusBarItems;
   TtsSettings get tts => _tts;
@@ -736,12 +696,12 @@ class AppSettingsController extends ChangeNotifier {
 
   ReaderThemePreset get dynamicReaderTheme => const ReaderThemePreset(
     id: dynamicThemeId,
-    name: 'Dynamic',
+    name: 'Accent',
     light: ReaderColors(background: '#FFFFFF', foreground: '#1A1A1A'),
     dark: ReaderColors(background: '#121212', foreground: '#E6E6E6'),
   );
 
-  /// Saved themes plus the built-in Dynamic theme.
+  /// Saved themes plus the built-in Accent theme.
   List<ReaderThemePreset> get readerThemes =>
       List.unmodifiable([..._readerThemes, dynamicReaderTheme]);
 
@@ -755,15 +715,15 @@ class AppSettingsController extends ChangeNotifier {
     );
   }
 
-  /// Stores the colors the app theme derived from the system accent color.
+  /// Stores the reader colors derived from the app color schemes.
   ///
   /// Called by the widget tree on build, so it does not notify listeners.
-  void setDynamicReaderColors({
+  void setReaderColors({
     required ReaderColors light,
     required ReaderColors dark,
   }) {
-    _dynamicLight = light;
-    _dynamicDark = dark;
+    _accentLight = light;
+    _accentDark = dark;
   }
 
   /// Colors for the current app mode: light or dark variant.
@@ -772,7 +732,7 @@ class AppSettingsController extends ChangeNotifier {
 
   ReaderColors _colorsForThemeId(String themeId) {
     if (themeId == dynamicThemeId) {
-      final dynamic = isDark ? _dynamicDark : _dynamicLight;
+      final dynamic = isDark ? _accentDark : _accentLight;
       if (dynamic != null) return dynamic;
       return isDark
           ? const ReaderColors(background: '#121212', foreground: '#E6E6E6')
@@ -1004,19 +964,6 @@ class AppSettingsController extends ChangeNotifier {
     if (mode == 'light' || mode == 'dark' || mode == 'system') {
       _appThemeMode = mode as String;
     }
-    final colorScheme = _readSetting(_kAppColorScheme);
-    if (colorScheme == 'neutral' || colorScheme == 'dynamic') {
-      _appColorScheme = colorScheme as String;
-    }
-    final accent = _readSetting(_kAppAccentColor);
-    if (accent is String && isValidHexColor(accent)) {
-      _appAccentHex = accent.trim().toUpperCase();
-    }
-    final variant = _readSetting(_kAppDynamicVariant);
-    if (variant is String &&
-        AppDynamicColorVariant.values.any((v) => v.id == variant)) {
-      _appDynamicVariant = AppDynamicColorVariant.fromId(variant);
-    }
 
     final themesRaw = _readSetting(_kReaderThemes);
     if (themesRaw is List) {
@@ -1141,9 +1088,6 @@ class AppSettingsController extends ChangeNotifier {
   void resetForNewLibrary(LibraryRepository repository) {
     _repository = null;
     _appThemeMode = 'light';
-    _appColorScheme = 'neutral';
-    _appAccentHex = defaultAccentHex;
-    _appDynamicVariant = AppDynamicColorVariant.tonalSpot;
     _readingPrefs = const ReadingPrefs();
     _statusBarItems = const {
       ReaderStatusItem.timeLeft,
@@ -1262,32 +1206,6 @@ class AppSettingsController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setAppColorScheme(String colorScheme) {
-    if (colorScheme != 'neutral' && colorScheme != 'dynamic') return;
-    if (colorScheme == _appColorScheme) return;
-    _appColorScheme = colorScheme;
-    _writeSetting(_kAppColorScheme, colorScheme);
-    notifyListeners();
-  }
-
-  void setAppAccentColor(String hex) {
-    if (!isValidHexColor(hex)) return;
-    final normalized = hex.trim().toUpperCase();
-    if (normalized == _appAccentHex) return;
-    _appAccentHex = normalized;
-    _writeSetting(_kAppAccentColor, _appAccentHex);
-    notifyListeners();
-  }
-
-  void resetAppAccentColor() => setAppAccentColor(defaultAccentHex);
-
-  void setAppDynamicVariant(AppDynamicColorVariant variant) {
-    if (variant == _appDynamicVariant) return;
-    _appDynamicVariant = variant;
-    _writeSetting(_kAppDynamicVariant, variant.id);
-    notifyListeners();
-  }
-
   void saveReaderTheme(ReaderThemePreset preset, {bool select = false}) {
     if (preset.id == dynamicThemeId) return;
     final index = _readerThemes.indexWhere((theme) => theme.id == preset.id);
@@ -1332,22 +1250,6 @@ class AppSettingsController extends ChangeNotifier {
     if (mode == 'light' || mode == 'dark' || mode == 'system') {
       _appThemeMode = mode as String;
       _writeSetting(_kAppTheme, _appThemeMode);
-    }
-    final colorScheme = snapshot['appColorScheme'];
-    if (colorScheme == 'neutral' || colorScheme == 'dynamic') {
-      _appColorScheme = colorScheme as String;
-      _writeSetting(_kAppColorScheme, _appColorScheme);
-    }
-    final accent = snapshot['appAccentColor'];
-    if (accent is String && isValidHexColor(accent)) {
-      _appAccentHex = accent.trim().toUpperCase();
-      _writeSetting(_kAppAccentColor, _appAccentHex);
-    }
-    final variant = snapshot['appDynamicVariant'];
-    if (variant is String &&
-        AppDynamicColorVariant.values.any((v) => v.id == variant)) {
-      _appDynamicVariant = AppDynamicColorVariant.fromId(variant);
-      _writeSetting(_kAppDynamicVariant, _appDynamicVariant.id);
     }
 
     final themesRaw = snapshot['readerThemes'];
@@ -1455,9 +1357,6 @@ class AppSettingsController extends ChangeNotifier {
   /// Portable settings snapshot written into a backup's `settings.json`.
   Map<String, Object?> backupSnapshot() => {
     'themeMode': _appThemeMode,
-    'appColorScheme': _appColorScheme,
-    'appAccentColor': _appAccentHex,
-    'appDynamicVariant': _appDynamicVariant.id,
     'readerThemes': [for (final theme in _readerThemes) theme.toJson()],
     'selectedReaderTheme': _selectedReaderThemeId,
     'typography': _typography.toJson(),

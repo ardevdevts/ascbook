@@ -2,7 +2,7 @@
 
 Settings split into four scopes:
 
-- **App appearance** — theme mode and color palette.
+- **App appearance** — theme mode.
 - **Global reader defaults** — themes, typography, and reading behavior.
 - **Library preferences** — view mode and sort.
 - **Per-book overrides** — an optional override of the reader defaults for one
@@ -15,9 +15,6 @@ group listed below except where noted.
 | Key | Group |
 |-----|-------|
 | `app.theme_mode` | Light / dark / system |
-| `app.color_scheme` | Neutral or dynamic palette |
-| `app.accent_color` | Neutral-palette accent color |
-| `app.dynamic_variant` | Dynamic-palette tonal variant |
 | `reader.themes` | Saved reader themes |
 | `reader.selected_theme` | Active reader theme |
 | `reader.typography` | Global typography |
@@ -31,13 +28,10 @@ group listed below except where noted.
 ## App appearance
 
 - **Theme mode** — light, dark, or system. Default is light.
-- **Palette** — neutral or dynamic. The neutral palette derives its scheme
-  from a user-selected accent color (preset swatches or a `#RRGGBB` value,
-  default `#0B57D0`); dynamic color derives the accent from the platform
-  wallpaper and falls back to the neutral accent where the platform does not
-  provide one. The dynamic palette also offers Material tonal variants:
-  tonal spot, fidelity, monochrome, neutral, vibrant, expressive, content,
-  rainbow, and fruit salad.
+- **Accent** — fixed monochrome accent: white in dark mode and near-black in
+  light mode. Selected/active fills use a lighter neutral surface instead of
+  the accent color. It is not user-selectable. Legacy palette/accent settings
+  and backup keys are ignored.
 
 ## Reading settings
 

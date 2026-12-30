@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 import 'package:path/path.dart' as p;
@@ -24,6 +23,7 @@ import 'reader_chrome_style.dart';
 import '../tts/tts_sources.dart';
 import 'markdown_view.dart';
 import 'reader_tts_bar.dart';
+import '../../core/app_icon_button.dart';
 
 /// Opens a plain text or Markdown file with a rendered Markdown preview and
 /// simple in-place editing.
@@ -333,16 +333,16 @@ class _TextReaderScreenState extends State<TextReaderScreen>
         title: const Text(AppStrings.textReaderUnsavedTitle),
         content: const Text(AppStrings.textReaderUnsavedBody),
         actions: [
-          M3EButton.text(
+          TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: const Text(AppStrings.cancel),
           ),
-          M3EButton.text(
+          TextButton(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(_UnsavedAction.discard),
             child: const Text(AppStrings.textReaderDiscard),
           ),
-          M3EButton.filled(
+          FilledButton(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(_UnsavedAction.save),
             child: const Text(AppStrings.save),
@@ -420,7 +420,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
         onPopInvokedWithResult: _onPopInvoked,
         child: Scaffold(
           backgroundColor: colors.backgroundColor,
-          appBar: M3EAppBar.top(
+          appBar: AppBar(
             backgroundColor: colors.backgroundColor,
             foregroundColor: colors.foregroundColor,
             elevation: 0,
@@ -438,7 +438,8 @@ class _TextReaderScreenState extends State<TextReaderScreen>
               widget.book.title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleLargeEmphasized?.copyWith(color: colors.foregroundColor),
+              style: Theme.of(context).textTheme.titleLargeEmphasized
+                  ?.copyWith(color: colors.foregroundColor),
             ),
             actions: _actions(colors),
           ),
@@ -466,24 +467,24 @@ class _TextReaderScreenState extends State<TextReaderScreen>
 
   Widget _appBarButton(
     ReaderColors colors,
-    IconData icon,
+    AppIconData icon,
     String tooltip,
     VoidCallback? onPressed, {
     Widget? child,
   }) {
     final fg = colors.foregroundColor;
-    return M3EIconButton(
+    return AppIconButton(
       tooltip: tooltip,
       onPressed: onPressed,
-      variant: M3EIconButtonVariant.tonal,
-      size: M3EIconButtonSize.sm,
-      decoration: M3EIconButtonDecoration(
+      variant: AppIconButtonVariant.tonal,
+      size: AppIconButtonSize.sm,
+      decoration: AppIconButtonDecoration(
         backgroundColor: WidgetStatePropertyAll(fg.withValues(alpha: 0.08)),
         foregroundColor: WidgetStatePropertyAll(
           onPressed == null ? fg.withValues(alpha: 0.3) : fg,
         ),
       ),
-      icon: child ?? Icon(icon, size: 20),
+      icon: child ?? AppIcon(icon, size: 20),
     );
   }
 
@@ -508,7 +509,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
           child: _saving
               ? const SizedBox.square(
                   dimension: 18,
-                  child: M3EProgressIndicator.circular(strokeWidth: 2),
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : null,
         ),
@@ -549,7 +550,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
   Widget _body(ReaderColors colors) {
     if (_loading) {
       return Center(
-        child: M3EProgressIndicator.circular(color: colors.foregroundColor),
+        child: CircularProgressIndicator(color: colors.foregroundColor),
       );
     }
     if (_error != null) {
@@ -559,7 +560,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
+              AppIcon(
                 AppIcons.warning,
                 size: 32,
                 color: readerMutedTextColor(colors),
@@ -568,9 +569,8 @@ class _TextReaderScreenState extends State<TextReaderScreen>
               Text(
                 AppStrings.textReaderOpenFailed,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: colors.foregroundColor,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: colors.foregroundColor),
               ),
             ],
           ),

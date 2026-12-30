@@ -1,10 +1,11 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_back_button.dart';
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
+import '../../core/m3_surface.dart';
 
 class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
@@ -35,7 +36,7 @@ class AboutScreen extends StatelessWidget {
     final scheme = theme.colorScheme;
 
     return Scaffold(
-      appBar: M3EAppBar.top(
+      appBar: AppBar(
         leading: const AppBackButton(),
         title: const Text(AppStrings.about),
       ),
@@ -63,7 +64,8 @@ class AboutScreen extends StatelessWidget {
                           alignment: Alignment.center,
                           child: Text(
                             AppStrings.aboutInitials,
-                            style: theme.textTheme.titleMediumEmphasized?.copyWith(color: scheme.onPrimaryContainer),
+                            style: theme.textTheme.titleMediumEmphasized
+                                ?.copyWith(color: scheme.onPrimaryContainer),
                           ),
                         ),
                       ),
@@ -80,7 +82,9 @@ class AboutScreen extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             AppStrings.aboutHandle,
-                            style: theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                           const SizedBox(height: 8),
                           Text(
@@ -176,12 +180,12 @@ class AboutScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    M3EButton.icon(style: M3EButtonStyle.text, 
+                    TextButton.icon(
                       onPressed: () => showLicensePage(
                         context: context,
                         applicationName: AppStrings.appTitle,
                       ),
-                      icon: const Icon(AppIcons.info, size: 18),
+                      icon: const AppIcon(AppIcons.info, size: 18),
                       label: const Text(AppStrings.aboutThirdPartyLicenses),
                     ),
                   ],
@@ -205,10 +209,7 @@ class AboutScreen extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(bottom: 8, left: 4),
-          child: Text(
-            title,
-            style: theme.textTheme.titleMediumEmphasized,
-          ),
+          child: Text(title, style: theme.textTheme.titleMediumEmphasized),
         ),
         _Panel(padding: const EdgeInsets.all(16), child: child),
       ],
@@ -219,23 +220,23 @@ class AboutScreen extends StatelessWidget {
     BuildContext context, {
     required String label,
     required Uri url,
-  }) => M3EButton.icon(style: M3EButtonStyle.outlined, 
+  }) => OutlinedButton.icon(
     onPressed: () => _openLink(context, url),
-    icon: const Icon(AppIcons.externalLink, size: 18),
+    icon: const AppIcon(AppIcons.externalLink, size: 18),
     label: Text(label),
   );
 
   Widget _linkTile(
     BuildContext context, {
-    required IconData icon,
+    required AppIconData icon,
     required String title,
     required Uri url,
   }) {
     final scheme = Theme.of(context).colorScheme;
     return ListTile(
-      leading: Icon(icon, size: 20),
+      leading: AppIcon(icon, size: 20),
       title: Text(title),
-      trailing: Icon(AppIcons.chevronRight, size: 18, color: scheme.outline),
+      trailing: AppIcon(AppIcons.chevronRight, size: 18, color: scheme.outline),
       onTap: () => _openLink(context, url),
     );
   }
@@ -244,12 +245,12 @@ class AboutScreen extends StatelessWidget {
 class _InfoTile extends StatelessWidget {
   const _InfoTile({required this.icon, required this.title});
 
-  final IconData icon;
+  final AppIconData icon;
   final String title;
 
   @override
   Widget build(BuildContext context) =>
-      ListTile(leading: Icon(icon, size: 20), title: Text(title));
+      ListTile(leading: AppIcon(icon, size: 20), title: Text(title));
 }
 
 class _Panel extends StatelessWidget {
@@ -260,10 +261,6 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return M3ECard(
-      variant: M3ECardVariant.filled,
-      padding: padding,
-      child: child,
-    );
+    return AppCard(padding: padding, child: child);
   }
 }

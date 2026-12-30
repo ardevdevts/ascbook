@@ -1,11 +1,12 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
 import '../../l10n/strings.dart';
 import 'collection_detector.dart';
 import 'library_store.dart';
 import '../../core/app_icons.dart';
 import '../../core/m3_surface.dart';
+import '../../core/app_icon_button.dart';
 
 Future<String?> _promptName(
   BuildContext context,
@@ -19,19 +20,19 @@ Future<String?> _promptName(
       title: Text(title),
       content: SizedBox(
         width: 360,
-        child: M3ETextField(
+        child: TextField(
           controller: controller,
           autofocus: true,
-          label: AppStrings.nameLabel,
+          decoration: InputDecoration(labelText: AppStrings.nameLabel),
           onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
         ),
       ),
       actions: [
-        M3EButton.text(
+        TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(),
           child: const Text(AppStrings.cancel),
         ),
-        M3EButton.filled(
+        FilledButton(
           onPressed: () => Navigator.of(dialogContext).pop(controller.text),
           child: const Text(AppStrings.save),
         ),
@@ -87,11 +88,11 @@ Future<bool> _confirm(
       title: Text(title),
       content: Text(body),
       actions: [
-        M3EButton.text(
+        TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(false),
           child: const Text(AppStrings.cancel),
         ),
-        M3EButton.filled(
+        FilledButton(
           onPressed: () => Navigator.of(dialogContext).pop(true),
           child: Text(action),
         ),
@@ -195,7 +196,7 @@ class _AuthorsDialogState extends State<AuthorsDialog> {
                           title: Text(author.name),
                           subtitle: Text(AppStrings.bookCount(author.count)),
                           trailing: PopupMenuButton<String>(
-                            icon: const Icon(AppIcons.more, size: 20),
+                            icon: const AppIcon(AppIcons.more, size: 20),
                             tooltip: AppStrings.bookMenuTooltip,
                             onSelected: (value) {
                               if (value == 'rename') _rename(author);
@@ -337,15 +338,20 @@ class _TagsDialogState extends State<TagsDialog> {
               child: Row(
                 children: [
                   Expanded(
-                    child: M3ETextField(
+                    child: TextField(
                       controller: _newTag,
-                      placeholder: AppStrings.newTagLabel,
-                      density: -3,
+                      decoration: const InputDecoration(
+                        hintText: AppStrings.newTagLabel,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                      ),
                       onSubmitted: (_) => _create(),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  M3EButton.filled(
+                  FilledButton(
                     onPressed: _create,
                     child: const Text(AppStrings.create),
                   ),
@@ -371,7 +377,7 @@ class _TagsDialogState extends State<TagsDialog> {
                           title: Text(tag.name),
                           subtitle: Text(AppStrings.bookCount(tag.count)),
                           trailing: PopupMenuButton<String>(
-                            icon: const Icon(AppIcons.more, size: 20),
+                            icon: const AppIcon(AppIcons.more, size: 20),
                             tooltip: AppStrings.bookMenuTooltip,
                             onSelected: (value) {
                               if (value == 'rename') _rename(tag);
@@ -561,15 +567,20 @@ class _CollectionsDialogState extends State<CollectionsDialog> {
               child: Row(
                 children: [
                   Expanded(
-                    child: M3ETextField(
+                    child: TextField(
                       controller: _newCollection,
-                      placeholder: AppStrings.newCollection,
-                      density: -3,
+                      decoration: const InputDecoration(
+                        hintText: AppStrings.newCollection,
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                      ),
                       onSubmitted: (_) => _create(),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  M3EButton.filled(
+                  FilledButton(
                     onPressed: _create,
                     child: const Text(AppStrings.create),
                   ),
@@ -580,15 +591,15 @@ class _CollectionsDialogState extends State<CollectionsDialog> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: Row(
                 children: [
-                  M3EButton.icon(style: M3EButtonStyle.outlined, 
+                  OutlinedButton.icon(
                     onPressed: _detecting ? null : _detect,
                     icon: _detecting
                         ? const SizedBox(
                             width: 16,
                             height: 16,
-                            child: M3EProgressIndicator.circular(strokeWidth: 2),
+                            child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(AppIcons.search, size: 18),
+                        : const AppIcon(AppIcons.search, size: 18),
                     label: Text(
                       _detecting && _progress != null
                           ? '${AppStrings.detectingCollections} '
@@ -620,7 +631,7 @@ class _CollectionsDialogState extends State<CollectionsDialog> {
                             AppStrings.bookCount(_countFor(collection.id)),
                           ),
                           trailing: PopupMenuButton<String>(
-                            icon: const Icon(AppIcons.more, size: 20),
+                            icon: const AppIcon(AppIcons.more, size: 20),
                             tooltip: AppStrings.bookMenuTooltip,
                             onSelected: (value) {
                               if (value == 'rename') _rename(collection);
@@ -693,17 +704,17 @@ class _TonalIconButton extends StatelessWidget {
     required this.onPressed,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return M3EIconButton(
-      icon: Icon(icon, size: 20),
+    return AppIconButton(
+      icon: AppIcon(icon, size: 20),
       tooltip: tooltip,
-      variant: M3EIconButtonVariant.tonal,
-      size: M3EIconButtonSize.sm,
+      variant: AppIconButtonVariant.tonal,
+      size: AppIconButtonSize.sm,
       onPressed: onPressed,
     );
   }

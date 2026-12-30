@@ -1,11 +1,14 @@
-import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_back_button.dart';
+import '../../core/app_empty_state.dart';
+import '../../core/app_drawer_theme.dart';
 import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
+import '../../core/m3_surface.dart';
+import '../../core/app_icon_button.dart';
 
 /// One row of the book contents: a chapter, a section, or a PDF outline item.
 ///
@@ -128,11 +131,11 @@ class _ReaderNavigationScreenState extends State<ReaderNavigationScreen>
         title: const Text(AppStrings.deleteBookmarkTitle),
         content: const Text(AppStrings.deleteBookmarkBody),
         actions: [
-          M3EButton.text(
+          TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: const Text(AppStrings.cancel),
           ),
-          M3EButton.text(
+          TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text(AppStrings.delete),
           ),
@@ -165,72 +168,74 @@ class _ReaderNavigationScreenState extends State<ReaderNavigationScreen>
       }.contains(note.noteType);
     }).toList();
 
-    return Scaffold(
-      appBar: M3EAppBar.top(
-        leading: const AppBackButton(),
-        centerTitle: true,
-        title: Text(_titleForTab(_tabs.index)),
-        actions: [
-          _TonalIconButton(
-            tooltip: AppStrings.close,
-            icon: AppIcons.close,
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          TabBar(
-            controller: _tabs,
-            isScrollable: true,
-            labelPadding: const EdgeInsets.symmetric(horizontal: 12),
-            tabs: const [
-              Tab(text: AppStrings.readerTabContents),
-              Tab(text: AppStrings.readerTabNotes),
-              Tab(text: AppStrings.readerTabHighlights),
-              Tab(text: AppStrings.readerTabBookmarks),
-            ],
-          ),
-          Expanded(
-            child: TabBarView(
+    return AppDrawerTheme(
+      child: Scaffold(
+        appBar: AppBar(
+          leading: const AppBackButton(),
+          centerTitle: true,
+          title: Text(_titleForTab(_tabs.index)),
+          actions: [
+            _TonalIconButton(
+              tooltip: AppStrings.close,
+              icon: AppIcons.close,
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
+        ),
+        body: Column(
+          children: [
+            TabBar(
               controller: _tabs,
-              children: [
-                _ContentsList(
-                  entries: widget.contents,
-                  emptyMessage: widget.emptyContentsMessage,
-                  currentTitle: widget.currentTitle,
-                  currentPageLabel: widget.currentPageLabel,
-                  progress: widget.progress,
-                ),
-                _NoteList(
-                  notes: generalNotes,
-                  icon: AppIcons.note,
-                  emptyMessage: AppStrings.readerNotesEmpty,
-                  preferNoteBody: true,
-                  onOpen: widget.onOpenNote,
-                ),
-                _NoteList(
-                  notes: highlights,
-                  icon: AppIcons.highlight,
-                  emptyMessage: AppStrings.readerHighlightsEmpty,
-                  onOpen: widget.onOpenNote,
-                ),
-                _NoteList(
-                  notes: bookmarks,
-                  icon: AppIcons.bookmark,
-                  emptyMessage: AppStrings.readerBookmarksEmpty,
-                  onOpen: widget.onOpenNote,
-                  onRename: widget.onUpdateNote == null
-                      ? null
-                      : _renameBookmark,
-                  onDelete: widget.onDeleteNote == null
-                      ? null
-                      : _deleteBookmark,
-                ),
+              isScrollable: true,
+              labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+              tabs: const [
+                Tab(text: AppStrings.readerTabContents),
+                Tab(text: AppStrings.readerTabNotes),
+                Tab(text: AppStrings.readerTabHighlights),
+                Tab(text: AppStrings.readerTabBookmarks),
               ],
             ),
-          ),
-        ],
+            Expanded(
+              child: TabBarView(
+                controller: _tabs,
+                children: [
+                  _ContentsList(
+                    entries: widget.contents,
+                    emptyMessage: widget.emptyContentsMessage,
+                    currentTitle: widget.currentTitle,
+                    currentPageLabel: widget.currentPageLabel,
+                    progress: widget.progress,
+                  ),
+                  _NoteList(
+                    notes: generalNotes,
+                    icon: AppIcons.note,
+                    emptyMessage: AppStrings.readerNotesEmpty,
+                    preferNoteBody: true,
+                    onOpen: widget.onOpenNote,
+                  ),
+                  _NoteList(
+                    notes: highlights,
+                    icon: AppIcons.highlight,
+                    emptyMessage: AppStrings.readerHighlightsEmpty,
+                    onOpen: widget.onOpenNote,
+                  ),
+                  _NoteList(
+                    notes: bookmarks,
+                    icon: AppIcons.bookmark,
+                    emptyMessage: AppStrings.readerBookmarksEmpty,
+                    onOpen: widget.onOpenNote,
+                    onRename: widget.onUpdateNote == null
+                        ? null
+                        : _renameBookmark,
+                    onDelete: widget.onDeleteNote == null
+                        ? null
+                        : _deleteBookmark,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -244,17 +249,17 @@ class _TonalIconButton extends StatelessWidget {
     required this.onPressed,
   });
 
-  final IconData icon;
+  final AppIconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return M3EIconButton(
-      icon: Icon(icon, size: 20),
+    return AppIconButton(
+      icon: AppIcon(icon, size: 20),
       tooltip: tooltip,
-      variant: M3EIconButtonVariant.tonal,
-      size: M3EIconButtonSize.sm,
+      variant: AppIconButtonVariant.tonal,
+      size: AppIconButtonSize.sm,
       onPressed: onPressed,
     );
   }
@@ -269,8 +274,7 @@ class _Panel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return M3ECard(
-      variant: M3ECardVariant.filled,
+    return AppCard(
       color: scheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(16),
       child: Column(
@@ -284,30 +288,12 @@ class _Panel extends StatelessWidget {
 class _EmptyState extends StatelessWidget {
   const _EmptyState({required this.icon, required this.message});
 
-  final IconData icon;
+  final AppIconData icon;
   final String message;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 36, color: muted),
-            const SizedBox(height: 12),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-            ),
-          ],
-        ),
-      ),
-    );
+    return AppEmptyState(icon: icon, title: message);
   }
 }
 
@@ -436,18 +422,22 @@ class _CurrentLocationCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(AppIcons.book, size: 16, color: scheme.primary),
+                  AppIcon(AppIcons.book, size: 16, color: scheme.primary),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       AppStrings.currentlyReadingLabel,
-                      style: theme.textTheme.labelMediumEmphasized?.copyWith(color: scheme.primary),
+                      style: theme.textTheme.labelMediumEmphasized?.copyWith(
+                        color: scheme.primary,
+                      ),
                     ),
                   ),
                   if (value != null)
                     Text(
                       '${(value * 100).round()}%',
-                      style: theme.textTheme.labelMediumEmphasized?.copyWith(color: scheme.onSurfaceVariant),
+                      style: theme.textTheme.labelMediumEmphasized?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                 ],
               ),
@@ -473,10 +463,10 @@ class _CurrentLocationCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(2),
-                  child: M3EProgressIndicator.linear(
+                  child: LinearProgressIndicator(
                     value: value,
-                    strokeWidth: 4,
-                    trackColor: scheme.surfaceContainerHighest,
+                    minHeight: 4,
+                    backgroundColor: scheme.surfaceContainerHighest,
                     color: scheme.primary,
                   ),
                 ),
@@ -513,14 +503,15 @@ class _ContentsTile extends StatelessWidget {
         entry.title,
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
-        style: (entry.selected
-                ? theme.textTheme.bodyMediumEmphasized
-                : theme.textTheme.bodyMedium)
-            ?.copyWith(
-              color: entry.selected
-                  ? scheme.onPrimaryContainer
-                  : scheme.onSurface,
-            ),
+        style:
+            (entry.selected
+                    ? theme.textTheme.bodyMediumEmphasized
+                    : theme.textTheme.bodyMedium)
+                ?.copyWith(
+                  color: entry.selected
+                      ? scheme.onPrimaryContainer
+                      : scheme.onSurface,
+                ),
       ),
       trailing: entry.selected || entry.trailing != null
           ? Row(
@@ -538,7 +529,9 @@ class _ContentsTile extends StatelessWidget {
                     ),
                     child: Text(
                       AppStrings.currentBadge,
-                      style: theme.textTheme.labelSmallEmphasized?.copyWith(color: scheme.onPrimary),
+                      style: theme.textTheme.labelSmallEmphasized?.copyWith(
+                        color: scheme.onPrimary,
+                      ),
                     ),
                   ),
                 if (entry.selected && entry.trailing != null)
@@ -577,7 +570,7 @@ class _NoteList extends StatelessWidget {
   });
 
   final List<BookNote> notes;
-  final IconData icon;
+  final AppIconData icon;
   final String emptyMessage;
   final void Function(BookNote note) onOpen;
   final bool preferNoteBody;
@@ -622,15 +615,19 @@ class _NoteList extends StatelessWidget {
         final subtitle = _subtitleFor(note);
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
-          child: M3EListItem(
-            headline: _titleFor(note),
-            supportingText: subtitle,
-            leading: Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+          child: ListTile(
+            title: Text(_titleFor(note)),
+            subtitle: subtitle == null ? null : Text(subtitle),
+            leading: AppIcon(icon, size: 20, color: scheme.onSurfaceVariant),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (note.page == null)
-                  Icon(AppIcons.chevronRight, size: 18, color: scheme.outline)
+                  AppIcon(
+                    AppIcons.chevronRight,
+                    size: 18,
+                    color: scheme.outline,
+                  )
                 else
                   Text(
                     AppStrings.pageNumberLabel(note.page!),
@@ -641,7 +638,7 @@ class _NoteList extends StatelessWidget {
                 if (hasMenu)
                   PopupMenuButton<_NoteMenuAction>(
                     tooltip: AppStrings.moreOptions,
-                    icon: Icon(
+                    icon: AppIcon(
                       AppIcons.more,
                       size: 18,
                       color: scheme.onSurfaceVariant,
@@ -660,7 +657,7 @@ class _NoteList extends StatelessWidget {
                           value: _NoteMenuAction.rename,
                           child: ListTile(
                             contentPadding: EdgeInsets.zero,
-                            leading: Icon(AppIcons.edit, size: 18),
+                            leading: AppIcon(AppIcons.edit, size: 18),
                             title: Text(AppStrings.rename),
                           ),
                         ),
@@ -669,7 +666,7 @@ class _NoteList extends StatelessWidget {
                           value: _NoteMenuAction.delete,
                           child: ListTile(
                             contentPadding: EdgeInsets.zero,
-                            leading: Icon(AppIcons.delete, size: 18),
+                            leading: AppIcon(AppIcons.delete, size: 18),
                             title: Text(AppStrings.delete),
                           ),
                         ),
@@ -718,18 +715,20 @@ class _RenameBookmarkDialogState extends State<_RenameBookmarkDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text(AppStrings.renameBookmarkTitle),
-      content: M3ETextField(
+      content: TextField(
         controller: _controller,
         autofocus: true,
-        placeholder: AppStrings.readerBookmarkUntitled,
+        decoration: InputDecoration(
+          hintText: AppStrings.readerBookmarkUntitled,
+        ),
         onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
       ),
       actions: [
-        M3EButton.text(
+        TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text(AppStrings.cancel),
         ),
-        M3EButton.text(
+        TextButton(
           onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
           child: const Text(AppStrings.save),
         ),

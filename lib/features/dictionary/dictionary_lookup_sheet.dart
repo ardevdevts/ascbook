@@ -1,13 +1,15 @@
 import 'dart:async';
 
 import 'package:html_unescape/html_unescape.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
-import 'package:material_ui/material_ui.dart' hide CornerRounding, RoundedPolygon;
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
 
+import '../../core/app_drawer_theme.dart';
 import '../../core/app_icons.dart';
 import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
 import 'dictionary_library.dart';
+import '../../core/app_icon_button.dart';
 
 Future<void> showDictionaryLookupSheet({
   required BuildContext context,
@@ -19,9 +21,12 @@ Future<void> showDictionaryLookupSheet({
     isScrollControlled: true,
     useSafeArea: true,
     constraints: const BoxConstraints(maxWidth: 720),
-    builder: (_) => FractionallySizedBox(
-      heightFactor: 0.88,
-      child: DictionaryLookupSheet(library: library, query: query),
+    theme: appDrawerBottomSheetTheme(context),
+    builder: (_) => AppDrawerTheme(
+      child: FractionallySizedBox(
+        heightFactor: 0.88,
+        child: DictionaryLookupSheet(library: library, query: query),
+      ),
     ),
   );
 }
@@ -119,12 +124,12 @@ class _DictionaryLookupSheetState extends State<DictionaryLookupSheet> {
                   style: theme.textTheme.titleLargeEmphasized,
                 ),
               ),
-              M3EIconButton(
+              AppIconButton(
                 tooltip: AppStrings.close,
                 onPressed: () => Navigator.of(context).pop(),
-                variant: M3EIconButtonVariant.tonal,
-                size: M3EIconButtonSize.sm,
-                icon: const Icon(AppIcons.close, size: 20),
+                variant: AppIconButtonVariant.tonal,
+                size: AppIconButtonSize.sm,
+                icon: const AppIcon(AppIcons.close, size: 20),
               ),
             ],
           ),
@@ -134,7 +139,7 @@ class _DictionaryLookupSheetState extends State<DictionaryLookupSheet> {
             padding: EdgeInsets.symmetric(horizontal: 16),
             child: ClipRRect(
               borderRadius: BorderRadius.all(Radius.circular(2)),
-              child: M3EProgressIndicator.linear(strokeWidth: 4),
+              child: LinearProgressIndicator(minHeight: 4),
             ),
           ),
         if (_error case final error?)
@@ -188,8 +193,7 @@ class _DictionaryLookupSheetState extends State<DictionaryLookupSheet> {
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final entry = _entries[index];
-        return M3ECard(
-          variant: M3ECardVariant.filled,
+        return AppCard(
           borderRadius: BorderRadius.circular(12),
           padding: EdgeInsets.zero,
           child: ConstrainedBox(
