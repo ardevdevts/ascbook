@@ -22,6 +22,9 @@ import '../tts/tts_controller.dart';
 import 'reader_chrome_style.dart';
 import '../tts/tts_sources.dart';
 import 'markdown_view.dart';
+import 'reader_gesture_layer.dart';
+import 'reader_gestures.dart';
+import 'reader_quick_actions_sheet.dart';
 import 'reader_tts_bar.dart';
 import '../../core/app_icon_button.dart';
 
@@ -78,6 +81,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
   TtsController? _tts;
   bool _ttsActive = false;
   bool _ttsFollowing = false;
+  late final ReaderGestureController _gestureController;
 
   File get _file =>
       File(p.join(widget.rootDirectory.path, widget.book.fileRelativePath));
@@ -107,6 +111,11 @@ class _TextReaderScreenState extends State<TextReaderScreen>
     widget.settings.addListener(_onSettingsChanged);
     final reading = _readingPrefs;
     _keepAwake = reading.keepAwake;
+    _gestureController = ReaderGestureController(
+      settings: widget.settings,
+      bookId: widget.book.id,
+    );
+    unawaited(_gestureController.init());
     _tts = TtsController(onEnded: _onTtsEnded, onNotice: _onTtsNotice)
       ..addListener(_onTtsChanged);
     unawaited(setKeepAwake(_keepAwake));
@@ -118,6 +127,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
   @override
   void dispose() {
     _reportPosition();
+    _gestureController.dispose();
     widget.settings.removeListener(_onSettingsChanged);
     unawaited(setKeepAwake(false));
     unawaited(setReaderFullscreen(false));
@@ -149,9 +159,11 @@ class _TextReaderScreenState extends State<TextReaderScreen>
       _tracker?.resume();
       if (_keepAwake) unawaited(setKeepAwake(true));
       unawaited(setReaderFullscreen(true));
+      unawaited(_gestureController.resumeDeviceControls());
     } else {
       _tracker?.pause();
       unawaited(setKeepAwake(false));
+      unawaited(_gestureController.pauseDeviceControls());
     }
   }
 
@@ -302,6 +314,81 @@ class _TextReaderScreenState extends State<TextReaderScreen>
 
   Future<void> _openTtsSheet() async {
     await showTtsSheet(context, settings: widget.settings, controller: _tts);
+  }
+
+  ReaderGestureSettings get _gestureSettings => widget.settings.readerGestures;
+
+  void _handleReaderTap(Offset localPosition, double width) {
+    final prefs = _gestureSettings;
+    if (!prefs.enabled) return;
+    final gesture = switch (readerTapZoneFor(localPosition.dx, width)) {
+      ReaderTapZone.left => ReaderGesture.tapLeft,
+      ReaderTapZone.center => ReaderGesture.tapCenter,
+      ReaderTapZone.right => ReaderGesture.tapRight,
+    };
+    _runGestureAction(prefs.actionFor(gesture));
+  }
+
+  void _runGestureAction(ReaderGestureAction action) {
+    switch (action) {
+      case ReaderGestureAction.none:
+      case ReaderGestureAction.toggleChrome:
+        break;
+      case ReaderGestureAction.previousPage:
+        _scrollPage(-1);
+      case ReaderGestureAction.nextPage:
+        _scrollPage(1);
+      case ReaderGestureAction.readAloud:
+        unawaited(_toggleGestureListening());
+      case ReaderGestureAction.quickActions:
+      case ReaderGestureAction.brightness:
+      case ReaderGestureAction.volume:
+        unawaited(_openQuickActions());
+      case ReaderGestureAction.bookmark:
+      case ReaderGestureAction.contents:
+      case ReaderGestureAction.search:
+        _showSnackBar(AppStrings.readerActionUnavailable);
+    }
+  }
+
+  void _scrollPage(int direction) {
+    if (!_scroll.hasClients) return;
+    final position = _scroll.position;
+    final target = (position.pixels + direction * position.viewportDimension)
+        .clamp(position.minScrollExtent, position.maxScrollExtent)
+        .toDouble();
+    if ((target - position.pixels).abs() < 1) return;
+    _tracker?.activity();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scroll.jumpTo(target);
+    } else {
+      unawaited(
+        _scroll.animateTo(
+          target,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        ),
+      );
+    }
+  }
+
+  Future<void> _toggleGestureListening() async {
+    final tts = _tts;
+    if (tts == null) return;
+    if (tts.isActive) {
+      await tts.stop();
+      return;
+    }
+    await _startListening();
+  }
+
+  Future<void> _openQuickActions() async {
+    await showReaderQuickActionsSheet(
+      context,
+      settings: widget.settings,
+      gestures: _gestureController,
+      onReadAloud: () => unawaited(_toggleGestureListening()),
+    );
   }
 
   void _startEditing() {
@@ -540,6 +627,12 @@ class _TextReaderScreenState extends State<TextReaderScreen>
         ),
       _appBarButton(
         colors,
+        AppIcons.tune,
+        AppStrings.readerQuickActionsTitle,
+        () => unawaited(_openQuickActions()),
+      ),
+      _appBarButton(
+        colors,
         AppIcons.edit,
         AppStrings.textReaderEdit,
         _startEditing,
@@ -600,7 +693,7 @@ class _TextReaderScreenState extends State<TextReaderScreen>
     final measure = ((base.fontSize ?? 16) * 34).clamp(280.0, 640.0);
     final markdown = _preview && _isMarkdown;
     final itemCount = markdown ? _markdownBlocks.length : _textChunkEnds.length;
-    return NotificationListener<ScrollEndNotification>(
+    final content = NotificationListener<ScrollEndNotification>(
       onNotification: (_) {
         _reportPosition();
         if (_tts?.isActive == true && !_ttsFollowing) {
@@ -639,6 +732,40 @@ class _TextReaderScreenState extends State<TextReaderScreen>
           ),
         ),
       ),
+    );
+    final prefs = _gestureSettings;
+    if (!prefs.enabled) return content;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        Widget surface = content;
+        final hasSwipes =
+            prefs.actionFor(ReaderGesture.swipeLeft) !=
+                ReaderGestureAction.none ||
+            prefs.actionFor(ReaderGesture.swipeRight) !=
+                ReaderGestureAction.none;
+        if (hasSwipes) {
+          surface = ReaderHorizontalSwipeDetector(
+            onSwipe: (direction) {
+              final gesture = direction == ReaderSwipeDirection.left
+                  ? ReaderGesture.swipeLeft
+                  : ReaderGesture.swipeRight;
+              _runGestureAction(prefs.actionFor(gesture));
+            },
+            child: surface,
+          );
+        }
+        surface = ReaderTapListener(
+          onTapAt: (position) =>
+              _handleReaderTap(position, constraints.maxWidth),
+          child: surface,
+        );
+        return ReaderGestureLayer(
+          controller: _gestureController,
+          enabled: prefs.enabled,
+          onAction: _runGestureAction,
+          child: surface,
+        );
+      },
     );
   }
 

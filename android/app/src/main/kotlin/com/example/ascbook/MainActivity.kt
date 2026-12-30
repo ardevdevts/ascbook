@@ -1,8 +1,11 @@
 package com.example.ascbook
 
+import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -11,6 +14,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import kotlin.math.roundToInt
 
 class MainActivity : FlutterActivity() {
   private var importChannel: MethodChannel? = null
@@ -44,6 +48,59 @@ class MainActivity : FlutterActivity() {
             }
             setReaderFullscreen(enabled)
             result.success(null)
+          }
+          "getScreenBrightness" -> {
+            val attrs = window.attributes
+            val brightness = if (attrs.screenBrightness >= 0f) {
+              attrs.screenBrightness
+            } else {
+              try {
+                Settings.System.getInt(
+                  contentResolver,
+                  Settings.System.SCREEN_BRIGHTNESS,
+                ) / 255f
+              } catch (_: Exception) {
+                0.5f
+              }
+            }
+            result.success(brightness.coerceIn(0f, 1f).toDouble())
+          }
+          "setScreenBrightness" -> {
+            val value = (call.arguments as? Number)?.toDouble()
+            val attrs = window.attributes
+            if (value == null) {
+              attrs.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            } else {
+              attrs.screenBrightness = value.toFloat().coerceIn(0.01f, 1f)
+            }
+            window.attributes = attrs
+            result.success(null)
+          }
+          "getMediaVolume" -> {
+            val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+            if (max <= 0) {
+              result.success(null)
+            } else {
+              val current = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+              result.success((current.toDouble() / max).coerceIn(0.0, 1.0))
+            }
+          }
+          "setMediaVolume" -> {
+            val value = (call.arguments as? Number)?.toDouble()
+            if (value == null) {
+              result.error("bad_args", "Expected a number.", null)
+              return@setMethodCallHandler
+            }
+            try {
+              val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+              val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+              val target = (value.coerceIn(0.0, 1.0) * max).roundToInt().coerceIn(0, max)
+              audio.setStreamVolume(AudioManager.STREAM_MUSIC, target, 0)
+              result.success(null)
+            } catch (error: Exception) {
+              result.error("audio_failed", error.message, null)
+            }
           }
           else -> result.notImplemented()
         }

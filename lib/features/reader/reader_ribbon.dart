@@ -70,6 +70,7 @@ class ReaderBottomBar extends StatelessWidget {
     required this.colors,
     required this.onContents,
     required this.onTheme,
+    this.onQuickActions,
     this.onLayout,
     this.onFont,
     this.onListen,
@@ -90,6 +91,7 @@ class ReaderBottomBar extends StatelessWidget {
   final ReaderColors colors;
   final VoidCallback onContents;
   final VoidCallback onTheme;
+  final VoidCallback? onQuickActions;
   final VoidCallback? onLayout;
   final VoidCallback? onFont;
   final VoidCallback? onListen;
@@ -228,6 +230,12 @@ class ReaderBottomBar extends StatelessWidget {
             );
     }
     final overflow = <({AppIconData icon, String label, VoidCallback onTap})>[
+      if (onQuickActions != null)
+        (
+          icon: AppIcons.tune,
+          label: AppStrings.readerQuickActionsTitle,
+          onTap: onQuickActions!,
+        ),
       (
         icon: AppIcons.theme,
         label: AppStrings.readerDrawerTheme,

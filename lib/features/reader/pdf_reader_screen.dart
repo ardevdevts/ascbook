@@ -24,7 +24,10 @@ import '../stats/reading_tracker.dart';
 import '../tts/speech_engine.dart';
 import '../tts/tts_controller.dart';
 import '../tts/tts_sources.dart';
+import 'reader_gesture_layer.dart';
+import 'reader_gestures.dart';
 import 'reader_navigation_screen.dart';
+import 'reader_quick_actions_sheet.dart';
 import 'reader_ribbon.dart';
 import 'reader_tts_bar.dart';
 import 'reading_position.dart';
@@ -93,6 +96,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
   bool _outlineLoaded = false;
   TtsController? _tts;
   bool _ttsNavigating = false;
+  late final ReaderGestureController _gestureController;
 
   ReaderColors get _colors =>
       widget.settings.activeReaderColorsFor(widget.book.id);
@@ -113,6 +117,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     _keepAwake = reading.keepAwake;
     _pagedMode = widget.book.positionJson?['paging'] == 'paged';
     widget.settings.addListener(_onSettingsChanged);
+    _gestureController = ReaderGestureController(
+      settings: widget.settings,
+      bookId: widget.book.id,
+    );
+    unawaited(_gestureController.init());
     _tts = TtsController(onEnded: _onTtsEnded, onNotice: _onTtsNotice)
       ..addListener(_onTtsChanged);
     unawaited(setKeepAwake(_keepAwake));
@@ -162,9 +171,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
       if (mounted) setState(() {});
       if (_keepAwake) unawaited(setKeepAwake(true));
       unawaited(setReaderFullscreen(true));
+      unawaited(_gestureController.resumeDeviceControls());
     } else {
       _tracker?.pause();
       unawaited(setKeepAwake(false));
+      unawaited(_gestureController.pauseDeviceControls());
     }
   }
 
@@ -177,6 +188,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
       _controller.removeListener(_onControllerChanged);
       _listeningToController = false;
     }
+    _gestureController.dispose();
     widget.settings.removeListener(_onSettingsChanged);
     unawaited(setKeepAwake(false));
     unawaited(setReaderFullscreen(false));
@@ -710,6 +722,79 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
     );
   }
 
+  ReaderGestureSettings get _gestureSettings => widget.settings.readerGestures;
+
+  void _handleReaderTap(Offset localPosition, double width) {
+    final prefs = _gestureSettings;
+    if (!prefs.enabled) {
+      _toggleChrome();
+      return;
+    }
+    final gesture = switch (readerTapZoneFor(localPosition.dx, width)) {
+      ReaderTapZone.left => ReaderGesture.tapLeft,
+      ReaderTapZone.center => ReaderGesture.tapCenter,
+      ReaderTapZone.right => ReaderGesture.tapRight,
+    };
+    _runGestureAction(prefs.actionFor(gesture));
+  }
+
+  void _runGestureAction(ReaderGestureAction action) {
+    switch (action) {
+      case ReaderGestureAction.none:
+        break;
+      case ReaderGestureAction.previousPage:
+        _stepPage(-1);
+      case ReaderGestureAction.nextPage:
+        _stepPage(1);
+      case ReaderGestureAction.toggleChrome:
+        _toggleChrome();
+      case ReaderGestureAction.bookmark:
+        _bookmarkCurrentPage();
+      case ReaderGestureAction.contents:
+        unawaited(_openContents());
+      case ReaderGestureAction.search:
+        _showSnackBar(AppStrings.readerActionUnavailable);
+      case ReaderGestureAction.readAloud:
+        unawaited(_toggleGestureListening());
+      case ReaderGestureAction.quickActions:
+      case ReaderGestureAction.brightness:
+      case ReaderGestureAction.volume:
+        unawaited(_openQuickActions());
+    }
+  }
+
+  void _stepPage(int direction) {
+    final count = _pageCount;
+    if (count == null) return;
+    final target = _pageNumber + direction;
+    if (target < 1 || target > count) return;
+    _tracker?.activity();
+    _goToPage(target);
+    _scheduleAutoHide();
+  }
+
+  Future<void> _toggleGestureListening() async {
+    final tts = _tts;
+    if (tts == null) return;
+    if (tts.isActive) {
+      await tts.stop();
+      return;
+    }
+    await _startListening();
+  }
+
+  Future<void> _openQuickActions() async {
+    _hideChrome();
+    await showReaderQuickActionsSheet(
+      context,
+      settings: widget.settings,
+      gestures: _gestureController,
+      onBookmark: widget.repository == null ? null : _bookmarkCurrentPage,
+      onContents: _openContents,
+      onReadAloud: () => unawaited(_toggleGestureListening()),
+    );
+  }
+
   Future<void> _openThemeDrawer() async {
     await showReaderThemeDrawer(
       context,
@@ -775,109 +860,149 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                     readerStatusBarTotalHeight +
                     (ttsActive ? readerTtsBarTotalHeight : 0),
               ),
-              child: PdfViewer.file(
-                path,
-                key: ValueKey('pdf-viewer-$_passwordAttempt'),
-                controller: _controller,
-                initialPageNumber: _initialPage,
-                passwordProvider: _pdfPassword == null
-                    ? null
-                    : createSimplePasswordProvider(_pdfPassword),
-                params: PdfViewerParams(
-                  backgroundColor: colors.backgroundColor,
-                  imageCacheBudget: _imageBudget,
-                  maxImageBytesCachedOnMemory: _pdfImageCacheBudgetBytes,
-                  verticalCacheExtent: 0.5,
-                  horizontalCacheExtent: 0.5,
-                  getPageRenderingScale:
-                      (context, page, controller, estimatedScale) {
-                        final width = page.width * estimatedScale;
-                        final height = page.height * estimatedScale;
-                        if (width > _pdfMaxRenderDimension ||
-                            height > _pdfMaxRenderDimension) {
-                          return math.min(
-                            _pdfMaxRenderDimension / page.width,
-                            _pdfMaxRenderDimension / page.height,
-                          );
+              child: LayoutBuilder(
+                builder: (layoutContext, constraints) {
+                  final prefs = _gestureSettings;
+                  Widget viewer = PdfViewer.file(
+                    path,
+                    key: ValueKey('pdf-viewer-$_passwordAttempt'),
+                    controller: _controller,
+                    initialPageNumber: _initialPage,
+                    passwordProvider: _pdfPassword == null
+                        ? null
+                        : createSimplePasswordProvider(_pdfPassword),
+                    params: PdfViewerParams(
+                      backgroundColor: colors.backgroundColor,
+                      imageCacheBudget: _imageBudget,
+                      maxImageBytesCachedOnMemory: _pdfImageCacheBudgetBytes,
+                      verticalCacheExtent: 0.5,
+                      horizontalCacheExtent: 0.5,
+                      getPageRenderingScale:
+                          (context, page, controller, estimatedScale) {
+                            final width = page.width * estimatedScale;
+                            final height = page.height * estimatedScale;
+                            if (width > _pdfMaxRenderDimension ||
+                                height > _pdfMaxRenderDimension) {
+                              return math.min(
+                                _pdfMaxRenderDimension / page.width,
+                                _pdfMaxRenderDimension / page.height,
+                              );
+                            }
+                            return estimatedScale;
+                          },
+                      onGeneralTap: (context, controller, details) {
+                        if (details.type != PdfViewerGeneralTapType.tap) {
+                          return false;
                         }
-                        return estimatedScale;
+                        _handleReaderTap(
+                          details.localPosition,
+                          constraints.maxWidth,
+                        );
+                        return true;
                       },
-                  onGeneralTap: (context, controller, details) {
-                    if (details.type != PdfViewerGeneralTapType.tap) {
-                      return false;
-                    }
-                    _toggleChrome();
-                    return true;
-                  },
-                  paging: _pagedMode
-                      ? PdfPaging(
-                          duration: reduceMotion
-                              ? Duration.zero
-                              : const Duration(milliseconds: 250),
-                        )
-                      : null,
-                  layoutStrategy: _pagedMode
-                      ? const SequentialPagesLayout(fitMode: PdfFitMode.fit)
-                      : const SequentialPagesLayout(),
-                  onViewerReady: _onViewerReady,
-                  onPageChanged: _onPageChanged,
-                  errorBannerBuilder:
-                      (context, error, stackTrace, documentRef) {
-                        if (error is PdfPasswordException) {
-                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                            unawaited(_promptPassword());
-                          });
-                          return Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Text(
-                                _passwordAttempt > 0
-                                    ? AppStrings.pdfPasswordIncorrect
-                                    : AppStrings.passwordProtectedPdf,
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(color: colors.foregroundColor),
+                      paging: _pagedMode
+                          ? PdfPaging(
+                              duration: reduceMotion
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 250),
+                            )
+                          : null,
+                      layoutStrategy: _pagedMode
+                          ? const SequentialPagesLayout(fitMode: PdfFitMode.fit)
+                          : const SequentialPagesLayout(),
+                      onViewerReady: _onViewerReady,
+                      onPageChanged: _onPageChanged,
+                      errorBannerBuilder:
+                          (context, error, stackTrace, documentRef) {
+                            if (error is PdfPasswordException) {
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                unawaited(_promptPassword());
+                              });
+                              return Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(24),
+                                  child: Text(
+                                    _passwordAttempt > 0
+                                        ? AppStrings.pdfPasswordIncorrect
+                                        : AppStrings.passwordProtectedPdf,
+                                    textAlign: TextAlign.center,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(
+                                          color: colors.foregroundColor,
+                                        ),
+                                  ),
+                                ),
+                              );
+                            }
+                            return Center(
+                              child: Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Text(
+                                  AppStrings.readerFailed,
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.bodyMedium
+                                      ?.copyWith(color: colors.foregroundColor),
+                                ),
                               ),
-                            ),
-                          );
+                            );
+                          },
+                      // pdfrx selects by default; show its Copy toolbar right
+                      // after the selection on every platform, not only touch.
+                      textSelectionParams: const PdfTextSelectionParams(
+                        enabled: true,
+                        showContextMenuAutomatically: true,
+                      ),
+                      customizeContextMenuItems: (params, items) {
+                        final selection = params.textSelectionDelegate;
+                        if (params.contextMenuFor !=
+                                PdfViewerPart.selectedText ||
+                            !selection.isCopyAllowed ||
+                            !selection.hasSelectedText) {
+                          return;
                         }
-                        return Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Text(
-                              AppStrings.readerFailed,
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(color: colors.foregroundColor),
-                            ),
+                        items.add(
+                          ContextMenuButtonItem(
+                            onPressed: () {
+                              params.dismissContextMenu();
+                              unawaited(
+                                _openDictionaryFromSelection(selection),
+                              );
+                            },
+                            type: ContextMenuButtonType.custom,
+                            label: AppStrings.dictionaryAction,
                           ),
                         );
                       },
-                  // pdfrx selects by default; show its Copy toolbar right
-                  // after the selection on every platform, not only touch.
-                  textSelectionParams: const PdfTextSelectionParams(
-                    enabled: true,
-                    showContextMenuAutomatically: true,
-                  ),
-                  customizeContextMenuItems: (params, items) {
-                    final selection = params.textSelectionDelegate;
-                    if (params.contextMenuFor != PdfViewerPart.selectedText ||
-                        !selection.isCopyAllowed ||
-                        !selection.hasSelectedText) {
-                      return;
-                    }
-                    items.add(
-                      ContextMenuButtonItem(
-                        onPressed: () {
-                          params.dismissContextMenu();
-                          unawaited(_openDictionaryFromSelection(selection));
-                        },
-                        type: ContextMenuButtonType.custom,
-                        label: AppStrings.dictionaryAction,
-                      ),
+                    ),
+                  );
+                  if (!prefs.enabled) return viewer;
+                  final swipesEnabled =
+                      (_pagedMode || _zoom <= 1.05) &&
+                      (prefs.actionFor(ReaderGesture.swipeLeft) !=
+                              ReaderGestureAction.none ||
+                          prefs.actionFor(ReaderGesture.swipeRight) !=
+                              ReaderGestureAction.none);
+                  if (swipesEnabled) {
+                    viewer = ReaderRawSwipeDetector(
+                      onSwipe: (direction) {
+                        final gesture = direction == ReaderSwipeDirection.left
+                            ? ReaderGesture.swipeLeft
+                            : ReaderGesture.swipeRight;
+                        _runGestureAction(prefs.actionFor(gesture));
+                      },
+                      child: viewer,
                     );
-                  },
-                ),
+                  }
+                  return ReaderGestureLayer(
+                    controller: _gestureController,
+                    enabled: prefs.enabled,
+                    onAction: _runGestureAction,
+                    showControlOverlay: false,
+                    child: viewer,
+                  );
+                },
               ),
             ),
           ),
@@ -889,6 +1014,11 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                 ),
               ),
             ),
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ReaderQuickControlOverlay(controller: _gestureController),
+            ),
+          ),
           Positioned(
             top: 0,
             left: 0,
@@ -961,6 +1091,7 @@ class _PdfReaderScreenState extends State<PdfReaderScreen>
                           ? null
                           : () => _goToPage(_pageNumber + 1),
                       onContents: _openContents,
+                      onQuickActions: () => unawaited(_openQuickActions()),
                       onListen: ttsActive
                           ? null
                           : () => unawaited(_startListening()),

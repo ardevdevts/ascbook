@@ -106,6 +106,7 @@ class GalleyPagedView extends StatefulWidget {
     this.onTap,
     this.overlays = const [],
     this.selection,
+    this.enableSwipe = true,
   });
 
   /// O controller do leitor.
@@ -129,6 +130,9 @@ class GalleyPagedView extends StatefulWidget {
 
   /// Camadas do SP7.
   final List<PageOverlay> overlays;
+
+  /// Whether horizontal drags turn pages.
+  final bool enableSwipe;
 
   @override
   State<GalleyPagedView> createState() => _GalleyPagedViewState();
@@ -1099,10 +1103,10 @@ class _GalleyPagedViewState extends State<GalleyPagedView>
       excludeFromSemantics: true,
       dragStartBehavior: DragStartBehavior.down,
       onTapUp: _onTapUp,
-      onHorizontalDragStart: _onDragStart,
-      onHorizontalDragUpdate: _onDragUpdate,
-      onHorizontalDragEnd: _onDragEnd,
-      onHorizontalDragCancel: _onDragCancel,
+      onHorizontalDragStart: widget.enableSwipe ? _onDragStart : null,
+      onHorizontalDragUpdate: widget.enableSwipe ? _onDragUpdate : null,
+      onHorizontalDragEnd: widget.enableSwipe ? _onDragEnd : null,
+      onHorizontalDragCancel: widget.enableSwipe ? _onDragCancel : null,
       child: ClipRect(
         child: ColoredBox(
           color: _backgroundOf(shown),
