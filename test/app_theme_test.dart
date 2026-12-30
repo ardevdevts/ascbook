@@ -7,7 +7,7 @@ import 'package:ascbook/main.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart'
-    show Brightness, MaterialApp, SegmentedButton, ThemeData;
+    show Brightness, MaterialApp, SegmentedButton, Text, ThemeData, Widget;
 
 double _contrast(Color a, Color b) {
   final la = a.computeLuminance();
@@ -128,5 +128,79 @@ void main() {
     expect(settings.isReaderDark, isTrue);
     expect(settings.appThemeMode, 'light');
     expect(settings.isDark, isFalse);
+  });
+
+  testWidgets('appearance mode selector fits labels at 384dp', (tester) async {
+    tester.view.physicalSize = const Size(384, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final settings = AppSettingsController();
+    final screens = <Widget>[
+      AppThemeSettingsScreen(settings: settings),
+      ReaderThemesSettingsScreen(settings: settings),
+    ];
+    for (final screen in screens) {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(
+            colorScheme: AppColors.accentScheme(Brightness.light),
+          ),
+          home: screen,
+        ),
+      );
+      await tester.pump();
+
+      final button = tester.widget<SegmentedButton<String>>(
+        find.byType(SegmentedButton<String>),
+      );
+      expect(button.segments.every((segment) => segment.icon == null), isTrue);
+      for (final label in const [
+        AppStrings.themeLight,
+        AppStrings.themeDark,
+        AppStrings.themeSystem,
+      ]) {
+        final text = tester.widget<Text>(find.text(label));
+        expect(text.maxLines, 1);
+        expect(tester.getSize(find.text(label)).height, lessThan(30));
+      }
+    }
+  });
+
+  testWidgets('system modes react live to platform brightness changes', (
+    tester,
+  ) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    final settings = AppSettingsController()
+      ..setAppThemeMode('light')
+      ..setReaderThemeMode('system');
+    var notifications = 0;
+    settings.addListener(() => notifications++);
+    await tester.pumpWidget(AscBookApp(settings: settings));
+    await tester.pump();
+    expect(settings.isDark, isFalse);
+    expect(settings.isReaderDark, isFalse);
+    expect(settings.activeReaderColors.background, '#FFFFFF');
+
+    final beforeDark = notifications;
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    await tester.pump();
+    expect(notifications, greaterThan(beforeDark));
+    expect(settings.isDark, isFalse);
+    expect(settings.isReaderDark, isTrue);
+    expect(settings.activeReaderColors.background, '#121212');
+
+    settings.setAppThemeMode('system');
+    expect(settings.isDark, isTrue);
+    expect(settings.isReaderDark, isTrue);
+
+    final beforeLight = notifications;
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    await tester.pump();
+    expect(notifications, greaterThan(beforeLight));
+    expect(settings.isDark, isFalse);
+    expect(settings.isReaderDark, isFalse);
+    expect(settings.activeReaderColors.background, '#FFFFFF');
   });
 }

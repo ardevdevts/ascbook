@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
 import '../../core/app_back_button.dart';
-import '../../core/app_icons.dart';
 import '../../l10n/strings.dart';
 import 'app_settings.dart';
 import 'settings_widgets.dart';
@@ -39,29 +38,9 @@ class AppThemeSettingsScreen extends StatelessWidget {
                         horizontal: 16,
                         vertical: 12,
                       ),
-                      child: SegmentedButton<String>(
-                        segments: const [
-                          ButtonSegment(
-                            value: 'light',
-                            icon: AppIcon(AppIcons.lightMode, size: 18),
-                            label: Text(AppStrings.themeLight),
-                          ),
-                          ButtonSegment(
-                            value: 'dark',
-                            icon: AppIcon(AppIcons.darkMode, size: 18),
-                            label: Text(AppStrings.themeDark),
-                          ),
-                          ButtonSegment(
-                            value: 'system',
-                            icon: AppIcon(AppIcons.systemMode, size: 18),
-                            label: Text(AppStrings.themeSystem),
-                          ),
-                        ],
-                        selected: {settings.appThemeMode},
-                        showSelectedIcon: false,
-                        onSelectionChanged: (selection) {
-                          settings.setAppThemeMode(selection.first);
-                        },
+                      child: AppearanceModeSelector(
+                        selected: settings.appThemeMode,
+                        onChanged: settings.setAppThemeMode,
                       ),
                     ),
                   ],

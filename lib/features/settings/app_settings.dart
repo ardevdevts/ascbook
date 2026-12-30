@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:uuid/uuid.dart';
 
 import '../../core/device_controls.dart';
@@ -673,7 +674,8 @@ class AppSettingsController extends ChangeNotifier {
 
   static bool _isDarkForMode(String mode) => switch (mode) {
     'system' =>
-      PlatformDispatcher.instance.platformBrightness == Brightness.dark,
+      WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+          Brightness.dark,
     'dark' => true,
     _ => false,
   };
@@ -1170,6 +1172,13 @@ class AppSettingsController extends ChangeNotifier {
     _readerThemeMode = mode;
     _writeSetting(_kReaderThemeMode, mode);
     notifyListeners();
+  }
+
+  /// Refreshes listeners that depend on system brightness when in system mode.
+  void notifyPlatformBrightnessChanged() {
+    if (_appThemeMode == 'system' || _readerThemeMode == 'system') {
+      notifyListeners();
+    }
   }
 
   void setKeepAwake(bool value) {

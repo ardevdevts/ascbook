@@ -55,7 +55,7 @@ class PdfReaderScreen extends StatefulWidget {
   /// App documents directory; the book file is resolved relative to it.
   final Directory rootDirectory;
 
-  /// App settings; supplies the reader colors for the current app mode.
+  /// App settings; supplies the reader colors for the current reader mode.
   final AppSettingsController settings;
 
   /// Database repository used to record reading statistics.

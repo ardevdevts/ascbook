@@ -152,29 +152,9 @@ class _ReaderThemesSettingsScreenState
                               ),
                             ),
                             const SizedBox(height: 10),
-                            SegmentedButton<String>(
-                              segments: const [
-                                ButtonSegment(
-                                  value: 'light',
-                                  icon: AppIcon(AppIcons.lightMode, size: 18),
-                                  label: Text(AppStrings.themeLight),
-                                ),
-                                ButtonSegment(
-                                  value: 'dark',
-                                  icon: AppIcon(AppIcons.darkMode, size: 18),
-                                  label: Text(AppStrings.themeDark),
-                                ),
-                                ButtonSegment(
-                                  value: 'system',
-                                  icon: AppIcon(AppIcons.systemMode, size: 18),
-                                  label: Text(AppStrings.themeSystem),
-                                ),
-                              ],
-                              selected: {settings.readerThemeMode},
-                              showSelectedIcon: false,
-                              onSelectionChanged: (selection) {
-                                settings.setReaderThemeMode(selection.first);
-                              },
+                            AppearanceModeSelector(
+                              selected: settings.readerThemeMode,
+                              onChanged: settings.setReaderThemeMode,
                             ),
                           ],
                         ),

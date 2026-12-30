@@ -57,7 +57,7 @@ class EpubReaderScreen extends StatefulWidget {
   /// App documents directory; the book file is resolved relative to it.
   final Directory rootDirectory;
 
-  /// App settings; supplies the reader colors for the current app mode.
+  /// App settings; supplies the reader colors for the current reader mode.
   final AppSettingsController settings;
 
   /// Database repository used to record reading statistics.
@@ -91,6 +91,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   TtsController? _tts;
   ReaderNote? _footnote;
   late final ReaderGestureController _gestureController;
+  ReaderColors? _appliedColors;
 
   /// Total pages shown in the ribbon. Kept steady while the layout is
   /// incomplete: it changes only when the whole-book estimate first arrives,
@@ -175,6 +176,11 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     if (reading.keepAwake != _keepAwake) {
       _keepAwake = reading.keepAwake;
       unawaited(setKeepAwake(_keepAwake && _isForeground));
+    }
+    final colors = _colors;
+    if (colors.background != _appliedColors?.background ||
+        colors.foreground != _appliedColors?.foreground) {
+      _applyPreferences();
     }
     setState(() {});
     _scheduleAutoHide();
@@ -534,6 +540,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
         layout: _layout,
         preferences: _preferences(),
       );
+      _appliedColors = _colors;
       controller.addListener(_onControllerChanged);
       _subscription = controller.events.listen((event) {
         switch (event) {
@@ -676,6 +683,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     final controller = _controller;
     if (controller == null) return;
     _displayTotal = null;
+    _appliedColors = _colors;
     controller.preferences = _preferences();
   }
 

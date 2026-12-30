@@ -25,10 +25,13 @@ Future<void> main() async {
   runApp(AscBookApp(settings: AppSettingsController()));
 }
 
-class AscBookApp extends StatelessWidget {
+class AscBookApp extends StatefulWidget {
   const AscBookApp({super.key, required this.settings});
 
   final AppSettingsController settings;
+
+  @override
+  State<AscBookApp> createState() => _AscBookAppState();
 
   static const _fontFallback = ['Roboto', 'Noto Sans'];
 
@@ -457,8 +460,7 @@ class AscBookApp extends StatelessWidget {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _build(BuildContext context) {
     return ListenableBuilder(
       listenable: settings,
       builder: (context, _) {
@@ -518,4 +520,26 @@ class AscBookApp extends StatelessWidget {
     background: colorToHex(scheme.surface),
     foreground: colorToHex(scheme.onSurface),
   );
+}
+
+class _AscBookAppState extends State<AscBookApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    widget.settings.notifyPlatformBrightnessChanged();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget._build(context);
 }
