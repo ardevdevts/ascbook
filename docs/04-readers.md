@@ -35,6 +35,10 @@ Powered by the vendored Galley engine.
   in-book highlighting, capped at 200 results. Selecting a hit jumps to it;
   closing the sheet clears the highlight.
 - **Bookmarks** — saved for the current position and deduplicated by position.
+- **Footnotes and links** — tapping a footnote call opens the note in a
+  popup with the book's formatting. **Go to footnote** jumps to the note's
+  location in the book. Other in-book links navigate to their target, and
+  external links open in the system browser.
 - **Highlights and notes** — select text to open the selection toolbar with
   Highlight, Note, Dictionary, and Copy. Highlights use one of five colors;
   notes are highlights with a body. Overlapping/contained ranges are rejected.

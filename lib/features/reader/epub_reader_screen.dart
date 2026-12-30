@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 import 'package:galley/galley.dart' hide HighlightStyle;
 import 'package:path/path.dart' as p;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/app_drawer_theme.dart';
@@ -26,6 +27,7 @@ import '../stats/reading_tracker.dart';
 import '../tts/speech_engine.dart';
 import '../tts/tts_controller.dart';
 import '../tts/tts_sources.dart';
+import 'reader_footnote_popup.dart';
 import 'reader_navigation_screen.dart';
 import 'reader_ribbon.dart';
 import 'reader_search_sheet.dart';
@@ -84,6 +86,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   BookReadingPace? _pace;
   Timer? _paceTimer;
   TtsController? _tts;
+  ReaderNote? _footnote;
 
   /// Total pages shown in the ribbon. Kept steady while the layout is
   /// incomplete: it changes only when the whole-book estimate first arrives,
@@ -184,10 +187,15 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     }
     if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return false;
     if (key == LogicalKeyboardKey.escape) {
+      if (_footnote != null) {
+        _closeFootnote();
+        return true;
+      }
       if (!_chromeVisible) return false;
       _hideChrome();
       return true;
     }
+    if (_footnote != null) return true;
     if (_isEditingText()) return false;
     if (key == LogicalKeyboardKey.keyF &&
         (keyboard.isControlPressed || keyboard.isMetaPressed)) {
@@ -527,6 +535,12 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
             if (_tts?.isActive == true && origin != PageChangeOrigin.speech) {
               unawaited(_tts!.jumpToVisible());
             }
+          case NoteTapped(:final note):
+            _showFootnote(note);
+          case InternalLinkTapped(:final target):
+            _followInternalLink(target);
+          case ExternalLinkTapped(:final uri):
+            unawaited(_followExternalLink(uri));
           case _:
             break;
         }
@@ -731,6 +745,43 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     _chromeTimer?.cancel();
     _chromeTimer = null;
     if (_chromeVisible && mounted) setState(() => _chromeVisible = false);
+  }
+
+  void _showFootnote(ReaderNote note) {
+    if (!mounted) return;
+    _hideChrome();
+    _tracker?.activity();
+    setState(() => _footnote = note);
+  }
+
+  void _closeFootnote() {
+    if (_footnote == null || !mounted) return;
+    setState(() => _footnote = null);
+  }
+
+  void _goToFootnote(ReaderNote note) {
+    if (!mounted) return;
+    _closeFootnote();
+    _tracker?.activity();
+    unawaited(_controller?.goTo(note.target));
+  }
+
+  void _followInternalLink(DocumentPosition target) {
+    if (!mounted) return;
+    _closeFootnote();
+    _tracker?.activity();
+    unawaited(_controller?.goTo(target));
+  }
+
+  Future<void> _followExternalLink(Uri uri) async {
+    _tracker?.activity();
+    var opened = false;
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } on Object {
+      opened = false;
+    }
+    if (!opened && mounted) _showSnackBar(AppStrings.readerLinkOpenFailed);
   }
 
   Future<void> _openSearch() async {
@@ -1163,6 +1214,22 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                     progress: progress,
                   );
                 },
+              ),
+            ),
+          if (controller != null && _footnote != null)
+            Positioned.fill(
+              child: PopScope(
+                canPop: false,
+                onPopInvokedWithResult: (didPop, _) {
+                  if (!didPop) _closeFootnote();
+                },
+                child: ReaderFootnotePopup(
+                  controller: controller,
+                  note: _footnote!,
+                  colors: colors,
+                  onClose: _closeFootnote,
+                  onGoTo: () => _goToFootnote(_footnote!),
+                ),
               ),
             ),
         ],

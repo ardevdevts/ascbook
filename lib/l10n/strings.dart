@@ -84,6 +84,7 @@ abstract final class AppStrings {
   static const readerLoading = 'Opening book…';
   static const loadingLibrary = 'Preparing your library…';
   static const readerFailed = 'Could not open this book.';
+  static const readerLinkOpenFailed = 'Could not open this link.';
   static const textReaderOpenFailed = 'Could not open this document.';
   static const textReaderShowPreview = 'Show preview';
   static const textReaderShowSource = 'Show source';
@@ -818,6 +819,7 @@ abstract final class AppStrings {
   static String bookSearchTruncated(int count) =>
       'Showing the first $count results.';
   static const goToPageTitle = 'Go to page';
+  static const footnoteGoTo = 'Go to footnote';
   static const pageNumberHint = 'Page number';
   static String pageJumpRange(int total) => 'Enter a page from 1 to $total.';
   static const go = 'Go';
