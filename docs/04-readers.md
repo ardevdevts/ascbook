@@ -10,7 +10,7 @@ keep-awake, and the mobile orientation preference.
 | Control | Behavior |
 |---------|----------|
 | Chrome | Docked top bar and bottom bar fade out while reading and return on a tap or key. Auto-hide is configurable (off, 3, 5, or 10 seconds). |
-| Theme | A reader theme sets page background and text color. Built-ins are Default, Sepia, and Black, plus an Accent theme derived from the app theme colors. Custom themes can be created. |
+| Theme | A reader mode (light, dark, or system) chooses the light or dark variant independently of the app theme. A reader theme sets page background and text color. Built-ins are Default, Sepia, and Black, plus an Accent theme derived from the reader mode colors. Custom themes can be created. |
 | Typography | Font family, heading-font preservation, weight, size scale, line height, paragraph spacing, text indent, alignment, hyphenation, letter spacing, and word spacing. EPUB and text only. |
 | Layout | EPUB reading mode (single page, spread, scroll) and page margin. |
 | Dim | A dim overlay above the page, 0–70%. |
