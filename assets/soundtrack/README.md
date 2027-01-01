@@ -18,13 +18,6 @@ pieces, 8 per mood). The manifest contains only tracks that have been built;
 a partial build such as `--only km-horroriffic` writes a partial manifest
 until the full build is run without `--only`.
 
-## Current build status
-
-This manifest currently contains 1 of 48 built tracks (`km-horroriffic`,
-532,975 bytes). Run the **Soundtrack catalog** GitHub Actions workflow (or the
-local build/upload commands below) to complete the catalog and publish the
-GitHub release. The remaining curated entries are listed below.
-
 Every recording is from Wikimedia Commons and is public domain, CC0 1.0,
 or CC BY (3.0, 3.0 US, or 4.0). No share-alike, non-commercial, or
 no-derivatives recording is used. Each loop is an edited excerpt: trimmed,
