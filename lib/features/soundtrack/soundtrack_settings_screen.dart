@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_back_button.dart';
 import '../../core/app_icon_button.dart';
@@ -69,6 +70,30 @@ class _SoundtrackSettingsScreenState extends State<SoundtrackSettingsScreen> {
     );
   }
 
+  void _selectProvider(SoundtrackDecisionProvider provider) {
+    _settings.setSoundtrackProvider(provider);
+    _endpoint.text = _settings.soundtrack.endpoint;
+    _model.text = _settings.soundtrack.model;
+  }
+
+  Future<void> _openSource(SoundtrackTrack track) async {
+    var opened = false;
+    try {
+      await launchUrl(
+        Uri.parse(track.sourceUrl),
+        mode: LaunchMode.externalApplication,
+      );
+      opened = true;
+    } on Object {
+      opened = false;
+    }
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(AppStrings.soundtrackSourceOpenFailed)),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -77,6 +102,7 @@ class _SoundtrackSettingsScreenState extends State<SoundtrackSettingsScreen> {
         final theme = Theme.of(context);
         final scheme = theme.colorScheme;
         final soundtrack = _settings.soundtrack;
+        final isJev = soundtrack.provider == SoundtrackDecisionProvider.jev;
         final blockedReason = !soundtrack.enabled
             ? null
             : !soundtrack.hasConnection
@@ -149,8 +175,45 @@ class _SoundtrackSettingsScreenState extends State<SoundtrackSettingsScreen> {
                   ),
                   const SizedBox(height: 24),
                   const SettingsSectionHeader(
+                    title: AppStrings.soundtrackProviderSection,
+                    description: AppStrings.soundtrackProviderDescription,
+                  ),
+                  SettingsPanel(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: SegmentedButton<SoundtrackDecisionProvider>(
+                          key: const ValueKey('soundtrack-provider'),
+                          segments: const [
+                            ButtonSegment(
+                              value: SoundtrackDecisionProvider.jev,
+                              label: Text(AppStrings.soundtrackProviderJev),
+                            ),
+                            ButtonSegment(
+                              value:
+                                  SoundtrackDecisionProvider.openAiCompatible,
+                              label: Text(AppStrings.soundtrackProviderOpenAi),
+                            ),
+                          ],
+                          selected: {soundtrack.provider},
+                          showSelectedIcon: false,
+                          style: const ButtonStyle(
+                            padding: WidgetStatePropertyAll(
+                              EdgeInsets.symmetric(horizontal: 12),
+                            ),
+                          ),
+                          onSelectionChanged: (selection) =>
+                              _selectProvider(selection.first),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  SettingsSectionHeader(
                     title: AppStrings.soundtrackConnectionSection,
-                    description: AppStrings.soundtrackConnectionDescription,
+                    description: isJev
+                        ? AppStrings.soundtrackJevConnectionDescription
+                        : AppStrings.soundtrackOpenAiConnectionDescription,
                   ),
                   SettingsPanel(
                     children: [
@@ -166,7 +229,9 @@ class _SoundtrackSettingsScreenState extends State<SoundtrackSettingsScreen> {
                           onTapOutside: (_) => FocusScope.of(context).unfocus(),
                           decoration: InputDecoration(
                             labelText: AppStrings.soundtrackEndpointLabel,
-                            hintText: AppStrings.soundtrackEndpointHint,
+                            hintText: isJev
+                                ? AppStrings.soundtrackJevEndpointHint
+                                : AppStrings.soundtrackOpenAiEndpointHint,
                             prefixIcon: const Padding(
                               padding: EdgeInsets.only(left: 12, right: 8),
                               child: AppIcon(AppIcons.sparkles, size: 20),
@@ -192,7 +257,9 @@ class _SoundtrackSettingsScreenState extends State<SoundtrackSettingsScreen> {
                           onTapOutside: (_) => FocusScope.of(context).unfocus(),
                           decoration: InputDecoration(
                             labelText: AppStrings.soundtrackModelLabel,
-                            hintText: AppStrings.soundtrackModelHint,
+                            hintText: isJev
+                                ? AppStrings.soundtrackJevModelHint
+                                : AppStrings.soundtrackOpenAiModelHint,
                             prefixIcon: const Padding(
                               padding: EdgeInsets.only(left: 12, right: 8),
                               child: AppIcon(AppIcons.sparkles, size: 20),
@@ -219,7 +286,9 @@ class _SoundtrackSettingsScreenState extends State<SoundtrackSettingsScreen> {
                           onTapOutside: (_) => FocusScope.of(context).unfocus(),
                           onSubmitted: (_) => FocusScope.of(context).unfocus(),
                           decoration: InputDecoration(
-                            labelText: AppStrings.soundtrackApiKeyLabel,
+                            labelText: isJev
+                                ? AppStrings.soundtrackApiKeyOptionalLabel
+                                : AppStrings.soundtrackApiKeyLabel,
                             prefixIcon: const Padding(
                               padding: EdgeInsets.only(left: 12, right: 8),
                               child: AppIcon(AppIcons.key, size: 20),
@@ -246,7 +315,9 @@ class _SoundtrackSettingsScreenState extends State<SoundtrackSettingsScreen> {
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                         child: Text(
-                          AppStrings.soundtrackApiKeyNote,
+                          isJev
+                              ? AppStrings.soundtrackJevApiKeyNote
+                              : AppStrings.soundtrackApiKeyNote,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
@@ -330,6 +401,8 @@ class _SoundtrackSettingsScreenState extends State<SoundtrackSettingsScreen> {
                               soundtrack.volume,
                             ),
                           ),
+                          onOpenSource: () =>
+                              unawaited(_openSource(soundtrackTracks[i])),
                         ),
                       ],
                     ],
@@ -363,16 +436,21 @@ class _TrackRow extends StatelessWidget {
     required this.track,
     required this.playing,
     required this.onToggle,
+    required this.onOpenSource,
   });
 
   final SoundtrackTrack track;
   final bool playing;
   final VoidCallback onToggle;
+  final VoidCallback onOpenSource;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 12, 16, 12),
       child: Row(
@@ -396,17 +474,43 @@ class _TrackRow extends StatelessWidget {
                 Text(track.title, style: theme.textTheme.titleMediumEmphasized),
                 const SizedBox(height: 2),
                 Text(
-                  track.mood,
+                  '${track.composer} · ${track.year}',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${track.mood} · energy ${track.energy}/5 · warmth ${track.warmth}/5',
                   style: theme.textTheme.labelMediumEmphasized?.copyWith(
                     color: playing ? scheme.primary : scheme.onSurfaceVariant,
                   ),
                 ),
                 const SizedBox(height: 4),
+                Text(track.description, style: muted),
+                const SizedBox(height: 4),
                 Text(
-                  track.description,
-                  style: theme.textTheme.bodySmall?.copyWith(
+                  track.traits.join(' · '),
+                  style: theme.textTheme.labelSmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${track.performer} · ${track.license}',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: onOpenSource,
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: const AppIcon(AppIcons.externalLink, size: 16),
+                  label: const Text(AppStrings.soundtrackSourceLabel),
                 ),
               ],
             ),

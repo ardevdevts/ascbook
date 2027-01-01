@@ -194,8 +194,9 @@ void main() {
 
       final c0 = _chapter('Alpha');
       final c1 = _chapter('Beta');
-      final cue = _cue(c0, 4, 5, 'lantern-in-the-rain');
+      final cue = _cue(c0, 4, 5, 'gymnopedie-no-1');
       final settings = AppSettingsController()
+        ..setSoundtrackProvider(SoundtrackDecisionProvider.openAiCompatible)
         ..setSoundtrackEndpoint('http://localhost:11434/v1')
         ..setSoundtrackModel('local-model')
         ..setSoundtrackApiKey('sk-test')
@@ -223,7 +224,7 @@ void main() {
       await _openSheet(tester, controller);
 
       expect(find.text(AppStrings.soundtrackActiveCueLabel), findsWidgets);
-      expect(find.text('Lantern in the Rain'), findsWidgets);
+      expect(find.text('Gymnopédie No. 1'), findsWidgets);
       expect(find.text(AppStrings.soundtrackCurrentChapter), findsOneWidget);
       expect(find.text('Chapter 1'), findsOneWidget);
       expect(find.text(AppStrings.soundtrackNextChapter), findsOneWidget);

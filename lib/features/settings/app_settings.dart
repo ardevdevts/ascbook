@@ -1273,6 +1273,17 @@ class AppSettingsController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setSoundtrackProvider(SoundtrackDecisionProvider provider) {
+    if (_soundtrack.provider == provider) return;
+    _setSoundtrack(
+      _soundtrack.copyWith(
+        provider: provider,
+        endpoint: SoundtrackSettings.defaultEndpointFor(provider),
+        model: SoundtrackSettings.defaultModelFor(provider),
+      ),
+    );
+  }
+
   void setSoundtrackEnabled(bool value) {
     if (_soundtrack.enabled == value) return;
     _setSoundtrack(_soundtrack.copyWith(enabled: value));

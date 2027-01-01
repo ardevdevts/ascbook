@@ -29,6 +29,244 @@ abstract interface class SoundtrackPlanner {
   void close();
 }
 
+/// Sends each chapter to the provider chosen in [SoundtrackSettings.provider].
+class RoutingSoundtrackPlanner implements SoundtrackPlanner {
+  OpenAiSoundtrackClient? _openAi;
+  JevSoundtrackClient? _jev;
+
+  @override
+  Future<List<SoundtrackCue>> planChapter({
+    required SoundtrackSettings settings,
+    required String bookTitle,
+    required int chapterNumber,
+    required String chapterTitle,
+    required String chapterText,
+  }) {
+    switch (settings.provider) {
+      case SoundtrackDecisionProvider.jev:
+        return (_jev ??= JevSoundtrackClient()).planChapter(
+          settings: settings,
+          bookTitle: bookTitle,
+          chapterNumber: chapterNumber,
+          chapterTitle: chapterTitle,
+          chapterText: chapterText,
+        );
+      case SoundtrackDecisionProvider.openAiCompatible:
+        return (_openAi ??= OpenAiSoundtrackClient()).planChapter(
+          settings: settings,
+          bookTitle: bookTitle,
+          chapterNumber: chapterNumber,
+          chapterTitle: chapterTitle,
+          chapterText: chapterText,
+        );
+    }
+  }
+
+  @override
+  void close() {
+    _openAi?.close();
+    _jev?.close();
+  }
+}
+
+/// Calls a Jev System One endpoint and turns per-scene `choice` answers into
+/// sparse [SoundtrackCue]s.
+///
+/// The default endpoint is OpenCode Zen's keyless `jev-1.13-free` test route.
+/// The request puts the catalog, chapter passages, and scene ranges in `state`
+/// and asks one `choice` question per scene. Jev never chooses passage offsets
+/// or controls playback; its typed answers are validated and ranked locally.
+class JevSoundtrackClient implements SoundtrackPlanner {
+  JevSoundtrackClient({
+    HttpClient? httpClient,
+    this.timeout = const Duration(seconds: 60),
+  }) : _http = httpClient ?? HttpClient() {
+    _http.connectionTimeout ??= const Duration(seconds: 15);
+  }
+
+  final HttpClient _http;
+  final Duration timeout;
+
+  @override
+  Future<List<SoundtrackCue>> planChapter({
+    required SoundtrackSettings settings,
+    required String bookTitle,
+    required int chapterNumber,
+    required String chapterTitle,
+    required String chapterText,
+  }) async {
+    if (!settings.hasJevConnection) {
+      throw const SoundtrackClientException(
+        'Add a valid Jev endpoint and model in Soundtrack settings.',
+      );
+    }
+    final Uri uri;
+    try {
+      uri = _parseEndpoint(settings.endpoint);
+    } on FormatException catch (error) {
+      throw SoundtrackClientException(error.message);
+    }
+    final passages = buildSoundtrackPassages(chapterText);
+    if (passages.isEmpty) return const [];
+    final scenes = buildSoundtrackScenes(passages);
+    final payload = buildJevSystemOneRequest(
+      model: settings.model.trim(),
+      bookTitle: bookTitle,
+      chapterNumber: chapterNumber,
+      chapterTitle: chapterTitle,
+      passages: passages,
+      scenes: scenes,
+    );
+    final apiKey = settings.apiKey.trim();
+
+    try {
+      final response = await _postJson(
+        _http,
+        uri,
+        payload,
+        apiKey: apiKey.isEmpty ? null : apiKey,
+        timeout: timeout,
+      );
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        if (response.statusCode == HttpStatus.unauthorized && apiKey.isEmpty) {
+          throw const SoundtrackClientException(
+            'The free Jev test model refused the request (401). '
+            'Add an OpenCode API key in Soundtrack settings.',
+            statusCode: HttpStatus.unauthorized,
+          );
+        }
+        throw SoundtrackClientException(
+          _errorMessage(response.statusCode, response.body),
+          statusCode: response.statusCode,
+        );
+      }
+      final Object? decoded;
+      try {
+        decoded = jsonDecode(response.body);
+      } on FormatException {
+        throw const SoundtrackClientException(
+          'The endpoint returned a response that was not JSON.',
+        );
+      }
+      try {
+        return parseJevCues(
+          decoded,
+          passages: passages,
+          scenes: scenes,
+          chapterLength: chapterText.length,
+        );
+      } on FormatException catch (error) {
+        throw SoundtrackClientException(
+          'The decision model returned an unusable answer: ${error.message}',
+          statusCode: response.statusCode,
+        );
+      }
+    } on SoundtrackClientException {
+      rethrow;
+    } on TimeoutException {
+      throw const SoundtrackClientException(
+        'The endpoint did not answer in time.',
+      );
+    } on SocketException {
+      throw const SoundtrackClientException(
+        'Could not reach the endpoint. Check the URL and your connection.',
+      );
+    } on HandshakeException {
+      throw const SoundtrackClientException(
+        'Could not establish a secure connection to the endpoint.',
+      );
+    } on HttpException {
+      throw const SoundtrackClientException(
+        'The request to the endpoint failed.',
+      );
+    } on FormatException catch (error) {
+      throw SoundtrackClientException(error.message);
+    } on Object catch (error) {
+      throw SoundtrackClientException('The request failed: $error');
+    }
+  }
+
+  @override
+  void close() => _http.close(force: true);
+}
+
+/// Builds the System One request for a chapter.
+///
+/// One `choice` question is asked per scene, with every bundled track id plus
+/// `none` as options. The state contains the full public catalog, passages,
+/// and scene ranges so each question can stay compact.
+Map<String, Object?> buildJevSystemOneRequest({
+  required String model,
+  required String bookTitle,
+  required int chapterNumber,
+  required String chapterTitle,
+  required List<SoundtrackPassage> passages,
+  required List<SoundtrackScene> scenes,
+}) {
+  final criteria = <String, String>{
+    for (final track in soundtrackTracks) track.id: track.jevCriterion,
+    'none':
+        'Stay silent. Use for ordinary exposition, dialogue, or any scene '
+        'that would not clearly be improved by background music.',
+  };
+  return {
+    'model': model,
+    'state': {
+      'book_title': bookTitle,
+      'chapter': {'number': chapterNumber, 'title': chapterTitle},
+      'note':
+          'The catalog contains famous public-domain instrumental works in '
+          'public recordings. Use both the metadata and what you know about '
+          'the pieces to judge the fit.',
+      'track_catalog': [
+        for (final track in soundtrackTracks)
+          {
+            'id': track.id,
+            'title': track.title,
+            'composer': track.composer,
+            'year': track.year,
+            'recording': track.performer,
+            'mood': track.mood,
+            'description': track.description,
+            'traits': track.traits,
+            'instrumentation': track.instrumentation,
+            'energy_1_to_5': track.energy,
+            'warmth_1_to_5': track.warmth,
+            'use_for': track.useFor,
+            'avoid_for': track.avoidFor,
+          },
+      ],
+      'passages': [
+        for (final passage in passages)
+          {'number': passage.number, 'text': passage.text},
+      ],
+      'scenes': [
+        for (final scene in scenes)
+          {
+            'scene': scene.id,
+            'passages': [scene.startPassage, scene.endPassage],
+          },
+      ],
+    },
+    'questions': {
+      for (final scene in scenes)
+        'scene_${scene.id}': {
+          'type': 'choice',
+          'instructions':
+              'Which single catalog track, if any, best fits scene_${scene.id} '
+              '(passages ${scene.startPassage}-${scene.endPassage}) as a quiet '
+              'background bed? Music is kept sparse, so pick a track only when '
+              'the scene has a clear atmospheric mood, emotional beat, or mood '
+              'shift. Match the scene’s dominant tone, including tension, '
+              'danger, or pursuit. Choose none only for ordinary exposition, '
+              'dialogue, or a scene with no clear musical fit. Use the catalog '
+              'metadata and what you know about these public-domain works.',
+          'criteria': criteria,
+        },
+    },
+  };
+}
+
 /// Calls an OpenAI-compatible Chat Completions endpoint and parses its JSON
 /// answer into validated [SoundtrackCue]s.
 class OpenAiSoundtrackClient implements SoundtrackPlanner {
@@ -50,7 +288,7 @@ class OpenAiSoundtrackClient implements SoundtrackPlanner {
     required String chapterTitle,
     required String chapterText,
   }) async {
-    if (!settings.isConfiguredForPlanning) {
+    if (!settings.hasOpenAiConnection) {
       throw const SoundtrackClientException(
         'Add an endpoint, model, and API key in Soundtrack settings.',
       );
@@ -82,13 +320,25 @@ class OpenAiSoundtrackClient implements SoundtrackPlanner {
     };
 
     try {
-      var response = await _post(uri, settings.apiKey.trim(), payload);
+      var response = await _postJson(
+        _http,
+        uri,
+        payload,
+        apiKey: settings.apiKey.trim(),
+        timeout: timeout,
+      );
       // A few OpenAI-compatible servers reject response_format. Retry once
       // without it; the prompt already asks for JSON.
       if (response.statusCode == HttpStatus.badRequest) {
         final fallback = Map<String, Object?>.of(payload)
           ..remove('response_format');
-        response = await _post(uri, settings.apiKey.trim(), fallback);
+        response = await _postJson(
+          _http,
+          uri,
+          fallback,
+          apiKey: settings.apiKey.trim(),
+          timeout: timeout,
+        );
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw SoundtrackClientException(
@@ -134,21 +384,6 @@ class OpenAiSoundtrackClient implements SoundtrackPlanner {
     }
   }
 
-  Future<({int statusCode, String body})> _post(
-    Uri uri,
-    String apiKey,
-    Map<String, Object?> payload,
-  ) async {
-    final request = await _http.postUrl(uri).timeout(timeout);
-    request.headers.contentType = ContentType.json;
-    request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-    request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $apiKey');
-    request.add(utf8.encode(jsonEncode(payload)));
-    final response = await request.close().timeout(timeout);
-    final body = await utf8.decodeStream(response).timeout(timeout);
-    return (statusCode: response.statusCode, body: body);
-  }
-
   String _responseContent(String body) {
     final Object? decoded;
     try {
@@ -189,52 +424,100 @@ class OpenAiSoundtrackClient implements SoundtrackPlanner {
     );
   }
 
-  String _errorMessage(int status, String body) {
-    String? detail;
-    try {
-      final decoded = jsonDecode(body);
-      if (decoded is Map) {
-        final error = decoded['error'];
-        if (error is Map && error['message'] is String) {
-          detail = (error['message'] as String).trim();
-        } else if (error is String) {
-          detail = error.trim();
-        } else if (decoded['message'] is String) {
-          detail = (decoded['message'] as String).trim();
-        }
-      }
-    } on Object {
-      detail = body.trim();
-    }
-    if (detail != null && detail.length > 240) {
-      detail = '${detail.substring(0, 240).trim()}…';
-    }
-    final prefix = switch (status) {
-      HttpStatus.unauthorized => 'The endpoint rejected the API key (401).',
-      HttpStatus.forbidden => 'The endpoint refused the request (403).',
-      HttpStatus.notFound =>
-        'Endpoint not found (404). Check the URL and model.',
-      HttpStatus.tooManyRequests =>
-        'The endpoint is rate-limiting requests (429).',
-      _ => 'The endpoint returned HTTP $status.',
-    };
-    if (detail == null ||
-        detail.isEmpty ||
-        detail == body.trim() && _looksLikeHtml(detail)) {
-      return prefix;
-    }
-    return '$prefix $detail';
-  }
-
-  bool _looksLikeHtml(String value) =>
-      value.startsWith('<!DOCTYPE') || value.startsWith('<html');
-
   @override
   void close() => _http.close(force: true);
 }
 
+Uri _parseEndpoint(String value) {
+  final uri = Uri.tryParse(value.trim());
+  if (uri == null ||
+      (uri.scheme != 'http' && uri.scheme != 'https') ||
+      uri.host.isEmpty) {
+    throw const FormatException('Enter a valid http(s) endpoint URL.');
+  }
+  return uri;
+}
+
+Future<({int statusCode, String body})> _postJson(
+  HttpClient http,
+  Uri uri,
+  Map<String, Object?> payload, {
+  String? apiKey,
+  required Duration timeout,
+}) async {
+  for (var attempt = 0; attempt < 2; attempt++) {
+    final request = await http.postUrl(uri).timeout(timeout);
+    request.headers.contentType = ContentType.json;
+    request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+    if (apiKey != null && apiKey.isNotEmpty) {
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $apiKey');
+    }
+    request.add(utf8.encode(jsonEncode(payload)));
+    final response = await request.close().timeout(timeout);
+    final body = await utf8.decodeStream(response).timeout(timeout);
+    final rateLimited =
+        response.statusCode == HttpStatus.tooManyRequests ||
+        response.statusCode == 529;
+    if (rateLimited && attempt == 0) {
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      continue;
+    }
+    return (statusCode: response.statusCode, body: body);
+  }
+  throw const SoundtrackClientException(
+    'The endpoint is rate-limiting requests.',
+  );
+}
+
+String _errorMessage(int status, String body) {
+  String? detail;
+  try {
+    final decoded = jsonDecode(body);
+    if (decoded is Map) {
+      Object? found;
+      final error = decoded['error'];
+      if (error is Map) {
+        found = error['message'] ?? error['type'];
+      } else if (error is String) {
+        found = error;
+      } else if (decoded['message'] is String) {
+        found = decoded['message'];
+      } else if (decoded['detail'] is Map) {
+        found = (decoded['detail'] as Map)['message'];
+      } else if (decoded['detail'] is String) {
+        found = decoded['detail'];
+      }
+      if (found is String) detail = found.trim();
+    }
+  } on Object {
+    detail = body.trim();
+  }
+  if (detail != null && detail.length > 240) {
+    detail = '${detail.substring(0, 240).trim()}…';
+  }
+  final prefix = switch (status) {
+    HttpStatus.unauthorized => 'The endpoint rejected the API key (401).',
+    HttpStatus.forbidden => 'The endpoint refused the request (403).',
+    HttpStatus.notFound => 'Endpoint not found (404). Check the URL and model.',
+    HttpStatus.tooManyRequests =>
+      'The endpoint is rate-limiting requests (429).',
+    _ => 'The endpoint returned HTTP $status.',
+  };
+  if (detail == null ||
+      detail.isEmpty ||
+      (detail == body.trim() && _looksLikeHtml(detail))) {
+    return prefix;
+  }
+  return '$prefix $detail';
+}
+
+bool _looksLikeHtml(String value) =>
+    value.startsWith('<!DOCTYPE') || value.startsWith('<html');
+
 const String _systemPrompt = '''
 You are the soundtrack planner for a reading app. You choose sparse background music cues for a chapter so music supports a few atmospheric moments, never continuous playback.
+
+The catalog contains famous public-domain instrumental works in public recordings. Use both the supplied metadata (mood, energy, warmth, traits, instrumentation, use/avoid guidance) and what you know about each public work to judge the fit.
 
 Return ONLY a JSON object, with no prose or code fences, in this exact shape:
 {"cues":[{"start":1,"end":3,"track":"track-id","volume":0.55,"reason":"short reader-facing reason"}]}
@@ -244,7 +527,7 @@ Rules:
 - Never cover most of the chapter. Leave long stretches silent. Each cue may cover at most about a third of the chapter, and all cues together must stay under half.
 - Cues must not overlap. Each start/end pair is inclusive, 1-based passage numbers from the passages provided.
 - Prefer compact ranges (usually 2-8 passages) that begin at the start of the moment, not at passage 1 unless the chapter opens in a strong scene.
-- Use only track ids from the catalog. Match the track's mood to the scene; do not use the same track for every cue.
+- Use only track ids from the catalog. Match the track's mood and known character to the scene; do not use the same track for every cue.
 - "volume" is between 0.2 and 0.8. Use lower values for subtle beds.
 - "reason" is at most 12 words, reader-facing, and must not spoil anything beyond this chapter.
 - If no section clearly benefits from music, return {"cues":[]}.
@@ -261,9 +544,11 @@ String _userPrompt({
     ..writeln('Book: $bookTitle')
     ..writeln('Chapter $chapterNumber: $chapterTitle')
     ..writeln()
-    ..writeln('Track catalog:');
+    ..writeln(
+      'Track catalog (public-domain compositions in public recordings):',
+    );
   for (final track in soundtrackTracks) {
-    buffer.writeln(track.promptLine);
+    buffer.writeln(track.promptBlock);
   }
   buffer
     ..writeln()
@@ -280,10 +565,4 @@ String _userPrompt({
   );
   final body = buffer.toString();
   return '<chapter>\n$body';
-}
-
-extension on SoundtrackSettings {
-  /// [isActive] also requires [enabled]; a planning request only needs the
-  /// connection itself so background work can finish while the switch is on.
-  bool get isConfiguredForPlanning => hasConnection;
 }

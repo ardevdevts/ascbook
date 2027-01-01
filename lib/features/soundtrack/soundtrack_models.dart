@@ -2,36 +2,117 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
-/// Default base URL for an OpenAI-compatible Chat Completions endpoint.
-const String soundtrackDefaultEndpoint = 'https://api.openai.com/v1';
+/// Free Jev System One endpoint served through OpenCode Zen.
+const String soundtrackJevEndpoint =
+    'https://opencode.ai/inference/systemone/v1/systemone';
 
-/// Default model used when no other model is configured.
-const String soundtrackDefaultModel = 'gpt-4o-mini';
+/// Free Jev test model. It works without an API key while OpenCode offers it.
+const String soundtrackJevModel = 'jev-1.13-free';
+
+/// Direct TypeSafe endpoint for paid Jev models; useful as a custom override.
+const String soundtrackTypeSafeEndpoint =
+    'https://api.typesafe.ai/v1/systemone';
+
+/// Default base URL for an OpenAI-compatible Chat Completions endpoint.
+const String soundtrackOpenAiEndpoint = 'https://api.openai.com/v1';
+
+/// Default model for the OpenAI-compatible provider.
+const String soundtrackOpenAiModel = 'gpt-4o-mini';
+
+/// Fresh installs default to the keyless Jev test option.
+const String soundtrackDefaultEndpoint = soundtrackJevEndpoint;
+const String soundtrackDefaultModel = soundtrackJevModel;
 
 /// Default music volume multiplier, from 0.1 to 1.0.
 const double soundtrackDefaultVolume = 0.55;
 
-/// A bundled instrumental loop the chapter planner can choose from.
+/// Which decision backend plans the chapter's music cues.
+enum SoundtrackDecisionProvider {
+  /// TypeSafe Jev System One through OpenCode Zen (keyless free test model).
+  jev,
+
+  /// Any server exposing OpenAI-style Chat Completions.
+  openAiCompatible,
+}
+
+/// A bundled public-domain instrumental excerpt the planner can choose.
 class SoundtrackTrack {
   const SoundtrackTrack({
     required this.id,
     required this.title,
+    required this.composer,
+    required this.year,
+    required this.performer,
     required this.mood,
     required this.description,
+    required this.traits,
+    required this.instrumentation,
+    required this.useFor,
+    required this.avoidFor,
+    required this.energy,
+    required this.warmth,
+    required this.defaultVolume,
+    required this.cueReason,
+    required this.sourceName,
+    required this.sourceUrl,
+    required this.license,
     required this.assetPath,
   });
 
   /// Stable identifier sent to the model and stored in plans.
   final String id;
 
-  /// Reader-facing title.
+  /// Title of the public work.
   final String title;
 
-  /// Short mood label.
+  /// Composer of the public-domain composition.
+  final String composer;
+
+  /// Year or period of the composition, for the model's context.
+  final String year;
+
+  /// Performer or ensemble of the bundled recording.
+  final String performer;
+
+  /// Short mood label shown to readers.
   final String mood;
 
-  /// One-line description of when the track fits.
+  /// One-line description of the musical character and when it fits.
   final String description;
+
+  /// Structured mood and texture tags for selection.
+  final List<String> traits;
+
+  /// Main instruments or voices.
+  final String instrumentation;
+
+  /// Scene kinds this piece suits.
+  final String useFor;
+
+  /// Scene kinds this piece should not be used for.
+  final String avoidFor;
+
+  /// Energy from 1 (still) to 5 (driving).
+  final int energy;
+
+  /// Warmth from 1 (dark/cold) to 5 (warm/consoling).
+  final int warmth;
+
+  /// Per-cue volume used when the planner does not choose one.
+  final double defaultVolume;
+
+  /// Short deterministic reason used with decision models that return typed
+  /// answers rather than free text.
+  final String cueReason;
+
+  /// Human-readable source collection shown in settings and docs.
+  final String sourceName;
+
+  /// Public page where the recording and its license are documented.
+  final String sourceUrl;
+
+  /// License of the recording (the composition itself is public domain).
+  final String license;
 
   /// Path relative to Flutter's `assets/` prefix (the `AudioCache` prefix).
   final String assetPath;
@@ -39,52 +120,210 @@ class SoundtrackTrack {
   /// Full pubspec asset key.
   String get assetKey => 'assets/$assetPath';
 
-  String get promptLine => '- $id | $title | $mood | $description';
+  /// Rich catalog block supplied to both planners.
+  String get promptBlock =>
+      '''- id: $id
+  title: $title
+  composer: $composer ($year), a famous public-domain instrumental work
+  recording: $performer
+  mood: $mood (energy $energy/5, warmth $warmth/5)
+  traits: ${traits.join(', ')}
+  instrumentation: $instrumentation
+  use for: $useFor
+  avoid for: $avoidFor
+  default volume: $defaultVolume''';
+
+  /// Compact criterion description for a Jev choice question. The full
+  /// use/avoid guidance stays in the shared `state.track_catalog`.
+  String get jevCriterion =>
+      '$title — $mood. Traits: ${traits.take(6).join(', ')}. '
+      'Energy $energy/5, warmth $warmth/5.';
 }
 
-/// The music bundled with the app. Every track is an original synthesized loop.
+/// Six famous public-domain instrumental works in public recordings.
+///
+/// Fresh metadata is sent to both planners, but the works and recordings are
+/// publicly available, so a model can also draw on what it knows about them.
 const List<SoundtrackTrack> soundtrackTracks = [
   SoundtrackTrack(
-    id: 'fog-over-the-moors',
-    title: 'Fog over the Moors',
+    id: 'danse-macabre',
+    title: 'Danse Macabre, Op. 40',
+    composer: 'Camille Saint-Saëns',
+    year: '1874',
+    performer: 'Philadelphia Symphony Orchestra, Leopold Stokowski (1925)',
     mood: 'Eerie · ominous',
-    description: 'Low drones, distant bells, and cold wind for dread, secrets, and strange places.',
-    assetPath: 'audio/fog_over_the_moors.mp3',
+    description: 'A sly midnight waltz that grows from solo violin to full orchestra: uncanny, mischievous, and macabre without being a jump scare.',
+    traits: [
+      'eerie',
+      'ominous',
+      'macabre',
+      'supernatural',
+      'suspenseful',
+      'mischievous',
+      'orchestral',
+      'waltz',
+    ],
+    instrumentation: 'orchestra, solo violin, xylophone, harp',
+    useFor: 'haunted places, strange discoveries, supernatural hints, gothic dread, a sly or mischievous turn',
+    avoidFor: 'tender romance, calm domestic scenes, comic relief, or action already at peak intensity',
+    energy: 3,
+    warmth: 1,
+    defaultVolume: 0.46,
+    cueReason: 'A sly, macabre turn in the scene.',
+    sourceName: 'Wikimedia Commons',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:PhiladelphiaSymphonyOrchestra-DanseMacabre.ogg',
+    license: 'Public domain (1925 recording)',
+    assetPath: 'audio/danse_macabre.mp3',
   ),
   SoundtrackTrack(
-    id: 'lantern-in-the-rain',
-    title: 'Lantern in the Rain',
+    id: 'gymnopedie-no-1',
+    title: 'Gymnopédie No. 1',
+    composer: 'Erik Satie',
+    year: '1888',
+    performer: 'Teknopazzo',
     mood: 'Tender · melancholy',
-    description: 'Soft felt piano over gentle rain for quiet grief, intimacy, and goodbyes.',
-    assetPath: 'audio/lantern_in_the_rain.mp3',
+    description: 'Slow, unhurried piano chords: wistful, intimate, and gently sad, with plenty of room to think.',
+    traits: [
+      'tender',
+      'melancholy',
+      'wistful',
+      'quiet',
+      'intimate',
+      'solo piano',
+      'slow',
+      'sparse',
+    ],
+    instrumentation: 'solo piano',
+    useFor: 'goodbyes, memories, loneliness, gentle intimacy, quiet grief, and the aftermath of an emotional beat',
+    avoidFor: 'danger, action, triumph, whimsy, or scenes that need momentum',
+    energy: 1,
+    warmth: 4,
+    defaultVolume: 0.58,
+    cueReason: 'A quiet, tender beat.',
+    sourceName: 'Wikimedia Commons',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Gymnopedie_No._1..ogg',
+    license: 'CC0 1.0',
+    assetPath: 'audio/gymnopedie_no_1.mp3',
   ),
   SoundtrackTrack(
-    id: 'the-long-road',
-    title: 'The Long Road',
-    mood: 'Wondrous · adventurous',
-    description: 'Warm strings, a steady pulse, and a rising melody for journeys, discovery, and resolve.',
-    assetPath: 'audio/the_long_road.mp3',
+    id: 'morning-mood',
+    title: 'Morning Mood (Peer Gynt Suite No. 1, Op. 46)',
+    composer: 'Edvard Grieg',
+    year: '1875',
+    performer: 'Musopen Symphony Orchestra',
+    mood: 'Wondrous · hopeful',
+    description: 'A sunlit flute melody over swaying strings: fresh, open, and quietly optimistic.',
+    traits: [
+      'wondrous',
+      'hopeful',
+      'fresh',
+      'pastoral',
+      'lyrical',
+      'orchestral',
+      'flute',
+      'strings',
+    ],
+    instrumentation: 'orchestra, flute, strings, horns',
+    useFor: 'new beginnings, dawn, travel, recovery, wide landscapes, and quiet hope after difficulty',
+    avoidFor: 'danger, grief, irony, darkness, or fast action',
+    energy: 2,
+    warmth: 4,
+    defaultVolume: 0.55,
+    cueReason: 'A bright, wondering moment.',
+    sourceName: 'Wikimedia Commons',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Musopen_-_Morning.ogg',
+    license: 'Public domain (Musopen)',
+    assetPath: 'audio/morning_mood.mp3',
   ),
   SoundtrackTrack(
-    id: 'paper-moons',
-    title: 'Paper Moons',
-    mood: 'Whimsical · playful',
-    description: 'Pizzicato plucks and twinkling bells for comic, absurd, or light-hearted scenes.',
-    assetPath: 'audio/paper_moons.mp3',
+    id: 'sugar-plum-fairy',
+    title: 'Dance of the Sugar Plum Fairy (The Nutcracker)',
+    composer: 'Pyotr Ilyich Tchaikovsky',
+    year: '1892',
+    performer: 'Kevin MacLeod',
+    mood: 'Whimsical · magical',
+    description: 'Celesta sparkles over a tiptoeing bass: delicate, strange, playful, and a little magical.',
+    traits: [
+      'whimsical',
+      'magical',
+      'playful',
+      'delicate',
+      'mysterious',
+      'celesta',
+      'tiptoe',
+      'winter',
+    ],
+    instrumentation: 'celesta, orchestra, low strings',
+    useFor: 'comic timing, fairy-tale wonder, odd little discoveries, clever schemes, toys, and seasonal scenes',
+    avoidFor: 'realistic danger, raw grief, intense romance, or serious confrontation',
+    energy: 2,
+    warmth: 3,
+    defaultVolume: 0.52,
+    cueReason: 'A mischievous, magical spark.',
+    sourceName: 'Wikimedia Commons',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Dance_of_the_Sugar_Plum_Fairy_(ISRC_USUAN1100625).mp3',
+    license: 'CC BY 3.0 (Kevin MacLeod, incompetech.com)',
+    assetPath: 'audio/sugar_plum_fairy.mp3',
   ),
   SoundtrackTrack(
-    id: 'embers-and-ash',
-    title: 'Embers and Ash',
+    id: 'mountain-king',
+    title: 'In the Hall of the Mountain King (Peer Gynt Suite No. 1, Op. 46)',
+    composer: 'Edvard Grieg',
+    year: '1875',
+    performer: 'Musopen Symphony Orchestra',
     mood: 'Tense · dangerous',
-    description: 'A driving low pulse and dark string swells for confrontations, chases, and peril.',
-    assetPath: 'audio/embers_and_ash.mp3',
+    description: 'A creeping pizzicato theme that accelerates into a full-orchestra chase: suspense, pursuit, and impending trouble.',
+    traits: [
+      'tense',
+      'dangerous',
+      'suspenseful',
+      'pursuit',
+      'accelerating',
+      'orchestral',
+      'pizzicato',
+      'dramatic',
+    ],
+    instrumentation: 'orchestra, pizzicato strings, brass, percussion',
+    useFor: 'chases, confrontations, creeping dread, a trap closing, escalating peril, and determined pursuit',
+    avoidFor: 'calm reflection, romance, comedy, or gentle wonder',
+    energy: 4,
+    warmth: 1,
+    defaultVolume: 0.42,
+    cueReason: 'The tension is closing in.',
+    sourceName: 'Wikimedia Commons',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Grieg_-_Peer_Gynt_Suite_No._1,_Op._46_-_IV._In_the_Hall_of_the_Mountain_King_(Musopen_Symphony).flac',
+    license: 'Public domain (Musopen)',
+    assetPath: 'audio/mountain_king.mp3',
   ),
   SoundtrackTrack(
-    id: 'still-water',
-    title: 'Still Water',
+    id: 'canon-in-d',
+    title: 'Canon in D',
+    composer: 'Johann Pachelbel',
+    year: 'c. 1680',
+    performer: 'The United States Air Force Band, Strolling Strings',
     mood: 'Reflective · peaceful',
-    description: 'Slow pads and soft glassy harmonics for calm reflection and afterglow.',
-    assetPath: 'audio/still_water.mp3',
+    description: 'Warm strings unfold over a repeating bass: steady, consoling, and clear-eyed, like a calm horizon.',
+    traits: [
+      'reflective',
+      'peaceful',
+      'warm',
+      'consoling',
+      'steady',
+      'strings',
+      'lyrical',
+      'classical',
+    ],
+    instrumentation: 'string ensemble, continuo',
+    useFor: 'quiet afterglow, safety, gentle resolution, reflection, companionship, and a calm pause between events',
+    avoidFor: 'danger, tension, raw grief, or fast adventure',
+    energy: 2,
+    warmth: 5,
+    defaultVolume: 0.55,
+    cueReason: 'A calm, reflective pause.',
+    sourceName: 'Wikimedia Commons',
+    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Canon_(2004)_-_Strolling_Strings_-_United_States_Air_Force_Band.mp3',
+    license: 'Public domain (U.S. Air Force Band)',
+    assetPath: 'audio/canon_in_d.mp3',
   ),
 ];
 
@@ -106,10 +345,12 @@ bool isValidSoundtrackEndpoint(String value) {
 
 /// Settings for the optional AI-cued reading soundtrack.
 ///
-/// The API key is stored locally in the settings table. It is deliberately
-/// omitted from backup snapshots.
+/// Fresh installs point at the keyless Jev test model. An API key is optional
+/// there and required for the OpenAI-compatible provider. The key is stored
+/// locally and deliberately omitted from backup snapshots.
 class SoundtrackSettings {
   const SoundtrackSettings({
+    this.provider = SoundtrackDecisionProvider.jev,
     this.enabled = false,
     this.endpoint = soundtrackDefaultEndpoint,
     this.model = soundtrackDefaultModel,
@@ -117,16 +358,31 @@ class SoundtrackSettings {
     this.volume = soundtrackDefaultVolume,
   });
 
+  static String defaultEndpointFor(SoundtrackDecisionProvider provider) =>
+      switch (provider) {
+        SoundtrackDecisionProvider.jev => soundtrackJevEndpoint,
+        SoundtrackDecisionProvider.openAiCompatible => soundtrackOpenAiEndpoint,
+      };
+
+  static String defaultModelFor(SoundtrackDecisionProvider provider) =>
+      switch (provider) {
+        SoundtrackDecisionProvider.jev => soundtrackJevModel,
+        SoundtrackDecisionProvider.openAiCompatible => soundtrackOpenAiModel,
+      };
+
+  /// Decision backend. Jev is the default test path.
+  final SoundtrackDecisionProvider provider;
+
   /// Off by default: the feature never plans or plays unless explicitly on.
   final bool enabled;
 
-  /// OpenAI-compatible API base URL or full `/chat/completions` URL.
+  /// Jev System One URL, or an OpenAI-compatible base/chat-completions URL.
   final String endpoint;
 
   /// Model name sent to the endpoint.
   final String model;
 
-  /// Secret API key. Empty until the reader adds one.
+  /// Optional for Jev; required for OpenAI-compatible. Omitted from backups.
   final String apiKey;
 
   /// Overall music volume, 0.1–1.0.
@@ -134,20 +390,29 @@ class SoundtrackSettings {
 
   bool get hasEndpoint => isValidSoundtrackEndpoint(endpoint);
 
-  bool get hasConnection =>
+  bool get hasJevConnection => hasEndpoint && model.trim().isNotEmpty;
+
+  bool get hasOpenAiConnection =>
       hasEndpoint && model.trim().isNotEmpty && apiKey.trim().isNotEmpty;
+
+  bool get hasConnection => switch (provider) {
+    SoundtrackDecisionProvider.jev => hasJevConnection,
+    SoundtrackDecisionProvider.openAiCompatible => hasOpenAiConnection,
+  };
 
   /// Whether the reader turned the feature on and supplied valid connection
   /// details. Planning and playback only happen when this is true.
   bool get isActive => enabled && hasConnection;
 
   SoundtrackSettings copyWith({
+    SoundtrackDecisionProvider? provider,
     bool? enabled,
     String? endpoint,
     String? model,
     String? apiKey,
     double? volume,
   }) => SoundtrackSettings(
+    provider: provider ?? this.provider,
     enabled: enabled ?? this.enabled,
     endpoint: endpoint ?? this.endpoint,
     model: model ?? this.model,
@@ -157,6 +422,7 @@ class SoundtrackSettings {
 
   /// Local persistence form; includes the API key.
   Map<String, Object?> toJson() => {
+    'provider': provider.name,
     'enabled': enabled,
     'endpoint': endpoint,
     'model': model,
@@ -166,6 +432,7 @@ class SoundtrackSettings {
 
   /// Backup snapshot form; the API key stays on this device.
   Map<String, Object?> toBackupJson() => {
+    'provider': provider.name,
     'enabled': enabled,
     'endpoint': endpoint,
     'model': model,
@@ -173,20 +440,30 @@ class SoundtrackSettings {
   };
 
   /// Reads local settings, tolerating missing or malformed fields.
+  ///
+  /// Settings saved before provider selection existed are treated as
+  /// OpenAI-compatible, because that is what those fields meant then.
   factory SoundtrackSettings.fromJson(Map<String, dynamic> json) {
     final rawVolume = json['volume'];
     final volume = rawVolume is num && rawVolume.isFinite
         ? rawVolume.toDouble().clamp(0.1, 1.0)
         : soundtrackDefaultVolume;
+    final rawProvider = json['provider'];
+    final provider = switch (rawProvider) {
+      'jev' => SoundtrackDecisionProvider.jev,
+      'openAiCompatible' => SoundtrackDecisionProvider.openAiCompatible,
+      _ => SoundtrackDecisionProvider.openAiCompatible,
+    };
     String text(String key, String fallback) {
       final value = json[key];
       return value is String ? value.trim() : fallback;
     }
 
     return SoundtrackSettings(
+      provider: provider,
       enabled: json['enabled'] == true,
-      endpoint: text('endpoint', soundtrackDefaultEndpoint),
-      model: text('model', soundtrackDefaultModel),
+      endpoint: text('endpoint', defaultEndpointFor(provider)),
+      model: text('model', defaultModelFor(provider)),
       apiKey: text('apiKey', ''),
       volume: volume,
     );
@@ -357,6 +634,41 @@ bool _isHighSurrogate(int unit) => unit >= 0xD800 && unit <= 0xDBFF;
 
 bool _isLowSurrogate(int unit) => unit >= 0xDC00 && unit <= 0xDFFF;
 
+/// Passages grouped per scene for the Jev decision planner.
+const int soundtrackScenePassages = 3;
+
+/// A short consecutive group of passages judged as one decision by Jev.
+class SoundtrackScene {
+  const SoundtrackScene({required this.id, required this.passages});
+
+  /// 1-based scene number; also the suffix of its `scene_N` question id.
+  final int id;
+
+  final List<SoundtrackPassage> passages;
+
+  int get startPassage => passages.first.number;
+  int get endPassage => passages.last.number;
+  int get startOffset => passages.first.startOffset;
+  int get endOffset => passages.last.endOffset;
+}
+
+/// Groups [passages] into non-overlapping scenes of about [size] passages.
+List<SoundtrackScene> buildSoundtrackScenes(
+  List<SoundtrackPassage> passages, {
+  int size = soundtrackScenePassages,
+}) {
+  if (passages.isEmpty || size <= 0) return const [];
+  return [
+    for (var start = 0; start < passages.length; start += size)
+      SoundtrackScene(
+        id: start ~/ size + 1,
+        passages: List.unmodifiable(
+          passages.sublist(start, (start + size).clamp(0, passages.length)),
+        ),
+      ),
+  ];
+}
+
 /// Stable fingerprint of the chapter text, used to reuse a cached plan only
 /// while the content is unchanged.
 String soundtrackFingerprint(String chapterText) =>
@@ -498,6 +810,87 @@ List<SoundtrackCue> parseSoundtrackCues(
     covered += span;
   }
   return accepted;
+}
+
+/// Minimum Jev choice confidence accepted for a scene, so uncertain or
+/// near-tied scenes stay silent.
+const double soundtrackMinJevConfidence = 0.4;
+
+/// Converts Jev System One `choice` answers into sparse, validated cues.
+///
+/// Each `scene_N` answer picks one track id or `none`. Candidates below
+/// [minConfidence] are ignored. The highest-confidence scenes win, but two
+/// adjacent scenes are never both chosen, which leaves natural silence between
+/// cues. The same per-cue and total coverage limits as the text planner apply.
+List<SoundtrackCue> parseJevCues(
+  Object? decoded, {
+  required List<SoundtrackPassage> passages,
+  required List<SoundtrackScene> scenes,
+  required int chapterLength,
+  double minConfidence = soundtrackMinJevConfidence,
+}) {
+  final root = decoded is String ? _decodePlannerJson(decoded) : decoded;
+  if (root is! Map) {
+    throw const FormatException('Expected a JSON object with "answers".');
+  }
+  final answers = root['answers'];
+  if (answers is! Map) {
+    throw const FormatException('The response did not include "answers".');
+  }
+  if (passages.isEmpty || scenes.isEmpty || chapterLength <= 0) {
+    return const [];
+  }
+
+  final candidates =
+      <({SoundtrackScene scene, SoundtrackTrack track, double confidence})>[];
+  for (final scene in scenes) {
+    final raw = answers['scene_${scene.id}'];
+    if (raw is! Map) continue;
+    final choice = raw['choice'];
+    if (choice is! String) continue;
+    final track = soundtrackTrackById(choice.trim());
+    if (track == null) continue;
+    final rawConfidence = raw['confidence'];
+    final confidence = rawConfidence is num && rawConfidence.isFinite
+        ? rawConfidence.toDouble()
+        : 0.0;
+    if (confidence < minConfidence) continue;
+    final span = scene.endOffset - scene.startOffset;
+    if (span <= 0 || span > chapterLength * soundtrackMaxCueFraction) continue;
+    candidates.add((scene: scene, track: track, confidence: confidence));
+  }
+  candidates.sort((a, b) {
+    final byConfidence = b.confidence.compareTo(a.confidence);
+    return byConfidence != 0 ? byConfidence : a.scene.id.compareTo(b.scene.id);
+  });
+
+  final chosen = <({SoundtrackScene scene, SoundtrackTrack track})>[];
+  var covered = 0;
+  for (final candidate in candidates) {
+    if (chosen.length >= soundtrackMaxCues) break;
+    if (chosen.any((item) => (item.scene.id - candidate.scene.id).abs() <= 1)) {
+      continue;
+    }
+    final span = candidate.scene.endOffset - candidate.scene.startOffset;
+    if (covered + span > chapterLength * soundtrackMaxCoverageFraction) {
+      continue;
+    }
+    chosen.add((scene: candidate.scene, track: candidate.track));
+    covered += span;
+  }
+  chosen.sort((a, b) => a.scene.id.compareTo(b.scene.id));
+  return [
+    for (final item in chosen)
+      SoundtrackCue(
+        startPassage: item.scene.startPassage,
+        endPassage: item.scene.endPassage,
+        trackId: item.track.id,
+        volume: item.track.defaultVolume,
+        reason: item.track.cueReason,
+        startOffset: item.scene.startOffset,
+        endOffset: item.scene.endOffset,
+      ),
+  ];
 }
 
 SoundtrackTrack? _trackFor(Object? raw) {

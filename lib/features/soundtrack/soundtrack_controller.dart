@@ -98,7 +98,7 @@ class SoundtrackController extends ChangeNotifier {
     SoundtrackPlanner? planner,
     this.audioFactory,
   }) : _settingsController = settings,
-       _planner = planner ?? OpenAiSoundtrackClient() {
+       _planner = planner ?? RoutingSoundtrackPlanner() {
     _settingsSnapshot = settings.soundtrack;
     settings.addListener(_onSettingsChanged);
   }
@@ -374,6 +374,7 @@ class SoundtrackController extends ChangeNotifier {
       );
     }
     final configChanged =
+        previous.provider != next.provider ||
         previous.endpoint != next.endpoint ||
         previous.model != next.model ||
         previous.apiKey != next.apiKey;

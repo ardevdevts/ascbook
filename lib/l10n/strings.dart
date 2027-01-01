@@ -1101,32 +1101,47 @@ abstract final class AppStrings {
   static const soundtrackDescription =
       'Optional AI-cued music for atmospheric reading moments.';
   static const soundtrackSettingsDescription =
-      'An OpenAI-compatible model reads the chapter you are on and the next one, then picks a few passages for bundled music. Everywhere else stays silent. Only EPUB books are supported.';
+      'A decision model reads the chapter you are on and the next one, then picks a few passages for public-domain classical music. Everywhere else stays silent. The free Jev test option needs no API key. Only EPUB books are supported.';
   static const soundtrackEnableLabel = 'Reading soundtrack';
   static const soundtrackEnableDescription =
       'Plan sparse music cues while reading EPUB books.';
   static const soundtrackNeedsConnection =
-      'Add a valid endpoint, model, and API key to start planning.';
-  static const soundtrackConnectionSection = 'OpenAI-compatible connection';
-  static const soundtrackConnectionDescription =
-      'Chapter text is sent to this endpoint to plan cues. Nothing is sent while the soundtrack is off.';
+      'Complete the connection details to start planning.';
+  static const soundtrackProviderSection = 'Decision API';
+  static const soundtrackProviderDescription =
+      'Jev uses TypeSafe’s System One decision model through OpenCode Zen. The jev-1.13-free test model works without a key. OpenAI-compatible calls Chat Completions with your key.';
+  static const soundtrackProviderJev = 'Jev (free test)';
+  static const soundtrackProviderOpenAi = 'OpenAI-compatible';
+  static const soundtrackJevConnectionDescription =
+      'Jev judges one scene at a time from typed choices. Chapter text goes to this endpoint only while the soundtrack is on. The free OpenCode Zen model works without an API key.';
+  static const soundtrackOpenAiConnectionDescription =
+      'The model reads the chapter and returns a JSON cue plan. Chapter text goes to this endpoint only while the soundtrack is on.';
+  static const soundtrackConnectionSection = 'Connection';
   static const soundtrackEndpointLabel = 'Endpoint URL';
-  static const soundtrackEndpointHint = 'https://api.openai.com/v1';
+  static const soundtrackJevEndpointHint =
+      'https://opencode.ai/inference/systemone/v1/systemone';
+  static const soundtrackOpenAiEndpointHint = 'https://api.openai.com/v1';
   static const soundtrackEndpointInvalid = 'Enter a valid http(s) URL.';
   static const soundtrackModelLabel = 'Model';
-  static const soundtrackModelHint = 'gpt-4o-mini';
+  static const soundtrackJevModelHint = 'jev-1.13-free';
+  static const soundtrackOpenAiModelHint = 'gpt-4o-mini';
   static const soundtrackModelRequired = 'Enter a model name.';
   static const soundtrackApiKeyLabel = 'API key';
+  static const soundtrackApiKeyOptionalLabel = 'API key (optional)';
   static const soundtrackShowApiKey = 'Show API key';
   static const soundtrackHideApiKey = 'Hide API key';
   static const soundtrackApiKeyNote =
       'Stored only on this device, sent only to this endpoint, and left out of backups.';
+  static const soundtrackJevApiKeyNote =
+      'Optional for the free jev-1.13-free test model. Add an OpenCode key for paid Jev models, or use a TypeSafe endpoint with your own key. Left out of backups.';
   static const soundtrackVolumeSection = 'Music volume';
   static const soundtrackVolumeDescription =
       'Background level for every planned cue.';
   static const soundtrackBundledSection = 'Bundled music';
   static const soundtrackBundledDescription =
-      'Six original instrumental loops included with Mestiora. Tap one to preview it; these are the tracks the planner can choose.';
+      'Six public-domain classical works in public recordings. The planner sees this catalog and knows the pieces; tap one to preview it.';
+  static const soundtrackSourceLabel = 'Source & license';
+  static const soundtrackSourceOpenFailed = 'Could not open the track source.';
   static const soundtrackPreviewTrack = 'Preview track';
   static const soundtrackStopPreview = 'Stop preview';
   static const soundtrackPreviewFailed =
@@ -1141,7 +1156,7 @@ abstract final class AppStrings {
       'Turn it on to plan sparse music cues for the chapter you are reading and the next one.';
   static const soundtrackSetupTitle = 'Soundtrack needs setup';
   static const soundtrackSetupBody =
-      'Add a valid endpoint, model, and API key in Soundtrack settings.';
+      'Check the endpoint, model, and API key (if required) in Soundtrack settings.';
   static const soundtrackOpenSettings = 'Open soundtrack settings';
   static const soundtrackCurrentChapter = 'This chapter';
   static const soundtrackNextChapter = 'Next chapter';

@@ -168,9 +168,9 @@ void main() {
       final c0 = chapterText('Alpha');
       final c2 = chapterText('Gamma');
       final c3 = chapterText('Delta');
-      final cue0 = cueOn(c0, start: 5, end: 6, trackId: 'lantern-in-the-rain');
-      final cue2 = cueOn(c2, start: 4, end: 5, trackId: 'fog-over-the-moors');
-      final cue3 = cueOn(c3, start: 5, end: 6, trackId: 'the-long-road');
+      final cue0 = cueOn(c0, start: 5, end: 6, trackId: 'gymnopedie-no-1');
+      final cue2 = cueOn(c2, start: 4, end: 5, trackId: 'danse-macabre');
+      final cue3 = cueOn(c3, start: 5, end: 6, trackId: 'morning-mood');
       final planner = FakePlanner({
         1: [cue0],
         3: [cue2],
@@ -196,9 +196,9 @@ void main() {
       // Entering the planned section starts music exactly once.
       h.ctrl.setReadingPosition(0, at(0, cue0.startOffset + 2));
       await settle();
-      expect(h.audio.playedAssets, ['audio/lantern_in_the_rain.mp3']);
+      expect(h.audio.playedAssets, ['audio/gymnopedie_no_1.mp3']);
       expect(h.audio.playedVolumes.single, closeTo(0.55 * 0.5, 1e-9));
-      expect(h.ctrl.playingCue?.cue.trackId, 'lantern-in-the-rain');
+      expect(h.ctrl.playingCue?.cue.trackId, 'gymnopedie-no-1');
 
       // Moving within the same cue keeps the same playback going.
       h.ctrl.setReadingPosition(0, at(0, cue0.startOffset + 5));
@@ -214,7 +214,7 @@ void main() {
       // The next readable chapter was already planned while reading chapter 0.
       h.ctrl.setReadingPosition(2, at(2, cue2.startOffset + 1));
       await settle();
-      expect(h.audio.playedAssets.last, 'audio/fog_over_the_moors.mp3');
+      expect(h.audio.playedAssets.last, 'audio/danse_macabre.mp3');
       expect(planner.requestedChapters.where((c) => c == 3).length, 1);
       expect(h.ctrl.nextSpine, 3);
       // Pre-planning continues for the chapter after the current one.
@@ -226,7 +226,7 @@ void main() {
     'is completely inert while off, then plans and plays when turned on',
     () async {
       final c0 = chapterText('Alpha');
-      final cue0 = cueOn(c0, start: 5, end: 6, trackId: 'still-water');
+      final cue0 = cueOn(c0, start: 5, end: 6, trackId: 'canon-in-d');
       final planner = FakePlanner({
         1: [cue0],
       });
@@ -246,7 +246,7 @@ void main() {
       h.settings.setSoundtrackEnabled(true);
       await settle();
       expect(planner.requestedChapters, [1]);
-      expect(h.audio.playedAssets, ['audio/still_water.mp3']);
+      expect(h.audio.playedAssets, ['audio/canon_in_d.mp3']);
       expect(h.ctrl.playingCue, isNotNull);
 
       // Turning it off stops any cue immediately and leaves plans cached.
@@ -269,7 +269,7 @@ void main() {
       c0,
       start: 3,
       end: 4,
-      trackId: 'paper-moons',
+      trackId: 'sugar-plum-fairy',
       volume: 0.4,
     );
     final h = buildHarness(
@@ -292,7 +292,7 @@ void main() {
     'read-aloud and app backgrounding pause and then resume the cue',
     () async {
       final c0 = chapterText('Alpha');
-      final cue0 = cueOn(c0, start: 5, end: 6, trackId: 'embers-and-ash');
+      final cue0 = cueOn(c0, start: 5, end: 6, trackId: 'mountain-king');
       final h = buildHarness(
         chapters: {0: c0},
         planner: FakePlanner({
@@ -329,7 +329,7 @@ void main() {
     'manual stop keeps the rest of the cue silent until plans are refreshed',
     () async {
       final c0 = chapterText('Alpha');
-      final cue0 = cueOn(c0, start: 5, end: 6, trackId: 'embers-and-ash');
+      final cue0 = cueOn(c0, start: 5, end: 6, trackId: 'mountain-king');
       final planner = FakePlanner({
         1: [cue0],
       });
@@ -359,7 +359,7 @@ void main() {
   test('surfaces planner failures and recovers on refresh', () async {
     final c0 = chapterText('Alpha');
     final c1 = chapterText('Beta');
-    final cue0 = cueOn(c0, start: 5, end: 6, trackId: 'still-water');
+    final cue0 = cueOn(c0, start: 5, end: 6, trackId: 'canon-in-d');
     final planner = FakePlanner({
       1: [cue0],
       2: const [],
@@ -382,12 +382,12 @@ void main() {
     h.ctrl.refreshPlans();
     await settle();
     expect(h.ctrl.stateFor(0).phase, SoundtrackPlanPhase.ready);
-    expect(h.audio.playedAssets, ['audio/still_water.mp3']);
+    expect(h.audio.playedAssets, ['audio/canon_in_d.mp3']);
   });
 
   test('playback errors are reported without throwing', () async {
     final c0 = chapterText('Alpha');
-    final cue0 = cueOn(c0, start: 5, end: 6, trackId: 'still-water');
+    final cue0 = cueOn(c0, start: 5, end: 6, trackId: 'canon-in-d');
     final audio = FakeAudio()..playError = StateError('no audio device');
     final h = buildHarness(
       chapters: {0: c0},
@@ -425,7 +425,7 @@ void main() {
     'dispose closes the planner and releases an audio player that was used',
     () async {
       final c0 = chapterText('Alpha');
-      final cue0 = cueOn(c0, start: 5, end: 6, trackId: 'still-water');
+      final cue0 = cueOn(c0, start: 5, end: 6, trackId: 'canon-in-d');
       final planner = FakePlanner({
         1: [cue0],
       });

@@ -4,63 +4,96 @@ import 'dart:io';
 import 'package:ascbook/features/soundtrack/soundtrack_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+String _chapterText(int paragraphs) => List.generate(
+  paragraphs,
+  (i) => 'Paragraph ${i + 1}. ${'Lorem ipsum dolor sit amet. ' * 4}',
+).join('\n');
+
 void main() {
   group('bundled music', () {
-    test('catalog is non-empty, unique, and every asset exists', () {
+    test('catalog has six public works with complete metadata and assets', () {
       expect(soundtrackTracks.length, 6);
       final ids = soundtrackTracks.map((track) => track.id).toSet();
       expect(ids.length, soundtrackTracks.length);
       for (final track in soundtrackTracks) {
         expect(soundtrackTrackById(track.id), same(track));
+        expect(track.composer, isNotEmpty);
+        expect(track.year, isNotEmpty);
+        expect(track.performer, isNotEmpty);
+        expect(track.license, isNotEmpty);
+        expect(track.sourceUrl, startsWith('https://commons.wikimedia.org/'));
+        expect(track.traits.length, greaterThanOrEqualTo(6));
+        expect(track.energy, inInclusiveRange(1, 5));
+        expect(track.warmth, inInclusiveRange(1, 5));
+        expect(track.defaultVolume, inInclusiveRange(0.2, 0.8));
+        expect(track.cueReason, isNotEmpty);
+        expect(track.promptBlock, contains('public-domain'));
+        expect(track.promptBlock, contains(track.useFor));
+        expect(track.jevCriterion, contains(track.title));
         expect(
           File(track.assetKey).existsSync(),
           isTrue,
           reason: '${track.assetKey} should be bundled',
         );
         final bytes = File(track.assetKey).readAsBytesSync();
-        expect(bytes.length, greaterThan(100 * 1024));
+        expect(bytes.length, greaterThan(300 * 1024));
       }
       expect(soundtrackTrackById('missing'), isNull);
+      expect(soundtrackTracks.map((track) => track.assetPath).toSet(), {
+        'audio/danse_macabre.mp3',
+        'audio/gymnopedie_no_1.mp3',
+        'audio/morning_mood.mp3',
+        'audio/sugar_plum_fairy.mp3',
+        'audio/mountain_king.mp3',
+        'audio/canon_in_d.mp3',
+      });
     });
   });
 
   group('SoundtrackSettings', () {
-    test('is off by default and requires a complete connection', () {
+    test('defaults to the keyless Jev test model but stays off', () {
       const defaults = SoundtrackSettings();
+      expect(defaults.provider, SoundtrackDecisionProvider.jev);
       expect(defaults.enabled, isFalse);
       expect(defaults.isActive, isFalse);
-      expect(defaults.hasConnection, isFalse);
-      expect(defaults.endpoint, soundtrackDefaultEndpoint);
-      expect(defaults.model, soundtrackDefaultModel);
+      expect(defaults.hasConnection, isTrue);
+      expect(defaults.endpoint, soundtrackJevEndpoint);
+      expect(defaults.model, soundtrackJevModel);
+      expect(defaults.apiKey, isEmpty);
       expect(defaults.volume, soundtrackDefaultVolume);
 
-      const connected = SoundtrackSettings(enabled: true, apiKey: 'sk-test');
-      expect(connected.hasConnection, isTrue);
-      expect(connected.isActive, isTrue);
+      const enabled = SoundtrackSettings(enabled: true);
+      expect(enabled.hasConnection, isTrue);
+      expect(enabled.isActive, isTrue);
+
+      const openAiNoKey = SoundtrackSettings(
+        provider: SoundtrackDecisionProvider.openAiCompatible,
+        enabled: true,
+      );
+      expect(openAiNoKey.hasOpenAiConnection, isFalse);
+      expect(openAiNoKey.isActive, isFalse);
+
+      const openAiKey = SoundtrackSettings(
+        provider: SoundtrackDecisionProvider.openAiCompatible,
+        enabled: true,
+        apiKey: 'sk-test',
+      );
+      expect(openAiKey.hasOpenAiConnection, isTrue);
+      expect(openAiKey.isActive, isTrue);
+
       expect(
-        const SoundtrackSettings(
-          enabled: true,
-          apiKey: 'sk-test',
-          endpoint: 'not a url',
-        ).isActive,
+        const SoundtrackSettings(enabled: true, endpoint: 'not a url').isActive,
         isFalse,
       );
       expect(
-        const SoundtrackSettings(
-          enabled: true,
-          apiKey: 'sk-test',
-          model: '  ',
-        ).isActive,
-        isFalse,
-      );
-      expect(
-        const SoundtrackSettings(enabled: false, apiKey: 'sk-test').isActive,
+        const SoundtrackSettings(enabled: true, model: '  ').isActive,
         isFalse,
       );
     });
 
-    test('local JSON round trip keeps the key; backup JSON leaves it out', () {
+    test('local JSON round trip keeps provider and key; backup omits key', () {
       const settings = SoundtrackSettings(
+        provider: SoundtrackDecisionProvider.openAiCompatible,
         enabled: true,
         endpoint: 'http://localhost:11434/v1/',
         model: 'local-model',
@@ -70,6 +103,7 @@ void main() {
       final local = SoundtrackSettings.fromJson(
         jsonDecode(jsonEncode(settings.toJson())) as Map<String, dynamic>,
       );
+      expect(local.provider, SoundtrackDecisionProvider.openAiCompatible);
       expect(local.enabled, isTrue);
       expect(local.endpoint, 'http://localhost:11434/v1/');
       expect(local.model, 'local-model');
@@ -78,28 +112,58 @@ void main() {
 
       final backup = settings.toBackupJson();
       expect(backup.containsKey('apiKey'), isFalse);
+      expect(backup['provider'], 'openAiCompatible');
       final restored = SoundtrackSettings.fromBackupJson({
         ...backup,
         'apiKey': 'sk-from-backup-must-be-ignored',
       }, apiKey: 'sk-this-device');
+      expect(restored.provider, SoundtrackDecisionProvider.openAiCompatible);
       expect(restored.enabled, isTrue);
       expect(restored.endpoint, 'http://localhost:11434/v1/');
       expect(restored.model, 'local-model');
       expect(restored.volume, closeTo(0.35, 1e-9));
       expect(restored.apiKey, 'sk-this-device');
+
+      final jevLocal = SoundtrackSettings.fromJson(
+        jsonDecode(jsonEncode(const SoundtrackSettings().toJson()))
+            as Map<String, dynamic>,
+      );
+      expect(jevLocal.provider, SoundtrackDecisionProvider.jev);
+      expect(jevLocal.endpoint, soundtrackJevEndpoint);
+      expect(jevLocal.model, soundtrackJevModel);
+    });
+
+    test('legacy settings without a provider stay OpenAI-compatible', () {
+      final legacy = SoundtrackSettings.fromJson({
+        'enabled': true,
+        'endpoint': 'http://localhost:11434/v1',
+        'model': 'old-model',
+        'apiKey': 'sk-old',
+      });
+      expect(legacy.provider, SoundtrackDecisionProvider.openAiCompatible);
+      expect(legacy.endpoint, 'http://localhost:11434/v1');
+      expect(legacy.model, 'old-model');
+      expect(legacy.apiKey, 'sk-old');
+
+      final noFields = SoundtrackSettings.fromJson({});
+      expect(noFields.provider, SoundtrackDecisionProvider.openAiCompatible);
+      expect(noFields.endpoint, soundtrackOpenAiEndpoint);
+      expect(noFields.model, soundtrackOpenAiModel);
     });
 
     test('malformed fields fall back and volume is clamped', () {
       final parsed = SoundtrackSettings.fromJson({
+        'provider': 'jev',
         'enabled': 'yes',
         'endpoint': 42,
         'model': null,
         'apiKey': false,
         'volume': 5,
       });
+      expect(parsed.provider, SoundtrackDecisionProvider.jev);
       expect(parsed.enabled, isFalse);
-      expect(parsed.endpoint, soundtrackDefaultEndpoint);
-      expect(parsed.model, soundtrackDefaultModel);
+      expect(parsed.endpoint, soundtrackJevEndpoint);
+      expect(parsed.model, soundtrackJevModel);
       expect(parsed.apiKey, '');
       expect(parsed.volume, 1.0);
       expect(SoundtrackSettings.fromJson({'volume': 0}).volume, 0.1);
@@ -168,18 +232,28 @@ void main() {
         }
       },
     );
+
+    test('groups passages into fixed-size scenes', () {
+      final passages = buildSoundtrackPassages(_chapterText(10));
+      final scenes = buildSoundtrackScenes(passages);
+      expect(scenes.length, 4);
+      expect(scenes.map((s) => s.id), [1, 2, 3, 4]);
+      expect(scenes.map((s) => s.passages.length), [3, 3, 3, 1]);
+      expect(scenes[0].startPassage, 1);
+      expect(scenes[0].endPassage, 3);
+      expect(scenes[3].startPassage, 10);
+      expect(scenes[3].startOffset, passages[9].startOffset);
+      expect(scenes[3].endOffset, passages[9].endOffset);
+      expect(buildSoundtrackScenes(const []), isEmpty);
+    });
   });
 
-  group('plan parsing', () {
+  group('OpenAI-style plan parsing', () {
     late String chapter;
     late List<SoundtrackPassage> passages;
 
     setUp(() {
-      // Ten paragraphs of ~100 characters each.
-      chapter = List.generate(
-        10,
-        (i) => 'Paragraph ${i + 1}. ${'Lorem ipsum dolor sit amet. ' * 4}',
-      ).join('\n');
+      chapter = _chapterText(10);
       passages = buildSoundtrackPassages(chapter);
       expect(passages.length, 10);
     });
@@ -194,28 +268,28 @@ void main() {
       final cues = parse(
         '```json\n${jsonEncode({
           'cues': [
-            {'start': 4, 'end': 5, 'track': 'lantern-in-the-rain', 'volume': 0.48, 'reason': '  A quiet\nfarewell. '},
-            {'start': 8, 'end': 9, 'track': 'the-long-road', 'volume': 0.4, 'reason': 'They set out.'},
+            {'start': 4, 'end': 5, 'track': 'gymnopedie-no-1', 'volume': 0.48, 'reason': '  A quiet\nfarewell. '},
+            {'start': 8, 'end': 9, 'track': 'morning-mood', 'volume': 0.4, 'reason': 'They set out.'},
           ],
         })}\n```',
       );
       expect(cues.length, 2);
-      expect(cues.first.trackId, 'lantern-in-the-rain');
+      expect(cues.first.trackId, 'gymnopedie-no-1');
       expect(cues.first.startPassage, 4);
       expect(cues.first.endPassage, 5);
       expect(cues.first.startOffset, passages[3].startOffset);
       expect(cues.first.endOffset, passages[4].endOffset);
       expect(cues.first.volume, closeTo(0.48, 1e-9));
       expect(cues.first.reason, 'A quiet farewell.');
-      expect(cues.last.trackId, 'the-long-road');
+      expect(cues.last.trackId, 'morning-mood');
     });
 
     test('tolerates surrounding prose and empty plans', () {
       expect(parse('{"cues": []}'), isEmpty);
       final cues = parse(
-        'Here is the plan: {"cues":[{"start":2,"end":3,"track":"paper-moons"}]} thanks!',
+        'Here is the plan: {"cues":[{"start":2,"end":3,"track":"sugar-plum-fairy"}]} thanks!',
       );
-      expect(cues.single.trackId, 'paper-moons');
+      expect(cues.single.trackId, 'sugar-plum-fairy');
       expect(cues.single.volume, closeTo(0.55, 1e-9));
       expect(cues.single.reason, isEmpty);
     });
@@ -226,20 +300,20 @@ void main() {
         final cues = parse({
           'cues': [
             {'start': 1, 'end': 2, 'track': 'not-a-track'},
-            {'start': 11, 'end': 12, 'track': 'still-water'},
-            {'start': 2, 'end': 3, 'track': 'Still Water', 'volume': 9},
-            {'start': 3, 'end': 4, 'track': 'embers-and-ash'},
-            {'start': 5, 'end': 9, 'track': 'fog-over-the-moors'},
-            {'start': 7, 'end': 8, 'track': 'lantern-in-the-rain'},
-            {'start': 9, 'end': 10, 'track': 'the-long-road'},
-            {'start': 10, 'end': 10, 'track': 'paper-moons'},
+            {'start': 11, 'end': 12, 'track': 'canon-in-d'},
+            {'start': 2, 'end': 3, 'track': 'Canon in D', 'volume': 9},
+            {'start': 3, 'end': 4, 'track': 'mountain-king'},
+            {'start': 5, 'end': 9, 'track': 'danse-macabre'},
+            {'start': 7, 'end': 8, 'track': 'gymnopedie-no-1'},
+            {'start': 9, 'end': 10, 'track': 'morning-mood'},
+            {'start': 10, 'end': 10, 'track': 'sugar-plum-fairy'},
           ],
         });
         // Passage 5-9 covers half the chapter (>35% single-cue cap), and adding
         // the final cues would exceed the 45% total coverage cap.
         expect(cues.map((cue) => cue.trackId).toList(), [
-          'still-water',
-          'lantern-in-the-rain',
+          'canon-in-d',
+          'gymnopedie-no-1',
         ]);
         expect(cues.first.volume, 0.8);
       },
@@ -248,13 +322,11 @@ void main() {
     test('enforces the total coverage cap so music stays sparse', () {
       final cues = parse({
         'cues': [
-          {'start': 1, 'end': 3, 'track': 'still-water'},
-          {'start': 4, 'end': 6, 'track': 'paper-moons'},
-          {'start': 7, 'end': 9, 'track': 'the-long-road'},
+          {'start': 1, 'end': 3, 'track': 'canon-in-d'},
+          {'start': 4, 'end': 6, 'track': 'sugar-plum-fairy'},
+          {'start': 7, 'end': 9, 'track': 'morning-mood'},
         ],
       });
-      // Three 3-passage cues would cover 90%; only those staying under 45%
-      // of the chapter are kept.
       final covered = cues.fold<int>(
         0,
         (sum, cue) => sum + (cue.endOffset - cue.startOffset),
@@ -267,6 +339,145 @@ void main() {
       expect(() => parse('not json'), throwsFormatException);
       expect(() => parse({'plan': []}), throwsFormatException);
       expect(() => parse({'cues': 'none'}), throwsFormatException);
+    });
+  });
+
+  group('Jev System One answer parsing', () {
+    test('picks the highest-confidence non-adjacent scenes up to three', () {
+      final chapter = _chapterText(30);
+      final passages = buildSoundtrackPassages(chapter);
+      final scenes = buildSoundtrackScenes(passages);
+      expect(scenes.length, 10);
+
+      final cues = parseJevCues(
+        {
+          'model': 'jev-1.13-free',
+          'answers': {
+            'scene_1': {
+              'type': 'choice',
+              'choice': 'morning-mood',
+              'confidence': 0.8,
+            },
+            'scene_2': {
+              'type': 'choice',
+              'choice': 'sugar-plum-fairy',
+              'confidence': 0.9,
+            },
+            'scene_4': {
+              'type': 'choice',
+              'choice': 'mountain-king',
+              'confidence': 0.7,
+            },
+            'scene_5': {
+              'type': 'choice',
+              'choice': 'canon-in-d',
+              'confidence': 0.6,
+            },
+            'scene_7': {
+              'type': 'choice',
+              'choice': 'gymnopedie-no-1',
+              'confidence': 0.5,
+            },
+            'scene_9': {
+              'type': 'choice',
+              'choice': 'danse-macabre',
+              'confidence': 0.3,
+            },
+            'scene_10': {
+              'type': 'choice',
+              'choice': 'none',
+              'confidence': 0.99,
+            },
+          },
+        },
+        passages: passages,
+        scenes: scenes,
+        chapterLength: chapter.length,
+      );
+
+      // Scene 2 beats its adjacent scene 1; scene 4 beats adjacent scene 5;
+      // scene 7 is the third cue; scene 9 is below the confidence floor.
+      expect(cues.map((cue) => cue.trackId).toList(), [
+        'sugar-plum-fairy',
+        'mountain-king',
+        'gymnopedie-no-1',
+      ]);
+      expect(cues.map((cue) => cue.startPassage).toList(), [4, 10, 19]);
+      expect(cues.map((cue) => cue.endPassage).toList(), [6, 12, 21]);
+      expect(
+        cues.first.reason,
+        soundtrackTrackById('sugar-plum-fairy')!.cueReason,
+      );
+      expect(
+        cues.first.volume,
+        soundtrackTrackById('sugar-plum-fairy')!.defaultVolume,
+      );
+      expect(cues.first.startOffset, passages[3].startOffset);
+      expect(cues.first.endOffset, passages[5].endOffset);
+    });
+
+    test('enforces total coverage and ignores none, unknown, and malformed answers', () {
+      final chapter = _chapterText(15);
+      final passages = buildSoundtrackPassages(chapter);
+      final scenes = buildSoundtrackScenes(passages);
+      expect(scenes.length, 5);
+      final cues = parseJevCues(
+        {
+          'answers': {
+            'scene_1': {
+              'type': 'choice',
+              'choice': 'canon-in-d',
+              'confidence': 0.9,
+            },
+            'scene_2': {'type': 'choice', 'choice': 'none', 'confidence': 1},
+            'scene_3': {
+              'type': 'choice',
+              'choice': 'gymnopedie-no-1',
+              'confidence': 0.8,
+            },
+            // Higher confidence than adjacent scene 3; two chosen scenes fit
+            // under the cap, while adding a third would exceed it.
+            'scene_4': {
+              'type': 'choice',
+              'choice': 'morning-mood',
+              'confidence': 0.85,
+            },
+            'scene_5': {
+              'type': 'choice',
+              'choice': 'not-a-track',
+              'confidence': 0.95,
+            },
+          },
+        },
+        passages: passages,
+        scenes: scenes,
+        chapterLength: chapter.length,
+      );
+      // Three 3-passage scenes would cover 60%; only two fit under 45%, and
+      // scene 4 beats adjacent scene 3 on confidence.
+      expect(cues.map((cue) => cue.trackId).toList(), [
+        'canon-in-d',
+        'morning-mood',
+      ]);
+
+      expect(
+        parseJevCues(
+          '{"answers":{}}',
+          passages: passages,
+          scenes: scenes,
+          chapterLength: chapter.length,
+        ),
+        isEmpty,
+      );
+      expect(
+        () => parseJevCues(
+          '{"nope":true}',
+          passages: passages,
+          scenes: scenes,
+          chapterLength: chapter.length,
+        ),
+        throwsFormatException,
+      );
     });
   });
 
