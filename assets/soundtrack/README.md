@@ -130,11 +130,11 @@ crossfaded for seamless looping, loudness-normalized, and encoded at
 
 ## Rebuilding and publishing
 
-Run the **Soundtrack catalog** workflow from the repository's **Actions** tab
-(or push a change to the catalog spec/tooling on `master`). The workflow
-downloads the sources, builds all 48 looped MP3s, uploads them to the GitHub
-release, and commits the refreshed `catalog.json` and README back to the
-branch. It uses GitHub-hosted runner bandwidth instead of local data.
+Run the **Soundtrack catalog** workflow manually from the repository's
+**Actions** tab (**Run workflow**). The workflow downloads the sources,
+builds all 48 looped MP3s, uploads them to the GitHub release, and commits
+the refreshed `catalog.json` and README back to the branch. It uses
+GitHub-hosted runner bandwidth instead of local data.
 
 To build locally instead:
 

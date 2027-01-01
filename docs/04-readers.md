@@ -432,8 +432,8 @@ The **Soundtrack catalog** GitHub Actions workflow
 (`.github/workflows/soundtrack-catalog.yml`) builds the full catalog on a
 GitHub-hosted runner, uploads every MP3 plus `catalog.json` to that release,
 and commits the refreshed `assets/soundtrack/catalog.json` and
-`assets/soundtrack/README.md` back to the branch. Run it from **Actions → Soundtrack catalog → Run workflow**,
-or push a change to the catalog tooling on `master`. Using the workflow avoids
+`assets/soundtrack/README.md` back to the branch. Run it manually from
+**Actions → Soundtrack catalog → Run workflow**. Using the workflow avoids
 downloading the Wikimedia Commons sources on your own connection. To build
 locally instead (roughly 25–30 MB of output audio plus the source downloads):
 
