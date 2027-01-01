@@ -5,8 +5,10 @@ runs on phones, tablets, and desktop, keeps books and reading history in a
 folder the reader owns, and opens EPUB, PDF, and plain-text/Markdown documents
 in readers built for each format.
 
-There is no account, no server, and no cloud. The only network access is
-optional: browsing and downloading dictionary packages.
+There is no account, no server, and no cloud. Network access is optional:
+browsing and downloading dictionary packages, and — only when the reader turns
+it on — planning reading-soundtrack cues through an OpenAI-compatible endpoint
+they configure.
 
 ## Principles
 
@@ -49,10 +51,11 @@ orientation choice on mobile, and resizes with the window on desktop.
 | EPUB reading | Reflow, single/spread/scroll modes, nested TOC, in-book search, highlights and notes, bookmarks, read-aloud | [04](04-readers.md) |
 | PDF reading | Continuous and paged modes, zoom, outline, page jump, password-protected files, bookmarks, dictionary lookup, read-aloud for pages with a text layer | [04](04-readers.md) |
 | Text and Markdown | Plain-text and Markdown rendering, Markdown preview, in-place editing and save, read-aloud with follow-scroll | [04](04-readers.md) |
+| Reading soundtrack | Optional, off by default. An OpenAI-compatible model picks up to three sparse moments in the current and next EPUB chapter; six bundled instrumental loops play only inside those planned sections. | [04](04-readers.md#reading-soundtrack) |
 | Reading statistics | Reading time, sessions, daily activity heatmap, goals, streaks, most-read books, breakdowns by author, series, tag, collection, and format | [05](05-reading-stats.md) |
 | Dictionary | StarDict packages imported locally; optional catalog with FreeDict and a bundled English dictionary source; selection lookup in EPUB and PDF | [06](06-dictionary.md) |
 | Backup | Local zip archive with books, metadata, positions, notes, statistics, and settings; Readest-compatible layout; merge or replace restore | [07](07-backup-and-restore.md) |
-| Settings | App theme and dynamic color, reader themes, typography, reading behavior, daily goal, speech, fonts, library location | [08](08-settings.md) |
+| Settings | App theme and dynamic color, reader themes, typography, reading behavior, daily goal, speech, soundtrack endpoint and bundled music previews, fonts, library location | [08](08-settings.md) |
 
 ## Non-goals
 
@@ -65,6 +68,8 @@ These are not in the app and are not planned around:
 - A web app.
 - Online metadata lookup (the model reserves room for it, but nothing calls a
   metadata service).
-- AI features, summarization, or chat over books.
+- AI summarization, chat over books, or recommendation feeds. The optional
+  reading soundtrack is the one deliberate, reader-configured LLM feature; it
+  plans music cues only and keeps chapter text off the network while it is off.
 
 The roadmap lists candidates and known gaps: [09](09-roadmap.md).

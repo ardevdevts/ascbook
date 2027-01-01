@@ -120,6 +120,16 @@ A configurable tap, horizontal page swipe, or edge slide on a reading surface th
 **Quick Actions**:
 The brightness and volume sliders and common reader actions reached through an edge gesture, a bound gesture, or the reader's Quick Actions entry without opening the main settings.
 
+**Reading Soundtrack**:
+An optional, off-by-default EPUB feature that sends chapter text to a reader-configured OpenAI-compatible model to choose a few sparse **Soundtrack Cues**, then plays bundled instrumental loops only while the reading position is inside those cues. It is not continuous background music.
+_Avoid_: ambient mode, background music (it is not always on)
+
+**Soundtrack Cue**:
+A planned section of one EPUB chapter, stored as passage numbers and character offsets, with a bundled track, volume, and reader-facing reason. A chapter has at most three cues, and no cue or set of cues may cover most of the chapter. A cue only plays while the reading position is within its range.
+
+**Bundled Track**:
+One of six original instrumental loops packaged in `assets/audio/` for the **Reading Soundtrack**. Tracks are selected by the model through **Soundtrack Cues**; they are not streamed or fetched at runtime.
+
 ## Dictionary
 
 **Dictionary**:

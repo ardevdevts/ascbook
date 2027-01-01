@@ -11,11 +11,12 @@ Mestiora is a local-first library and reader for EPUB and PDF books. It brings b
 - Use the table of contents, PDF outline, in-book navigation, and bookmarks.
 - Add EPUB notes and highlights, and look up selected words in installed dictionaries.
 - Track reading time, sessions, activity by day, and most-read books.
+- Turn on an optional reading soundtrack: an OpenAI-compatible model picks a few atmospheric moments in the current and next EPUB chapter, and the app plays bundled instrumental loops only inside those sections.
 - Edit book metadata and organize books with collections, tags, and reading statuses.
 - Back up and restore library data, reading positions, statistics, and settings.
 - Import StarDict dictionaries and browse the optional FreeDict catalog.
 
-Book files, library data, and reading history are stored locally. Dictionary catalog browsing and downloads require a network connection; reading does not require an account or cloud service.
+Book files, library data, and reading history are stored locally. Dictionary catalog browsing and downloads require a network connection. The reading soundtrack is off by default; when enabled, chapter text is sent to the OpenAI-compatible endpoint you configure so it can plan music cues. Reading never requires an account or cloud service.
 
 ## Platforms
 

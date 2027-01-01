@@ -213,3 +213,91 @@ plugin does. There are no media notification or lock-screen controls.
 Read-aloud does not report reading activity directly. Time accrues only through
 the page changes speech causes, under the same tracker rules as manual reading
 ([05](05-reading-stats.md)). Background or screen-off speech is not counted.
+
+## Reading soundtrack
+
+The reading soundtrack is an optional, deliberately gimmicky EPUB feature. It
+is off by default and only runs when the reader enables it and supplies an
+OpenAI-compatible endpoint, API key, and model in Settings → Soundtrack. PDF
+and Text books do not use it.
+
+### Planning
+
+When the soundtrack is active, the EPUB reader creates a `SoundtrackController`
+after the book opens. For the current spine item it:
+
+1. Reads the chapter's Galley reading text and its TOC title.
+2. Splits the text into numbered passages (up to 60 passages of at most 600
+   characters, sampled evenly across long chapters, so the prompt stays under
+   about 36,000 characters).
+3. Sends those passages, the book title, chapter number/title, and the bundled
+   track catalog to the configured endpoint's Chat Completions API with a
+   prompt that asks for sparse JSON cues.
+4. Pre-plans the next readable, non-empty spine item while the reader reads the
+   current one. Blank or non-text spine items are skipped.
+
+Plans are cached in memory for the reader session and keyed by a SHA-1
+fingerprint of the chapter text. The planner is never called while the feature
+is off or not fully configured. The request uses `Authorization: Bearer
+<key>`, asks for `response_format: json_object`, and retries once without
+`response_format` if the endpoint returns HTTP 400 for it.
+
+### Keeping music rare
+
+The prompt asks for 0–3 cues, mostly 0–1, with long silent stretches. The app
+also enforces the rule after parsing the answer:
+
+- At most 3 cues per chapter.
+- Only bundled track ids are accepted (track titles are tolerated as a
+  fallback).
+- Passage ranges are reordered if needed and clamped to the supplied passages;
+  unknown tracks and invalid ranges are dropped.
+- Overlapping cues are dropped.
+- A single cue may cover at most 35% of the chapter, and all cues together at
+  most 45%. Cues that break either limit are dropped rather than shortened.
+- Per-cue volume is clamped to 0.2–0.8 and multiplied by the global soundtrack
+  volume (default 55%).
+
+Each cue carries a short reader-facing reason from the model, shown in the
+soundtrack sheet. If the model returns no cues, the chapter is explicitly
+empty/silent rather than retried automatically.
+
+### Playback
+
+Cues are stored as character offsets in the chapter's reading text. When a
+chapter has a plan, its offsets are resolved to Galley `DocumentPosition`s with
+`positionAfter`, so cues survive font, layout, theme, and window changes and
+work in single-page, spread, and scroll modes without depending on page
+numbers.
+
+Music starts only when the current page start is inside a cue range and stops
+when it leaves. Cues loop on a single `audioplayers` player with a fade-in;
+leaving a cue fades out and stops. Reading a silent stretch never plays music.
+Turning the feature off, opening read-aloud, or backgrounding the app stops
+playback immediately; returning resumes a cue only if the page is still inside
+it. The current cue plays at the global volume multiplied by the cue volume.
+
+A transient pill appears for six seconds when a cue starts, showing the track
+title and a close action. Closing it silences that cue for the rest of its
+section; later cues still play. The bottom bar's More menu opens the Soundtrack
+sheet, which shows the current plan, the pre-planned next chapter, any error,
+the playing track with a Stop action, and **Refresh plans** to force fresh
+requests for the current and next chapters. The sheet also links to Settings
+when the feature is off or not configured.
+
+### Bundled music and status
+
+Six original instrumental loops ship in `assets/audio/`: fog over the moors
+(eerie), lantern in the rain (tender), the long road (wondrous), paper moons
+(whimsical), embers and ash (tense), and still water (reflective). They are
+synthesized by `tool/generate_soundtrack.ts`; no third-party recordings are
+included. Settings → Soundtrack lists them with a 24-second preview player.
+
+Plans are not persisted: reopening a book plans its chapters again. Network
+failures, a rejected key, a timeout, or an invalid model response leave the
+reader silent and show the error in the Soundtrack sheet, where the reader can
+retry with **Refresh plans**. The API key is stored with local settings and is
+left out of backups.
+
+The soundtrack has no reading-statistics effect and does not start or stop
+reading sessions by itself.

@@ -24,6 +24,7 @@ group listed below except where noted.
 | `reader.gestures` | Tap, swipe, and edge gesture bindings |
 | `reader.status_bar` | Status-bar items |
 | `reader.tts` | Read-aloud settings |
+| `reader.soundtrack` | Optional reading soundtrack endpoint, API key, model, switch, and volume (key not backed up) |
 | `reader.imported_fonts` | Imported font files (not backed up) |
 | `library.view` | Grid/list, columns, cover-only, row size, sort |
 | `stats.reading_goal` | Daily minutes goal and its history |
@@ -135,6 +136,28 @@ alternative text, and the sleep timer are described in
 Speech settings are global and persisted under `reader.tts`. The sleep timer is
 session-only.
 
+## Reading soundtrack
+
+Settings → Soundtrack configures an optional, off-by-default gimmick for EPUB
+reading. See [04](04-readers.md#reading-soundtrack) for how planning and
+playback work.
+
+| Setting | Default | Notes |
+|---------|---------|-------|
+| Reading soundtrack | Off | While off, no chapter text leaves the device and no audio is prepared. |
+| Endpoint URL | `https://api.openai.com/v1` | OpenAI-compatible base URL; a full `/chat/completions` URL is also accepted. |
+| Model | `gpt-4o-mini` | Sent as the `model` field. |
+| API key | Empty | Stored locally in `reader.soundtrack`; required for hosted endpoints. |
+| Music volume | 55% | Overall multiplier, 10–100%, applied on top of each cue's volume. |
+
+Settings also lists the six bundled instrumental loops and lets the reader
+preview each one. Previews stop automatically after 24 seconds and release the
+audio player when the screen closes.
+
+The API key is omitted from backup snapshots. Restoring a backup keeps the key
+already stored on that device while applying the backed-up switch, endpoint,
+model, and volume.
+
 ## Daily goal
 
 A minutes-per-day goal, 5–120 minutes in five-minute steps, default 20. Each
@@ -191,6 +214,7 @@ Per-book overrides are cached in memory (up to 32 entries) and persisted in
 - Reader status-bar item selection.
 - Installed dictionaries.
 - The read-aloud sleep timer.
+- The soundtrack API key (portable fields are backed up; the key is local).
 
 Imported fonts are device-specific; the others are either derivable or not
 worth carrying across installs.
