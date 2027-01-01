@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:ascbook/features/settings/app_settings.dart';
 import 'package:ascbook/features/soundtrack/soundtrack_audio.dart';
 import 'package:ascbook/features/soundtrack/soundtrack_client.dart';
@@ -12,6 +15,9 @@ class FakePlanner implements SoundtrackPlanner {
   final Map<int, List<SoundtrackCue>> cuesByChapter;
   final List<int> requestedChapters = [];
   final Set<int> failingChapters = {};
+  final Map<int, List<Object>> failuresByChapter = {};
+  final Map<int, Object> failingErrors = {};
+  final Map<int, int> attemptsByChapter = {};
   bool closed = false;
 
   @override
@@ -24,12 +30,78 @@ class FakePlanner implements SoundtrackPlanner {
     List<SoundtrackTrack>? catalog,
   }) async {
     requestedChapters.add(chapterNumber);
+    attemptsByChapter[chapterNumber] =
+        (attemptsByChapter[chapterNumber] ?? 0) + 1;
+    final queued = failuresByChapter[chapterNumber];
+    if (queued != null && queued.isNotEmpty) {
+      throw queued.removeAt(0);
+    }
+    final failingError = failingErrors[chapterNumber];
+    if (failingError != null) {
+      throw failingError;
+    }
     if (failingChapters.contains(chapterNumber)) {
       throw const SoundtrackClientException(
         'The endpoint rejected the API key (401).',
       );
     }
     return cuesByChapter[chapterNumber] ?? const [];
+  }
+
+  @override
+  void close() {
+    closed = true;
+  }
+}
+
+class BlockingPlanner implements SoundtrackPlanner {
+  final List<int> requestedChapters = [];
+  final Set<int> activeChapters = {};
+  final Map<int, Completer<List<SoundtrackCue>>> _gates = {};
+  int inFlight = 0;
+  int maxInFlight = 0;
+  bool autoComplete = false;
+  bool closed = false;
+
+  @override
+  Future<List<SoundtrackCue>> planChapter({
+    required SoundtrackSettings settings,
+    required String bookTitle,
+    required int chapterNumber,
+    required String chapterTitle,
+    required String chapterText,
+    List<SoundtrackTrack>? catalog,
+  }) async {
+    requestedChapters.add(chapterNumber);
+    inFlight++;
+    if (inFlight > maxInFlight) maxInFlight = inFlight;
+    activeChapters.add(chapterNumber);
+    try {
+      if (autoComplete) return const [];
+      final gate = _gates.putIfAbsent(
+        chapterNumber,
+        () => Completer<List<SoundtrackCue>>(),
+      );
+      return await gate.future;
+    } finally {
+      inFlight--;
+      activeChapters.remove(chapterNumber);
+    }
+  }
+
+  void complete(int chapterNumber, [List<SoundtrackCue> cues = const []]) {
+    final gate = _gates.putIfAbsent(
+      chapterNumber,
+      () => Completer<List<SoundtrackCue>>(),
+    );
+    if (!gate.isCompleted) gate.complete(cues);
+  }
+
+  void releaseAll() {
+    autoComplete = true;
+    for (final gate in _gates.values) {
+      if (!gate.isCompleted) gate.complete(const []);
+    }
   }
 
   @override
@@ -137,7 +209,7 @@ class Harness {
   });
 
   final SoundtrackController ctrl;
-  final FakePlanner planner;
+  final SoundtrackPlanner planner;
   final FakeAudio audio;
   final AppSettingsController settings;
   final Map<int, String?> chapters;
@@ -146,12 +218,15 @@ class Harness {
 
 Harness buildHarness({
   required Map<int, String?> chapters,
-  required FakePlanner planner,
+  required SoundtrackPlanner planner,
   FakeAudio? audio,
   FakePlanStore? store,
   String? bookId,
   bool enabled = true,
   double volume = 0.55,
+  int indexConcurrency = 4,
+  int plannerMaxAttempts = 4,
+  Duration plannerRetryBaseDelay = const Duration(milliseconds: 300),
 }) {
   final settings = AppSettingsController()
     ..setSoundtrackEndpoint('http://localhost:11434/v1')
@@ -181,6 +256,9 @@ Harness buildHarness({
     audioFactory: () => fakeAudio,
     planStore: store == null && bookId == null ? null : fakeStore,
     bookId: bookId,
+    indexConcurrency: indexConcurrency,
+    plannerMaxAttempts: plannerMaxAttempts,
+    plannerRetryBaseDelay: plannerRetryBaseDelay,
   );
   addTearDown(ctrl.dispose);
   return Harness(
@@ -668,7 +746,7 @@ void main() {
 
     await h.ctrl.indexFullBook();
 
-    expect(planner.requestedChapters, [1, 3, 4]);
+    expect(planner.requestedChapters, unorderedEquals([1, 3, 4]));
     expect(store.byBook['book-1']!.keys.toSet(), {0, 1, 2, 3});
     expect(store.byBook['book-1']![1]!.plan.chapterLength, 0);
     expect(store.byBook['book-1']![1]!.plan.cues, isEmpty);
@@ -689,7 +767,7 @@ void main() {
 
     // A second pass sees every chapter as current and sends nothing.
     await h.ctrl.indexFullBook();
-    expect(planner.requestedChapters, [1, 3, 4]);
+    expect(planner.requestedChapters, unorderedEquals([1, 3, 4]));
     expect(h.ctrl.indexProgress.planned, 0);
     expect(h.ctrl.indexProgress.reused, 4);
     expect(h.ctrl.indexProgress.skippedBlank, 0);
@@ -697,7 +775,7 @@ void main() {
 
     // Forcing a re-index sends each readable chapter through the planner again.
     await h.ctrl.indexFullBook(force: true);
-    expect(planner.requestedChapters, [1, 3, 4, 1, 3, 4]);
+    expect(planner.requestedChapters, unorderedEquals([1, 3, 4, 1, 3, 4]));
     expect(h.ctrl.indexProgress.planned, 3);
     expect(h.ctrl.indexProgress.skippedBlank, 1);
     expect(h.ctrl.indexProgress.reused, 0);
@@ -722,7 +800,7 @@ void main() {
   });
 
   test(
-    'full index stops at the first failure and keeps earlier stored plans',
+    'full index continues past a failed chapter and keeps stored plans',
     () async {
       final c0 = chapterText('Alpha');
       final c1 = chapterText('Beta');
@@ -742,18 +820,276 @@ void main() {
 
       await h.ctrl.indexFullBook();
 
-      expect(planner.requestedChapters, [1, 2]);
-      expect(store.byBook['book-1']!.keys.toSet(), {0});
+      expect(planner.requestedChapters, unorderedEquals([1, 2, 3]));
+      expect(planner.attemptsByChapter[2], 1);
+      expect(store.byBook['book-1']!.keys.toSet(), {0, 2});
       expect(h.ctrl.indexProgress.finished, isTrue);
       expect(h.ctrl.indexProgress.running, isFalse);
-      expect(h.ctrl.indexProgress.planned, 1);
-      expect(h.ctrl.indexProgress.processed, 2);
+      expect(h.ctrl.indexProgress.planned, 2);
+      expect(h.ctrl.indexProgress.processed, 3);
       expect(
         h.ctrl.indexProgress.error,
         contains('rejected the API key (401)'),
       );
       expect(h.ctrl.stateFor(1).phase, SoundtrackPlanPhase.failed);
-      expect(h.ctrl.stateFor(2).phase, SoundtrackPlanPhase.idle);
+      expect(h.ctrl.stateFor(2).phase, SoundtrackPlanPhase.ready);
+    },
+  );
+
+  test(
+    'full index runs chapter planner requests concurrently within the bound',
+    () async {
+      final chapters = {
+        for (var i = 0; i < 8; i++) i: chapterText('Chapter $i'),
+      };
+      final planner = BlockingPlanner();
+      final h = buildHarness(
+        chapters: chapters,
+        planner: planner,
+        indexConcurrency: 4,
+      );
+      final snapshots = <SoundtrackIndexProgress>[];
+      h.ctrl.addListener(() => snapshots.add(h.ctrl.indexProgress));
+
+      final run = h.ctrl.indexFullBook();
+      await settle();
+
+      expect(planner.maxInFlight, 4);
+      expect(planner.inFlight, 4);
+      expect(planner.requestedChapters, unorderedEquals([1, 2, 3, 4]));
+      expect(h.ctrl.isIndexing, isTrue);
+      expect(h.ctrl.indexProgress.running, isTrue);
+      expect(h.ctrl.indexProgress.total, 8);
+      expect(h.ctrl.indexProgress.processed, 0);
+      expect(
+        snapshots.any(
+          (progress) => progress.running && progress.currentTitle != null,
+        ),
+        isTrue,
+      );
+
+      // Finishing one chapter frees a slot for the next spine item.
+      planner.complete(1);
+      await settle();
+      expect(h.ctrl.indexProgress.processed, 1);
+      expect(h.ctrl.indexProgress.planned, 1);
+      expect(planner.inFlight, 4);
+      expect(planner.requestedChapters, contains(5));
+      expect(planner.maxInFlight, 4);
+
+      planner.releaseAll();
+      await run;
+
+      expect(planner.maxInFlight, 4);
+      expect(
+        planner.requestedChapters,
+        unorderedEquals([1, 2, 3, 4, 5, 6, 7, 8]),
+      );
+      expect(h.ctrl.isIndexing, isFalse);
+      expect(h.ctrl.indexProgress.finished, isTrue);
+      expect(h.ctrl.indexProgress.running, isFalse);
+      expect(h.ctrl.indexProgress.error, isNull);
+      expect(h.ctrl.indexProgress.processed, 8);
+      expect(h.ctrl.indexProgress.planned, 8);
+      expect(h.ctrl.indexedChapterCount, 8);
+      expect(
+        snapshots.any(
+          (progress) =>
+              progress.running &&
+              progress.processed == 1 &&
+              progress.planned == 1,
+        ),
+        isTrue,
+      );
+    },
+  );
+
+  test('full index retries transient failures with backoff and saves recovered plans', () async {
+    final chapters = {for (var i = 0; i < 6; i++) i: chapterText('Chapter $i')};
+    final store = FakePlanStore();
+    final planner = FakePlanner({
+      for (var i = 0; i < 6; i++)
+        i + 1: [cueOn(chapters[i]!, start: 5, end: 6, trackId: 'canon-in-d')],
+    });
+    planner.failuresByChapter
+      ..[1] = [
+        const SoundtrackClientException('Too many requests', statusCode: 429),
+      ]
+      ..[2] = [const SoundtrackClientException('Overloaded', statusCode: 529)]
+      ..[3] = [const SoundtrackClientException('Server error', statusCode: 503)]
+      ..[4] = [TimeoutException('timed out')]
+      ..[5] = [SocketException('connection reset')]
+      ..[6] = [
+        const SoundtrackClientException(
+          'Could not reach the endpoint. Check the URL and your connection.',
+        ),
+      ];
+    final h = buildHarness(
+      chapters: chapters,
+      planner: planner,
+      store: store,
+      bookId: 'book-1',
+      plannerRetryBaseDelay: const Duration(milliseconds: 1),
+    );
+
+    await h.ctrl.indexFullBook();
+
+    for (var chapter = 1; chapter <= 6; chapter++) {
+      expect(planner.attemptsByChapter[chapter], 2);
+    }
+    expect(h.ctrl.indexProgress.error, isNull);
+    expect(h.ctrl.indexProgress.finished, isTrue);
+    expect(h.ctrl.indexProgress.planned, 6);
+    expect(h.ctrl.indexProgress.processed, 6);
+    expect(store.byBook['book-1']!.keys.toSet(), {0, 1, 2, 3, 4, 5});
+    expect(h.ctrl.stateFor(0).phase, SoundtrackPlanPhase.ready);
+    expect(h.ctrl.stateFor(5).phase, SoundtrackPlanPhase.ready);
+  });
+
+  test('transient planner retries wait with exponential backoff', () async {
+    final text = chapterText('Alpha');
+    final planner = FakePlanner({
+      1: [cueOn(text, start: 5, end: 6, trackId: 'canon-in-d')],
+    });
+    planner.failuresByChapter[1] = [
+      const SoundtrackClientException('Server error', statusCode: 503),
+      const SoundtrackClientException('Server error', statusCode: 503),
+    ];
+    final h = buildHarness(
+      chapters: {0: text},
+      planner: planner,
+      plannerMaxAttempts: 3,
+      plannerRetryBaseDelay: const Duration(milliseconds: 25),
+    );
+    final stopwatch = Stopwatch()..start();
+    await h.ctrl.indexFullBook();
+    stopwatch.stop();
+
+    expect(planner.attemptsByChapter[1], 3);
+    // First retry waits 25 ms and the second waits 50 ms.
+    expect(stopwatch.elapsedMilliseconds, greaterThanOrEqualTo(55));
+    expect(h.ctrl.stateFor(0).phase, SoundtrackPlanPhase.ready);
+    expect(h.ctrl.indexProgress.error, isNull);
+  });
+
+  test(
+    'a chapter that exhausts retries fails without aborting the run',
+    () async {
+      final chapters = {
+        0: chapterText('Alpha'),
+        1: chapterText('Beta'),
+        2: chapterText('Gamma'),
+      };
+      final store = FakePlanStore();
+      final planner = FakePlanner({
+        1: [cueOn(chapters[0]!, start: 5, end: 6, trackId: 'canon-in-d')],
+        3: [cueOn(chapters[2]!, start: 5, end: 6, trackId: 'morning-mood')],
+      });
+      planner.failingErrors[2] = const SoundtrackClientException(
+        'The endpoint returned HTTP 503.',
+        statusCode: 503,
+      );
+      final h = buildHarness(
+        chapters: chapters,
+        planner: planner,
+        store: store,
+        bookId: 'book-1',
+        plannerMaxAttempts: 3,
+        plannerRetryBaseDelay: const Duration(milliseconds: 1),
+      );
+
+      await h.ctrl.indexFullBook();
+
+      expect(planner.attemptsByChapter[2], 3);
+      expect(planner.attemptsByChapter[1], 1);
+      expect(planner.attemptsByChapter[3], 1);
+      expect(store.byBook['book-1']!.keys.toSet(), {0, 2});
+      expect(h.ctrl.stateFor(1).phase, SoundtrackPlanPhase.failed);
+      expect(h.ctrl.stateFor(1).error, 'The endpoint returned HTTP 503.');
+      expect(h.ctrl.indexProgress.planned, 2);
+      expect(h.ctrl.indexProgress.processed, 3);
+      expect(h.ctrl.indexProgress.error, 'The endpoint returned HTTP 503.');
+      expect(h.ctrl.indexProgress.finished, isTrue);
+    },
+  );
+
+  test(
+    'disposing during concurrent indexing stops new chapters promptly',
+    () async {
+      final chapters = {
+        for (var i = 0; i < 8; i++) i: chapterText('Chapter $i'),
+      };
+      final planner = BlockingPlanner();
+      final h = buildHarness(
+        chapters: chapters,
+        planner: planner,
+        indexConcurrency: 4,
+      );
+      final run = h.ctrl.indexFullBook();
+      await settle();
+      expect(planner.inFlight, 4);
+      expect(planner.requestedChapters, hasLength(4));
+
+      h.ctrl.dispose();
+      await run.timeout(const Duration(seconds: 1));
+      expect(planner.closed, isTrue);
+      expect(h.ctrl.isIndexing, isFalse);
+
+      planner.releaseAll();
+      await settle();
+      expect(planner.requestedChapters, hasLength(4));
+    },
+  );
+
+  test('disposal cancels a pending retry backoff', () async {
+    final text = chapterText('Alpha');
+    final planner = FakePlanner(const {});
+    planner.failingErrors[1] = const SoundtrackClientException(
+      'Server error',
+      statusCode: 503,
+    );
+    final h = buildHarness(
+      chapters: {0: text},
+      planner: planner,
+      plannerRetryBaseDelay: const Duration(seconds: 5),
+    );
+    final run = h.ctrl.indexFullBook();
+    await settle();
+    expect(planner.attemptsByChapter[1], 1);
+
+    final stopwatch = Stopwatch()..start();
+    h.ctrl.dispose();
+    await run.timeout(const Duration(seconds: 1));
+    stopwatch.stop();
+
+    expect(planner.attemptsByChapter[1], 1);
+    expect(stopwatch.elapsedMilliseconds, lessThan(1000));
+    expect(planner.closed, isTrue);
+  });
+
+  test(
+    'turning the soundtrack off during indexing stops scheduling new chapters',
+    () async {
+      final chapters = {
+        for (var i = 0; i < 8; i++) i: chapterText('Chapter $i'),
+      };
+      final planner = BlockingPlanner();
+      final h = buildHarness(
+        chapters: chapters,
+        planner: planner,
+        indexConcurrency: 4,
+      );
+      final run = h.ctrl.indexFullBook();
+      await settle();
+      expect(planner.inFlight, 4);
+
+      h.settings.setSoundtrackEnabled(false);
+      planner.releaseAll();
+      await run;
+
+      expect(planner.requestedChapters, hasLength(4));
+      expect(h.ctrl.indexProgress.finished, isTrue);
+      expect(h.ctrl.indexProgress.error, 'The soundtrack was turned off.');
     },
   );
 }

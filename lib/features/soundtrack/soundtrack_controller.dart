@@ -169,8 +169,9 @@ class SoundtrackIndexProgress {
 /// Coordinates chapter planning, persistence, cue lookup, and music playback.
 ///
 /// Plans the current chapter, pre-plans the next readable chapter, and can
-/// index every readable chapter in the EPUB at once. Plans are saved through
-/// [planStore] when one is supplied, so reopening the book reuses them.
+/// index every readable chapter in the EPUB with bounded concurrency. Transient
+/// planner failures are retried with exponential backoff. Plans are saved
+/// through [planStore] when one is supplied, so reopening the book reuses them.
 /// Playback only runs while the reading position is inside a planned cue.
 class SoundtrackController extends ChangeNotifier {
   SoundtrackController({
@@ -184,7 +185,12 @@ class SoundtrackController extends ChangeNotifier {
     SoundtrackPlanner? planner,
     this.audioFactory,
     SoundtrackLibrary? library,
-  }) : _settingsController = settings,
+    this.indexConcurrency = 4,
+    this.plannerMaxAttempts = 4,
+    this.plannerRetryBaseDelay = const Duration(milliseconds: 300),
+  }) : assert(indexConcurrency > 0),
+       assert(plannerMaxAttempts > 0),
+       _settingsController = settings,
        _library = library ?? SoundtrackLibrary.bundledOnly(),
        _planner = planner ?? RoutingSoundtrackPlanner() {
     _settingsSnapshot = settings.soundtrack;
@@ -212,6 +218,19 @@ class SoundtrackController extends ChangeNotifier {
 
   /// Creates the audio player on first playback; `null` uses `audioplayers`.
   final SoundtrackAudio Function()? audioFactory;
+
+  /// Maximum number of chapter planner requests in flight during full-book
+  /// indexing.
+  final int indexConcurrency;
+
+  /// Maximum attempts for one chapter planner call, including the first, when
+  /// the planner does not retry transient failures itself.
+  final int plannerMaxAttempts;
+
+  /// Delay before the first retry of a transient planner failure; it doubles
+  /// for each later retry.
+  final Duration plannerRetryBaseDelay;
+
   SoundtrackAudio? _audioInstance;
 
   SoundtrackAudio get _audio =>
@@ -227,6 +246,9 @@ class SoundtrackController extends ChangeNotifier {
   final Map<int, List<_ResolvedCue>> _resolvedCues = {};
   final Map<int, ChapterSoundtrackPlan> _resolvedPlan = {};
   final Map<int, Future<void>> _inFlight = {};
+  final Set<Timer> _retryTimers = {};
+  final Set<Completer<void>> _retryWaiters = {};
+  final Completer<void> _disposedSignal = Completer<void>();
 
   int? _currentSpine;
   DocumentPosition? _position;
@@ -298,7 +320,9 @@ class SoundtrackController extends ChangeNotifier {
       for (final entry in stored.values) {
         final spine = entry.plan.spineIndex;
         if (spine < 0 || spine >= chapterCount) continue;
-        if (entry.plan.cues.any((cue) => _library.trackById(cue.trackId) == null)) {
+        if (entry.plan.cues.any(
+          (cue) => _library.trackById(cue.trackId) == null,
+        )) {
           // A stored plan with a track missing on this device is skipped so
           // the chapter can be planned again when the soundtrack is active.
           continue;
@@ -477,12 +501,18 @@ class SoundtrackController extends ChangeNotifier {
     );
   }
 
-  /// Plans and stores every readable chapter in the book, sequentially.
+  /// Plans and stores every readable chapter in the book with bounded
+  /// concurrency.
   ///
+  /// Up to [indexConcurrency] chapter planner requests run at once. Transient
+  /// failures (timeouts, rate limits, 5xx, network errors) are retried with
+  /// exponential backoff: built-in clients retry the HTTP request, while other
+  /// planners are retried up to [plannerMaxAttempts] attempts per chapter.
   /// With [force] false, chapters whose stored plan still matches their text
   /// are reused at no request cost. With [force] true every readable chapter
-  /// is sent to the planner again. The run stops on the first failure and
-  /// keeps the plans already saved.
+  /// is sent to the planner again. A chapter that still fails is recorded in
+  /// [indexProgress] without aborting the remaining chapters, and every plan
+  /// already saved is kept.
   Future<void> indexFullBook({bool force = false}) async {
     if (_disposed || _indexing || !isActive) return;
     _indexing = true;
@@ -490,39 +520,60 @@ class SoundtrackController extends ChangeNotifier {
     var planned = 0;
     var reused = 0;
     var skippedBlank = 0;
+    var nextSpine = 0;
+    var currentTitle = titleFor(_currentSpine);
     String? error;
     _indexProgress = SoundtrackIndexProgress(
       running: true,
       total: chapterCount,
-      currentTitle: titleFor(_currentSpine),
+      currentTitle: currentTitle,
     );
     notifyListeners();
-    try {
-      for (var spine = 0; spine < chapterCount; spine++) {
+
+    void report({String? title}) {
+      if (_disposed) return;
+      if (title != null) currentTitle = title;
+      _indexProgress = SoundtrackIndexProgress(
+        running: true,
+        processed: processed,
+        total: chapterCount,
+        planned: planned,
+        reused: reused,
+        skippedBlank: skippedBlank,
+        currentTitle: currentTitle,
+      );
+      notifyListeners();
+    }
+
+    Future<void> processNext() async {
+      while (true) {
         if (_disposed) return;
         if (!isActive) {
-          error = 'The soundtrack was turned off.';
-          break;
+          error ??= 'The soundtrack was turned off.';
+          return;
         }
+        if (nextSpine >= chapterCount) return;
+        final spine = nextSpine++;
         SoundtrackChapterContent? content;
         try {
           content = await _chapter(spine);
         } on Object catch (loadError) {
-          error = _messageFor(loadError);
-          break;
+          if (_disposed) return;
+          final message = _messageFor(loadError);
+          error ??= message;
+          _states[spine] = SoundtrackPlanState.failed(message);
+          processed++;
+          report();
+          continue;
         }
         if (_disposed) return;
+        if (!isActive) {
+          error ??= 'The soundtrack was turned off.';
+          return;
+        }
         final title = content?.title ?? 'Chapter ${spine + 1}';
-        _indexProgress = SoundtrackIndexProgress(
-          running: true,
-          processed: processed,
-          total: chapterCount,
-          planned: planned,
-          reused: reused,
-          skippedBlank: skippedBlank,
-          currentTitle: title,
-        );
-        notifyListeners();
+        report(title: title);
+        if (_disposed) return;
 
         final text = content?.text ?? '';
         final fingerprint = soundtrackFingerprint(text);
@@ -538,6 +589,7 @@ class SoundtrackController extends ChangeNotifier {
               : SoundtrackPlanState.ready(existing);
           reused++;
           processed++;
+          report();
           continue;
         }
         if (content == null || text.trim().isEmpty) {
@@ -562,22 +614,49 @@ class SoundtrackController extends ChangeNotifier {
           }
           skippedBlank++;
           processed++;
+          report();
           continue;
         }
 
-        await _ensureChapter(spine, force: true);
+        try {
+          await _ensureChapter(spine, force: true);
+        } on Object catch (planError) {
+          if (_disposed) return;
+          final message = _messageFor(planError);
+          error ??= message;
+          _states[spine] = SoundtrackPlanState.failed(message);
+          processed++;
+          report();
+          continue;
+        }
         if (_disposed) return;
         final state = stateFor(spine);
         if (state.phase == SoundtrackPlanPhase.failed) {
-          error = state.error;
-          processed++;
-          break;
+          error ??= state.error;
+        } else {
+          planned++;
         }
-        planned++;
         processed++;
+        report();
+        if (!isActive) {
+          error ??= 'The soundtrack was turned off.';
+          return;
+        }
       }
+    }
+
+    try {
+      final workers = math.min(
+        math.max(1, indexConcurrency),
+        math.max(1, chapterCount),
+      );
+      final run = Future.wait([
+        for (var worker = 0; worker < workers; worker++) processNext(),
+      ]);
+      unawaited(run.then<void>((_) {}, onError: (Object _) {}));
+      await Future.any<void>([run, _disposedSignal.future]);
     } on Object catch (indexError) {
-      if (!_disposed) error = _messageFor(indexError);
+      if (!_disposed) error ??= _messageFor(indexError);
     } finally {
       _indexing = false;
       if (!_disposed) {
@@ -710,13 +789,10 @@ class SoundtrackController extends ChangeNotifier {
         _validatedSpines.add(spine);
         return;
       }
-      final rawCues = await _planner.planChapter(
+      final rawCues = await _planWithRetries(
         settings: settings,
-        bookTitle: bookTitle,
-        chapterNumber: spine + 1,
-        chapterTitle: content.title,
-        chapterText: content.text,
-        catalog: _library.plannableTracks,
+        spine: spine,
+        content: content,
       );
       if (_disposed) return;
       final cues = [
@@ -743,10 +819,78 @@ class SoundtrackController extends ChangeNotifier {
     }
   }
 
+  Future<List<SoundtrackCue>> _planWithRetries({
+    required SoundtrackSettings settings,
+    required int spine,
+    required SoundtrackChapterContent content,
+  }) async {
+    // Built-in clients retry transient HTTP failures themselves.
+    final attempts = _planner is RetryingSoundtrackPlanner
+        ? 1
+        : math.max(1, plannerMaxAttempts);
+    for (var attempt = 1; ; attempt++) {
+      try {
+        return await _planner.planChapter(
+          settings: settings,
+          bookTitle: bookTitle,
+          chapterNumber: spine + 1,
+          chapterTitle: content.title,
+          chapterText: content.text,
+          catalog: _library.plannableTracks,
+        );
+      } on Object catch (error) {
+        if (_disposed) rethrow;
+        if (attempt >= attempts || !isTransientSoundtrackError(error)) {
+          rethrow;
+        }
+        await _waitBeforeRetry(_retryDelayFor(attempt - 1));
+        if (_disposed) rethrow;
+        if (!_settingsController.soundtrack.isActive) {
+          throw const SoundtrackClientException(
+            'The soundtrack was turned off.',
+          );
+        }
+      }
+    }
+  }
+
+  Duration _retryDelayFor(int retryIndex) {
+    final baseMicros = plannerRetryBaseDelay.inMicroseconds;
+    if (baseMicros <= 0) return Duration.zero;
+    final factor = 1 << math.min(retryIndex, 10);
+    const maxMicros = 30 * Duration.microsecondsPerSecond;
+    return Duration(microseconds: math.min(baseMicros * factor, maxMicros));
+  }
+
+  Future<void> _waitBeforeRetry(Duration delay) {
+    if (_disposed || delay <= Duration.zero) return Future.value();
+    final completer = Completer<void>();
+    late final Timer timer;
+    timer = Timer(delay, () {
+      _retryTimers.remove(timer);
+      _retryWaiters.remove(completer);
+      if (!completer.isCompleted) completer.complete();
+    });
+    _retryTimers.add(timer);
+    _retryWaiters.add(completer);
+    return completer.future;
+  }
+
+  void _cancelRetryWaits() {
+    for (final timer in _retryTimers) {
+      timer.cancel();
+    }
+    _retryTimers.clear();
+    for (final waiter in _retryWaiters) {
+      if (!waiter.isCompleted) waiter.complete();
+    }
+    _retryWaiters.clear();
+  }
+
   Future<SoundtrackChapterContent?> _chapter(int spine) async {
     if (_chapters.containsKey(spine)) return _chapters[spine];
     final content = await loadChapter(spine);
-    _chapters[spine] = content;
+    if (!_disposed) _chapters[spine] = content;
     return content;
   }
 
@@ -791,6 +935,7 @@ class SoundtrackController extends ChangeNotifier {
     final next = _settingsController.soundtrack;
     _settingsSnapshot = next;
     if (!next.isActive) {
+      _cancelRetryWaits();
       _clearPlayback();
       notifyListeners();
       return;
@@ -983,6 +1128,8 @@ class SoundtrackController extends ChangeNotifier {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    if (!_disposedSignal.isCompleted) _disposedSignal.complete();
+    _cancelRetryWaits();
     _upcomingToken++;
     _evaluateSequence++;
     _playToken++;
