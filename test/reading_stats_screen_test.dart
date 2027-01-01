@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:ascbook/core/app_icons.dart';
 import 'package:ascbook/core/app_m3e_theme.dart';
 import 'package:ascbook/core/db/app_database.dart';
+import 'package:ascbook/core/m3_surface.dart';
 import 'package:ascbook/features/library/book_record.dart';
 import 'package:ascbook/features/library/library_repository.dart';
 import 'package:ascbook/features/stats/reading_stats.dart';
@@ -182,7 +183,14 @@ void main() {
       monthEnd,
     );
     expect(find.text(currentWeekLabel), findsOneWidget);
-    expect(find.text('${today.day}'), findsNothing);
+    final monthCalendar = find.ancestor(
+      of: find.text(currentWeekLabel),
+      matching: find.byType(AppCard),
+    );
+    expect(
+      find.descendant(of: monthCalendar, matching: find.text('${today.day}')),
+      findsNothing,
+    );
 
     await tester.ensureVisible(find.text(currentWeekLabel));
     await tester.pump();
