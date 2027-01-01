@@ -4,15 +4,58 @@ import 'dart:io';
 
 import 'soundtrack_models.dart';
 
+const _timeoutMessage = 'The endpoint did not answer in time.';
+const _networkErrorMessage =
+    'Could not reach the endpoint. Check the URL and your connection.';
+const _tlsErrorMessage =
+    'Could not establish a secure connection to the endpoint.';
+const _httpErrorMessage = 'The request to the endpoint failed.';
+const _rateLimitMessage = 'The endpoint is rate-limiting requests.';
+
+bool _isTransientStatus(int status) =>
+    status == HttpStatus.requestTimeout ||
+    status == HttpStatus.tooManyRequests ||
+    status == 529 ||
+    (status >= 500 && status <= 599);
+
 /// Error with a reader-facing message from a soundtrack planner request.
 class SoundtrackClientException implements Exception {
-  const SoundtrackClientException(this.message, {this.statusCode});
+  const SoundtrackClientException(
+    this.message, {
+    this.statusCode,
+    this.retryable = false,
+  });
 
   final String message;
   final int? statusCode;
 
+  /// True when the failure is a transient timeout, rate limit, server error,
+  /// or network failure that may succeed when retried.
+  final bool retryable;
+
+  /// Whether retrying the same chapter request may succeed.
+  bool get isTransient {
+    if (retryable) return true;
+    final code = statusCode;
+    if (code != null && _isTransientStatus(code)) return true;
+    return message == _timeoutMessage ||
+        message == _networkErrorMessage ||
+        message == _tlsErrorMessage ||
+        message == _httpErrorMessage ||
+        message == _rateLimitMessage;
+  }
+
   @override
   String toString() => message;
+}
+
+/// Whether [error] is a transient planner failure worth retrying with backoff.
+bool isTransientSoundtrackError(Object error) {
+  if (error is SoundtrackClientException) return error.isTransient;
+  return error is TimeoutException ||
+      error is SocketException ||
+      error is HandshakeException ||
+      error is HttpException;
 }
 
 /// Plans sparse music cues for one chapter.
@@ -30,8 +73,12 @@ abstract interface class SoundtrackPlanner {
   void close();
 }
 
+/// A planner that already retries transient request failures with backoff.
+abstract interface class RetryingSoundtrackPlanner
+    implements SoundtrackPlanner {}
+
 /// Sends each chapter to the provider chosen in [SoundtrackSettings.provider].
-class RoutingSoundtrackPlanner implements SoundtrackPlanner {
+class RoutingSoundtrackPlanner implements RetryingSoundtrackPlanner {
   OpenAiSoundtrackClient? _openAi;
   JevSoundtrackClient? _jev;
 
@@ -80,16 +127,26 @@ class RoutingSoundtrackPlanner implements SoundtrackPlanner {
 /// The request puts the catalog, chapter passages, and scene ranges in `state`
 /// and asks one `choice` question per scene. Jev never chooses passage offsets
 /// or controls playback; its typed answers are validated and ranked locally.
-class JevSoundtrackClient implements SoundtrackPlanner {
+class JevSoundtrackClient implements RetryingSoundtrackPlanner {
   JevSoundtrackClient({
     HttpClient? httpClient,
     this.timeout = const Duration(seconds: 60),
-  }) : _http = httpClient ?? HttpClient() {
+    this.maxAttempts = 3,
+    this.retryBaseDelay = const Duration(milliseconds: 500),
+  }) : assert(maxAttempts > 0),
+       _http = httpClient ?? HttpClient() {
     _http.connectionTimeout ??= const Duration(seconds: 15);
   }
 
   final HttpClient _http;
   final Duration timeout;
+
+  /// Maximum HTTP attempts per chapter, including the first.
+  final int maxAttempts;
+
+  /// Delay before the first transient retry; it doubles for later retries.
+  final Duration retryBaseDelay;
+  final Completer<void> _closeSignal = Completer<void>();
 
   @override
   Future<List<SoundtrackCue>> planChapter({
@@ -133,6 +190,9 @@ class JevSoundtrackClient implements SoundtrackPlanner {
         payload,
         apiKey: apiKey.isEmpty ? null : apiKey,
         timeout: timeout,
+        maxAttempts: maxAttempts,
+        retryBaseDelay: retryBaseDelay,
+        closeSignal: _closeSignal,
       );
       if (response.statusCode < 200 || response.statusCode >= 300) {
         if (response.statusCode == HttpStatus.unauthorized && apiKey.isEmpty) {
@@ -145,6 +205,7 @@ class JevSoundtrackClient implements SoundtrackPlanner {
         throw SoundtrackClientException(
           _errorMessage(response.statusCode, response.body),
           statusCode: response.statusCode,
+          retryable: _isTransientStatus(response.statusCode),
         );
       }
       final Object? decoded;
@@ -172,21 +233,16 @@ class JevSoundtrackClient implements SoundtrackPlanner {
     } on SoundtrackClientException {
       rethrow;
     } on TimeoutException {
-      throw const SoundtrackClientException(
-        'The endpoint did not answer in time.',
-      );
+      throw const SoundtrackClientException(_timeoutMessage, retryable: true);
     } on SocketException {
       throw const SoundtrackClientException(
-        'Could not reach the endpoint. Check the URL and your connection.',
+        _networkErrorMessage,
+        retryable: true,
       );
     } on HandshakeException {
-      throw const SoundtrackClientException(
-        'Could not establish a secure connection to the endpoint.',
-      );
+      throw const SoundtrackClientException(_tlsErrorMessage, retryable: true);
     } on HttpException {
-      throw const SoundtrackClientException(
-        'The request to the endpoint failed.',
-      );
+      throw const SoundtrackClientException(_httpErrorMessage, retryable: true);
     } on FormatException catch (error) {
       throw SoundtrackClientException(error.message);
     } on Object catch (error) {
@@ -195,7 +251,10 @@ class JevSoundtrackClient implements SoundtrackPlanner {
   }
 
   @override
-  void close() => _http.close(force: true);
+  void close() {
+    if (!_closeSignal.isCompleted) _closeSignal.complete();
+    _http.close(force: true);
+  }
 }
 
 /// Builds the System One request for a chapter.
@@ -281,16 +340,26 @@ Map<String, Object?> buildJevSystemOneRequest({
 
 /// Calls an OpenAI-compatible Chat Completions endpoint and parses its JSON
 /// answer into validated [SoundtrackCue]s.
-class OpenAiSoundtrackClient implements SoundtrackPlanner {
+class OpenAiSoundtrackClient implements RetryingSoundtrackPlanner {
   OpenAiSoundtrackClient({
     HttpClient? httpClient,
     this.timeout = const Duration(seconds: 60),
-  }) : _http = httpClient ?? HttpClient() {
+    this.maxAttempts = 3,
+    this.retryBaseDelay = const Duration(milliseconds: 500),
+  }) : assert(maxAttempts > 0),
+       _http = httpClient ?? HttpClient() {
     _http.connectionTimeout ??= const Duration(seconds: 15);
   }
 
   final HttpClient _http;
   final Duration timeout;
+
+  /// Maximum HTTP attempts per chapter, including the first.
+  final int maxAttempts;
+
+  /// Delay before the first transient retry; it doubles for later retries.
+  final Duration retryBaseDelay;
+  final Completer<void> _closeSignal = Completer<void>();
 
   @override
   Future<List<SoundtrackCue>> planChapter({
@@ -332,6 +401,9 @@ class OpenAiSoundtrackClient implements SoundtrackPlanner {
         payload,
         apiKey: settings.apiKey.trim(),
         timeout: timeout,
+        maxAttempts: maxAttempts,
+        retryBaseDelay: retryBaseDelay,
+        closeSignal: _closeSignal,
       );
       // A few OpenAI-compatible servers reject response_format. Retry once
       // without it; the prompt already asks for JSON.
@@ -344,12 +416,16 @@ class OpenAiSoundtrackClient implements SoundtrackPlanner {
           fallback,
           apiKey: settings.apiKey.trim(),
           timeout: timeout,
+          maxAttempts: maxAttempts,
+          retryBaseDelay: retryBaseDelay,
+          closeSignal: _closeSignal,
         );
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw SoundtrackClientException(
           _errorMessage(response.statusCode, response.body),
           statusCode: response.statusCode,
+          retryable: _isTransientStatus(response.statusCode),
         );
       }
       final content = _responseContent(response.body);
@@ -369,21 +445,16 @@ class OpenAiSoundtrackClient implements SoundtrackPlanner {
     } on SoundtrackClientException {
       rethrow;
     } on TimeoutException {
-      throw const SoundtrackClientException(
-        'The endpoint did not answer in time.',
-      );
+      throw const SoundtrackClientException(_timeoutMessage, retryable: true);
     } on SocketException {
       throw const SoundtrackClientException(
-        'Could not reach the endpoint. Check the URL and your connection.',
+        _networkErrorMessage,
+        retryable: true,
       );
     } on HandshakeException {
-      throw const SoundtrackClientException(
-        'Could not establish a secure connection to the endpoint.',
-      );
+      throw const SoundtrackClientException(_tlsErrorMessage, retryable: true);
     } on HttpException {
-      throw const SoundtrackClientException(
-        'The request to the endpoint failed.',
-      );
+      throw const SoundtrackClientException(_httpErrorMessage, retryable: true);
     } on FormatException catch (error) {
       throw SoundtrackClientException(error.message);
     } on Object catch (error) {
@@ -432,7 +503,10 @@ class OpenAiSoundtrackClient implements SoundtrackPlanner {
   }
 
   @override
-  void close() => _http.close(force: true);
+  void close() {
+    if (!_closeSignal.isCompleted) _closeSignal.complete();
+    _http.close(force: true);
+  }
 }
 
 /// Builds the OpenAI-compatible Chat Completions body for one chapter.
@@ -474,35 +548,83 @@ Uri _parseEndpoint(String value) {
   return uri;
 }
 
+bool _isRetryableNetworkError(Object error) =>
+    error is TimeoutException ||
+    error is SocketException ||
+    error is HandshakeException ||
+    error is HttpException;
+
+Duration _retryDelay(Duration base, int retryIndex) {
+  final baseMicros = base.inMicroseconds;
+  if (baseMicros <= 0) return Duration.zero;
+  final factor = 1 << (retryIndex > 10 ? 10 : retryIndex);
+  const maxMicros = 30 * Duration.microsecondsPerSecond;
+  final micros = baseMicros * factor;
+  return Duration(microseconds: micros > maxMicros ? maxMicros : micros);
+}
+
+Future<void> _waitForRetry(Duration delay, Completer<void>? closeSignal) {
+  if (delay <= Duration.zero) return Future.value();
+  if (closeSignal == null) return Future<void>.delayed(delay);
+  if (closeSignal.isCompleted) return Future.value();
+  final waiter = Completer<void>();
+  late final Timer timer;
+  timer = Timer(delay, () {
+    if (!waiter.isCompleted) waiter.complete();
+  });
+  closeSignal.future.then((_) {
+    timer.cancel();
+    if (!waiter.isCompleted) waiter.complete();
+  });
+  return waiter.future;
+}
+
 Future<({int statusCode, String body})> _postJson(
   HttpClient http,
   Uri uri,
   Map<String, Object?> payload, {
   String? apiKey,
   required Duration timeout,
+  required int maxAttempts,
+  required Duration retryBaseDelay,
+  Completer<void>? closeSignal,
 }) async {
-  for (var attempt = 0; attempt < 2; attempt++) {
-    final request = await http.postUrl(uri).timeout(timeout);
-    request.headers.contentType = ContentType.json;
-    request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-    if (apiKey != null && apiKey.isNotEmpty) {
-      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $apiKey');
+  for (var attempt = 1; ; attempt++) {
+    if (closeSignal?.isCompleted ?? false) {
+      throw const SoundtrackClientException(_httpErrorMessage, retryable: true);
     }
-    request.add(utf8.encode(jsonEncode(payload)));
-    final response = await request.close().timeout(timeout);
-    final body = await utf8.decodeStream(response).timeout(timeout);
-    final rateLimited =
-        response.statusCode == HttpStatus.tooManyRequests ||
-        response.statusCode == 529;
-    if (rateLimited && attempt == 0) {
-      await Future<void>.delayed(const Duration(milliseconds: 700));
-      continue;
+    try {
+      final request = await http.postUrl(uri).timeout(timeout);
+      request.headers.contentType = ContentType.json;
+      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+      if (apiKey != null && apiKey.isNotEmpty) {
+        request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $apiKey');
+      }
+      request.add(utf8.encode(jsonEncode(payload)));
+      final response = await request.close().timeout(timeout);
+      final body = await utf8.decodeStream(response).timeout(timeout);
+      if (_isTransientStatus(response.statusCode) &&
+          attempt < maxAttempts &&
+          !(closeSignal?.isCompleted ?? false)) {
+        await _waitForRetry(
+          _retryDelay(retryBaseDelay, attempt - 1),
+          closeSignal,
+        );
+        continue;
+      }
+      return (statusCode: response.statusCode, body: body);
+    } on Object catch (error) {
+      if (!_isRetryableNetworkError(error) ||
+          attempt >= maxAttempts ||
+          (closeSignal?.isCompleted ?? false)) {
+        rethrow;
+      }
+      await _waitForRetry(
+        _retryDelay(retryBaseDelay, attempt - 1),
+        closeSignal,
+      );
     }
-    return (statusCode: response.statusCode, body: body);
   }
-  throw const SoundtrackClientException(
-    'The endpoint is rate-limiting requests.',
-  );
 }
 
 String _errorMessage(int status, String body) {

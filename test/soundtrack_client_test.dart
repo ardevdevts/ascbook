@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -133,6 +134,177 @@ void main() {
               (error) => error.message,
               'message',
               contains('Incorrect API key provided.'),
+            )
+            .having((error) => error.isTransient, 'isTransient', isFalse),
+      ),
+    );
+  });
+
+  test('classifies transient errors and preserves reader-facing messages', () {
+    expect(
+      const SoundtrackClientException('rate', statusCode: 429).isTransient,
+      isTrue,
+    );
+    expect(
+      const SoundtrackClientException('overload', statusCode: 529).isTransient,
+      isTrue,
+    );
+    expect(
+      const SoundtrackClientException('server', statusCode: 503).isTransient,
+      isTrue,
+    );
+    expect(
+      const SoundtrackClientException('timeout', retryable: true).isTransient,
+      isTrue,
+    );
+    expect(
+      const SoundtrackClientException('The endpoint did not answer in time.')
+          .isTransient,
+      isTrue,
+    );
+    expect(
+      const SoundtrackClientException(
+        'Could not reach the endpoint. Check the URL and your connection.',
+      ).isTransient,
+      isTrue,
+    );
+    expect(
+      const SoundtrackClientException('bad key', statusCode: 401).isTransient,
+      isFalse,
+    );
+    expect(
+      const SoundtrackClientException(
+        'bad request',
+        statusCode: 400,
+      ).isTransient,
+      isFalse,
+    );
+    expect(
+      const SoundtrackClientException('unusable plan').isTransient,
+      isFalse,
+    );
+    expect(isTransientSoundtrackError(TimeoutException('slow')), isTrue);
+    expect(isTransientSoundtrackError(const SocketException('reset')), isTrue);
+  });
+
+  test(
+    'marks 5xx responses retryable while keeping the reader-facing message',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) async {
+        await request.drain<void>();
+        request.response.statusCode = HttpStatus.serviceUnavailable;
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(
+          jsonEncode({
+            'error': {'message': 'The service is temporarily unavailable.'},
+          }),
+        );
+        await request.response.close();
+      });
+      final client = OpenAiSoundtrackClient(
+        retryBaseDelay: const Duration(milliseconds: 1),
+      );
+      addTearDown(client.close);
+
+      await expectLater(
+        client.planChapter(
+          settings: _settings.copyWith(
+            endpoint: 'http://127.0.0.1:${server.port}/v1',
+          ),
+          bookTitle: 'Book',
+          chapterNumber: 1,
+          chapterTitle: 'One',
+          chapterText: _chapter,
+        ),
+        throwsA(
+          isA<SoundtrackClientException>()
+              .having((error) => error.statusCode, 'statusCode', 503)
+              .having((error) => error.isTransient, 'isTransient', isTrue)
+              .having(
+                (error) => error.message,
+                'message',
+                contains('The endpoint returned HTTP 503.'),
+              )
+              .having(
+                (error) => error.message,
+                'message',
+                contains('The service is temporarily unavailable.'),
+              ),
+        ),
+      );
+    },
+  );
+
+  test('maps request timeouts to retryable reader-facing errors', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) async {
+      try {
+        await request.drain<void>();
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+        request.response.headers.contentType = ContentType.json;
+        request.response.write('{"choices":[]}');
+        await request.response.close();
+      } on Object {
+        // The client timed out and closed the connection first.
+      }
+    });
+    final client = OpenAiSoundtrackClient(
+      timeout: const Duration(milliseconds: 50),
+      maxAttempts: 2,
+      retryBaseDelay: const Duration(milliseconds: 1),
+    );
+    addTearDown(client.close);
+
+    await expectLater(
+      client.planChapter(
+        settings: _settings.copyWith(
+          endpoint: 'http://127.0.0.1:${server.port}/v1',
+        ),
+        bookTitle: 'Book',
+        chapterNumber: 1,
+        chapterTitle: 'One',
+        chapterText: _chapter,
+      ),
+      throwsA(
+        isA<SoundtrackClientException>()
+            .having((error) => error.isTransient, 'isTransient', isTrue)
+            .having(
+              (error) => error.message,
+              'message',
+              'The endpoint did not answer in time.',
+            ),
+      ),
+    );
+  });
+
+  test('maps network failures to retryable reader-facing errors', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    final port = server.port;
+    await server.close(force: true);
+    final client = OpenAiSoundtrackClient(
+      maxAttempts: 2,
+      retryBaseDelay: const Duration(milliseconds: 1),
+    );
+    addTearDown(client.close);
+
+    await expectLater(
+      client.planChapter(
+        settings: _settings.copyWith(endpoint: 'http://127.0.0.1:$port/v1'),
+        bookTitle: 'Book',
+        chapterNumber: 1,
+        chapterTitle: 'One',
+        chapterText: _chapter,
+      ),
+      throwsA(
+        isA<SoundtrackClientException>()
+            .having((error) => error.isTransient, 'isTransient', isTrue)
+            .having(
+              (error) => error.message,
+              'message',
+              'Could not reach the endpoint. Check the URL and your connection.',
             ),
       ),
     );
@@ -187,6 +359,105 @@ void main() {
       expect(payloads.last.containsKey('response_format'), isFalse);
     },
   );
+
+  test(
+    'retries transient HTTP failures and returns the recovered plan',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      var requests = 0;
+      server.listen((request) async {
+        await request.drain<void>();
+        requests++;
+        request.response.headers.contentType = ContentType.json;
+        if (requests == 1) {
+          request.response.statusCode = HttpStatus.serviceUnavailable;
+          request.response.write(
+            jsonEncode({
+              'error': {'message': 'Try again shortly.'},
+            }),
+          );
+        } else {
+          request.response.write(
+            jsonEncode({
+              'choices': [
+                {
+                  'message': {
+                    'content': '{"cues":[{"start":5,"end":6,"track":"danse-macabre","volume":0.45,"reason":"The hall of mirrors turns sinister."}]}',
+                  },
+                },
+              ],
+            }),
+          );
+        }
+        await request.response.close();
+      });
+      final client = OpenAiSoundtrackClient(
+        retryBaseDelay: const Duration(milliseconds: 1),
+      );
+      addTearDown(client.close);
+
+      final cues = await client.planChapter(
+        settings: _settings.copyWith(
+          endpoint: 'http://127.0.0.1:${server.port}/v1',
+        ),
+        bookTitle: 'The Clock',
+        chapterNumber: 3,
+        chapterTitle: 'The Hall of Mirrors',
+        chapterText: _chapter,
+      );
+
+      expect(requests, 2);
+      expect(cues, hasLength(1));
+      expect(cues.single.trackId, 'danse-macabre');
+    },
+  );
+
+  test('retries a request after a timeout', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    var requests = 0;
+    server.listen((request) async {
+      await request.drain<void>();
+      requests++;
+      if (requests == 1) {
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+      }
+      try {
+        request.response.headers.contentType = ContentType.json;
+        request.response.write(
+          jsonEncode({
+            'choices': [
+              {
+                'message': {'content': '{"cues":[]}'},
+              },
+            ],
+          }),
+        );
+        await request.response.close();
+      } on Object {
+        // The client timed out and closed the first connection.
+      }
+    });
+    final client = OpenAiSoundtrackClient(
+      timeout: const Duration(milliseconds: 30),
+      retryBaseDelay: const Duration(milliseconds: 1),
+    );
+    addTearDown(client.close);
+
+    final cues = await client.planChapter(
+      settings: _settings.copyWith(
+        endpoint: 'http://127.0.0.1:${server.port}/v1',
+      ),
+      bookTitle: 'Book',
+      chapterNumber: 1,
+      chapterTitle: 'One',
+      chapterText: _chapter,
+    );
+
+    expect(requests, 2);
+    expect(cues, isEmpty);
+  });
 
   test('rejects broken endpoint configuration before any request', () async {
     final client = OpenAiSoundtrackClient();
