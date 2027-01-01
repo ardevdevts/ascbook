@@ -213,3 +213,265 @@ plugin does. There are no media notification or lock-screen controls.
 Read-aloud does not report reading activity directly. Time accrues only through
 the page changes speech causes, under the same tracker rules as manual reading
 ([05](05-reading-stats.md)). Background or screen-off speech is not counted.
+
+## Reading soundtrack
+
+The reading soundtrack is an optional, deliberately gimmicky EPUB feature. It
+is off by default. Fresh installs default to **Jev (free test)** — TypeSafe's
+System One decision model reached through OpenCode Zen at
+`https://opencode.ai/inference/systemone/v1/systemone` with the limited-time
+`jev-1.13-free` model. At the time of writing that free test route needs no API
+key. Settings also offers an **OpenAI-compatible** provider that calls Chat
+Completions with a reader-supplied endpoint, model, and key. PDF and Text books
+do not use the soundtrack.
+
+Settings saved before provider selection existed are read as
+OpenAI-compatible, since that is what their fields meant then.
+
+### Planning
+
+When the soundtrack is active, the EPUB reader creates a `SoundtrackController`
+after the book opens. For the current spine item it:
+
+1. Reads the chapter's Galley reading text and its TOC title.
+2. Splits the text into numbered passages (up to 60 passages of at most 600
+   characters, sampled evenly across long chapters, so the input stays under
+   about 36,000 characters).
+3. Sends those passages, the book title, chapter number/title, and the
+   plannable catalog to one of two planners. The plannable catalog contains
+   the six bundled works, installed and enabled downloadable catalog tracks,
+   and imported My music tracks that have valid metadata and are enabled for
+   plans. Only metadata is sent; audio files never leave the device.
+
+   **Jev System One (default test path).** `JevSoundtrackClient` groups passages
+   into scenes of three (up to 20 scenes) and posts a single System One
+   request. The `state` object contains the book/chapter, the supplied
+   plannable track catalog with traits/energy/warmth/use/avoid guidance, the
+   numbered passages, and the scene ranges. The `questions` map has one
+   `choice` question per scene (`scene_1`, `scene_2`, ...) whose criteria are
+   the supplied plannable track ids plus `none`. Instructions ask which single track, if any, fits that scene as a
+   sparse background bed, matching its dominant tone including danger and
+   pursuit. A keyless request omits the `Authorization` header; when a key is
+   configured it is sent as a bearer token. HTTP 429/529 responses are retried
+   once after 700 ms. Only typed `choice` / `confidence` answers are used;
+   Jev never returns free-form text, passage offsets, or playback commands.
+
+   **OpenAI-compatible.** `OpenAiSoundtrackClient` sends the same plannable
+   catalog and passages to Chat Completions, asks for a JSON object with 0–3
+   cues, and uses `response_format: json_object`. It retries once without
+   `response_format` if the endpoint returns HTTP 400.
+
+4. Pre-plans the next readable, non-empty spine item while the reader reads the
+   current one. Blank or non-text spine items are skipped.
+
+Both prompts include rich metadata for every plannable track: composer and
+year, recording/performer, mood, description, traits, instrumentation, energy,
+warmth, suitable scenes, scenes to avoid, and default volume. The six bundled
+works are famous public-domain compositions, so a model can combine its public
+knowledge of the music with that metadata instead of relying on a made-up
+title alone. Downloaded catalog tracks and My music tracks carry their own
+metadata; for imported music, the model receives only the metadata the reader
+filled in, never the audio.
+
+Every completed plan is saved through the repository to the
+`soundtrack_plans` table, keyed by book id and spine index, with the chapter
+fingerprint, chapter length, cues, provider, model, and save time. Empty cue
+plans and blank-chapter plans (`chapterLength` 0) are stored too, so a fully
+indexed book needs no planner calls on later opens. On load, a stored plan is
+reused only after its SHA-1 fingerprint and chapter length match the chapter's
+current reading text; otherwise the chapter is planned again and the row is
+overwritten. The planner is never called while the feature is off or not fully
+configured.
+
+### Indexing the full book
+
+The Soundtrack sheet has an **Index full book** section. It runs only in the
+reader, because chapter text comes from the open EPUB. Tapping it opens a
+confirmation dialog that first computes a local estimate without calling the
+network:
+
+- It loads each chapter's text and builds the same prompt/body the planner
+  would send, including the current plannable catalog metadata, then estimates
+  tokens at roughly 4 characters per token. Installing or enabling more tracks
+  increases the estimate.
+- It reports how many chapters are already indexed and reusable, how many API
+  requests are needed, and the approximate input tokens.
+- For the free Jev route (`*.opencode.ai` endpoint with a `-free` model) the
+  estimated cost is `$0`.
+- For a paid Jev model it estimates USD at Jev's current list price of $0.042
+  per million input tokens (output tokens are free).
+- For the OpenAI-compatible provider it shows requests and tokens but leaves
+  the dollar amount to the reader, since provider pricing is unknown.
+- **Re-analyze chapters that are already indexed** forces every readable
+  chapter through the planner again (and updates the estimate to cover them).
+- **Start indexing** runs chapters sequentially in spine order. Each finished
+  chapter is saved immediately; existing valid plans are reused unless
+  re-analysis is on; blank chapters are saved as empty length-0 plans without a
+  request.
+- Progress (`Chapter X of Y`, current title, progress bar) stays visible in the
+  sheet while the reader remains open. Closing the sheet does not stop the
+  run; closing the reader or switching the soundtrack off does.
+- The run stops at the first failure, keeps every plan already stored, and
+  shows the error with the processed/planned counts. After success the sheet
+  reports how many plans were created and reused.
+
+Because plans are saved, reopening an indexed book plays its cues with no
+planner calls. Removing the plans happens with the book row (hard delete or
+replace restore), while soft-delete keeps them alongside the rest of the
+book's data. Removing a downloaded or custom track also clears every stored
+plan that references it so those chapters can be planned again. The backup
+snapshot carries each book's plans, including the provider/model metadata;
+restoring a snapshot replaces that book's plans when the archive contains
+them. If a plan references a track that is not available on the restoring
+device (a catalog track not downloaded there or a missing custom track), that
+plan is rejected and the chapter is planned again later. The API key is never
+part of a plan or backup.
+
+### Keeping music rare
+
+The prompts ask for sparse music and leave the number of cues per chapter to
+the model. The app enforces these rules after each answer:
+
+- Only tracks present in the supplied plannable catalog are accepted (OpenAI
+  cues may also name a supplied track by title); unknown track ids are
+  dropped.
+- OpenAI passage ranges are reordered if needed and clamped to the supplied
+  passages; unknown tracks and invalid ranges are dropped. Jev scene answers
+  are already tied to fixed passage ranges.
+- Overlapping cues are dropped.
+- A single cue may cover at most 35% of the chapter, and all cues together at
+  most 45%. Cues that break either limit are dropped rather than shortened.
+- Jev choices below 0.40 confidence are ignored. The highest-confidence scenes
+  win, and two adjacent scenes are never both chosen, leaving at least one
+  silent scene between Jev cues.
+- Per-cue volume for OpenAI cues is clamped to 0.2–0.8. Jev cues use the
+  track's default volume. Either way it is multiplied by the global soundtrack
+  volume (default 55%).
+
+Each cue carries a short reader-facing reason, shown in the soundtrack sheet:
+OpenAI supplies one; for Jev the reason comes from the chosen track's
+deterministic `cueReason` in the catalog. If the planner returns no cues, the
+chapter is explicitly empty/silent rather than retried automatically.
+
+### Playback
+
+Cues are stored as character offsets in the chapter's reading text. When a
+chapter has a plan, its offsets are resolved to Galley `DocumentPosition`s with
+`positionAfter`, so cues survive font, layout, theme, and window changes and
+work in single-page, spread, and scroll modes without depending on page
+numbers.
+
+Music starts only when the current page start is inside a cue range and stops
+when it leaves. Bundled cues play from app assets; downloaded catalog and
+imported custom cues play from their local files under
+`<library root>/.ascbook/soundtracks/`. Cues loop on a single `audioplayers`
+player with a fade-in; leaving a cue fades out and stops. Reading a silent
+stretch never plays music.
+Turning the feature off, opening read-aloud, or backgrounding the app stops
+playback immediately; returning resumes a cue only if the page is still inside
+it. The current cue plays at the global volume multiplied by the cue volume.
+
+A transient pill appears for six seconds when a cue starts, showing the track
+title and a close action. Closing it silences that cue for the rest of its
+section; later cues still play. The bottom bar's More menu opens the Soundtrack
+sheet, which shows the current plan, the pre-planned next chapter, any error,
+the playing track with a Stop action, and **Refresh plans** to force fresh
+requests for the current and next chapters. The sheet also links to Settings
+when the feature is off or not configured.
+
+### Bundled music and status
+
+Six excerpts from public recordings of public-domain classical works ship in
+`assets/audio/`:
+
+| Track id | Work | Composer | Bundled recording | Recording license |
+| --- | --- | --- | --- | --- |
+| `danse-macabre` | Danse Macabre, Op. 40 | Camille Saint-Saëns (1874) | Philadelphia Symphony Orchestra, Leopold Stokowski (1925) | Public domain |
+| `gymnopedie-no-1` | Gymnopédie No. 1 | Erik Satie (1888) | Teknopazzo | CC0 1.0 |
+| `morning-mood` | Morning Mood, Peer Gynt Suite No. 1 | Edvard Grieg (1875) | Musopen Symphony Orchestra | Public domain (Musopen) |
+| `sugar-plum-fairy` | Dance of the Sugar Plum Fairy, The Nutcracker | Pyotr Ilyich Tchaikovsky (1892) | Kevin MacLeod (incompetech.com) | CC BY 3.0 |
+| `mountain-king` | In the Hall of the Mountain King, Peer Gynt Suite No. 1 | Edvard Grieg (1875) | Musopen Symphony Orchestra | Public domain (Musopen) |
+| `canon-in-d` | Canon in D | Johann Pachelbel (c. 1680) | The United States Air Force Band, Strolling Strings | Public domain (U.S. Air Force Band) |
+
+The recordings are on Wikimedia Commons and were published under public-domain,
+CC0, or CC BY 3.0 terms; no share-alike or non-commercial recording is bundled.
+`tool/build_soundtrack.ts` downloads the sources, cuts each excerpt, blends a
+short crossfade for seamless looping, normalizes loudness, and encodes MP3.
+`assets/audio/README.md` carries the source links and full attribution,
+including the CC BY 3.0 notice for Kevin MacLeod's recording. Settings →
+Soundtrack lists the works with composer, performer, mood, traits, and license,
+links to the source page, and offers a 24-second preview player.
+
+### Music library
+
+Settings → Soundtrack opens a unified **Music library** with three tabs:
+
+- **Bundled** — the six app-bundled excerpts with metadata, source/license
+  links, and 24-second previews.
+- **Downloads** — the downloadable catalog grouped by mood, with storage usage,
+  single-track downloads, per-mood packs, **Download all**, progress, retry,
+  installed state, include-in-plans switches, previews, and delete actions.
+- **My music** — imported local audio with an import picker (MP3, M4A, AAC,
+  WAV, OGG, Opus, FLAC), duplicate detection, a metadata editor, include-in-
+  plans switches, previews, and removal.
+
+The curated catalog source list in `tool/soundtrack_catalog_spec.ts` contains
+48 tracks: 30 public-domain classical recordings and 18 CC0/CC BY Kevin MacLeod
+instrumental or ambient pieces, eight per mood. The manifest bundled at
+`assets/soundtrack/catalog.json` lists the built and hosted tracks (initially
+the single trial track `km-horroriffic`, 532,975 bytes); the remaining curated
+entries are listed in the spec and in `assets/soundtrack/README.md`.
+Catalog MP3s are not bundled in the app. Downloads use HTTPS, verify the
+manifest's byte size and SHA-256, retry once, write to a temporary `.part`
+file, and only then atomically install into
+`<library root>/.ascbook/soundtracks/catalog/`. The download base is the GitHub
+release
+`https://github.com/ardevdevts/ascbook/releases/download/soundtrack-catalog-v1`.
+
+The **Soundtrack catalog** GitHub Actions workflow
+(`.github/workflows/soundtrack-catalog.yml`) builds the full catalog on a
+GitHub-hosted runner, uploads every MP3 plus `catalog.json` to that release,
+and commits the refreshed `assets/soundtrack/catalog.json` and
+`assets/soundtrack/README.md` back to the branch. Run it from **Actions → Soundtrack catalog → Run workflow**,
+or push a change to the catalog tooling on `master`. Using the workflow avoids
+downloading the Wikimedia Commons sources on your own connection. To build
+locally instead (roughly 25–30 MB of output audio plus the source downloads):
+
+```sh
+bun tool/build_soundtrack_catalog.ts
+bun tool/upload_soundtrack_catalog.ts
+```
+
+`tool/upload_soundtrack_catalog.ts --dry-run` verifies every built file against
+the manifest offline. If a release asset is missing, the library's download
+action reports an error.
+
+Imported My music files are copied into app-managed storage under
+`<library root>/.ascbook/soundtracks/custom/`, deduped by SHA-256 against both
+custom and installed catalog tracks, and survive deletion of the original
+source file. They start excluded from AI plans; the metadata editor validates a
+title, mood group, at least one trait, energy and warmth (1–5), and default
+volume (10–80%) before the include switch can be enabled. Invalid metadata
+automatically turns inclusion off. Custom audio is never uploaded, never
+bundled in the app, never sent to a planner, and never written into backups;
+only its editable metadata can enter prompts. Deleting a downloaded or custom
+track removes its audio file and registry row and clears stored plans that
+reference it. Previews and playback use the same single local audio player.
+
+Network failures, a rejected key, a timeout, or an invalid response leave the
+reader silent and show the error in the Soundtrack sheet, where the reader can
+retry with **Refresh plans** (current and next chapter) or **Index full book**.
+Jev API keys are optional and, like the OpenAI-compatible key, are stored with
+local settings and left out of backups. Stale plans left by a replaced EPUB
+file are detected by fingerprint and overwritten; rows with corrupt JSON are
+ignored defensively, cues referencing unknown tracks are dropped on load, and
+restore rejects a plan that references a track missing on the restoring
+device.
+
+The Jev free test route is a limited-time third-party offering and may change
+or start requiring an OpenCode key; adding a key to the Jev settings or
+switching to the OpenAI-compatible provider recovers without code changes.
+Free-model data policies are set by OpenCode, not Mestiora.
+
+The soundtrack has no reading-statistics effect and does not start or stop
+reading sessions by itself.

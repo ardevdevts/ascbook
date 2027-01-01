@@ -1095,4 +1095,249 @@ abstract final class AppStrings {
 
   static String speechPageSkipped(int page) =>
       'Page $page has no text; skipping.';
+
+  // Reading soundtrack
+  static const soundtrackSection = 'Soundtrack';
+  static const soundtrackDescription =
+      'Optional AI-cued music for atmospheric reading moments.';
+  static const soundtrackSettingsDescription =
+      'A decision model reads the chapter you are on and the next one, then picks a few passages for public-domain classical music. Everywhere else stays silent. The free Jev test option needs no API key. Only EPUB books are supported.';
+  static const soundtrackEnableLabel = 'Reading soundtrack';
+  static const soundtrackEnableDescription =
+      'Plan sparse music cues while reading EPUB books.';
+  static const soundtrackNeedsConnection =
+      'Complete the connection details to start planning.';
+  static const soundtrackProviderSection = 'Decision API';
+  static const soundtrackProviderDescription =
+      'Jev uses TypeSafe’s System One decision model through OpenCode Zen. The jev-1.13-free test model works without a key. OpenAI-compatible calls Chat Completions with your key.';
+  static const soundtrackProviderJev = 'Jev (free test)';
+  static const soundtrackProviderOpenAi = 'OpenAI-compatible';
+  static const soundtrackJevConnectionDescription =
+      'Jev judges one scene at a time from typed choices. Chapter text goes to this endpoint only while the soundtrack is on. The free OpenCode Zen model works without an API key.';
+  static const soundtrackOpenAiConnectionDescription =
+      'The model reads the chapter and returns a JSON cue plan. Chapter text goes to this endpoint only while the soundtrack is on.';
+  static const soundtrackConnectionSection = 'Connection';
+  static const soundtrackEndpointLabel = 'Endpoint URL';
+  static const soundtrackJevEndpointHint =
+      'https://opencode.ai/inference/systemone/v1/systemone';
+  static const soundtrackOpenAiEndpointHint = 'https://api.openai.com/v1';
+  static const soundtrackEndpointInvalid = 'Enter a valid http(s) URL.';
+  static const soundtrackModelLabel = 'Model';
+  static const soundtrackJevModelHint = 'jev-1.13-free';
+  static const soundtrackOpenAiModelHint = 'gpt-4o-mini';
+  static const soundtrackModelRequired = 'Enter a model name.';
+  static const soundtrackApiKeyLabel = 'API key';
+  static const soundtrackApiKeyOptionalLabel = 'API key (optional)';
+  static const soundtrackShowApiKey = 'Show API key';
+  static const soundtrackHideApiKey = 'Hide API key';
+  static const soundtrackApiKeyNote =
+      'Stored only on this device, sent only to this endpoint, and left out of backups.';
+  static const soundtrackJevApiKeyNote =
+      'Optional for the free jev-1.13-free test model. Add an OpenCode key for paid Jev models, or use a TypeSafe endpoint with your own key. Left out of backups.';
+  static const soundtrackVolumeSection = 'Music volume';
+  static const soundtrackVolumeDescription =
+      'Background level for every planned cue.';
+  static const soundtrackBundledSection = 'Bundled music';
+  static const soundtrackBundledDescription =
+      'Six public-domain classical works in public recordings. The planner sees this catalog and knows the pieces; tap one to preview it.';
+  static const soundtrackSourceLabel = 'Source & license';
+  static const soundtrackSourceOpenFailed = 'Could not open the track source.';
+  static const soundtrackPreviewTrack = 'Preview track';
+  static const soundtrackStopPreview = 'Stop preview';
+  static const soundtrackPreviewFailed =
+      'Could not play this track on this device.';
+  static const soundtrackAction = 'Soundtrack';
+  static const soundtrackSheetDescription =
+      'Music plays only at a few planned moments in a chapter. Everywhere else stays quiet.';
+  static String soundtrackNowPlaying(String title) => 'Now playing · $title';
+  static const soundtrackStop = 'Stop music';
+  static const soundtrackOffTitle = 'Soundtrack is off';
+  static const soundtrackOffBody =
+      'Turn it on to plan sparse music cues for the chapter you are reading and the next one.';
+  static const soundtrackSetupTitle = 'Soundtrack needs setup';
+  static const soundtrackSetupBody =
+      'Check the endpoint, model, and API key (if required) in Soundtrack settings.';
+  static const soundtrackOpenSettings = 'Open soundtrack settings';
+  static const soundtrackCurrentChapter = 'This chapter';
+  static const soundtrackNextChapter = 'Next chapter';
+  static const soundtrackPlanning = 'Planning sparse cues…';
+  static String soundtrackPlanFailed(String error) =>
+      'Could not plan this chapter: $error';
+  static const soundtrackNoCues =
+      'No music planned. This chapter stays silent.';
+  static String soundtrackCuesPlanned(int count) => count == 1
+      ? '1 musical moment planned'
+      : '$count musical moments planned';
+  static const soundtrackNextNoCues =
+      'No music queued. The next chapter stays silent.';
+  static String soundtrackNextReady(int count) => count == 1
+      ? '1 moment queued and ready.'
+      : '$count moments queued and ready.';
+  static const soundtrackEndOfBook = 'This is the last chapter.';
+  static const soundtrackRefreshPlans = 'Refresh plans';
+  static String soundtrackPlaybackFailed(String error) =>
+      'Soundtrack could not play: $error';
+  static String soundtrackPassageRange(int start, int end) =>
+      start == end ? 'Passage $start' : 'Passages $start–$end';
+  static String soundtrackPlannedWith(String model) =>
+      'Current planner: $model.';
+  static const soundtrackActiveCueLabel = 'Playing now';
+  static const soundtrackIndexSection = 'Full book index';
+  static const soundtrackIndexDescription =
+      'Plan every chapter now and save the cues with this book, so reading later needs no planner requests.';
+  static const soundtrackIndexAction = 'Index full book';
+  static const soundtrackIndexProgressTitle = 'Indexing full book';
+  static String soundtrackIndexProgressLabel(int current, int total) =>
+      'Chapter $current of $total';
+  static const soundtrackIndexContinues =
+      'Indexing continues while this book stays open. You can close this sheet.';
+  static const soundtrackIndexDoneTitle = 'Full book indexed';
+  static String soundtrackIndexDoneBody(int planned, int reused) {
+    if (planned == 0) {
+      return reused == 1
+          ? 'The one readable chapter was already indexed.'
+          : 'All $reused chapters were already indexed.';
+    }
+    if (reused == 0) {
+      return planned == 1
+          ? 'Planned and stored 1 chapter.'
+          : 'Planned and stored $planned chapters.';
+    }
+    return 'Planned and stored $planned chapters; reused $reused existing plans.';
+  }
+
+  static const soundtrackIndexFailedTitle = 'Indexing stopped';
+  static String soundtrackIndexFailedBody(String error) =>
+      'Indexing stopped: $error';
+  static const soundtrackIndexDialogTitle = 'Index full book?';
+  static const soundtrackIndexDialogDescription =
+      'This plans every chapter that is not already indexed. Plans are stored with the book and reused when you reopen it.';
+  static const soundtrackIndexReanalyze =
+      'Re-analyze chapters that are already indexed';
+  static const soundtrackIndexEstimating = 'Estimating cost…';
+  static String soundtrackIndexAlreadyIndexed(int count) => count == 1
+      ? '1 chapter is already indexed and will be reused.'
+      : '$count chapters are already indexed and will be reused.';
+  static String soundtrackIndexRequests(int count) =>
+      count == 1 ? '1 API request' : '$count API requests';
+  static String soundtrackIndexTokens(String tokens) =>
+      'about $tokens input tokens';
+  static const soundtrackIndexCostFree =
+      'Estimated cost: \$0 — free Jev test model';
+  static String soundtrackIndexCostPaid(String usd) =>
+      'Estimated cost: about $usd at Jev’s current list price';
+  static const soundtrackIndexCostUnknown =
+      'Cost depends on your OpenAI-compatible provider and model; the app does not know their pricing.';
+  static const soundtrackIndexCostNote =
+      'Approximate, using about 4 characters per token. Actual usage varies with the text, tokenizer, and any re-analysis.';
+  static const soundtrackIndexNothingToDo =
+      'Everything is already indexed. Turn on re-analysis below to plan it again.';
+  static const soundtrackIndexStart = 'Start indexing';
+  static const soundtrackIndexEstimateFailed = 'Could not estimate the cost.';
+  static const soundtrackIndexRerun = 'Index again';
+
+  // Music library
+  static const soundtrackLibrarySection = 'Music library';
+  static const soundtrackLibraryDescription =
+      'Bundled works, downloadable catalog tracks, and your own local music.';
+  static const soundtrackLibraryTitle = 'Music library';
+  static const soundtrackLibrarySubtitle =
+      'Browse bundled, download catalog tracks, and import your own music.';
+  static const soundtrackTabBundled = 'Bundled';
+  static const soundtrackTabDownloads = 'Downloads';
+  static const soundtrackTabMyMusic = 'My music';
+  static const soundtrackCatalogLoading = 'Loading the music catalog…';
+  static const soundtrackCatalogEmpty =
+      'No downloadable tracks are available right now.';
+  static const soundtrackCatalogTrackCount = 'tracks';
+  static String soundtrackStorageUsage(String size) => '$size stored on this device';
+  static String soundtrackTrackSize(String size, double seconds) =>
+      '$size · ${seconds.toStringAsFixed(0)}s loop';
+  static String soundtrackDownloadAllCount(int count) =>
+      count == 1 ? 'Download 1 track' : 'Download all $count tracks';
+  static const soundtrackDownloadAll = 'Download all';
+  static const soundtrackDownloadPack = 'Download pack';
+  static const soundtrackDownload = 'Download';
+  static const soundtrackDownloading = 'Downloading…';
+  static const soundtrackInstalled = 'Installed';
+  static const soundtrackPreview = 'Preview';
+  static const soundtrackDeleteDownloadedTitle = 'Delete downloaded track?';
+  static String soundtrackDeleteDownloadedBody(String title) =>
+      'This removes the downloaded audio from this device and clears plans that use it so they can be planned again.';
+  static const soundtrackDeleteCustomTitle = 'Remove from My music?';
+  static String soundtrackDeleteCustomBody(String title) =>
+      'This deletes the copied audio from this device and clears plans that use it so they can be planned again.';
+  static const soundtrackDeleteFailed = 'Could not remove the track.';
+  static const soundtrackDownloadFailed = 'Download failed.';
+  static const soundtrackDownloadRetry = 'Retry download';
+  static String soundtrackDownloadDone(String title) => '$title downloaded.';
+  static String soundtrackDownloadAllDone(int count) =>
+      count == 1 ? 'Downloaded 1 track.' : 'Downloaded $count tracks.';
+  static String soundtrackDownloadAllFailed(int count) => count == 1
+      ? '1 track could not be downloaded.'
+      : '$count tracks could not be downloaded.';
+  static String soundtrackPackDone(int count) => count == 1
+      ? 'Downloaded 1 track from this mood.'
+      : 'Downloaded $count tracks from this mood.';
+  static String soundtrackPackProgress(int done, int total) =>
+      'Downloading $done of $total…';
+  static String soundtrackDownloadingTrack(String title) =>
+      'Downloading $title…';
+  static const soundtrackAttributionLabel = 'Attribution';
+  static const soundtrackLicenseLabel = 'License';
+  static const soundtrackSourceLink = 'Source';
+  static const soundtrackLicenseLink = 'License details';
+  static const soundtrackLinkOpenFailed = 'Could not open this link.';
+  static const soundtrackMoodPackAllInstalled = 'All tracks in this mood are installed.';
+  static const soundtrackMyMusicNote =
+      'Your music stays on this device. Imported files are copied into app storage, never uploaded, never bundled in the app, and never included in backups. AI plans receive only the metadata you fill in below, never the audio.';
+  static const soundtrackImportFiles = 'Import audio files';
+  static const soundtrackImporting = 'Importing…';
+  static const soundtrackImportHint = 'MP3, M4A, AAC, WAV, OGG, Opus, or FLAC';
+  static String soundtrackImportDone(int imported, int duplicates, int failed) {
+    final parts = <String>[];
+    if (imported > 0) {
+      parts.add(imported == 1 ? 'Imported 1 track' : 'Imported $imported tracks');
+    }
+    if (duplicates > 0) {
+      parts.add(duplicates == 1
+          ? 'skipped 1 duplicate'
+          : 'skipped $duplicates duplicates');
+    }
+    if (failed > 0) {
+      parts.add(failed == 1 ? '1 failed' : '$failed failed');
+    }
+    return parts.isEmpty ? 'No files selected.' : '${parts.join(', ')}.';
+  }
+  static const soundtrackNoCustomTracks =
+      'No music imported yet. Import audio files from this device to use them as soundtrack beds.';
+  static const soundtrackCustomMissingFile =
+      'The audio file is missing from this device.';
+  static const soundtrackEditMetadata = 'Edit metadata';
+  static const soundtrackIncludeInPlans = 'Include in AI plans';
+  static const soundtrackIncludeInPlansDescription =
+      'Only this metadata is sent to the planner; the audio never leaves the device.';
+  static const soundtrackMetadataIncomplete =
+      'Add a mood group and at least one trait before including this track in AI plans.';
+  static const soundtrackMetadataEditorTitle = 'Track metadata';
+  static const soundtrackTitleLabel = 'Title';
+  static const soundtrackArtistLabel = 'Artist / composer';
+  static const soundtrackMoodGroupLabel = 'Mood group';
+  static const soundtrackMoodLabel = 'Mood label';
+  static const soundtrackTraitsLabel = 'Traits';
+  static const soundtrackTraitsHint = 'comma-separated, e.g. eerie, slow, piano';
+  static const soundtrackDescriptionLabel = 'Description';
+  static const soundtrackEnergyLabel = 'Energy';
+  static const soundtrackWarmthLabel = 'Warmth';
+  static const soundtrackUseForLabel = 'Use for';
+  static const soundtrackAvoidForLabel = 'Avoid for';
+  static const soundtrackDefaultVolumeLabel = 'Default volume';
+  static const soundtrackMetadataSaved = 'Metadata saved.';
+  static const soundtrackMetadataTitleRequired = 'Enter a title.';
+  static const soundtrackMetadataMoodRequired = 'Choose a mood group.';
+  static const soundtrackMetadataTraitsRequired = 'Add at least one trait.';
+  static const soundtrackTraitListEmpty = 'No traits';
+  static const soundtrackIncludedInPlans = 'In AI plans';
+  static const soundtrackExcludedFromPlans = 'Not in AI plans';
+  static const soundtrackPlannerCatalogSize = 'planner sees';
 }

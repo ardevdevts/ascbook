@@ -127,6 +127,11 @@ abstract final class AppIcons {
   static const AppIconData voice = HugeIcons.strokeRoundedMic01;
   static const AppIconData volume = HugeIcons.strokeRoundedVolumeHigh;
   static const AppIconData speech = HugeIcons.strokeRoundedAudioWaveform;
+
+  // Reading soundtrack.
+  static const AppIconData music = HugeIcons.strokeRoundedMusicNote01;
+  static const AppIconData key = HugeIcons.strokeRoundedKey01;
+  static const AppIconData sparkles = HugeIcons.strokeRoundedSparkles;
 }
 
 /// Renders an [AppIcons] glyph, mirroring the subset of `Icon` used in this

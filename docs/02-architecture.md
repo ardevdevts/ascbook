@@ -10,7 +10,7 @@ navigation, raw SQLite through `sqlite3`, and a vendored EPUB engine.
 |------|----------|
 | `lib/main.dart` | App entry, `MaterialApp`, theme construction, dynamic color |
 | `lib/core/` | Shared infrastructure: database, icons, surfaces, device controls, external imports, performance monitor |
-| `lib/features/` | Feature modules: `library`, `metadata`, `reader`, `text`, `annotations`, `stats`, `settings`, `dictionary`, `backup`, `tts`, `about` |
+| `lib/features/` | Feature modules: `library`, `metadata`, `reader`, `text`, `annotations`, `stats`, `settings`, `dictionary`, `backup`, `tts`, `soundtrack`, `about` |
 | `lib/l10n/strings.dart` | The single `AppStrings` class holding all user-visible copy |
 | `packages/galley/` | Vendored EPUB engine (pinned upstream release) |
 | `test/` | Unit and widget tests for settings, backup, notes, the database, filters, probes, readers, stats, and TTS |
@@ -31,6 +31,7 @@ Platform folders exist for `android/`, `ios/`, `windows/`, and `linux/`.
 | Archive and backup | `archive`, `crypto` |
 | Dictionary | `dict_reader` |
 | Text-to-speech | `flutter_tts` |
+| Soundtrack playback | `audioplayers` |
 | Icons | `material_symbols_icons` |
 | Dynamic color | `dynamic_color` |
 | Battery status | `battery_plus` |
@@ -68,6 +69,9 @@ used.
 | `<root>/library/` | Imported book files, named by UUID |
 | `<root>/library/<uuid>-cover.<ext>` | Extracted or rendered covers |
 | `<root>/backups/` | Backup archives |
+| `<root>/.ascbook/soundtracks/catalog/` | Downloaded catalog MP3s (device-local, not backed up) |
+| `<root>/.ascbook/soundtracks/custom/` | Imported My music audio (device-local, not backed up) |
+| `<root>/.ascbook/soundtracks/tmp/` | Partial downloads and imports (cleaned on startup) |
 | `<root>/.ascbook/dictionaries/` | Installed StarDict packages and `catalog.json` |
 | `<app documents>/.ascbook/fonts/` | Imported font files (device-local) |
 
@@ -78,10 +82,12 @@ database and the library folder.
 ## Database
 
 `lib/core/db/app_database.dart` opens the database, enables foreign keys and
-WAL, and runs numbered migrations. The current schema version is 3. Migration 2
-added Readest hash support and `reading_events`; migration 3 replaced the old
+WAL, and runs numbered migrations. The current schema version is 8. Migration
+2 added Readest hash support and `reading_events`; migration 3 replaced the old
 `bookmarks` table with the unified `book_notes` table and copied existing
-bookmarks into it.
+bookmarks into it; migrations 5–6 added the sync and cloud-book tables;
+migration 7 added `soundtrack_plans`; migration 8 added `soundtrack_downloads`
+and `soundtrack_custom_tracks` (with a unique SHA-256 index on custom tracks).
 
 The schema groups into:
 
@@ -95,6 +101,18 @@ The schema groups into:
   `reading_events`.
 - **Statistics** — `sessions`, `session_days`, `reading_days`, `book_stats`.
 - **Settings and search** — `settings`, `book_settings`, `book_search`.
+- **Reading soundtrack** — `soundtrack_plans`, one persisted plan per
+  `(book_id, spine_index)` with the chapter fingerprint, title, length, cues
+  JSON, provider/model that generated it, and save time; plus the device-local
+  music registry: `soundtrack_downloads` (installed catalog track id, relative
+  path, SHA-256, size, enabled flag, install time) and
+  `soundtrack_custom_tracks` (imported track metadata, relative path, SHA-256,
+  size, default volume, include flag, timestamps). Plan rows cascade with the
+  book; `deleteAllBooks` clears them explicitly. Removing a downloaded or
+  custom track clears plans that reference it. Full-book restore replaces a
+  book's plans from its backup snapshot when that field is present and rejects
+  any plan whose cues reference a track not known on the device (bundled,
+  installed catalog, or imported custom).
 
 `reading_events` and the written subset of `book_stats` are the live source of
 statistics. The richer session tables (`sessions`, `session_days`,
@@ -156,13 +174,94 @@ Two unrelated things share the word "search":
 - **In-book search** exists only in the EPUB reader and uses Galley's search
   API. PDF and text readers have no content search.
 
+## Reading soundtrack
+
+`soundtrack` is an optional EPUB feature and is off by default. When the reader
+enables it, `SoundtrackController` asks the configured decision backend to pick the
+sparse music cues it judges useful for the chapter currently on screen and
+pre-plans the next readable chapter; there is no fixed per-chapter cue count. Only the current chapter's reading text
+(sampled to a bounded passage budget) and metadata for the plannable catalog
+are sent: the six bundled works, installed and enabled downloadable catalog
+tracks, and imported custom tracks with valid metadata and inclusion enabled.
+Audio is never sent. `RoutingSoundtrackPlanner` selects one of two clients:
+
+- **Jev (default test option)** — `JevSoundtrackClient` posts to a Jev System
+  One endpoint. Fresh installs use OpenCode Zen's keyless `jev-1.13-free`
+  route at `https://opencode.ai/inference/systemone/v1/systemone`. The request
+  groups passages into three-passage scenes and asks one `choice` question per
+  scene, with every supplied plannable track id plus `none` as options. Choices
+  below the confidence floor (0.40) are dropped; the highest-confidence
+  non-adjacent scenes win, without a fixed cue-count cap, under the same
+  coverage limits as the text path.
+- **OpenAI-compatible** — `OpenAiSoundtrackClient` calls Chat Completions and
+  parses the JSON cue plan.
+
+Both prompts send the rich metadata for each plannable track; bundled works are
+famous public-domain compositions, while catalog and custom tracks are
+described only by their metadata. Returned cues are validated locally: unknown
+tracks, overlaps, and cues that would cover too much of the chapter are
+discarded. Every completed plan —
+including empty and blank-chapter plans — is saved to `soundtrack_plans` as
+soon as it is created, validated against the chapter fingerprint on the next
+reader open, and reused without a planner call while the fingerprint and
+chapter length still match. The Soundtrack sheet can index the whole book in
+one sequential run, shows a local request/token/cost estimate before starting,
+and saves each chapter as it finishes. Settings persist under
+`reader.soundtrack`. See [04](04-readers.md#reading-soundtrack).
+
+Playback uses `audioplayers` over six bundled MP3 excerpts in `assets/audio/`
+and local files for downloaded catalog and imported custom tracks. The bundled
+excerpts are cut from public-domain, CC0, or CC BY 3.0 recordings of
+public-domain classical works; `tool/build_soundtrack.ts` downloads the
+sources, crossfades the excerpts for looping, normalizes loudness, and encodes
+them. Source links and attribution are in `assets/audio/README.md`, the Music
+library screen, and `soundtrack_models.dart`.
+
+`SoundtrackLibrary` is the unified service over bundled, downloaded catalog,
+and imported custom tracks. It loads the manifest at
+`assets/soundtrack/catalog.json` (curated source list in
+`tool/soundtrack_catalog_spec.ts`: 48 tracks; the manifest lists the tracks that
+have been built), reads/writes the registry through `SoundtrackTrackStore`
+(implemented by `LibraryRepository`), and exposes `plannableTracks` as the only
+catalog source sent to planners. `SoundtrackDownloadManager` downloads catalog
+MP3s over HTTPS (with an insecure-HTTP test seam), verifies size and SHA-256,
+retries once, writes partial files under `.ascbook/soundtracks/tmp/`, and
+atomically installs verified files; catalog files are built and uploaded by the
+`Soundtrack catalog` GitHub Actions workflow
+(`.github/workflows/soundtrack-catalog.yml`) to the GitHub release
+`soundtrack-catalog-v1`, which also commits the refreshed manifest and README.
+`tool/build_soundtrack_catalog.ts` and `tool/upload_soundtrack_catalog.ts`
+remain as a manual local fallback. `SoundtrackLibraryScreen` provides
+the Bundled, Downloads, and My music tabs; My music imports copy files into
+`.ascbook/soundtracks/custom/`, dedupe by SHA-256, and require valid metadata
+before inclusion. Removing a track deletes its audio/registry row and clears
+stored plans that reference it. A small controller resolves cue offsets to
+Galley `DocumentPosition`s and plays only while the page start is inside a cue.
+Read-aloud and app backgrounding pause it.
+
 ## Network use
 
-Reading never touches the network. The only outbound requests are:
+Reading stays offline unless the reader opts into a networked feature. The
+outbound requests are:
 
 - Fetching the dictionary catalog and downloading a chosen dictionary package
   (HTTPS, with host allowlists and checksum verification).
-- Opening external links from the About screen.
+- Planning soundtrack cues: when the reading soundtrack is on, chapter text and
+  plannable track metadata are sent to the endpoint configured in Soundtrack
+  settings. By default that is OpenCode Zen's Jev System One endpoint
+  (`opencode.ai`, keyless for the free `jev-1.13-free` test model);
+  alternatively it is a reader-configured OpenAI-compatible endpoint (HTTP or
+  HTTPS, with their API key as a Bearer token). Nothing is sent before the
+  reader enables it; turning the feature off prevents new requests and stops
+  playback, while a request already in flight may still finish and be cached
+  in memory for the session.
+- Downloading catalog soundtrack tracks: only when the reader taps Download,
+  Download pack, or Download all. Requests go over HTTPS to the GitHub release
+  base URL recorded in `assets/soundtrack/catalog.json`; each MP3 is verified
+  against the manifest's size and SHA-256 before installation. There is no
+  third-party music API at runtime.
+- Opening external links from the About screen and Music library source/license
+  links.
 
 There is no account system, sync service, analytics, crash upload, or update
 checker in the code.
@@ -171,5 +270,7 @@ checker in the code.
 
 Backup and restore live in `BackupService`, with archive work optionally run in
 a background isolate. Archives use a Readest-compatible layout and can restore
-either Mestiora or Readest backups, in merge or replace mode. See
-[07](07-backup-and-restore.md).
+either Mestiora or Readest backups, in merge or replace mode. Book snapshots
+carry stored soundtrack plans, but never catalog or imported audio (or their
+device-local registry rows); restore rejects plans whose tracks are missing on
+the device. See [07](07-backup-and-restore.md).

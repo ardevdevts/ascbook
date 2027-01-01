@@ -17,7 +17,7 @@ class AppDatabase {
 
   int _transactionDepth = 0;
 
-  static const int schemaVersion = 6;
+  static const int schemaVersion = 8;
 
   /// Opens (or creates) `<root>/.ascbook/library.db`.
   static AppDatabase open(Directory rootDirectory) {
@@ -118,6 +118,12 @@ class AppDatabase {
       }
       if (current < 6) {
         _applyCloudBooksSchema();
+      }
+      if (current < 7) {
+        _applySoundtrackSchema();
+      }
+      if (current < 8) {
+        _applySoundtrackLibrarySchema();
       }
       // Future versions add numbered steps above schemaVersion here.
       raw.execute('PRAGMA user_version = $schemaVersion');
@@ -222,6 +228,63 @@ class AppDatabase {
       CREATE TABLE IF NOT EXISTS sync_cloud_books (
         book_id TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE
       )
+    ''');
+  }
+
+  void _applySoundtrackSchema() {
+    raw.execute('''
+      CREATE TABLE IF NOT EXISTS soundtrack_plans (
+        book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+        spine_index INTEGER NOT NULL,
+        fingerprint TEXT NOT NULL,
+        chapter_title TEXT NOT NULL,
+        chapter_length INTEGER NOT NULL,
+        cues_json TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        model TEXT NOT NULL,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (book_id, spine_index)
+      )
+    ''');
+  }
+
+  void _applySoundtrackLibrarySchema() {
+    raw.execute('''
+      CREATE TABLE IF NOT EXISTS soundtrack_downloads (
+        track_id TEXT PRIMARY KEY,
+        file_relative_path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        installed_at INTEGER NOT NULL
+      )
+    ''');
+    raw.execute('''
+      CREATE TABLE IF NOT EXISTS soundtrack_custom_tracks (
+        id TEXT PRIMARY KEY,
+        file_relative_path TEXT NOT NULL,
+        sha256 TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL,
+        original_file_name TEXT NOT NULL DEFAULT '',
+        title TEXT NOT NULL,
+        composer TEXT NOT NULL DEFAULT '',
+        mood TEXT NOT NULL DEFAULT '',
+        mood_group TEXT NOT NULL DEFAULT '',
+        traits_json TEXT NOT NULL DEFAULT '[]',
+        description TEXT NOT NULL DEFAULT '',
+        energy INTEGER NOT NULL DEFAULT 3,
+        warmth INTEGER NOT NULL DEFAULT 3,
+        use_for TEXT NOT NULL DEFAULT '',
+        avoid_for TEXT NOT NULL DEFAULT '',
+        default_volume REAL NOT NULL DEFAULT 0.55,
+        include_in_plans INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL
+      )
+    ''');
+    raw.execute('''
+      CREATE UNIQUE INDEX IF NOT EXISTS soundtrack_custom_tracks_sha256
+      ON soundtrack_custom_tracks(sha256)
     ''');
   }
 
@@ -641,6 +704,20 @@ const List<String> _schema = [
     book_id TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
     override_json TEXT NOT NULL,
     updated_at INTEGER NOT NULL
+  )
+  ''',
+  '''
+  CREATE TABLE soundtrack_plans (
+    book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    spine_index INTEGER NOT NULL,
+    fingerprint TEXT NOT NULL,
+    chapter_title TEXT NOT NULL,
+    chapter_length INTEGER NOT NULL,
+    cues_json TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (book_id, spine_index)
   )
   ''',
   '''

@@ -24,6 +24,7 @@ group listed below except where noted.
 | `reader.gestures` | Tap, swipe, and edge gesture bindings |
 | `reader.status_bar` | Status-bar items |
 | `reader.tts` | Read-aloud settings |
+| `reader.soundtrack` | Optional reading soundtrack provider, endpoint, API key, model, switch, and volume (key not backed up) |
 | `reader.imported_fonts` | Imported font files (not backed up) |
 | `library.view` | Grid/list, columns, cover-only, row size, sort |
 | `stats.reading_goal` | Daily minutes goal and its history |
@@ -135,6 +136,73 @@ alternative text, and the sleep timer are described in
 Speech settings are global and persisted under `reader.tts`. The sleep timer is
 session-only.
 
+## Reading soundtrack
+
+Settings → Soundtrack configures an optional, off-by-default gimmick for EPUB
+reading. See [04](04-readers.md#reading-soundtrack) for how planning and
+playback work.
+
+| Setting | Default | Notes |
+|---------|---------|-------|
+| Reading soundtrack | Off | While off, no chapter text leaves the device and no audio is prepared. |
+| Decision API | Jev (free test) | Switches between Jev System One and OpenAI-compatible Chat Completions. Changing the provider resets the endpoint and model to that provider's defaults. |
+| Endpoint URL (Jev) | `https://opencode.ai/inference/systemone/v1/systemone` | OpenCode Zen's Jev System One endpoint. A TypeSafe endpoint such as `https://api.typesafe.ai/v1/systemone` can be entered instead. |
+| Model (Jev) | `jev-1.13-free` | Free limited-time test model on OpenCode Zen; paid models such as `jev-1.14` also work with a key. |
+| Endpoint URL (OpenAI-compatible) | `https://api.openai.com/v1` | Base URL; a full `/chat/completions` URL is also accepted. |
+| Model (OpenAI-compatible) | `gpt-4o-mini` | Sent as the `model` field. |
+| API key | Empty | Optional for Jev (the free test model is keyless); required for OpenAI-compatible. Stored locally in `reader.soundtrack`. |
+| Music volume | 55% | Overall multiplier, 10–100%, applied on top of each cue's volume. |
+
+Settings also lists the six bundled public-domain classical excerpts — their
+composer, performer, mood, traits, and source/license link — and lets the reader
+preview each one. Previews stop automatically after 24 seconds and release the
+audio player when the screen closes. The source & license action opens the
+Wikimedia Commons page for the recording.
+
+The **Music library** row opens a unified screen with three tabs: **Bundled**
+(six app excerpts), **Downloads** (the downloadable catalog grouped by mood,
+with storage usage, download all, mood packs, installed state, include-in-plans
+switches, previews, and delete), and **My music** (import local audio, edit
+metadata, include in AI plans, preview, and remove). The curated catalog in
+`tool/soundtrack_catalog_spec.ts` has 48 tracks (30 public-domain classical and
+18 CC0/CC BY Kevin MacLeod pieces, eight per mood); the bundled manifest
+`assets/soundtrack/catalog.json` lists the tracks that have been built and
+published (initially the trial track `km-horroriffic`). The **Soundtrack
+catalog** GitHub Actions workflow (`.github/workflows/soundtrack-catalog.yml`)
+builds all 48 tracks on a GitHub-hosted runner, uploads them to the
+`soundtrack-catalog-v1` release, and commits the refreshed manifest and README
+back to the branch. If a release asset is missing, tapping Download reports a
+download failure.
+
+Downloaded catalog files are stored under
+`<library root>/.ascbook/soundtracks/catalog/`; imported My music files are
+copied under `<library root>/.ascbook/soundtracks/custom/` and deduped by
+SHA-256. Both are device-local: they are never bundled in the app, uploaded, or
+included in backups. Imported tracks start excluded from plans until a title,
+mood group, at least one trait, energy/warmth (1–5), and default volume
+(10–80%) are set. Deleting a downloaded or custom track removes its audio file
+and registry row and clears stored plans that reference it. Only track metadata
+from the plannable catalog is sent to planners.
+
+Settings saved before the provider selector existed are read as
+OpenAI-compatible, since that is what their endpoint and model meant.
+
+The API key is omitted from backup snapshots. Restoring a backup keeps the key
+already stored on that device while applying the backed-up provider, switch,
+endpoint, model, and volume.
+
+Soundtrack plans are per-book data, not settings: they live in
+`soundtrack_plans` (schema version 7; schema v8 adds the music registry tables
+`soundtrack_downloads` and `soundtrack_custom_tracks`) with the chapter
+fingerprint, cues, provider, model, and save time. Every normal plan is stored
+automatically; **Index full book** in the reader's Soundtrack sheet plans every
+remaining chapter at once after showing an approximate request/token/cost
+estimate that includes the current plannable catalog metadata. Plans are
+included in book backup snapshots and validated against chapter text when
+reopened; restore drops a plan that references a track missing on the device so
+the chapter can be planned again. **Refresh plans** replaces the current and
+next chapters only.
+
 ## Daily goal
 
 A minutes-per-day goal, 5–120 minutes in five-minute steps, default 20. Each
@@ -191,6 +259,10 @@ Per-book overrides are cached in memory (up to 32 entries) and persisted in
 - Reader status-bar item selection.
 - Installed dictionaries.
 - The read-aloud sleep timer.
+- The soundtrack API key (portable fields are backed up; the key is local).
+- Downloaded catalog audio, imported My music audio, and their registry rows.
+  Book backup snapshots keep soundtrack plans, but audio is never included;
+  plans referencing tracks missing on the restoring device are rejected.
 
 Imported fonts are device-specific; the others are either derivable or not
 worth carrying across installs.

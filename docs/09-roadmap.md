@@ -65,7 +65,7 @@ rediscovered as bugs.
 | DRM circumvention | Protected books are rejected, not opened |
 | Ads or sponsored recommendations | Breaks the quiet reading surface |
 | A store or subscription | Different product |
-| AI summarization or chat over books | Network dependency and a privacy surface the app does not need |
+| AI summarization, chat over books, or recommendations | Network dependency and a privacy surface the app does not need; the optional, opt-in reading soundtrack is the one deliberate exception and only plans music cues |
 | Social profiles and public progress | No accounts, no server, no audience |
 | A web app | Native file access and reading performance matter more |
 

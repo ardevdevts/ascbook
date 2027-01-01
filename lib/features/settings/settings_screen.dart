@@ -10,6 +10,7 @@ import '../../l10n/strings.dart';
 import '../about/about_screen.dart';
 import '../library/library_store.dart';
 import '../library/management_dialogs.dart';
+import '../soundtrack/soundtrack_settings_screen.dart';
 import '../sync/drive_sync_controller.dart';
 import 'app_theme_settings_screen.dart';
 import 'app_settings.dart';
@@ -125,6 +126,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
           title: AppStrings.speechSection,
           description: AppStrings.speechSectionDescription,
           onTap: () => _open(SpeechSettingsScreen(settings: settings)),
+        ),
+        _SettingsCategory(
+          icon: AppIcons.music,
+          title: AppStrings.soundtrackSection,
+          description: AppStrings.soundtrackDescription,
+          onTap: () => _open(
+            SoundtrackSettingsScreen(
+              settings: settings,
+              rootDirectory: store.rootDirectory,
+              trackStore: store.repository,
+            ),
+          ),
         ),
         _SettingsCategory(
           icon: AppIcons.trending,

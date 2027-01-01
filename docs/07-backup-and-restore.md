@@ -11,9 +11,9 @@ Archives are written to `<library root>/backups/` with the name
 
 | Entry | Contents |
 |-------|----------|
-| `library.json` | One object per book in Readest's shape, plus a full Mestiora snapshot under `ascbook` |
+| `library.json` | One object per book in Readest's shape, plus a full Mestiora snapshot under `ascbook` (including book settings and saved soundtrack plans) |
 | `statistics.json` | Books and their reading events, keyed by Readest MD5 |
-| `settings.json` | App and reader theme modes, reader themes, typography, library view, reading preferences, speech settings, daily goal and its history |
+| `settings.json` | App and reader theme modes, reader themes, typography, library view, reading preferences, speech settings, soundtrack preferences (without the API key), daily goal and its history |
 | `<md5>/<file>` | The book file (optional) |
 | `<md5>/cover.<ext>` | Cover file |
 | `<md5>/config.json` | Reading progress, position, status, dates, and non-deleted book notes |
@@ -84,6 +84,13 @@ recomputed.
 Restoring a Mestiora backup reports books added, books updated, events
 imported, and whether settings were restored.
 
+Saved soundtrack plans ride inside each book's `ascbook` snapshot. When the
+snapshot contains `soundtrackPlans`, restore replaces that book's plans and
+keeps only plans whose tracks are available on the restoring device: bundled
+works, installed downloaded catalog tracks, or imported custom tracks. A plan
+referencing a track missing on the new device is dropped so the chapter can be
+planned again; the audio files themselves are never restored.
+
 ### Readest backups
 
 When `library.json` has no `ascbook` snapshot, the entry is treated as a
@@ -106,6 +113,16 @@ count.
 - The reader status-bar item selection.
 - Installed dictionaries and the dictionary catalog.
 - The sleep-timer selection during read-aloud (it is not persisted at all).
+- The soundtrack API key. The portable settings include the soundtrack switch,
+  provider, endpoint, model, and volume, but the key stays on the device that
+  entered it; restoring keeps the current device's key.
+- Soundtrack audio: downloaded catalog MP3s under
+  `.ascbook/soundtracks/catalog/`, imported My music files under
+  `.ascbook/soundtracks/custom/`, and their registry rows. The app's six
+  bundled excerpts are part of the app, not the archive. Book snapshots keep
+  soundtrack plans, but restore drops plans whose tracks are missing on the
+  restoring device; readers can re-download catalog tracks or re-import their
+  own files, then re-plan those chapters.
 - Anything on a server: backups are local files. Restoring on another machine
   requires copying the archive.
 

@@ -10,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import '../../core/device_controls.dart';
 import '../library/library_repository.dart';
 import '../reader/reader_gestures.dart';
+import '../soundtrack/soundtrack_models.dart';
 import 'font_service.dart';
 
 /// Parses `#RRGGBB` into an opaque color; returns [fallback] when invalid.
@@ -636,6 +637,7 @@ class AppSettingsController extends ChangeNotifier {
   static const _kReaderGestures = 'reader.gestures';
   static const _kStatusBar = 'reader.status_bar';
   static const _kTts = 'reader.tts';
+  static const _kSoundtrack = 'reader.soundtrack';
   static const _kReadingGoal = 'stats.reading_goal';
   static const _uuid = Uuid();
 
@@ -650,6 +652,7 @@ class AppSettingsController extends ChangeNotifier {
     ReaderStatusItem.progress,
   };
   TtsSettings _tts = const TtsSettings();
+  SoundtrackSettings _soundtrack = const SoundtrackSettings();
   int _dailyGoalMinutes = 20;
   List<DailyGoalEntry> _goalHistory = [
     const DailyGoalEntry(startMs: 0, minutes: 20),
@@ -684,6 +687,7 @@ class AppSettingsController extends ChangeNotifier {
   ReaderGestureSettings get readerGestures => _readerGestures;
   Set<ReaderStatusItem> get statusBarItems => _statusBarItems;
   TtsSettings get tts => _tts;
+  SoundtrackSettings get soundtrack => _soundtrack;
   int get dailyGoalMinutes => _dailyGoalMinutes;
   List<DailyGoalEntry> get dailyGoalHistory => List.unmodifiable(_goalHistory);
 
@@ -1076,6 +1080,15 @@ class AppSettingsController extends ChangeNotifier {
       }
     }
 
+    final soundtrackRaw = _readSetting(_kSoundtrack);
+    if (soundtrackRaw is Map<String, dynamic>) {
+      try {
+        _soundtrack = SoundtrackSettings.fromJson(soundtrackRaw);
+      } on Object {
+        _soundtrack = const SoundtrackSettings();
+      }
+    }
+
     final goalRaw = _readSetting(_kReadingGoal);
     if (goalRaw is Map<String, dynamic>) {
       final parsed = <DailyGoalEntry>[];
@@ -1130,6 +1143,7 @@ class AppSettingsController extends ChangeNotifier {
       ReaderStatusItem.progress,
     };
     _tts = const TtsSettings();
+    _soundtrack = const SoundtrackSettings();
     _dailyGoalMinutes = 20;
     _goalHistory = [const DailyGoalEntry(startMs: 0, minutes: 20)];
     _readerThemes = defaultReaderThemes();
@@ -1252,6 +1266,52 @@ class AppSettingsController extends ChangeNotifier {
   }
 
   void resetTts() => setTtsSettings(const TtsSettings());
+
+  void _setSoundtrack(SoundtrackSettings value) {
+    _soundtrack = value;
+    _writeSetting(_kSoundtrack, value.toJson());
+    notifyListeners();
+  }
+
+  void setSoundtrackProvider(SoundtrackDecisionProvider provider) {
+    if (_soundtrack.provider == provider) return;
+    _setSoundtrack(
+      _soundtrack.copyWith(
+        provider: provider,
+        endpoint: SoundtrackSettings.defaultEndpointFor(provider),
+        model: SoundtrackSettings.defaultModelFor(provider),
+      ),
+    );
+  }
+
+  void setSoundtrackEnabled(bool value) {
+    if (_soundtrack.enabled == value) return;
+    _setSoundtrack(_soundtrack.copyWith(enabled: value));
+  }
+
+  void setSoundtrackEndpoint(String value) {
+    final next = value.trim();
+    if (_soundtrack.endpoint == next) return;
+    _setSoundtrack(_soundtrack.copyWith(endpoint: next));
+  }
+
+  void setSoundtrackModel(String value) {
+    final next = value.trim();
+    if (_soundtrack.model == next) return;
+    _setSoundtrack(_soundtrack.copyWith(model: next));
+  }
+
+  void setSoundtrackApiKey(String value) {
+    final next = value.trim();
+    if (_soundtrack.apiKey == next) return;
+    _setSoundtrack(_soundtrack.copyWith(apiKey: next));
+  }
+
+  void setSoundtrackVolume(double value) {
+    final next = clampSoundtrackVolume(value);
+    if ((_soundtrack.volume - next).abs() < 0.0001) return;
+    _setSoundtrack(_soundtrack.copyWith(volume: next));
+  }
 
   void _setReadingPrefs(ReadingPrefs prefs) {
     _readingPrefs = prefs;
@@ -1421,6 +1481,18 @@ class AppSettingsController extends ChangeNotifier {
         // Keep the current speech settings on a corrupt snapshot.
       }
     }
+    final soundtrack = snapshot['soundtrack'];
+    if (soundtrack is Map<String, dynamic>) {
+      try {
+        _soundtrack = SoundtrackSettings.fromBackupJson(
+          soundtrack,
+          apiKey: _soundtrack.apiKey,
+        );
+        _writeSetting(_kSoundtrack, _soundtrack.toJson());
+      } on Object {
+        // Keep the current soundtrack settings on a corrupt snapshot.
+      }
+    }
     final goal = snapshot['dailyGoal'];
     if (goal is Map<String, dynamic>) {
       final minutes = (goal['minutes'] as num?)?.toInt();
@@ -1462,6 +1534,7 @@ class AppSettingsController extends ChangeNotifier {
     'readingPrefs': _readingPrefs.toJson(),
     'readerGestures': _readerGestures.toJson(),
     'tts': _tts.toJson(),
+    'soundtrack': _soundtrack.toBackupJson(),
     'dailyGoal': {
       'minutes': _dailyGoalMinutes,
       'history': [for (final entry in _goalHistory) entry.toJson()],
