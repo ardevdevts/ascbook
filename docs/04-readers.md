@@ -419,20 +419,24 @@ Settings → Soundtrack opens a unified **Music library** with three tabs:
 The curated catalog source list in `tool/soundtrack_catalog_spec.ts` contains
 48 tracks: 30 public-domain classical recordings and 18 CC0/CC BY Kevin MacLeod
 instrumental or ambient pieces, eight per mood. The manifest bundled at
-`assets/soundtrack/catalog.json` currently contains only the one built test
-track (`km-horroriffic`, 532,975 bytes); the other 47 curated entries are
-listed in the spec and in `assets/soundtrack/README.md` but are not built or
-hosted yet. Catalog MP3s are not bundled in the app. Downloads use HTTPS,
-verify the manifest's byte size and SHA-256, retry once, write to a temporary
-`.part` file, and only then atomically install into
-`<library root>/.ascbook/soundtracks/catalog/`. The manifest's intended
-download base is the GitHub release
-`https://github.com/ardevdevts/ascbook/releases/download/soundtrack-catalog-v1`,
-which must be created by uploading the built files before those downloads can
-succeed.
+`assets/soundtrack/catalog.json` lists the built and hosted tracks (initially
+the single trial track `km-horroriffic`, 532,975 bytes); the remaining curated
+entries are listed in the spec and in `assets/soundtrack/README.md`.
+Catalog MP3s are not bundled in the app. Downloads use HTTPS, verify the
+manifest's byte size and SHA-256, retry once, write to a temporary `.part`
+file, and only then atomically install into
+`<library root>/.ascbook/soundtracks/catalog/`. The download base is the GitHub
+release
+`https://github.com/ardevdevts/ascbook/releases/download/soundtrack-catalog-v1`.
 
-To complete and publish the full catalog manually (this downloads the source
-recordings from Wikimedia Commons and uses roughly 25–30 MB of output audio):
+The **Soundtrack catalog** GitHub Actions workflow
+(`.github/workflows/soundtrack-catalog.yml`) builds the full catalog on a
+GitHub-hosted runner, uploads every MP3 plus `catalog.json` to that release,
+and commits the refreshed `assets/soundtrack/catalog.json` and
+`assets/soundtrack/README.md` back to the branch. Run it from **Actions → Soundtrack catalog → Run workflow**,
+or push a change to the catalog tooling on `master`. Using the workflow avoids
+downloading the Wikimedia Commons sources on your own connection. To build
+locally instead (roughly 25–30 MB of output audio plus the source downloads):
 
 ```sh
 bun tool/build_soundtrack_catalog.ts
@@ -440,8 +444,8 @@ bun tool/upload_soundtrack_catalog.ts
 ```
 
 `tool/upload_soundtrack_catalog.ts --dry-run` verifies every built file against
-the manifest offline. Until the release is uploaded, only the bundled works and
-local imports are usable without a download error.
+the manifest offline. If a release asset is missing, the library's download
+action reports an error.
 
 Imported My music files are copied into app-managed storage under
 `<library root>/.ascbook/soundtracks/custom/`, deduped by SHA-256 against both

@@ -220,15 +220,18 @@ library screen, and `soundtrack_models.dart`.
 `SoundtrackLibrary` is the unified service over bundled, downloaded catalog,
 and imported custom tracks. It loads the manifest at
 `assets/soundtrack/catalog.json` (curated source list in
-`tool/soundtrack_catalog_spec.ts`: 48 tracks, currently 1 built and bundled in
-the manifest), reads/writes the registry through `SoundtrackTrackStore`
+`tool/soundtrack_catalog_spec.ts`: 48 tracks; the manifest lists the tracks that
+have been built), reads/writes the registry through `SoundtrackTrackStore`
 (implemented by `LibraryRepository`), and exposes `plannableTracks` as the only
 catalog source sent to planners. `SoundtrackDownloadManager` downloads catalog
 MP3s over HTTPS (with an insecure-HTTP test seam), verifies size and SHA-256,
 retries once, writes partial files under `.ascbook/soundtracks/tmp/`, and
-atomically installs verified files; catalog files are built/uploaded manually
-with `tool/build_soundtrack_catalog.ts` and `tool/upload_soundtrack_catalog.ts`
-to the GitHub release `soundtrack-catalog-v1`. `SoundtrackLibraryScreen` provides
+atomically installs verified files; catalog files are built and uploaded by the
+`Soundtrack catalog` GitHub Actions workflow
+(`.github/workflows/soundtrack-catalog.yml`) to the GitHub release
+`soundtrack-catalog-v1`, which also commits the refreshed manifest and README.
+`tool/build_soundtrack_catalog.ts` and `tool/upload_soundtrack_catalog.ts`
+remain as a manual local fallback. `SoundtrackLibraryScreen` provides
 the Bundled, Downloads, and My music tabs; My music imports copy files into
 `.ascbook/soundtracks/custom/`, dedupe by SHA-256, and require valid metadata
 before inclusion. Removing a track deletes its audio/registry row and clears

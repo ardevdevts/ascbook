@@ -166,12 +166,13 @@ switches, previews, and delete), and **My music** (import local audio, edit
 metadata, include in AI plans, preview, and remove). The curated catalog in
 `tool/soundtrack_catalog_spec.ts` has 48 tracks (30 public-domain classical and
 18 CC0/CC BY Kevin MacLeod pieces, eight per mood); the bundled manifest
-`assets/soundtrack/catalog.json` currently contains only the one built test
-track, `km-horroriffic` (532,975 bytes). The remaining 47 tracks are not built
-or hosted yet. Built audio is uploaded manually to the GitHub release
-`soundtrack-catalog-v1` (`bun tool/build_soundtrack_catalog.ts` then
-`bun tool/upload_soundtrack_catalog.ts`); until that release exists, tapping
-Download for the one manifest entry reports a download failure.
+`assets/soundtrack/catalog.json` lists the tracks that have been built and
+published (initially the trial track `km-horroriffic`). The **Soundtrack
+catalog** GitHub Actions workflow (`.github/workflows/soundtrack-catalog.yml`)
+builds all 48 tracks on a GitHub-hosted runner, uploads them to the
+`soundtrack-catalog-v1` release, and commits the refreshed manifest and README
+back to the branch. If a release asset is missing, tapping Download reports a
+download failure.
 
 Downloaded catalog files are stored under
 `<library root>/.ascbook/soundtracks/catalog/`; imported My music files are

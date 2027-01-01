@@ -10,6 +10,7 @@ file's size and SHA-256 before installing it.
 - Manifest: [`catalog.json`](catalog.json)
 - Build tool: `tool/build_soundtrack_catalog.ts`
 - Upload tool: `tool/upload_soundtrack_catalog.ts`
+- GitHub Actions workflow: `.github/workflows/soundtrack-catalog.yml`
 
 The curated source list in `tool/soundtrack_catalog_spec.ts` contains 48 tracks
 (30 public-domain classical works and 18 CC0/CC BY instrumental or ambient
@@ -20,8 +21,9 @@ until the full build is run without `--only`.
 ## Current build status
 
 This manifest currently contains 1 of 48 built tracks (`km-horroriffic`,
-532,975 bytes). Run the full build and upload tool to complete the catalog and
-publish the GitHub release. The remaining curated entries are listed below.
+532,975 bytes). Run the **Soundtrack catalog** GitHub Actions workflow (or the
+local build/upload commands below) to complete the catalog and publish the
+GitHub release. The remaining curated entries are listed below.
 
 Every recording is from Wikimedia Commons and is public domain, CC0 1.0,
 or CC BY (3.0, 3.0 US, or 4.0). No share-alike, non-commercial, or
@@ -135,6 +137,14 @@ crossfaded for seamless looping, loudness-normalized, and encoded at
 
 ## Rebuilding and publishing
 
+Run the **Soundtrack catalog** workflow from the repository's **Actions** tab
+(or push a change to the catalog spec/tooling on `master`). The workflow
+downloads the sources, builds all 48 looped MP3s, uploads them to the GitHub
+release, and commits the refreshed `catalog.json` and README back to the
+branch. It uses GitHub-hosted runner bandwidth instead of local data.
+
+To build locally instead:
+
 ```sh
 bun tool/build_soundtrack_catalog.ts
 bun tool/upload_soundtrack_catalog.ts
@@ -142,8 +152,8 @@ bun tool/upload_soundtrack_catalog.ts
 
 The build writes MP3s to `build/soundtrack_catalog/audio/` and updates
 `assets/soundtrack/catalog.json`. It downloads the source recordings from
-Wikimedia Commons, so run it only when you have the data budget for the full
-set (about 25–30 MB of output audio). The upload tool verifies every built
-file against the manifest (`--dry-run` works offline) and creates or updates
-the GitHub release with every MP3 plus `catalog.json`. The app loads the
-bundled manifest and never depends on a third-party music API at runtime.
+Wikimedia Commons, so use the workflow if you want to avoid that local data
+use. The upload tool verifies every built file against the manifest
+(`--dry-run` works offline) and creates or updates the GitHub release with
+every MP3 plus `catalog.json`. The app loads the bundled manifest and never
+depends on a third-party music API at runtime.
