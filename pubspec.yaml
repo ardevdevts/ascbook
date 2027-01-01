@@ -86,6 +86,7 @@ flutter:
   assets:
     - assets/icon/splash_mark.png
     - assets/audio/
+    - assets/soundtrack/catalog.json
   fonts:
     - family: Google Sans
       fonts:

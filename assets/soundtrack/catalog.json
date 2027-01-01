@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "releaseTag": "soundtrack-catalog-v1",
+  "generatedAt": "2027-01-01T19:44:11.726Z",
+  "tracks": [
+    {
+      "id": "km-horroriffic",
+      "title": "Horroriffic",
+      "composer": "Kevin MacLeod",
+      "year": "2018",
+      "performer": "Kevin MacLeod",
+      "mood": "Eerie · ominous",
+      "moodGroup": "eerie",
+      "kind": "ambient",
+      "description": "A creeping, dissonant horror bed: tense, shadowy, and unsettling, with a sly edge of black humor.",
+      "traits": [
+        "eerie",
+        "ominous",
+        "horror",
+        "dissonant",
+        "suspenseful",
+        "dark",
+        "instrumental",
+        "uneasy"
+      ],
+      "instrumentation": "synthesizer, percussion, effects",
+      "useFor": "haunted places, creeping dread, strange noises, gothic tension, and a sinister reveal",
+      "avoidFor": "tender moments, calm reflection, comedy, or cheerful scenes",
+      "energy": 3,
+      "warmth": 1,
+      "defaultVolume": 0.44,
+      "cueReason": "A creeping, uneasy shadow.",
+      "sourceName": "Wikimedia Commons",
+      "sourceUrl": "https://commons.wikimedia.org/wiki/File%3AKevin_MacLeod_-_Horroriffic.ogg",
+      "license": "CC0 1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "attribution": "\"Horroriffic\" by Kevin MacLeod. Recording released under CC0 1.0. Edited excerpt: trimmed, crossfaded for looping, and loudness-normalized.",
+      "downloadUrl": "https://github.com/ardevdevts/ascbook/releases/download/soundtrack-catalog-v1/km-horroriffic.mp3",
+      "fileName": "km-horroriffic.mp3",
+      "sizeBytes": 532975,
+      "sha256": "f5256f16299cefcfa1a54348657cd3b200926200da2b5ab70faf83fd752b18d3",
+      "loopSeconds": 38
+    }
+  ]
+}
