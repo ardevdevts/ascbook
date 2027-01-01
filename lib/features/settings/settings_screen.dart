@@ -131,7 +131,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           icon: AppIcons.music,
           title: AppStrings.soundtrackSection,
           description: AppStrings.soundtrackDescription,
-          onTap: () => _open(SoundtrackSettingsScreen(settings: settings)),
+          onTap: () => _open(
+            SoundtrackSettingsScreen(
+              settings: settings,
+              rootDirectory: store.rootDirectory,
+              trackStore: store.repository,
+            ),
+          ),
         ),
         _SettingsCategory(
           icon: AppIcons.trending,

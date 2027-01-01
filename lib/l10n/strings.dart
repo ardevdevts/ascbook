@@ -1235,4 +1235,109 @@ abstract final class AppStrings {
   static const soundtrackIndexStart = 'Start indexing';
   static const soundtrackIndexEstimateFailed = 'Could not estimate the cost.';
   static const soundtrackIndexRerun = 'Index again';
+
+  // Music library
+  static const soundtrackLibrarySection = 'Music library';
+  static const soundtrackLibraryDescription =
+      'Bundled works, downloadable catalog tracks, and your own local music.';
+  static const soundtrackLibraryTitle = 'Music library';
+  static const soundtrackLibrarySubtitle =
+      'Browse bundled, download catalog tracks, and import your own music.';
+  static const soundtrackTabBundled = 'Bundled';
+  static const soundtrackTabDownloads = 'Downloads';
+  static const soundtrackTabMyMusic = 'My music';
+  static const soundtrackCatalogLoading = 'Loading the music catalog…';
+  static const soundtrackCatalogEmpty =
+      'No downloadable tracks are available right now.';
+  static const soundtrackCatalogTrackCount = 'tracks';
+  static String soundtrackStorageUsage(String size) => '$size stored on this device';
+  static String soundtrackTrackSize(String size, double seconds) =>
+      '$size · ${seconds.toStringAsFixed(0)}s loop';
+  static String soundtrackDownloadAllCount(int count) =>
+      count == 1 ? 'Download 1 track' : 'Download all $count tracks';
+  static const soundtrackDownloadAll = 'Download all';
+  static const soundtrackDownloadPack = 'Download pack';
+  static const soundtrackDownload = 'Download';
+  static const soundtrackDownloading = 'Downloading…';
+  static const soundtrackInstalled = 'Installed';
+  static const soundtrackPreview = 'Preview';
+  static const soundtrackDeleteDownloadedTitle = 'Delete downloaded track?';
+  static String soundtrackDeleteDownloadedBody(String title) =>
+      'This removes the downloaded audio from this device and clears plans that use it so they can be planned again.';
+  static const soundtrackDeleteCustomTitle = 'Remove from My music?';
+  static String soundtrackDeleteCustomBody(String title) =>
+      'This deletes the copied audio from this device and clears plans that use it so they can be planned again.';
+  static const soundtrackDeleteFailed = 'Could not remove the track.';
+  static const soundtrackDownloadFailed = 'Download failed.';
+  static const soundtrackDownloadRetry = 'Retry download';
+  static String soundtrackDownloadDone(String title) => '$title downloaded.';
+  static String soundtrackDownloadAllDone(int count) =>
+      count == 1 ? 'Downloaded 1 track.' : 'Downloaded $count tracks.';
+  static String soundtrackDownloadAllFailed(int count) => count == 1
+      ? '1 track could not be downloaded.'
+      : '$count tracks could not be downloaded.';
+  static String soundtrackPackDone(int count) => count == 1
+      ? 'Downloaded 1 track from this mood.'
+      : 'Downloaded $count tracks from this mood.';
+  static String soundtrackPackProgress(int done, int total) =>
+      'Downloading $done of $total…';
+  static String soundtrackDownloadingTrack(String title) =>
+      'Downloading $title…';
+  static const soundtrackAttributionLabel = 'Attribution';
+  static const soundtrackLicenseLabel = 'License';
+  static const soundtrackSourceLink = 'Source';
+  static const soundtrackLicenseLink = 'License details';
+  static const soundtrackLinkOpenFailed = 'Could not open this link.';
+  static const soundtrackMoodPackAllInstalled = 'All tracks in this mood are installed.';
+  static const soundtrackMyMusicNote =
+      'Your music stays on this device. Imported files are copied into app storage, never uploaded, never bundled in the app, and never included in backups. AI plans receive only the metadata you fill in below, never the audio.';
+  static const soundtrackImportFiles = 'Import audio files';
+  static const soundtrackImporting = 'Importing…';
+  static const soundtrackImportHint = 'MP3, M4A, AAC, WAV, OGG, Opus, or FLAC';
+  static String soundtrackImportDone(int imported, int duplicates, int failed) {
+    final parts = <String>[];
+    if (imported > 0) {
+      parts.add(imported == 1 ? 'Imported 1 track' : 'Imported $imported tracks');
+    }
+    if (duplicates > 0) {
+      parts.add(duplicates == 1
+          ? 'skipped 1 duplicate'
+          : 'skipped $duplicates duplicates');
+    }
+    if (failed > 0) {
+      parts.add(failed == 1 ? '1 failed' : '$failed failed');
+    }
+    return parts.isEmpty ? 'No files selected.' : '${parts.join(', ')}.';
+  }
+  static const soundtrackNoCustomTracks =
+      'No music imported yet. Import audio files from this device to use them as soundtrack beds.';
+  static const soundtrackCustomMissingFile =
+      'The audio file is missing from this device.';
+  static const soundtrackEditMetadata = 'Edit metadata';
+  static const soundtrackIncludeInPlans = 'Include in AI plans';
+  static const soundtrackIncludeInPlansDescription =
+      'Only this metadata is sent to the planner; the audio never leaves the device.';
+  static const soundtrackMetadataIncomplete =
+      'Add a mood group and at least one trait before including this track in AI plans.';
+  static const soundtrackMetadataEditorTitle = 'Track metadata';
+  static const soundtrackTitleLabel = 'Title';
+  static const soundtrackArtistLabel = 'Artist / composer';
+  static const soundtrackMoodGroupLabel = 'Mood group';
+  static const soundtrackMoodLabel = 'Mood label';
+  static const soundtrackTraitsLabel = 'Traits';
+  static const soundtrackTraitsHint = 'comma-separated, e.g. eerie, slow, piano';
+  static const soundtrackDescriptionLabel = 'Description';
+  static const soundtrackEnergyLabel = 'Energy';
+  static const soundtrackWarmthLabel = 'Warmth';
+  static const soundtrackUseForLabel = 'Use for';
+  static const soundtrackAvoidForLabel = 'Avoid for';
+  static const soundtrackDefaultVolumeLabel = 'Default volume';
+  static const soundtrackMetadataSaved = 'Metadata saved.';
+  static const soundtrackMetadataTitleRequired = 'Enter a title.';
+  static const soundtrackMetadataMoodRequired = 'Choose a mood group.';
+  static const soundtrackMetadataTraitsRequired = 'Add at least one trait.';
+  static const soundtrackTraitListEmpty = 'No traits';
+  static const soundtrackIncludedInPlans = 'In AI plans';
+  static const soundtrackExcludedFromPlans = 'Not in AI plans';
+  static const soundtrackPlannerCatalogSize = 'planner sees';
 }

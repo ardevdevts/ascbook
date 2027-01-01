@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
@@ -12,17 +13,33 @@ import '../../l10n/strings.dart';
 import '../settings/app_settings.dart';
 import '../settings/settings_widgets.dart';
 import 'soundtrack_audio.dart';
+import 'soundtrack_library.dart';
+import 'soundtrack_library_screen.dart';
 import 'soundtrack_models.dart';
+import 'soundtrack_preview.dart';
 
 /// Settings for the optional AI-cued reading soundtrack.
 class SoundtrackSettingsScreen extends StatefulWidget {
   const SoundtrackSettingsScreen({
     super.key,
     required this.settings,
+    this.rootDirectory,
+    this.trackStore,
+    this.library,
     this.previewAudioFactory,
   });
 
   final AppSettingsController settings;
+
+  /// Library root for downloads and custom audio. When omitted, the screen
+  /// falls back to an in-memory library (bundled tracks only).
+  final Directory? rootDirectory;
+
+  /// Registry store for downloads/custom tracks; usually [LibraryRepository].
+  final SoundtrackTrackStore? trackStore;
+
+  /// Preloaded unified library, shared with the reader when opened there.
+  final SoundtrackLibrary? library;
 
   /// Test seam for track previews. Defaults to `audioplayers`.
   final SoundtrackAudio Function()? previewAudioFactory;
@@ -36,7 +53,9 @@ class _SoundtrackSettingsScreenState extends State<SoundtrackSettingsScreen> {
   late final TextEditingController _endpoint;
   late final TextEditingController _model;
   late final TextEditingController _apiKey;
-  late final _PreviewController _preview;
+  late final SoundtrackPreviewController _preview;
+  SoundtrackLibrary? _library;
+  bool _ownsLibrary = false;
   bool _obscureKey = true;
 
   AppSettingsController get _settings => widget.settings;
@@ -48,14 +67,30 @@ class _SoundtrackSettingsScreenState extends State<SoundtrackSettingsScreen> {
     _endpoint = TextEditingController(text: soundtrack.endpoint);
     _model = TextEditingController(text: soundtrack.model);
     _apiKey = TextEditingController(text: soundtrack.apiKey);
-    _preview = _PreviewController(
+    _preview = SoundtrackPreviewController(
       widget.previewAudioFactory ?? AudioPlayersSoundtrackAudio.new,
       onError: _onPreviewError,
     );
+    final provided = widget.library;
+    if (provided != null) {
+      _library = provided;
+    } else if (widget.rootDirectory != null && widget.trackStore != null) {
+      final library = SoundtrackLibrary(
+        store: widget.trackStore!,
+        rootDirectory: widget.rootDirectory!,
+      );
+      _library = library;
+      _ownsLibrary = true;
+      unawaited(library.loadCatalog());
+    } else {
+      _library = SoundtrackLibrary.bundledOnly();
+      _ownsLibrary = true;
+    }
   }
 
   @override
   void dispose() {
+    if (_ownsLibrary) _library?.dispose();
     _preview.dispose();
     _endpoint.dispose();
     _model.dispose();
@@ -377,6 +412,41 @@ class _SoundtrackSettingsScreenState extends State<SoundtrackSettingsScreen> {
                   ),
                   const SizedBox(height: 24),
                   const SettingsSectionHeader(
+                    title: AppStrings.soundtrackLibrarySection,
+                    description: AppStrings.soundtrackLibraryDescription,
+                  ),
+                  SettingsPanel(
+                    padding: EdgeInsets.zero,
+                    children: [
+                      ListTile(
+                        key: const ValueKey('soundtrack-open-library'),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 4,
+                        ),
+                        leading: const AppIcon(AppIcons.library, size: 22),
+                        title: const Text(AppStrings.soundtrackLibraryTitle),
+                        subtitle: const Text(
+                          AppStrings.soundtrackLibrarySubtitle,
+                        ),
+                        trailing: const AppIcon(
+                          AppIcons.chevronRight,
+                          size: 20,
+                        ),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => SoundtrackLibraryScreen(
+                              library: _library!,
+                              settings: _settings,
+                              previewAudioFactory: widget.previewAudioFactory,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  const SettingsSectionHeader(
                     title: AppStrings.soundtrackBundledSection,
                     description: AppStrings.soundtrackBundledDescription,
                   ),
@@ -518,83 +588,5 @@ class _TrackRow extends StatelessWidget {
         ],
       ),
     );
-  }
-}
-
-/// One preview player for the bundled music list.
-///
-/// The audio player is created on first preview so opening this screen does
-/// not touch platform audio at all.
-class _PreviewController extends ChangeNotifier {
-  _PreviewController(this._audioFactory, {required this.onError});
-
-  final SoundtrackAudio Function() _audioFactory;
-  final VoidCallback onError;
-  SoundtrackAudio? _audio;
-  String? _playingId;
-  Timer? _autoStop;
-  int _generation = 0;
-  bool _disposed = false;
-
-  SoundtrackAudio get _player => _audio ??= _audioFactory();
-  String? get playingId => _playingId;
-
-  Future<void> toggle(SoundtrackTrack track, double volume) async {
-    if (_playingId == track.id) {
-      await _stop(notify: true);
-      return;
-    }
-    await _stop(notify: false);
-    if (_disposed) return;
-    final generation = ++_generation;
-    _playingId = track.id;
-    notifyListeners();
-    try {
-      await _player.playAsset(
-        track.assetPath,
-        volume: clampSoundtrackVolume(volume),
-        fadeIn: const Duration(milliseconds: 250),
-      );
-    } on Object {
-      if (_disposed || generation != _generation) return;
-      _playingId = null;
-      notifyListeners();
-      onError();
-      return;
-    }
-    if (_disposed || generation != _generation) {
-      unawaited(_player.stop());
-      return;
-    }
-    _autoStop = Timer(const Duration(seconds: 24), () {
-      unawaited(_stop(notify: true));
-    });
-  }
-
-  Future<void> _stop({required bool notify}) async {
-    _autoStop?.cancel();
-    _autoStop = null;
-    _generation++;
-    final wasPlaying = _playingId != null;
-    _playingId = null;
-    if (notify && wasPlaying) notifyListeners();
-    if (wasPlaying) {
-      await _player.stop(fadeOut: const Duration(milliseconds: 300));
-    }
-  }
-
-  @override
-  void dispose() {
-    _disposed = true;
-    _autoStop?.cancel();
-    _generation++;
-    _playingId = null;
-    final audio = _audio;
-    _audio = null;
-    if (audio != null) {
-      unawaited(audio.stop());
-      unawaited(audio.dispose());
-    }
-    super.dispose();
   }
 }
