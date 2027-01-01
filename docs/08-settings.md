@@ -24,7 +24,7 @@ group listed below except where noted.
 | `reader.gestures` | Tap, swipe, and edge gesture bindings |
 | `reader.status_bar` | Status-bar items |
 | `reader.tts` | Read-aloud settings |
-| `reader.soundtrack` | Optional reading soundtrack endpoint, API key, model, switch, and volume (key not backed up) |
+| `reader.soundtrack` | Optional reading soundtrack provider, endpoint, API key, model, switch, and volume (key not backed up) |
 | `reader.imported_fonts` | Imported font files (not backed up) |
 | `library.view` | Grid/list, columns, cover-only, row size, sort |
 | `stats.reading_goal` | Daily minutes goal and its history |
@@ -145,18 +145,26 @@ playback work.
 | Setting | Default | Notes |
 |---------|---------|-------|
 | Reading soundtrack | Off | While off, no chapter text leaves the device and no audio is prepared. |
-| Endpoint URL | `https://api.openai.com/v1` | OpenAI-compatible base URL; a full `/chat/completions` URL is also accepted. |
-| Model | `gpt-4o-mini` | Sent as the `model` field. |
-| API key | Empty | Stored locally in `reader.soundtrack`; required for hosted endpoints. |
+| Decision API | Jev (free test) | Switches between Jev System One and OpenAI-compatible Chat Completions. Changing the provider resets the endpoint and model to that provider's defaults. |
+| Endpoint URL (Jev) | `https://opencode.ai/inference/systemone/v1/systemone` | OpenCode Zen's Jev System One endpoint. A TypeSafe endpoint such as `https://api.typesafe.ai/v1/systemone` can be entered instead. |
+| Model (Jev) | `jev-1.13-free` | Free limited-time test model on OpenCode Zen; paid models such as `jev-1.14` also work with a key. |
+| Endpoint URL (OpenAI-compatible) | `https://api.openai.com/v1` | Base URL; a full `/chat/completions` URL is also accepted. |
+| Model (OpenAI-compatible) | `gpt-4o-mini` | Sent as the `model` field. |
+| API key | Empty | Optional for Jev (the free test model is keyless); required for OpenAI-compatible. Stored locally in `reader.soundtrack`. |
 | Music volume | 55% | Overall multiplier, 10–100%, applied on top of each cue's volume. |
 
-Settings also lists the six bundled instrumental loops and lets the reader
+Settings also lists the six bundled public-domain classical excerpts — their
+composer, performer, mood, traits, and source/license link — and lets the reader
 preview each one. Previews stop automatically after 24 seconds and release the
-audio player when the screen closes.
+audio player when the screen closes. The source & license action opens the
+Wikimedia Commons page for the recording.
+
+Settings saved before the provider selector existed are read as
+OpenAI-compatible, since that is what their endpoint and model meant.
 
 The API key is omitted from backup snapshots. Restoring a backup keeps the key
-already stored on that device while applying the backed-up switch, endpoint,
-model, and volume.
+already stored on that device while applying the backed-up provider, switch,
+endpoint, model, and volume.
 
 ## Daily goal
 

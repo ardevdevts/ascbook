@@ -217,9 +217,16 @@ the page changes speech causes, under the same tracker rules as manual reading
 ## Reading soundtrack
 
 The reading soundtrack is an optional, deliberately gimmicky EPUB feature. It
-is off by default and only runs when the reader enables it and supplies an
-OpenAI-compatible endpoint, API key, and model in Settings → Soundtrack. PDF
-and Text books do not use it.
+is off by default. Fresh installs default to **Jev (free test)** — TypeSafe's
+System One decision model reached through OpenCode Zen at
+`https://opencode.ai/inference/systemone/v1/systemone` with the limited-time
+`jev-1.13-free` model. At the time of writing that free test route needs no API
+key. Settings also offers an **OpenAI-compatible** provider that calls Chat
+Completions with a reader-supplied endpoint, model, and key. PDF and Text books
+do not use the soundtrack.
+
+Settings saved before provider selection existed are read as
+OpenAI-compatible, since that is what their fields meant then.
 
 ### Planning
 
@@ -228,39 +235,68 @@ after the book opens. For the current spine item it:
 
 1. Reads the chapter's Galley reading text and its TOC title.
 2. Splits the text into numbered passages (up to 60 passages of at most 600
-   characters, sampled evenly across long chapters, so the prompt stays under
+   characters, sampled evenly across long chapters, so the input stays under
    about 36,000 characters).
-3. Sends those passages, the book title, chapter number/title, and the bundled
-   track catalog to the configured endpoint's Chat Completions API with a
-   prompt that asks for sparse JSON cues.
+3. Sends those passages, the book title, chapter number/title, and the public
+   catalog to one of two planners:
+
+   **Jev System One (default test path).** `JevSoundtrackClient` groups passages
+   into scenes of three (up to 20 scenes) and posts a single System One
+   request. The `state` object contains the book/chapter, the full track
+   catalog with traits/energy/warmth/use/avoid guidance, the numbered passages,
+   and the scene ranges. The `questions` map has one `choice` question per
+   scene (`scene_1`, `scene_2`, ...) whose criteria are the six track ids plus
+   `none`. Instructions ask which single track, if any, fits that scene as a
+   sparse background bed, matching its dominant tone including danger and
+   pursuit. A keyless request omits the `Authorization` header; when a key is
+   configured it is sent as a bearer token. HTTP 429/529 responses are retried
+   once after 700 ms. Only typed `choice` / `confidence` answers are used;
+   Jev never returns free-form text, passage offsets, or playback commands.
+
+   **OpenAI-compatible.** `OpenAiSoundtrackClient` sends the same catalog and
+   passages to Chat Completions, asks for a JSON object with 0–3 cues, and
+   uses `response_format: json_object`. It retries once without
+   `response_format` if the endpoint returns HTTP 400.
+
 4. Pre-plans the next readable, non-empty spine item while the reader reads the
    current one. Blank or non-text spine items are skipped.
 
+Both prompts include rich metadata for every public work: composer and year,
+recording/performer, mood, description, traits, instrumentation, energy,
+warmth, suitable scenes, scenes to avoid, and default volume. Because the six
+works are famous public-domain compositions, a model can combine its public
+knowledge of the music with that metadata instead of relying on a made-up
+title alone.
+
 Plans are cached in memory for the reader session and keyed by a SHA-1
 fingerprint of the chapter text. The planner is never called while the feature
-is off or not fully configured. The request uses `Authorization: Bearer
-<key>`, asks for `response_format: json_object`, and retries once without
-`response_format` if the endpoint returns HTTP 400 for it.
+is off or not fully configured.
 
 ### Keeping music rare
 
-The prompt asks for 0–3 cues, mostly 0–1, with long silent stretches. The app
-also enforces the rule after parsing the answer:
+The prompts ask for sparse music. The app also enforces the rule after each
+answer:
 
 - At most 3 cues per chapter.
-- Only bundled track ids are accepted (track titles are tolerated as a
+- Only bundled track ids are accepted (OpenAI plan titles are tolerated as a
   fallback).
-- Passage ranges are reordered if needed and clamped to the supplied passages;
-  unknown tracks and invalid ranges are dropped.
+- OpenAI passage ranges are reordered if needed and clamped to the supplied
+  passages; unknown tracks and invalid ranges are dropped. Jev scene answers
+  are already tied to fixed passage ranges.
 - Overlapping cues are dropped.
 - A single cue may cover at most 35% of the chapter, and all cues together at
   most 45%. Cues that break either limit are dropped rather than shortened.
-- Per-cue volume is clamped to 0.2–0.8 and multiplied by the global soundtrack
+- Jev choices below 0.40 confidence are ignored. The highest-confidence scenes
+  win, and two adjacent scenes are never both chosen, leaving at least one
+  silent scene between Jev cues.
+- Per-cue volume for OpenAI cues is clamped to 0.2–0.8. Jev cues use the
+  track's default volume. Either way it is multiplied by the global soundtrack
   volume (default 55%).
 
-Each cue carries a short reader-facing reason from the model, shown in the
-soundtrack sheet. If the model returns no cues, the chapter is explicitly
-empty/silent rather than retried automatically.
+Each cue carries a short reader-facing reason, shown in the soundtrack sheet:
+OpenAI supplies one; for Jev the reason comes from the chosen track's
+deterministic `cueReason` in the catalog. If the planner returns no cues, the
+chapter is explicitly empty/silent rather than retried automatically.
 
 ### Playback
 
@@ -287,17 +323,37 @@ when the feature is off or not configured.
 
 ### Bundled music and status
 
-Six original instrumental loops ship in `assets/audio/`: fog over the moors
-(eerie), lantern in the rain (tender), the long road (wondrous), paper moons
-(whimsical), embers and ash (tense), and still water (reflective). They are
-synthesized by `tool/generate_soundtrack.ts`; no third-party recordings are
-included. Settings → Soundtrack lists them with a 24-second preview player.
+Six excerpts from public recordings of public-domain classical works ship in
+`assets/audio/`:
+
+| Track id | Work | Composer | Bundled recording | Recording license |
+| --- | --- | --- | --- | --- |
+| `danse-macabre` | Danse Macabre, Op. 40 | Camille Saint-Saëns (1874) | Philadelphia Symphony Orchestra, Leopold Stokowski (1925) | Public domain |
+| `gymnopedie-no-1` | Gymnopédie No. 1 | Erik Satie (1888) | Teknopazzo | CC0 1.0 |
+| `morning-mood` | Morning Mood, Peer Gynt Suite No. 1 | Edvard Grieg (1875) | Musopen Symphony Orchestra | Public domain (Musopen) |
+| `sugar-plum-fairy` | Dance of the Sugar Plum Fairy, The Nutcracker | Pyotr Ilyich Tchaikovsky (1892) | Kevin MacLeod (incompetech.com) | CC BY 3.0 |
+| `mountain-king` | In the Hall of the Mountain King, Peer Gynt Suite No. 1 | Edvard Grieg (1875) | Musopen Symphony Orchestra | Public domain (Musopen) |
+| `canon-in-d` | Canon in D | Johann Pachelbel (c. 1680) | The United States Air Force Band, Strolling Strings | Public domain (U.S. Air Force Band) |
+
+The recordings are on Wikimedia Commons and were published under public-domain,
+CC0, or CC BY 3.0 terms; no share-alike or non-commercial recording is bundled.
+`tool/build_soundtrack.ts` downloads the sources, cuts each excerpt, blends a
+short crossfade for seamless looping, normalizes loudness, and encodes MP3.
+`assets/audio/README.md` carries the source links and full attribution,
+including the CC BY 3.0 notice for Kevin MacLeod's recording. Settings →
+Soundtrack lists the works with composer, performer, mood, traits, and license,
+links to the source page, and offers a 24-second preview player.
 
 Plans are not persisted: reopening a book plans its chapters again. Network
-failures, a rejected key, a timeout, or an invalid model response leave the
-reader silent and show the error in the Soundtrack sheet, where the reader can
-retry with **Refresh plans**. The API key is stored with local settings and is
-left out of backups.
+failures, a rejected key, a timeout, or an invalid response leave the reader
+silent and show the error in the Soundtrack sheet, where the reader can retry
+with **Refresh plans**. Jev API keys are optional and, like the
+OpenAI-compatible key, are stored with local settings and left out of backups.
+
+The Jev free test route is a limited-time third-party offering and may change
+or start requiring an OpenCode key; adding a key to the Jev settings or
+switching to the OpenAI-compatible provider recovers without code changes.
+Free-model data policies are set by OpenCode, not Mestiora.
 
 The soundtrack has no reading-statistics effect and does not start or stop
 reading sessions by itself.

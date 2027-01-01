@@ -7,8 +7,9 @@ in readers built for each format.
 
 There is no account, no server, and no cloud. Network access is optional:
 browsing and downloading dictionary packages, and — only when the reader turns
-it on — planning reading-soundtrack cues through an OpenAI-compatible endpoint
-they configure.
+it on — planning reading-soundtrack cues through a decision endpoint. The
+default test option is TypeSafe's Jev model via OpenCode Zen; an
+OpenAI-compatible endpoint can be configured instead.
 
 ## Principles
 
@@ -51,7 +52,7 @@ orientation choice on mobile, and resizes with the window on desktop.
 | EPUB reading | Reflow, single/spread/scroll modes, nested TOC, in-book search, highlights and notes, bookmarks, read-aloud | [04](04-readers.md) |
 | PDF reading | Continuous and paged modes, zoom, outline, page jump, password-protected files, bookmarks, dictionary lookup, read-aloud for pages with a text layer | [04](04-readers.md) |
 | Text and Markdown | Plain-text and Markdown rendering, Markdown preview, in-place editing and save, read-aloud with follow-scroll | [04](04-readers.md) |
-| Reading soundtrack | Optional, off by default. An OpenAI-compatible model picks up to three sparse moments in the current and next EPUB chapter; six bundled instrumental loops play only inside those planned sections. | [04](04-readers.md#reading-soundtrack) |
+| Reading soundtrack | Optional, off by default. A decision model (default: keyless Jev test model via OpenCode Zen; or OpenAI-compatible) picks up to three sparse moments in the current and next EPUB chapter; six bundled public-domain classical excerpts play only inside those planned sections. | [04](04-readers.md#reading-soundtrack) |
 | Reading statistics | Reading time, sessions, daily activity heatmap, goals, streaks, most-read books, breakdowns by author, series, tag, collection, and format | [05](05-reading-stats.md) |
 | Dictionary | StarDict packages imported locally; optional catalog with FreeDict and a bundled English dictionary source; selection lookup in EPUB and PDF | [06](06-dictionary.md) |
 | Backup | Local zip archive with books, metadata, positions, notes, statistics, and settings; Readest-compatible layout; merge or replace restore | [07](07-backup-and-restore.md) |
@@ -69,7 +70,7 @@ These are not in the app and are not planned around:
 - Online metadata lookup (the model reserves room for it, but nothing calls a
   metadata service).
 - AI summarization, chat over books, or recommendation feeds. The optional
-  reading soundtrack is the one deliberate, reader-configured LLM feature; it
+  reading soundtrack is the one deliberate, reader-configured AI feature; it
   plans music cues only and keeps chapter text off the network while it is off.
 
 The roadmap lists candidates and known gaps: [09](09-roadmap.md).

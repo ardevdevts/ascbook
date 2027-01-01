@@ -107,8 +107,8 @@ count.
 - Installed dictionaries and the dictionary catalog.
 - The sleep-timer selection during read-aloud (it is not persisted at all).
 - The soundtrack API key. The portable settings include the soundtrack switch,
-  endpoint, model, and volume, but the key stays on the device that entered it;
-  restoring keeps the current device's key.
+  provider, endpoint, model, and volume, but the key stays on the device that
+  entered it; restoring keeps the current device's key.
 - Plan-generated soundtrack cues (plans are in-memory and re-created by the
   configured endpoint when needed).
 - Anything on a server: backups are local files. Restoring on another machine
