@@ -26,6 +26,19 @@ const String soundtrackDefaultModel = soundtrackJevModel;
 /// Default music volume multiplier, from 0.1 to 1.0.
 const double soundtrackDefaultVolume = 0.55;
 
+/// Jev's standard list price per million input tokens (output is free).
+const double soundtrackJevInputUsdPerMillionTokens = 0.042;
+
+/// Rough English/JSON token estimate used for pre-index cost estimates.
+const double soundtrackApproxCharsPerToken = 4.0;
+
+/// Whether [model] on [endpoint] is expected to be free on OpenCode Zen.
+bool isSoundtrackFreeJevRoute(String endpoint, String model) {
+  final host = Uri.tryParse(endpoint.trim())?.host.toLowerCase() ?? '';
+  return (host == 'opencode.ai' || host.endsWith('.opencode.ai')) &&
+      model.trim().endsWith('-free');
+}
+
 /// Which decision backend plans the chapter's music cues.
 enum SoundtrackDecisionProvider {
   /// TypeSafe Jev System One through OpenCode Zen (keyless free test model).
@@ -727,6 +740,127 @@ class ChapterSoundtrackPlan {
   final List<SoundtrackCue> cues;
 
   bool get isEmpty => cues.isEmpty;
+}
+
+/// A chapter plan plus the provider metadata and save time stored with it.
+class StoredSoundtrackPlan {
+  const StoredSoundtrackPlan({
+    required this.plan,
+    required this.provider,
+    required this.model,
+    required this.updatedAt,
+  });
+
+  final ChapterSoundtrackPlan plan;
+  final String provider;
+  final String model;
+  final int updatedAt;
+
+  Map<String, Object?> toJson() => {
+    'spine': plan.spineIndex,
+    'title': plan.chapterTitle,
+    'fingerprint': plan.fingerprint,
+    'chapterLength': plan.chapterLength,
+    'provider': provider,
+    'model': model,
+    'updatedAt': updatedAt,
+    'cues': [
+      for (final cue in plan.cues)
+        {
+          'start': cue.startPassage,
+          'end': cue.endPassage,
+          'track': cue.trackId,
+          'volume': cue.volume,
+          'reason': cue.reason,
+          'startOffset': cue.startOffset,
+          'endOffset': cue.endOffset,
+        },
+    ],
+  };
+
+  /// Reads a stored plan defensively. Returns `null` for corrupt rows or
+  /// cues that refer to a track no longer bundled.
+  static StoredSoundtrackPlan? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    try {
+      final spine = (raw['spine'] as num).toInt();
+      final title = raw['title'];
+      final fingerprint = raw['fingerprint'];
+      final chapterLength = (raw['chapterLength'] as num).toInt();
+      if (spine < 0 ||
+          title is! String ||
+          fingerprint is! String ||
+          chapterLength < 0) {
+        return null;
+      }
+      final cues = <SoundtrackCue>[];
+      final rawCues = raw['cues'];
+      if (rawCues is List) {
+        for (final entry in rawCues) {
+          if (entry is! Map) continue;
+          final trackId = entry['track'];
+          if (trackId is! String || soundtrackTrackById(trackId) == null) {
+            continue;
+          }
+          final start = entry['start'];
+          final end = entry['end'];
+          final startOffset = entry['startOffset'];
+          final endOffset = entry['endOffset'];
+          if (start is! num ||
+              end is! num ||
+              startOffset is! num ||
+              endOffset is! num) {
+            continue;
+          }
+          final from = startOffset.toInt();
+          final to = endOffset.toInt();
+          if (from < 0 ||
+              to <= from ||
+              (chapterLength > 0 && to > chapterLength)) {
+            continue;
+          }
+          final volume = entry['volume'];
+          final reason = entry['reason'];
+          cues.add(
+            SoundtrackCue(
+              startPassage: start.toInt().clamp(1, 1 << 30),
+              endPassage: end.toInt().clamp(1, 1 << 30),
+              trackId: trackId,
+              volume: volume is num && volume.isFinite
+                  ? volume.toDouble().clamp(0.2, 0.8)
+                  : 0.55,
+              reason: reason is String ? reason : '',
+              startOffset: from,
+              endOffset: to,
+            ),
+          );
+        }
+      }
+      return StoredSoundtrackPlan(
+        plan: ChapterSoundtrackPlan(
+          spineIndex: spine,
+          chapterTitle: title,
+          fingerprint: fingerprint,
+          chapterLength: chapterLength,
+          cues: List.unmodifiable(cues),
+        ),
+        provider: raw['provider'] is String ? raw['provider'] as String : 'jev',
+        model: raw['model'] is String ? raw['model'] as String : '',
+        updatedAt: (raw['updatedAt'] as num?)?.toInt() ?? 0,
+      );
+    } on Object {
+      return null;
+    }
+  }
+}
+
+/// Storage boundary for persisted chapter plans.
+abstract interface class SoundtrackPlanStore {
+  /// Reads every stored plan for [bookId], keyed by spine index.
+  Map<int, StoredSoundtrackPlan> loadSoundtrackPlans(String bookId);
+
+  /// Inserts or replaces one chapter plan for [bookId].
+  void saveSoundtrackPlan(String bookId, StoredSoundtrackPlan plan);
 }
 
 /// Maximum cues accepted from one model response.

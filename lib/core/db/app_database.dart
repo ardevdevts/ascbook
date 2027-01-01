@@ -17,7 +17,7 @@ class AppDatabase {
 
   int _transactionDepth = 0;
 
-  static const int schemaVersion = 6;
+  static const int schemaVersion = 7;
 
   /// Opens (or creates) `<root>/.ascbook/library.db`.
   static AppDatabase open(Directory rootDirectory) {
@@ -118,6 +118,9 @@ class AppDatabase {
       }
       if (current < 6) {
         _applyCloudBooksSchema();
+      }
+      if (current < 7) {
+        _applySoundtrackSchema();
       }
       // Future versions add numbered steps above schemaVersion here.
       raw.execute('PRAGMA user_version = $schemaVersion');
@@ -221,6 +224,23 @@ class AppDatabase {
     raw.execute('''
       CREATE TABLE IF NOT EXISTS sync_cloud_books (
         book_id TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE
+      )
+    ''');
+  }
+
+  void _applySoundtrackSchema() {
+    raw.execute('''
+      CREATE TABLE IF NOT EXISTS soundtrack_plans (
+        book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+        spine_index INTEGER NOT NULL,
+        fingerprint TEXT NOT NULL,
+        chapter_title TEXT NOT NULL,
+        chapter_length INTEGER NOT NULL,
+        cues_json TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        model TEXT NOT NULL,
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (book_id, spine_index)
       )
     ''');
   }
@@ -641,6 +661,20 @@ const List<String> _schema = [
     book_id TEXT PRIMARY KEY REFERENCES books(id) ON DELETE CASCADE,
     override_json TEXT NOT NULL,
     updated_at INTEGER NOT NULL
+  )
+  ''',
+  '''
+  CREATE TABLE soundtrack_plans (
+    book_id TEXT NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    spine_index INTEGER NOT NULL,
+    fingerprint TEXT NOT NULL,
+    chapter_title TEXT NOT NULL,
+    chapter_length INTEGER NOT NULL,
+    cues_json TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (book_id, spine_index)
   )
   ''',
   '''

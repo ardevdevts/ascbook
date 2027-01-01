@@ -37,6 +37,21 @@ class FakePlanner implements SoundtrackPlanner {
   }
 }
 
+class FakePlanStore implements SoundtrackPlanStore {
+  final Map<String, Map<int, StoredSoundtrackPlan>> byBook = {};
+  int saves = 0;
+
+  @override
+  Map<int, StoredSoundtrackPlan> loadSoundtrackPlans(String bookId) =>
+      Map<int, StoredSoundtrackPlan>.of(byBook[bookId] ?? const {});
+
+  @override
+  void saveSoundtrackPlan(String bookId, StoredSoundtrackPlan plan) {
+    saves++;
+    byBook.putIfAbsent(bookId, () => {})[plan.plan.spineIndex] = plan;
+  }
+}
+
 class FakeAudio implements SoundtrackAudio {
   final List<String> playedAssets = [];
   final List<double> playedVolumes = [];
@@ -107,6 +122,7 @@ class Harness {
     required this.audio,
     required this.settings,
     required this.chapters,
+    required this.store,
   });
 
   final SoundtrackController ctrl;
@@ -114,12 +130,15 @@ class Harness {
   final FakeAudio audio;
   final AppSettingsController settings;
   final Map<int, String?> chapters;
+  final FakePlanStore store;
 }
 
 Harness buildHarness({
   required Map<int, String?> chapters,
   required FakePlanner planner,
   FakeAudio? audio,
+  FakePlanStore? store,
+  String? bookId,
   bool enabled = true,
   double volume = 0.55,
 }) {
@@ -130,6 +149,7 @@ Harness buildHarness({
     ..setSoundtrackVolume(volume);
   if (enabled) settings.setSoundtrackEnabled(true);
   final fakeAudio = audio ?? FakeAudio();
+  final fakeStore = store ?? FakePlanStore();
   final ctrl = SoundtrackController(
     settings: settings,
     bookTitle: 'A Test Book',
@@ -148,6 +168,8 @@ Harness buildHarness({
         ),
     planner: planner,
     audioFactory: () => fakeAudio,
+    planStore: store == null && bookId == null ? null : fakeStore,
+    bookId: bookId,
   );
   addTearDown(ctrl.dispose);
   return Harness(
@@ -156,6 +178,7 @@ Harness buildHarness({
     audio: fakeAudio,
     settings: settings,
     chapters: chapters,
+    store: fakeStore,
   );
 }
 
@@ -439,6 +462,287 @@ void main() {
       await settle();
       expect(planner.closed, isTrue);
       expect(h.audio.disposed, isTrue);
+    },
+  );
+
+  test(
+    'plans are stored while reading and reused when the book reopens',
+    () async {
+      final c0 = chapterText('Alpha');
+      final c1 = chapterText('Beta');
+      final cue0 = cueOn(c0, start: 4, end: 5, trackId: 'gymnopedie-no-1');
+      final cue1 = cueOn(c1, start: 5, end: 6, trackId: 'canon-in-d');
+      final store = FakePlanStore();
+      final planner = FakePlanner({
+        1: [cue0],
+        2: [cue1],
+      });
+      final first = buildHarness(
+        chapters: {0: c0, 1: c1},
+        planner: planner,
+        store: store,
+        bookId: 'book-1',
+      );
+      first.ctrl.setReadingPosition(0, at(0, 0));
+      await settle();
+      expect(planner.requestedChapters, unorderedEquals([1, 2]));
+      expect(store.byBook['book-1']!.keys.toSet(), {0, 1});
+      expect(store.saves, 2);
+      expect(store.byBook['book-1']![0]!.provider, 'jev');
+      expect(store.byBook['book-1']![0]!.model, 'test-model');
+      expect(
+        store.byBook['book-1']![0]!.plan.cues.single.trackId,
+        'gymnopedie-no-1',
+      );
+
+      final reopenedPlanner = FakePlanner(const {});
+      final reopened = buildHarness(
+        chapters: {0: c0, 1: c1},
+        planner: reopenedPlanner,
+        store: store,
+        bookId: 'book-1',
+      );
+      reopened.ctrl.setReadingPosition(0, at(0, cue0.startOffset + 1));
+      await settle();
+      expect(reopenedPlanner.requestedChapters, isEmpty);
+      expect(reopened.ctrl.stateFor(0).phase, SoundtrackPlanPhase.ready);
+      expect(reopened.ctrl.playingCue?.cue.trackId, 'gymnopedie-no-1');
+      expect(reopened.audio.playedAssets, ['audio/gymnopedie_no_1.mp3']);
+      expect(reopened.ctrl.nextSpine, 1);
+      expect(store.saves, 2);
+    },
+  );
+
+  test('a stale stored plan is re-planned and overwritten', () async {
+    final oldText = chapterText('Old');
+    final newText = chapterText('Changed');
+    final newCue = cueOn(newText, start: 5, end: 6, trackId: 'morning-mood');
+    final store = FakePlanStore();
+    store.saveSoundtrackPlan(
+      'book-1',
+      StoredSoundtrackPlan(
+        plan: ChapterSoundtrackPlan(
+          spineIndex: 0,
+          chapterTitle: 'Chapter 1',
+          fingerprint: soundtrackFingerprint(oldText),
+          chapterLength: oldText.length,
+          cues: [cueOn(oldText, start: 2, end: 3, trackId: 'canon-in-d')],
+        ),
+        provider: 'jev',
+        model: 'old-model',
+        updatedAt: 100,
+      ),
+    );
+    final planner = FakePlanner({
+      1: [newCue],
+    });
+    final h = buildHarness(
+      chapters: {0: newText},
+      planner: planner,
+      store: store,
+      bookId: 'book-1',
+    );
+    h.ctrl.setReadingPosition(0, at(0, 0));
+    await settle();
+    expect(planner.requestedChapters, [1]);
+    final saved = store.byBook['book-1']![0]!;
+    expect(saved.plan.fingerprint, soundtrackFingerprint(newText));
+    expect(saved.plan.cues.single.trackId, 'morning-mood');
+    expect(saved.model, 'test-model');
+    expect(
+      h.ctrl.stateFor(0).plan!.fingerprint,
+      soundtrackFingerprint(newText),
+    );
+  });
+
+  test(
+    'estimate reports requests, tokens, and costs without calling the planner',
+    () async {
+      final c0 = chapterText('Alpha');
+      final c2 = chapterText('Gamma');
+      final c3 = chapterText('Delta');
+      final cue2 = cueOn(c2, start: 4, end: 5, trackId: 'danse-macabre');
+      final store = FakePlanStore();
+      store.saveSoundtrackPlan(
+        'book-1',
+        StoredSoundtrackPlan(
+          plan: ChapterSoundtrackPlan(
+            spineIndex: 2,
+            chapterTitle: 'Chapter 3',
+            fingerprint: soundtrackFingerprint(c2),
+            chapterLength: c2.length,
+            cues: [cue2],
+          ),
+          provider: 'jev',
+          model: 'jev-1.13-free',
+          updatedAt: 100,
+        ),
+      );
+      final planner = FakePlanner(const {});
+      final h = buildHarness(
+        chapters: {0: c0, 1: '', 2: c2, 3: c3},
+        planner: planner,
+        store: store,
+        bookId: 'book-1',
+      );
+
+      final paid = await h.ctrl.estimateFullIndex();
+      expect(planner.requestedChapters, isEmpty);
+      expect(paid.totalChapters, 4);
+      expect(paid.alreadyIndexed, 1);
+      expect(paid.blankChapters, 1);
+      expect(paid.requests, 2);
+      expect(paid.estimatedInputTokens, greaterThan(0));
+      expect(paid.isFree, isFalse);
+      expect(
+        paid.estimatedUsd,
+        closeTo(
+          paid.estimatedInputTokens /
+              1000000 *
+              soundtrackJevInputUsdPerMillionTokens,
+          1e-12,
+        ),
+      );
+
+      h.settings
+        ..setSoundtrackEndpoint(soundtrackJevEndpoint)
+        ..setSoundtrackModel(soundtrackJevModel);
+      final free = await h.ctrl.estimateFullIndex();
+      expect(free.isFree, isTrue);
+      expect(free.estimatedUsd, 0);
+
+      final forced = await h.ctrl.estimateFullIndex(force: true);
+      expect(forced.alreadyIndexed, 0);
+      expect(forced.blankChapters, 1);
+      expect(forced.requests, 3);
+      expect(
+        forced.estimatedInputTokens,
+        greaterThan(paid.estimatedInputTokens),
+      );
+      expect(forced.estimatedUsd, 0);
+
+      h.settings
+        ..setSoundtrackProvider(SoundtrackDecisionProvider.openAiCompatible)
+        ..setSoundtrackApiKey('sk-test');
+      final openAi = await h.ctrl.estimateFullIndex();
+      expect(openAi.provider, SoundtrackDecisionProvider.openAiCompatible);
+      expect(openAi.alreadyIndexed, 1);
+      expect(openAi.requests, 2);
+      expect(openAi.estimatedInputTokens, greaterThan(0));
+      expect(openAi.estimatedUsd, isNull);
+      expect(planner.requestedChapters, isEmpty);
+    },
+  );
+
+  test('full index plans every readable chapter once, stores blanks, and reuses all on reopen', () async {
+    final c0 = chapterText('Alpha');
+    final c2 = chapterText('Gamma');
+    final c3 = chapterText('Delta');
+    final cue0 = cueOn(c0, start: 5, end: 6, trackId: 'gymnopedie-no-1');
+    final cue2 = cueOn(c2, start: 4, end: 5, trackId: 'danse-macabre');
+    final cue3 = cueOn(c3, start: 5, end: 6, trackId: 'mountain-king');
+    final store = FakePlanStore();
+    final planner = FakePlanner({
+      1: [cue0],
+      3: [cue2],
+      4: [cue3],
+    });
+    final h = buildHarness(
+      chapters: {0: c0, 1: '', 2: c2, 3: c3},
+      planner: planner,
+      store: store,
+      bookId: 'book-1',
+    );
+    expect(h.ctrl.indexProgress.hasResult, isFalse);
+
+    await h.ctrl.indexFullBook();
+
+    expect(planner.requestedChapters, [1, 3, 4]);
+    expect(store.byBook['book-1']!.keys.toSet(), {0, 1, 2, 3});
+    expect(store.byBook['book-1']![1]!.plan.chapterLength, 0);
+    expect(store.byBook['book-1']![1]!.plan.cues, isEmpty);
+    expect(
+      store.byBook['book-1']![2]!.plan.cues.single.trackId,
+      'danse-macabre',
+    );
+    expect(h.ctrl.indexedChapterCount, 4);
+    expect(h.ctrl.indexProgress.running, isFalse);
+    expect(h.ctrl.indexProgress.finished, isTrue);
+    expect(h.ctrl.indexProgress.error, isNull);
+    expect(h.ctrl.indexProgress.processed, 4);
+    expect(h.ctrl.indexProgress.total, 4);
+    expect(h.ctrl.indexProgress.planned, 3);
+    expect(h.ctrl.indexProgress.reused, 0);
+    expect(h.ctrl.indexProgress.skippedBlank, 1);
+    expect(store.saves, 4);
+
+    // A second pass sees every chapter as current and sends nothing.
+    await h.ctrl.indexFullBook();
+    expect(planner.requestedChapters, [1, 3, 4]);
+    expect(h.ctrl.indexProgress.planned, 0);
+    expect(h.ctrl.indexProgress.reused, 4);
+    expect(h.ctrl.indexProgress.skippedBlank, 0);
+    expect(store.saves, 4);
+
+    // Forcing a re-index sends each readable chapter through the planner again.
+    await h.ctrl.indexFullBook(force: true);
+    expect(planner.requestedChapters, [1, 3, 4, 1, 3, 4]);
+    expect(h.ctrl.indexProgress.planned, 3);
+    expect(h.ctrl.indexProgress.skippedBlank, 1);
+    expect(h.ctrl.indexProgress.reused, 0);
+    expect(store.byBook['book-1']!.keys.toSet(), {0, 1, 2, 3});
+
+    // Reopening the book needs no planner calls, skips the stored blank item
+    // when choosing the next chapter, and still plays the indexed cues.
+    final reopenedPlanner = FakePlanner(const {});
+    final reopened = buildHarness(
+      chapters: {0: c0, 1: '', 2: c2, 3: c3},
+      planner: reopenedPlanner,
+      store: store,
+      bookId: 'book-1',
+    );
+    reopened.ctrl.setReadingPosition(2, at(2, cue2.startOffset + 1));
+    await settle();
+    expect(reopenedPlanner.requestedChapters, isEmpty);
+    expect(reopened.ctrl.nextSpine, 3);
+    expect(reopened.ctrl.stateFor(1).plan?.chapterLength, 0);
+    expect(reopened.ctrl.playingCue?.cue.trackId, 'danse-macabre');
+    expect(reopened.audio.playedAssets, ['audio/danse_macabre.mp3']);
+  });
+
+  test(
+    'full index stops at the first failure and keeps earlier stored plans',
+    () async {
+      final c0 = chapterText('Alpha');
+      final c1 = chapterText('Beta');
+      final c2 = chapterText('Gamma');
+      final store = FakePlanStore();
+      final planner = FakePlanner({
+        1: [cueOn(c0, start: 5, end: 6, trackId: 'gymnopedie-no-1')],
+        2: [cueOn(c1, start: 5, end: 6, trackId: 'canon-in-d')],
+        3: [cueOn(c2, start: 5, end: 6, trackId: 'morning-mood')],
+      })..failingChapters.add(2);
+      final h = buildHarness(
+        chapters: {0: c0, 1: c1, 2: c2},
+        planner: planner,
+        store: store,
+        bookId: 'book-1',
+      );
+
+      await h.ctrl.indexFullBook();
+
+      expect(planner.requestedChapters, [1, 2]);
+      expect(store.byBook['book-1']!.keys.toSet(), {0});
+      expect(h.ctrl.indexProgress.finished, isTrue);
+      expect(h.ctrl.indexProgress.running, isFalse);
+      expect(h.ctrl.indexProgress.planned, 1);
+      expect(h.ctrl.indexProgress.processed, 2);
+      expect(
+        h.ctrl.indexProgress.error,
+        contains('rejected the API key (401)'),
+      );
+      expect(h.ctrl.stateFor(1).phase, SoundtrackPlanPhase.failed);
+      expect(h.ctrl.stateFor(2).phase, SoundtrackPlanPhase.idle);
     },
   );
 }

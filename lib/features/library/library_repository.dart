@@ -8,6 +8,7 @@ import '../annotations/book_note.dart';
 import '../metadata/book_metadata.dart';
 import '../metadata/metadata_rules.dart';
 import '../metadata/metadata_service.dart';
+import '../soundtrack/soundtrack_models.dart';
 import '../stats/reading_stats.dart';
 import '../stats/reading_stats_event.dart';
 import 'book_details.dart';
@@ -15,7 +16,7 @@ import 'book_record.dart';
 import 'reading_status.dart';
 
 /// SQLite-backed library and metadata persistence.
-class LibraryRepository {
+class LibraryRepository implements SoundtrackPlanStore {
   LibraryRepository(this._db) : metadata = MetadataService(_db);
 
   final AppDatabase _db;
@@ -1159,6 +1160,70 @@ class LibraryRepository {
     _db.raw.execute('DELETE FROM book_settings WHERE book_id = ?', [bookId]);
   }
 
+  // ---- Reading soundtrack plans ----
+
+  @override
+  Map<int, StoredSoundtrackPlan> loadSoundtrackPlans(String bookId) {
+    final rows = _db.raw.select(
+      'SELECT spine_index, fingerprint, chapter_title, chapter_length, '
+      'cues_json, provider, model, updated_at FROM soundtrack_plans '
+      'WHERE book_id = ? ORDER BY spine_index ASC',
+      [bookId],
+    );
+    final plans = <int, StoredSoundtrackPlan>{};
+    for (final row in rows) {
+      Object? cues;
+      try {
+        cues = jsonDecode(row['cues_json'] as String? ?? '[]');
+      } on Object {
+        continue;
+      }
+      final stored = StoredSoundtrackPlan.fromJson({
+        'spine': row['spine_index'],
+        'fingerprint': row['fingerprint'],
+        'title': row['chapter_title'],
+        'chapterLength': row['chapter_length'],
+        'cues': cues,
+        'provider': row['provider'],
+        'model': row['model'],
+        'updatedAt': row['updated_at'],
+      });
+      if (stored != null) plans[stored.plan.spineIndex] = stored;
+    }
+    return plans;
+  }
+
+  @override
+  void saveSoundtrackPlan(String bookId, StoredSoundtrackPlan stored) {
+    final storedJson = stored.toJson();
+    _db.raw.execute(
+      'INSERT INTO soundtrack_plans(book_id, spine_index, fingerprint, '
+      'chapter_title, chapter_length, cues_json, provider, model, updated_at) '
+      'VALUES (?,?,?,?,?,?,?,?,?) '
+      'ON CONFLICT(book_id, spine_index) DO UPDATE SET '
+      'fingerprint = excluded.fingerprint, '
+      'chapter_title = excluded.chapter_title, '
+      'chapter_length = excluded.chapter_length, '
+      'cues_json = excluded.cues_json, provider = excluded.provider, '
+      'model = excluded.model, updated_at = excluded.updated_at',
+      [
+        bookId,
+        stored.plan.spineIndex,
+        stored.plan.fingerprint,
+        stored.plan.chapterTitle,
+        stored.plan.chapterLength,
+        jsonEncode(storedJson['cues']),
+        stored.provider,
+        stored.model,
+        stored.updatedAt,
+      ],
+    );
+  }
+
+  void deleteSoundtrackPlans(String bookId) {
+    _db.raw.execute('DELETE FROM soundtrack_plans WHERE book_id = ?', [bookId]);
+  }
+
   // ---- Reading statistics ----
 
   List<ReadingStatsEvent> readingEvents({
@@ -1734,6 +1799,10 @@ class LibraryRepository {
         'finishedAt': (row['finished_at'] as num?)?.toInt(),
         'abandonedAt': (row['abandoned_at'] as num?)?.toInt(),
         'bookSettings': bookSettings,
+        'soundtrackPlans': [
+          for (final stored in loadSoundtrackPlans(bookId).values)
+            stored.toJson(),
+        ],
         'bookNotes': [for (final note in notes) note.toJson()],
         'bookmarks': [
           for (final note in notes.where((note) => note.isBookmark))
@@ -1817,6 +1886,7 @@ class LibraryRepository {
         'reading_events',
         'book_stats',
         'book_search',
+        'soundtrack_plans',
         'book_settings',
         'book_notes',
         'reading_state',
@@ -2147,6 +2217,17 @@ class LibraryRepository {
           'updated_at = excluded.updated_at',
           [bookId, jsonEncode(bookSettings), now],
         );
+      }
+
+      final rawPlans = snapshot['soundtrackPlans'];
+      if (rawPlans is List) {
+        _db.raw.execute('DELETE FROM soundtrack_plans WHERE book_id = ?', [
+          bookId,
+        ]);
+        for (final entry in rawPlans) {
+          final stored = StoredSoundtrackPlan.fromJson(entry);
+          if (stored != null) saveSoundtrackPlan(bookId, stored);
+        }
       }
 
       final rawNotes = snapshot['bookNotes'];

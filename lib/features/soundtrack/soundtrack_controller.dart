@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:galley/galley.dart' show DocumentPosition;
@@ -84,10 +86,91 @@ class SoundtrackPlayingCue {
       '$spineIndex:${cue.startOffset}:${cue.endOffset}:${cue.trackId}';
 }
 
-/// Coordinates chapter planning, cue lookup, and music playback for a reader.
+/// Local approximation of what indexing the whole book will send and cost.
+class SoundtrackIndexEstimate {
+  const SoundtrackIndexEstimate({
+    required this.totalChapters,
+    required this.alreadyIndexed,
+    required this.requests,
+    required this.blankChapters,
+    required this.estimatedInputTokens,
+    required this.estimatedUsd,
+    required this.isFree,
+    required this.provider,
+    required this.model,
+  });
+
+  /// Items in the EPUB spine.
+  final int totalChapters;
+
+  /// Chapters whose stored plan already matches the book text and can be
+  /// reused (zero when re-analyzing everything).
+  final int alreadyIndexed;
+
+  /// Network requests the index run will make.
+  final int requests;
+
+  /// Spine items with no readable text; skipped without a request.
+  final int blankChapters;
+
+  /// Approximate total input tokens across [requests].
+  final int estimatedInputTokens;
+
+  /// Estimated USD cost, `0` for the free Jev route, `null` when the
+  /// OpenAI-compatible provider's pricing is unknown.
+  final double? estimatedUsd;
+
+  final bool isFree;
+  final SoundtrackDecisionProvider provider;
+  final String model;
+}
+
+/// Progress and last result of a full-book indexing run.
+class SoundtrackIndexProgress {
+  const SoundtrackIndexProgress({
+    this.running = false,
+    this.finished = false,
+    this.processed = 0,
+    this.total = 0,
+    this.planned = 0,
+    this.reused = 0,
+    this.skippedBlank = 0,
+    this.currentTitle,
+    this.error,
+  });
+
+  final bool running;
+
+  /// True once a run has stopped (successfully or with [error]).
+  final bool finished;
+
+  /// Spine items processed so far.
+  final int processed;
+
+  /// Total spine items in the book.
+  final int total;
+
+  /// Chapters newly sent to the planner and stored in this run.
+  final int planned;
+
+  /// Chapters whose stored, up-to-date plan was reused.
+  final int reused;
+
+  /// Blank or non-text spine items skipped without a request.
+  final int skippedBlank;
+
+  final String? currentTitle;
+  final String? error;
+
+  bool get hasResult => finished && !running;
+}
+
+/// Coordinates chapter planning, persistence, cue lookup, and music playback.
 ///
-/// Plans the current chapter and pre-plans the next readable chapter with the
-/// LLM. Playback only runs while the reading position is inside a planned cue.
+/// Plans the current chapter, pre-plans the next readable chapter, and can
+/// index every readable chapter in the EPUB at once. Plans are saved through
+/// [planStore] when one is supplied, so reopening the book reuses them.
+/// Playback only runs while the reading position is inside a planned cue.
 class SoundtrackController extends ChangeNotifier {
   SoundtrackController({
     required AppSettingsController settings,
@@ -95,12 +178,15 @@ class SoundtrackController extends ChangeNotifier {
     required this.chapterCount,
     required this.loadChapter,
     required this.resolveCueRange,
+    this.planStore,
+    this.bookId,
     SoundtrackPlanner? planner,
     this.audioFactory,
   }) : _settingsController = settings,
        _planner = planner ?? RoutingSoundtrackPlanner() {
     _settingsSnapshot = settings.soundtrack;
     settings.addListener(_onSettingsChanged);
+    _loadStoredPlans();
   }
 
   final AppSettingsController _settingsController;
@@ -108,6 +194,12 @@ class SoundtrackController extends ChangeNotifier {
   final int chapterCount;
   final SoundtrackChapterLoader loadChapter;
   final SoundtrackCueRangeResolver resolveCueRange;
+
+  /// Optional persistence for chapter plans.
+  final SoundtrackPlanStore? planStore;
+
+  /// Id of the book in [planStore].
+  final String? bookId;
   final SoundtrackPlanner _planner;
 
   /// Creates the audio player on first playback; `null` uses `audioplayers`.
@@ -123,6 +215,7 @@ class SoundtrackController extends ChangeNotifier {
   final Map<int, SoundtrackChapterContent?> _chapters = {};
   final Map<int, SoundtrackPlanState> _states = {};
   final Map<int, ChapterSoundtrackPlan> _plans = {};
+  final Set<int> _validatedSpines = {};
   final Map<int, List<_ResolvedCue>> _resolvedCues = {};
   final Map<int, ChapterSoundtrackPlan> _resolvedPlan = {};
   final Map<int, Future<void>> _inFlight = {};
@@ -136,9 +229,11 @@ class SoundtrackController extends ChangeNotifier {
   bool _audioActive = false;
   bool _lifecycleSuspended = false;
   bool _speechActive = false;
+  bool _indexing = false;
   SoundtrackPlayingCue? _playingCue;
   String? _dismissedCueKey;
   String? _playbackError;
+  SoundtrackIndexProgress _indexProgress = const SoundtrackIndexProgress();
 
   /// Currently visible chapter, or `null` before the reader settles.
   int? get currentSpine => _currentSpine;
@@ -157,6 +252,15 @@ class SoundtrackController extends ChangeNotifier {
 
   SoundtrackSettings get settings => _settingsController.soundtrack;
 
+  /// Progress and result of full-book indexing.
+  SoundtrackIndexProgress get indexProgress => _indexProgress;
+
+  /// Number of chapters that currently have a plan (stored or in memory).
+  int get indexedChapterCount => _plans.length;
+
+  /// Whether a full-book index run is in progress.
+  bool get isIndexing => _indexing;
+
   /// State of the plan for [spine]; [SoundtrackPlanState.idle] if unknown.
   SoundtrackPlanState stateFor(int? spine) {
     if (spine == null) return const SoundtrackPlanState.idle();
@@ -167,6 +271,41 @@ class SoundtrackController extends ChangeNotifier {
   String? titleFor(int? spine) {
     if (spine == null) return null;
     return _states[spine]?.plan?.chapterTitle ?? _chapters[spine]?.title;
+  }
+
+  void _loadStoredPlans() {
+    final store = planStore;
+    final id = bookId;
+    if (store == null || id == null) return;
+    try {
+      final stored = store.loadSoundtrackPlans(id);
+      for (final entry in stored.values) {
+        final spine = entry.plan.spineIndex;
+        if (spine < 0 || spine >= chapterCount) continue;
+        _plans[spine] = entry.plan;
+        _states[spine] = entry.plan.cues.isEmpty
+            ? SoundtrackPlanState.empty(entry.plan)
+            : SoundtrackPlanState.ready(entry.plan);
+      }
+    } on Object {
+      // A corrupt or unavailable plan table should not block reading.
+    }
+  }
+
+  void _persistPlan(ChapterSoundtrackPlan plan) {
+    final store = planStore;
+    final id = bookId;
+    if (store == null || id == null) return;
+    final settings = _settingsController.soundtrack;
+    store.saveSoundtrackPlan(
+      id,
+      StoredSoundtrackPlan(
+        plan: plan,
+        provider: settings.provider.name,
+        model: settings.model,
+        updatedAt: DateTime.now().toUtc().millisecondsSinceEpoch,
+      ),
+    );
   }
 
   /// Tells the controller which spine item and page start the reader shows.
@@ -229,6 +368,215 @@ class SoundtrackController extends ChangeNotifier {
     _syncUpcoming(forceFirst: true);
   }
 
+  /// Locally estimates the requests, tokens, and cost of indexing the full
+  /// book. Reads chapter text through [loadChapter] but never calls the
+  /// planner or the network.
+  Future<SoundtrackIndexEstimate> estimateFullIndex({
+    bool force = false,
+  }) async {
+    final settings = _settingsController.soundtrack;
+    var requests = 0;
+    var reusable = 0;
+    var blanks = 0;
+    var tokens = 0;
+    for (var spine = 0; spine < chapterCount; spine++) {
+      if (_disposed) break;
+      final content = await _chapter(spine);
+      if (_disposed) break;
+      final text = content?.text ?? '';
+      final fingerprint = soundtrackFingerprint(text);
+      final existing = _plans[spine];
+      final matchesExisting =
+          existing != null &&
+          existing.fingerprint == fingerprint &&
+          existing.chapterLength == text.length;
+      if (!force && matchesExisting) {
+        reusable++;
+        continue;
+      }
+      if (content == null || text.trim().isEmpty) {
+        blanks++;
+        continue;
+      }
+      final passages = buildSoundtrackPassages(text);
+      if (passages.isEmpty) {
+        blanks++;
+        continue;
+      }
+      requests++;
+      final int chars;
+      if (settings.provider == SoundtrackDecisionProvider.jev) {
+        final scenes = buildSoundtrackScenes(passages);
+        chars = jsonEncode(
+          buildJevSystemOneRequest(
+            model: settings.model.trim(),
+            bookTitle: bookTitle,
+            chapterNumber: spine + 1,
+            chapterTitle: content.title,
+            passages: passages,
+            scenes: scenes,
+          ),
+        ).length;
+      } else {
+        chars = jsonEncode(
+          buildOpenAiSoundtrackRequest(
+            settings: settings,
+            bookTitle: bookTitle,
+            chapterNumber: spine + 1,
+            chapterTitle: content.title,
+            passages: passages,
+          ),
+        ).length;
+      }
+      tokens += math.max(1, (chars / soundtrackApproxCharsPerToken).ceil());
+    }
+    final isJev = settings.provider == SoundtrackDecisionProvider.jev;
+    final isFree =
+        isJev && isSoundtrackFreeJevRoute(settings.endpoint, settings.model);
+    final double? usd;
+    if (!isJev) {
+      usd = null;
+    } else if (isFree) {
+      usd = 0;
+    } else {
+      usd = tokens / 1000000 * soundtrackJevInputUsdPerMillionTokens;
+    }
+    return SoundtrackIndexEstimate(
+      totalChapters: chapterCount,
+      alreadyIndexed: reusable,
+      requests: requests,
+      blankChapters: blanks,
+      estimatedInputTokens: tokens,
+      estimatedUsd: usd,
+      isFree: isFree,
+      provider: settings.provider,
+      model: settings.model,
+    );
+  }
+
+  /// Plans and stores every readable chapter in the book, sequentially.
+  ///
+  /// With [force] false, chapters whose stored plan still matches their text
+  /// are reused at no request cost. With [force] true every readable chapter
+  /// is sent to the planner again. The run stops on the first failure and
+  /// keeps the plans already saved.
+  Future<void> indexFullBook({bool force = false}) async {
+    if (_disposed || _indexing || !isActive) return;
+    _indexing = true;
+    var processed = 0;
+    var planned = 0;
+    var reused = 0;
+    var skippedBlank = 0;
+    String? error;
+    _indexProgress = SoundtrackIndexProgress(
+      running: true,
+      total: chapterCount,
+      currentTitle: titleFor(_currentSpine),
+    );
+    notifyListeners();
+    try {
+      for (var spine = 0; spine < chapterCount; spine++) {
+        if (_disposed) return;
+        if (!isActive) {
+          error = 'The soundtrack was turned off.';
+          break;
+        }
+        SoundtrackChapterContent? content;
+        try {
+          content = await _chapter(spine);
+        } on Object catch (loadError) {
+          error = _messageFor(loadError);
+          break;
+        }
+        if (_disposed) return;
+        final title = content?.title ?? 'Chapter ${spine + 1}';
+        _indexProgress = SoundtrackIndexProgress(
+          running: true,
+          processed: processed,
+          total: chapterCount,
+          planned: planned,
+          reused: reused,
+          skippedBlank: skippedBlank,
+          currentTitle: title,
+        );
+        notifyListeners();
+
+        final text = content?.text ?? '';
+        final fingerprint = soundtrackFingerprint(text);
+        final existing = _plans[spine];
+        final matchesExisting =
+            existing != null &&
+            existing.fingerprint == fingerprint &&
+            existing.chapterLength == text.length;
+        if (!force && matchesExisting) {
+          _validatedSpines.add(spine);
+          _states[spine] = existing.cues.isEmpty
+              ? SoundtrackPlanState.empty(existing)
+              : SoundtrackPlanState.ready(existing);
+          reused++;
+          processed++;
+          continue;
+        }
+        if (content == null || text.trim().isEmpty) {
+          if (content != null) {
+            final blankPlan = ChapterSoundtrackPlan(
+              spineIndex: spine,
+              chapterTitle: content.title,
+              fingerprint: fingerprint,
+              chapterLength: content.text.length,
+              cues: const [],
+            );
+            _persistPlan(blankPlan);
+            _plans[spine] = blankPlan;
+            _resolvedCues.remove(spine);
+            _states[spine] = SoundtrackPlanState.empty(blankPlan);
+            _validatedSpines.add(spine);
+          } else {
+            _plans.remove(spine);
+            _resolvedCues.remove(spine);
+            _states[spine] = const SoundtrackPlanState.empty();
+            _validatedSpines.remove(spine);
+          }
+          skippedBlank++;
+          processed++;
+          continue;
+        }
+
+        await _ensureChapter(spine, force: true);
+        if (_disposed) return;
+        final state = stateFor(spine);
+        if (state.phase == SoundtrackPlanPhase.failed) {
+          error = state.error;
+          processed++;
+          break;
+        }
+        planned++;
+        processed++;
+      }
+    } on Object catch (indexError) {
+      if (!_disposed) error = _messageFor(indexError);
+    } finally {
+      _indexing = false;
+      if (!_disposed) {
+        _indexProgress = SoundtrackIndexProgress(
+          finished: true,
+          processed: processed,
+          total: chapterCount,
+          planned: planned,
+          reused: reused,
+          skippedBlank: skippedBlank,
+          error: error,
+        );
+        notifyListeners();
+        if (error == null) {
+          _syncUpcoming();
+        } else {
+          unawaited(_evaluate());
+        }
+      }
+    }
+  }
+
   void _syncUpcoming({bool forceFirst = false, bool notifySearch = true}) {
     final current = _currentSpine;
     if (current == null || !isActive) return;
@@ -253,15 +601,16 @@ class SoundtrackController extends ChangeNotifier {
       force = false;
       if (_staleUpcoming(current, token)) return;
       final state = stateFor(candidate);
+      final plan = state.plan;
       final readableChapter =
           state.phase == SoundtrackPlanPhase.ready ||
           state.phase == SoundtrackPlanPhase.failed ||
-          // A readable chapter with no planned cues keeps its empty plan;
-          // a chapter with no readable text has no plan and is skipped.
-          (state.phase == SoundtrackPlanPhase.empty && state.plan != null);
+          // A readable chapter with no cues keeps an empty plan with a
+          // positive length; blank spine items have length 0 and are skipped.
+          (state.phase == SoundtrackPlanPhase.empty &&
+              plan != null &&
+              plan.chapterLength > 0);
       if (readableChapter) return;
-      // Blank or non-text spine items are skipped to find the next real
-      // chapter to pre-plan.
     }
     if (_staleUpcoming(current, token)) return;
     _nextSpine = null;
@@ -281,7 +630,8 @@ class SoundtrackController extends ChangeNotifier {
     final state = stateFor(spine);
     if (!force &&
         state.phase != SoundtrackPlanPhase.idle &&
-        state.phase != SoundtrackPlanPhase.failed) {
+        state.phase != SoundtrackPlanPhase.failed &&
+        _validatedSpines.contains(spine)) {
       return Future.value();
     }
     final future = _planChapter(spine, force: force);
@@ -302,10 +652,11 @@ class SoundtrackController extends ChangeNotifier {
     try {
       final content = await _chapter(spine);
       if (_disposed) return;
-      if (content == null || content.text.trim().isEmpty) {
+      if (content == null) {
         _plans.remove(spine);
         _resolvedCues.remove(spine);
         _states[spine] = const SoundtrackPlanState.empty();
+        _validatedSpines.add(spine);
         return;
       }
       final fingerprint = soundtrackFingerprint(content.text);
@@ -314,9 +665,26 @@ class SoundtrackController extends ChangeNotifier {
           existing != null &&
           existing.fingerprint == fingerprint &&
           existing.chapterLength == content.text.length) {
+        _validatedSpines.add(spine);
+        _resolvedCues.remove(spine);
         _states[spine] = existing.cues.isEmpty
             ? SoundtrackPlanState.empty(existing)
             : SoundtrackPlanState.ready(existing);
+        return;
+      }
+      if (content.text.trim().isEmpty) {
+        final blankPlan = ChapterSoundtrackPlan(
+          spineIndex: spine,
+          chapterTitle: content.title,
+          fingerprint: fingerprint,
+          chapterLength: content.text.length,
+          cues: const [],
+        );
+        _persistPlan(blankPlan);
+        _plans[spine] = blankPlan;
+        _resolvedCues.remove(spine);
+        _states[spine] = SoundtrackPlanState.empty(blankPlan);
+        _validatedSpines.add(spine);
         return;
       }
       final cues = await _planner.planChapter(
@@ -334,8 +702,10 @@ class SoundtrackController extends ChangeNotifier {
         chapterLength: content.text.length,
         cues: List.unmodifiable(cues),
       );
+      _persistPlan(plan);
       _plans[spine] = plan;
       _resolvedCues.remove(spine);
+      _validatedSpines.add(spine);
       _states[spine] = cues.isEmpty
           ? SoundtrackPlanState.empty(plan)
           : SoundtrackPlanState.ready(plan);

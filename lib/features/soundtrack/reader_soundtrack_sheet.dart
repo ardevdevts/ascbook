@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
 
@@ -140,6 +142,8 @@ class _ReaderSoundtrackSheet extends StatelessWidget {
                       state: nextState,
                     ),
                     const SizedBox(height: 14),
+                    _FullBookIndexSection(controller: controller),
+                    const SizedBox(height: 12),
                     Row(
                       children: [
                         Expanded(
@@ -152,7 +156,9 @@ class _ReaderSoundtrackSheet extends StatelessWidget {
                         ),
                         TextButton.icon(
                           key: const ValueKey('soundtrack-refresh-plans'),
-                          onPressed: controller.refreshPlans,
+                          onPressed: controller.isIndexing
+                              ? null
+                              : controller.refreshPlans,
                           icon: const AppIcon(AppIcons.rotate, size: 18),
                           label: const Text(AppStrings.soundtrackRefreshPlans),
                         ),
@@ -177,6 +183,350 @@ class _ReaderSoundtrackSheet extends StatelessWidget {
       },
     );
   }
+}
+
+class _FullBookIndexSection extends StatelessWidget {
+  const _FullBookIndexSection({required this.controller});
+
+  final SoundtrackController controller;
+
+  Future<void> _openDialog(BuildContext context) async {
+    final result = await showDialog<({bool force})>(
+      context: context,
+      builder: (_) => _IndexBookDialog(controller: controller),
+    );
+    if (result == null || !controller.isActive) return;
+    unawaited(controller.indexFullBook(force: result.force));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final progress = controller.indexProgress;
+    final error = progress.error;
+    final current = progress.total <= 0
+        ? 0
+        : (progress.processed + 1).clamp(1, progress.total);
+    return AppCard(
+      key: const ValueKey('soundtrack-index-section'),
+      color: scheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              AppIcon(AppIcons.library, size: 20, color: scheme.primary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  AppStrings.soundtrackIndexSection,
+                  style: theme.textTheme.titleMediumEmphasized,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (progress.running) ...[
+            Text(
+              AppStrings.soundtrackIndexProgressLabel(current, progress.total),
+              style: theme.textTheme.labelMediumEmphasized,
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: progress.total <= 0
+                    ? null
+                    : (progress.processed / progress.total).clamp(0.0, 1.0),
+                minHeight: 6,
+              ),
+            ),
+            if (progress.currentTitle != null &&
+                progress.currentTitle!.trim().isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                progress.currentTitle!,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            const SizedBox(height: 6),
+            Text(
+              AppStrings.soundtrackIndexContinues,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ] else ...[
+            if (progress.hasResult && error != null) ...[
+              Text(
+                AppStrings.soundtrackIndexFailedTitle,
+                style: theme.textTheme.titleSmallEmphasized?.copyWith(
+                  color: scheme.error,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                AppStrings.soundtrackIndexFailedBody(error),
+                style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
+              ),
+            ] else if (progress.hasResult) ...[
+              Row(
+                children: [
+                  AppIcon(
+                    AppIcons.checkCircle,
+                    size: 18,
+                    color: scheme.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      AppStrings.soundtrackIndexDoneTitle,
+                      style: theme.textTheme.titleSmallEmphasized,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                AppStrings.soundtrackIndexDoneBody(
+                  progress.planned,
+                  progress.reused,
+                ),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ] else
+              Text(
+                AppStrings.soundtrackIndexDescription,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              key: const ValueKey('soundtrack-index-button'),
+              onPressed: () => unawaited(_openDialog(context)),
+              icon: const AppIcon(AppIcons.library, size: 18),
+              label: Text(
+                progress.hasResult && error == null
+                    ? AppStrings.soundtrackIndexRerun
+                    : AppStrings.soundtrackIndexAction,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _IndexBookDialog extends StatefulWidget {
+  const _IndexBookDialog({required this.controller});
+
+  final SoundtrackController controller;
+
+  @override
+  State<_IndexBookDialog> createState() => _IndexBookDialogState();
+}
+
+class _IndexBookDialogState extends State<_IndexBookDialog> {
+  bool _force = false;
+  bool _loading = true;
+  int _request = 0;
+  SoundtrackIndexEstimate? _estimate;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load(initial: true));
+  }
+
+  Future<void> _load({bool initial = false}) async {
+    final request = ++_request;
+    if (!initial) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    try {
+      final estimate = await widget.controller.estimateFullIndex(force: _force);
+      if (!mounted || request != _request) return;
+      setState(() {
+        _estimate = estimate;
+        _loading = false;
+        _error = null;
+      });
+    } on Object catch (error) {
+      if (!mounted || request != _request) return;
+      setState(() {
+        _estimate = null;
+        _loading = false;
+        _error = '$error';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final estimate = _estimate;
+    return AlertDialog(
+      title: const Text(AppStrings.soundtrackIndexDialogTitle),
+      content: SizedBox(
+        width: 360,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                AppStrings.soundtrackIndexDialogDescription,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (_loading)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Row(
+                    children: [
+                      const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          AppStrings.soundtrackIndexEstimating,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else if (_error != null)
+                Text(
+                  '${AppStrings.soundtrackIndexEstimateFailed} $_error',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.error,
+                  ),
+                )
+              else if (estimate != null && estimate.requests == 0)
+                Text(
+                  AppStrings.soundtrackIndexNothingToDo,
+                  style: theme.textTheme.bodyMedium,
+                )
+              else if (estimate != null) ...[
+                if (estimate.alreadyIndexed > 0) ...[
+                  Text(
+                    AppStrings.soundtrackIndexAlreadyIndexed(
+                      estimate.alreadyIndexed,
+                    ),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                ],
+                Text(
+                  AppStrings.soundtrackIndexRequests(estimate.requests),
+                  style: theme.textTheme.titleSmallEmphasized,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  AppStrings.soundtrackIndexTokens(
+                    _formatTokenCount(estimate.estimatedInputTokens),
+                  ),
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  switch (estimate.provider) {
+                    SoundtrackDecisionProvider.jev =>
+                      estimate.isFree
+                          ? AppStrings.soundtrackIndexCostFree
+                          : AppStrings.soundtrackIndexCostPaid(
+                              _formatUsd(estimate.estimatedUsd ?? 0),
+                            ),
+                    SoundtrackDecisionProvider.openAiCompatible =>
+                      AppStrings.soundtrackIndexCostUnknown,
+                  },
+                  style: theme.textTheme.bodyMediumEmphasized?.copyWith(
+                    color: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  AppStrings.soundtrackIndexCostNote,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 8),
+              CheckboxListTile(
+                key: const ValueKey('soundtrack-index-reanalyze'),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: _force,
+                onChanged: _loading
+                    ? null
+                    : (value) {
+                        setState(() => _force = value ?? false);
+                        unawaited(_load());
+                      },
+                title: Text(
+                  AppStrings.soundtrackIndexReanalyze,
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text(AppStrings.cancel),
+        ),
+        FilledButton(
+          key: const ValueKey('soundtrack-index-start'),
+          onPressed:
+              _loading ||
+                  _error != null ||
+                  estimate == null ||
+                  estimate.requests == 0
+              ? null
+              : () => Navigator.of(context).pop((force: _force)),
+          child: const Text(AppStrings.soundtrackIndexStart),
+        ),
+      ],
+    );
+  }
+}
+
+String _formatTokenCount(int tokens) {
+  if (tokens >= 1000000) return '${(tokens / 1000000).toStringAsFixed(2)}M';
+  if (tokens >= 1000) return '${(tokens / 1000).round()}k';
+  return '$tokens';
+}
+
+String _formatUsd(double usd) {
+  if (usd == 0) return r'$0.00';
+  if (usd < 0.01) return '\$${usd.toStringAsFixed(4)}';
+  return '\$${usd.toStringAsFixed(3)}';
 }
 
 class _SetupCard extends StatelessWidget {

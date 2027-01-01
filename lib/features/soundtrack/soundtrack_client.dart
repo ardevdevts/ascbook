@@ -302,22 +302,13 @@ class OpenAiSoundtrackClient implements SoundtrackPlanner {
     final passages = buildSoundtrackPassages(chapterText);
     if (passages.isEmpty) return const [];
 
-    final payload = <String, Object?>{
-      'model': settings.model.trim(),
-      'messages': [
-        {'role': 'system', 'content': _systemPrompt},
-        {
-          'role': 'user',
-          'content': _userPrompt(
-            bookTitle: bookTitle,
-            chapterNumber: chapterNumber,
-            chapterTitle: chapterTitle,
-            passages: passages,
-          ),
-        },
-      ],
-      'response_format': const {'type': 'json_object'},
-    };
+    final payload = buildOpenAiSoundtrackRequest(
+      settings: settings,
+      bookTitle: bookTitle,
+      chapterNumber: chapterNumber,
+      chapterTitle: chapterTitle,
+      passages: passages,
+    );
 
     try {
       var response = await _postJson(
@@ -427,6 +418,33 @@ class OpenAiSoundtrackClient implements SoundtrackPlanner {
   @override
   void close() => _http.close(force: true);
 }
+
+/// Builds the OpenAI-compatible Chat Completions body for one chapter.
+///
+/// Shared by the client and by local pre-index cost estimates so the estimate
+/// measures the same prompt that will actually be sent.
+Map<String, Object?> buildOpenAiSoundtrackRequest({
+  required SoundtrackSettings settings,
+  required String bookTitle,
+  required int chapterNumber,
+  required String chapterTitle,
+  required List<SoundtrackPassage> passages,
+}) => {
+  'model': settings.model.trim(),
+  'messages': [
+    {'role': 'system', 'content': _systemPrompt},
+    {
+      'role': 'user',
+      'content': _userPrompt(
+        bookTitle: bookTitle,
+        chapterNumber: chapterNumber,
+        chapterTitle: chapterTitle,
+        passages: passages,
+      ),
+    },
+  ],
+  'response_format': const {'type': 'json_object'},
+};
 
 Uri _parseEndpoint(String value) {
   final uri = Uri.tryParse(value.trim());

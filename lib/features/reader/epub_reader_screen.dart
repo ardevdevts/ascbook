@@ -611,6 +611,8 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
         chapterCount: book.spine.items.length,
         loadChapter: _loadSoundtrackChapter,
         resolveCueRange: _resolveSoundtrackCueRange,
+        planStore: widget.repository,
+        bookId: widget.book.id,
       )..addListener(_onSoundtrackChanged);
       _soundtrack = soundtrack;
       if (_tts?.isActive == true) soundtrack.setSpeechActive(true);

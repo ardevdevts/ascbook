@@ -241,6 +241,71 @@ void main() {
     },
   );
 
+  testWidgets(
+    'full-book index dialog shows the free Jev estimate and indexes every chapter',
+    (tester) async {
+      tester.view.physicalSize = const Size(700, 1800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final c0 = _chapter('Alpha');
+      final c1 = _chapter('Beta');
+      final cue = _cue(c0, 4, 5, 'canon-in-d');
+      final settings = AppSettingsController()..setSoundtrackEnabled(true);
+      final planner = _FakePlanner({
+        1: [cue],
+      });
+      final controller = _controller(
+        settings: settings,
+        planner: planner,
+        audio: _FakeAudio(),
+        chapters: {0: c0, 1: c1},
+      );
+      addTearDown(controller.dispose);
+
+      await _openSheet(tester, controller);
+      final indexButton = find.byKey(const ValueKey('soundtrack-index-button'));
+      expect(indexButton, findsOneWidget);
+      await tester.ensureVisible(indexButton);
+      await tester.tap(indexButton);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 30));
+      }
+
+      expect(find.text(AppStrings.soundtrackIndexDialogTitle), findsOneWidget);
+      expect(find.text(AppStrings.soundtrackIndexRequests(2)), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Text &&
+              (widget.data ?? '').startsWith('about ') &&
+              (widget.data ?? '').contains('input tokens'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(AppStrings.soundtrackIndexCostFree), findsOneWidget);
+      expect(planner.calls, 0, reason: 'estimating must not call the planner');
+
+      await tester.tap(find.byKey(const ValueKey('soundtrack-index-start')));
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 30));
+      }
+
+      expect(controller.indexProgress.finished, isTrue);
+      expect(controller.indexProgress.error, isNull);
+      expect(controller.indexProgress.planned, 2);
+      expect(controller.indexProgress.total, 2);
+      expect(controller.indexedChapterCount, 2);
+      expect(planner.calls, 2);
+      expect(find.text(AppStrings.soundtrackIndexDoneTitle), findsOneWidget);
+      expect(
+        find.text(AppStrings.soundtrackIndexDoneBody(2, 0)),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('soundtrack sheet offers setup when the feature is off', (
     tester,
   ) async {
