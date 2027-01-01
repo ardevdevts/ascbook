@@ -16,7 +16,7 @@ import 'book_record.dart';
 import 'reading_status.dart';
 
 /// SQLite-backed library and metadata persistence.
-class LibraryRepository implements SoundtrackPlanStore {
+class LibraryRepository implements SoundtrackPlanStore, SoundtrackTrackStore {
   LibraryRepository(this._db) : metadata = MetadataService(_db);
 
   final AppDatabase _db;
@@ -1160,10 +1160,28 @@ class LibraryRepository implements SoundtrackPlanStore {
     _db.raw.execute('DELETE FROM book_settings WHERE book_id = ?', [bookId]);
   }
 
-  // ---- Reading soundtrack plans ----
+  // ---- Reading soundtrack plans and music registry ----
+
+  /// Track ids known to this device: bundled works plus installed catalog
+  /// tracks and imported custom tracks.
+  Set<String> knownSoundtrackTrackIds() {
+    final ids = <String>{for (final track in soundtrackTracks) track.id};
+    for (final row in _db.raw.select(
+      'SELECT track_id FROM soundtrack_downloads',
+    )) {
+      final id = row['track_id'];
+      if (id is String && id.isNotEmpty) ids.add(id);
+    }
+    for (final row in _db.raw.select('SELECT id FROM soundtrack_custom_tracks')) {
+      final id = row['id'];
+      if (id is String && id.isNotEmpty) ids.add(id);
+    }
+    return ids;
+  }
 
   @override
   Map<int, StoredSoundtrackPlan> loadSoundtrackPlans(String bookId) {
+    final known = knownSoundtrackTrackIds();
     final rows = _db.raw.select(
       'SELECT spine_index, fingerprint, chapter_title, chapter_length, '
       'cues_json, provider, model, updated_at FROM soundtrack_plans '
@@ -1187,7 +1205,7 @@ class LibraryRepository implements SoundtrackPlanStore {
         'provider': row['provider'],
         'model': row['model'],
         'updatedAt': row['updated_at'],
-      });
+      }, isKnownTrack: known.contains);
       if (stored != null) plans[stored.plan.spineIndex] = stored;
     }
     return plans;
@@ -1222,6 +1240,178 @@ class LibraryRepository implements SoundtrackPlanStore {
 
   void deleteSoundtrackPlans(String bookId) {
     _db.raw.execute('DELETE FROM soundtrack_plans WHERE book_id = ?', [bookId]);
+  }
+
+  @override
+  List<DownloadedSoundtrackRecord> loadSoundtrackDownloads() {
+    final rows = _db.raw.select(
+      'SELECT track_id, file_relative_path, sha256, size_bytes, enabled, '
+      'installed_at FROM soundtrack_downloads ORDER BY installed_at ASC',
+    );
+    return [
+      for (final row in rows)
+        if (row['track_id'] is String && row['file_relative_path'] is String)
+          DownloadedSoundtrackRecord(
+            trackId: row['track_id'] as String,
+            fileRelativePath: row['file_relative_path'] as String,
+            sha256: row['sha256'] as String? ?? '',
+            sizeBytes: (row['size_bytes'] as num?)?.toInt() ?? 0,
+            includeInPlans: (row['enabled'] as num?)?.toInt() != 0,
+            installedAt: (row['installed_at'] as num?)?.toInt() ?? 0,
+          ),
+    ];
+  }
+
+  @override
+  void saveSoundtrackDownload(DownloadedSoundtrackRecord record) {
+    _db.raw.execute(
+      'INSERT INTO soundtrack_downloads(track_id, file_relative_path, sha256, '
+      'size_bytes, enabled, installed_at) VALUES (?,?,?,?,?,?) '
+      'ON CONFLICT(track_id) DO UPDATE SET '
+      'file_relative_path = excluded.file_relative_path, '
+      'sha256 = excluded.sha256, size_bytes = excluded.size_bytes, '
+      'enabled = excluded.enabled, installed_at = excluded.installed_at',
+      [
+        record.trackId,
+        record.fileRelativePath,
+        record.sha256,
+        record.sizeBytes,
+        record.includeInPlans ? 1 : 0,
+        record.installedAt,
+      ],
+    );
+  }
+
+  @override
+  void deleteSoundtrackDownload(String trackId) {
+    _db.raw.execute('DELETE FROM soundtrack_downloads WHERE track_id = ?', [
+      trackId,
+    ]);
+  }
+
+  @override
+  List<CustomSoundtrackRecord> loadSoundtrackCustomTracks() {
+    final rows = _db.raw.select(
+      'SELECT id, file_relative_path, sha256, size_bytes, original_file_name, '
+      'title, composer, mood, mood_group, traits_json, description, energy, '
+      'warmth, use_for, avoid_for, default_volume, include_in_plans, '
+      'created_at, updated_at FROM soundtrack_custom_tracks '
+      'ORDER BY created_at ASC',
+    );
+    final records = <CustomSoundtrackRecord>[];
+    for (final row in rows) {
+      Object? traits;
+      try {
+        traits = jsonDecode(row['traits_json'] as String? ?? '[]');
+      } on Object {
+        traits = const <String>[];
+      }
+      final record = CustomSoundtrackRecord.fromJson({
+        'id': row['id'],
+        'fileRelativePath': row['file_relative_path'],
+        'sha256': row['sha256'],
+        'sizeBytes': row['size_bytes'],
+        'originalFileName': row['original_file_name'],
+        'title': row['title'],
+        'composer': row['composer'],
+        'mood': row['mood'],
+        'moodGroup': row['mood_group'],
+        'traits': traits,
+        'description': row['description'],
+        'energy': row['energy'],
+        'warmth': row['warmth'],
+        'useFor': row['use_for'],
+        'avoidFor': row['avoid_for'],
+        'defaultVolume': row['default_volume'],
+        'includeInPlans': (row['include_in_plans'] as num?)?.toInt() == 1,
+        'createdAt': row['created_at'],
+        'updatedAt': row['updated_at'],
+      });
+      if (record != null) records.add(record);
+    }
+    return records;
+  }
+
+  @override
+  void saveSoundtrackCustomTrack(CustomSoundtrackRecord record) {
+    _db.raw.execute(
+      'INSERT INTO soundtrack_custom_tracks(id, file_relative_path, sha256, '
+      'size_bytes, original_file_name, title, composer, mood, mood_group, '
+      'traits_json, description, energy, warmth, use_for, avoid_for, '
+      'default_volume, include_in_plans, created_at, updated_at) '
+      'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) '
+      'ON CONFLICT(id) DO UPDATE SET '
+      'file_relative_path = excluded.file_relative_path, '
+      'sha256 = excluded.sha256, size_bytes = excluded.size_bytes, '
+      'original_file_name = excluded.original_file_name, '
+      'title = excluded.title, composer = excluded.composer, '
+      'mood = excluded.mood, mood_group = excluded.mood_group, '
+      'traits_json = excluded.traits_json, description = excluded.description, '
+      'energy = excluded.energy, warmth = excluded.warmth, '
+      'use_for = excluded.use_for, avoid_for = excluded.avoid_for, '
+      'default_volume = excluded.default_volume, '
+      'include_in_plans = excluded.include_in_plans, '
+      'updated_at = excluded.updated_at',
+      [
+        record.id,
+        record.fileRelativePath,
+        record.sha256,
+        record.sizeBytes,
+        record.originalFileName,
+        record.title,
+        record.composer,
+        record.mood,
+        record.moodGroup,
+        jsonEncode(record.traits),
+        record.description,
+        record.energy,
+        record.warmth,
+        record.useFor,
+        record.avoidFor,
+        record.defaultVolume,
+        record.includeInPlans ? 1 : 0,
+        record.createdAt,
+        record.updatedAt,
+      ],
+    );
+  }
+
+  @override
+  void deleteSoundtrackCustomTrack(String id) {
+    _db.raw.execute('DELETE FROM soundtrack_custom_tracks WHERE id = ?', [id]);
+  }
+
+  @override
+  void deleteSoundtrackPlansUsingTrack(String trackId) {
+    final rows = _db.raw.select(
+      'SELECT book_id, spine_index, cues_json FROM soundtrack_plans',
+    );
+    final toDelete = <({String bookId, int spine})>[];
+    for (final row in rows) {
+      final bookId = row['book_id'];
+      final spine = row['spine_index'];
+      if (bookId is! String || spine is! num) continue;
+      try {
+        final cues = jsonDecode(row['cues_json'] as String? ?? '[]');
+        if (cues is List &&
+            cues.any(
+              (entry) => entry is Map && entry['track'] == trackId,
+            )) {
+          toDelete.add((bookId: bookId, spine: spine.toInt()));
+        }
+      } on Object {
+        // Ignore corrupt cue JSON here; other paths drop it on load.
+      }
+    }
+    if (toDelete.isEmpty) return;
+    _db.transaction(() {
+      for (final entry in toDelete) {
+        _db.raw.execute(
+          'DELETE FROM soundtrack_plans WHERE book_id = ? AND spine_index = ?',
+          [entry.bookId, entry.spine],
+        );
+      }
+    });
   }
 
   // ---- Reading statistics ----
@@ -2224,8 +2414,13 @@ class LibraryRepository implements SoundtrackPlanStore {
         _db.raw.execute('DELETE FROM soundtrack_plans WHERE book_id = ?', [
           bookId,
         ]);
+        final knownTracks = knownSoundtrackTrackIds();
         for (final entry in rawPlans) {
-          final stored = StoredSoundtrackPlan.fromJson(entry);
+          final stored = StoredSoundtrackPlan.fromJson(
+            entry,
+            isKnownTrack: knownTracks.contains,
+            rejectUnknownTracks: true,
+          );
           if (stored != null) saveSoundtrackPlan(bookId, stored);
         }
       }
