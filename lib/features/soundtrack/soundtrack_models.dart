@@ -48,7 +48,36 @@ enum SoundtrackDecisionProvider {
   openAiCompatible,
 }
 
-/// A bundled public-domain instrumental excerpt the planner can choose.
+/// Where a soundtrack track comes from.
+enum SoundtrackTrackSource { bundled, catalog, custom }
+
+/// One curated mood group used to browse the catalog and tag custom tracks.
+class SoundtrackMoodGroup {
+  const SoundtrackMoodGroup(this.id, this.label);
+
+  final String id;
+  final String label;
+}
+
+const List<SoundtrackMoodGroup> soundtrackMoodGroups = [
+  SoundtrackMoodGroup('eerie', 'Eerie · ominous'),
+  SoundtrackMoodGroup('tender', 'Tender · melancholy'),
+  SoundtrackMoodGroup('wondrous', 'Wondrous · hopeful'),
+  SoundtrackMoodGroup('whimsical', 'Whimsical · playful'),
+  SoundtrackMoodGroup('tense', 'Tense · dangerous'),
+  SoundtrackMoodGroup('reflective', 'Reflective · peaceful'),
+];
+
+String soundtrackMoodLabel(String id) {
+  for (final group in soundtrackMoodGroups) {
+    if (group.id == id) return group.label;
+  }
+  return id;
+}
+
+/// A bundled, downloadable, or user-imported instrumental track the planner
+/// can choose. Audio itself is never sent to the planner; only this metadata
+/// is included in prompts.
 class SoundtrackTrack {
   const SoundtrackTrack({
     required this.id,
@@ -69,7 +98,19 @@ class SoundtrackTrack {
     required this.sourceName,
     required this.sourceUrl,
     required this.license,
-    required this.assetPath,
+    this.assetPath = '',
+    this.source = SoundtrackTrackSource.bundled,
+    this.moodGroup = '',
+    this.attribution = '',
+    this.licenseUrl = '',
+    this.downloadUrl = '',
+    this.fileName = '',
+    this.sha256 = '',
+    this.sizeBytes = 0,
+    this.loopSeconds = 0,
+    this.localPath,
+    this.includeInPlans = true,
+    this.originalFileName = '',
   });
 
   /// Stable identifier sent to the model and stored in plans.
@@ -128,29 +169,216 @@ class SoundtrackTrack {
   final String license;
 
   /// Path relative to Flutter's `assets/` prefix (the `AudioCache` prefix).
+  /// Empty for catalog and custom tracks, whose audio lives on disk.
   final String assetPath;
+
+  /// Where this track comes from.
+  final SoundtrackTrackSource source;
+
+  /// Mood group slug (`eerie`, `tender`, `wondrous`, `whimsical`, `tense`,
+  /// `reflective`).
+  final String moodGroup;
+
+  /// Full attribution notice shown in-app and stored in the catalog manifest.
+  final String attribution;
+
+  /// Public license page for the recording.
+  final String licenseUrl;
+
+  /// Immutable HTTPS URL for a downloadable catalog track.
+  final String downloadUrl;
+
+  /// Catalog release asset file name.
+  final String fileName;
+
+  /// Expected SHA-256 of the downloaded catalog file.
+  final String sha256;
+
+  /// Expected byte size of the downloaded catalog file.
+  final int sizeBytes;
+
+  /// Loop length in seconds for a downloadable catalog track.
+  final double loopSeconds;
+
+  /// Absolute path of an installed catalog or custom audio file.
+  final String? localPath;
+
+  /// Whether the planner may choose this track.
+  final bool includeInPlans;
+
+  /// Original device file name for an imported custom track.
+  final String originalFileName;
+
+  bool get isBundled => source == SoundtrackTrackSource.bundled;
+  bool get isCatalog => source == SoundtrackTrackSource.catalog;
+  bool get isCustom => source == SoundtrackTrackSource.custom;
+
+  /// Whether the audio is present on this device.
+  bool get isInstalled =>
+      (isBundled && assetPath.isNotEmpty) ||
+      (localPath != null && localPath!.isNotEmpty);
+
+  /// Custom tracks need enough metadata for the planner to make a sane choice.
+  bool get hasUsefulMetadata {
+    if (!isCustom) return true;
+    return customSoundtrackMetadataIssues(
+      title: title,
+      moodGroup: moodGroup,
+      traits: traits,
+      energy: energy,
+      warmth: warmth,
+      defaultVolume: defaultVolume,
+    ).isEmpty;
+  }
+
+  /// Whether this track may be sent to a planner as a catalog option.
+  bool get canBePlanned => switch (source) {
+    SoundtrackTrackSource.bundled => isInstalled,
+    SoundtrackTrackSource.catalog => isInstalled && includeInPlans,
+    SoundtrackTrackSource.custom =>
+      isInstalled && includeInPlans && hasUsefulMetadata,
+  };
+
+  /// Audio source used for playback: an asset path for bundled tracks or an
+  /// absolute file path for installed catalog/custom tracks.
+  String get playbackPath =>
+      assetPath.isNotEmpty ? assetPath : (localPath ?? '');
 
   /// Full pubspec asset key.
   String get assetKey => 'assets/$assetPath';
 
   /// Rich catalog block supplied to both planners.
-  String get promptBlock =>
-      '''- id: $id
-  title: $title
-  composer: $composer ($year), a famous public-domain instrumental work
-  recording: $performer
-  mood: $mood (energy $energy/5, warmth $warmth/5)
-  traits: ${traits.join(', ')}
-  instrumentation: $instrumentation
-  use for: $useFor
-  avoid for: $avoidFor
-  default volume: $defaultVolume''';
+  String get promptBlock {
+    final composerText = [composer.trim(), year.trim()].where((v) => v.isNotEmpty).join(' ');
+    final kindText = switch (source) {
+      SoundtrackTrackSource.bundled =>
+        'a famous public-domain instrumental work',
+      SoundtrackTrackSource.catalog =>
+        'a curated public recording of a public-domain or freely licensed instrumental work',
+      SoundtrackTrackSource.custom =>
+        'a user-provided instrumental track (metadata only; audio stays on the device)',
+    };
+    final buffer = StringBuffer()
+      ..writeln('- id: $id')
+      ..writeln('  title: $title');
+    if (composerText.isNotEmpty) {
+      buffer.writeln('  composer: $composerText, $kindText');
+    } else {
+      buffer.writeln('  artist: $performer, $kindText');
+    }
+    if (performer.trim().isNotEmpty) {
+      buffer.writeln('  recording: $performer');
+    }
+    buffer
+      ..writeln('  mood: $mood (energy $energy/5, warmth $warmth/5)')
+      ..writeln('  traits: ${traits.join(', ')}');
+    if (instrumentation.trim().isNotEmpty) {
+      buffer.writeln('  instrumentation: $instrumentation');
+    }
+    if (description.trim().isNotEmpty) {
+      buffer.writeln('  description: $description');
+    }
+    buffer
+      ..writeln('  use for: $useFor')
+      ..writeln('  avoid for: $avoidFor')
+      ..writeln('  default volume: $defaultVolume');
+    return buffer.toString().trimRight();
+  }
 
   /// Compact criterion description for a Jev choice question. The full
   /// use/avoid guidance stays in the shared `state.track_catalog`.
   String get jevCriterion =>
       '$title — $mood. Traits: ${traits.take(6).join(', ')}. '
       'Energy $energy/5, warmth $warmth/5.';
+
+  SoundtrackTrack copyWith({
+    String? id,
+    String? title,
+    String? composer,
+    String? year,
+    String? performer,
+    String? mood,
+    String? moodGroup,
+    String? description,
+    List<String>? traits,
+    String? instrumentation,
+    String? useFor,
+    String? avoidFor,
+    int? energy,
+    int? warmth,
+    double? defaultVolume,
+    String? cueReason,
+    String? sourceName,
+    String? sourceUrl,
+    String? license,
+    String? licenseUrl,
+    String? attribution,
+    String? assetPath,
+    SoundtrackTrackSource? source,
+    String? downloadUrl,
+    String? fileName,
+    String? sha256,
+    int? sizeBytes,
+    double? loopSeconds,
+    String? localPath,
+    bool? includeInPlans,
+    String? originalFileName,
+  }) => SoundtrackTrack(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    composer: composer ?? this.composer,
+    year: year ?? this.year,
+    performer: performer ?? this.performer,
+    mood: mood ?? this.mood,
+    description: description ?? this.description,
+    traits: traits ?? this.traits,
+    instrumentation: instrumentation ?? this.instrumentation,
+    useFor: useFor ?? this.useFor,
+    avoidFor: avoidFor ?? this.avoidFor,
+    energy: energy ?? this.energy,
+    warmth: warmth ?? this.warmth,
+    defaultVolume: defaultVolume ?? this.defaultVolume,
+    cueReason: cueReason ?? this.cueReason,
+    sourceName: sourceName ?? this.sourceName,
+    sourceUrl: sourceUrl ?? this.sourceUrl,
+    license: license ?? this.license,
+    assetPath: assetPath ?? this.assetPath,
+    source: source ?? this.source,
+    moodGroup: moodGroup ?? this.moodGroup,
+    attribution: attribution ?? this.attribution,
+    licenseUrl: licenseUrl ?? this.licenseUrl,
+    downloadUrl: downloadUrl ?? this.downloadUrl,
+    fileName: fileName ?? this.fileName,
+    sha256: sha256 ?? this.sha256,
+    sizeBytes: sizeBytes ?? this.sizeBytes,
+    loopSeconds: loopSeconds ?? this.loopSeconds,
+    localPath: localPath ?? this.localPath,
+    includeInPlans: includeInPlans ?? this.includeInPlans,
+    originalFileName: originalFileName ?? this.originalFileName,
+  );
+}
+
+/// Metadata problems that keep a custom track out of AI plans.
+List<String> customSoundtrackMetadataIssues({
+  required String title,
+  required String moodGroup,
+  required List<String> traits,
+  required int energy,
+  required int warmth,
+  required double defaultVolume,
+}) {
+  final issues = <String>[];
+  if (title.trim().isEmpty) issues.add('Add a title.');
+  if (moodGroup.trim().isEmpty) issues.add('Choose a mood group.');
+  if (!traits.any((trait) => trait.trim().isNotEmpty)) {
+    issues.add('Add at least one trait.');
+  }
+  if (energy < 1 || energy > 5) issues.add('Energy must be between 1 and 5.');
+  if (warmth < 1 || warmth > 5) issues.add('Warmth must be between 1 and 5.');
+  if (!defaultVolume.isFinite || defaultVolume < 0.1 || defaultVolume > 0.8) {
+    issues.add('Default volume must be between 10% and 80%.');
+  }
+  return issues;
 }
 
 /// Six famous public-domain instrumental works in public recordings.
@@ -160,6 +388,8 @@ class SoundtrackTrack {
 const List<SoundtrackTrack> soundtrackTracks = [
   SoundtrackTrack(
     id: 'danse-macabre',
+    loopSeconds: 36,
+    moodGroup: 'eerie',
     title: 'Danse Macabre, Op. 40',
     composer: 'Camille Saint-Saëns',
     year: '1874',
@@ -190,6 +420,8 @@ const List<SoundtrackTrack> soundtrackTracks = [
   ),
   SoundtrackTrack(
     id: 'gymnopedie-no-1',
+    loopSeconds: 38,
+    moodGroup: 'tender',
     title: 'Gymnopédie No. 1',
     composer: 'Erik Satie',
     year: '1888',
@@ -220,6 +452,8 @@ const List<SoundtrackTrack> soundtrackTracks = [
   ),
   SoundtrackTrack(
     id: 'morning-mood',
+    loopSeconds: 38,
+    moodGroup: 'wondrous',
     title: 'Morning Mood (Peer Gynt Suite No. 1, Op. 46)',
     composer: 'Edvard Grieg',
     year: '1875',
@@ -250,6 +484,8 @@ const List<SoundtrackTrack> soundtrackTracks = [
   ),
   SoundtrackTrack(
     id: 'sugar-plum-fairy',
+    loopSeconds: 36,
+    moodGroup: 'whimsical',
     title: 'Dance of the Sugar Plum Fairy (The Nutcracker)',
     composer: 'Pyotr Ilyich Tchaikovsky',
     year: '1892',
@@ -280,6 +516,8 @@ const List<SoundtrackTrack> soundtrackTracks = [
   ),
   SoundtrackTrack(
     id: 'mountain-king',
+    loopSeconds: 36,
+    moodGroup: 'tense',
     title: 'In the Hall of the Mountain King (Peer Gynt Suite No. 1, Op. 46)',
     composer: 'Edvard Grieg',
     year: '1875',
@@ -310,6 +548,8 @@ const List<SoundtrackTrack> soundtrackTracks = [
   ),
   SoundtrackTrack(
     id: 'canon-in-d',
+    loopSeconds: 38,
+    moodGroup: 'reflective',
     title: 'Canon in D',
     composer: 'Johann Pachelbel',
     year: 'c. 1680',
@@ -341,8 +581,17 @@ const List<SoundtrackTrack> soundtrackTracks = [
 ];
 
 /// Finds a bundled track by its [id], or `null` when it is unknown.
-SoundtrackTrack? soundtrackTrackById(String id) {
-  for (final track in soundtrackTracks) {
+SoundtrackTrack? soundtrackTrackById(String id) => soundtrackTrackByIdIn(
+  soundtrackTracks,
+  id,
+);
+
+/// Finds a track by [id] in [tracks], or `null` when it is absent.
+SoundtrackTrack? soundtrackTrackByIdIn(
+  Iterable<SoundtrackTrack> tracks,
+  String id,
+) {
+  for (final track in tracks) {
     if (track.id == id) return track;
   }
   return null;
@@ -778,10 +1027,20 @@ class StoredSoundtrackPlan {
     ],
   };
 
-  /// Reads a stored plan defensively. Returns `null` for corrupt rows or
-  /// cues that refer to a track no longer bundled.
-  static StoredSoundtrackPlan? fromJson(Object? raw) {
+  /// Reads a stored plan defensively. Returns `null` for corrupt rows.
+  ///
+  /// Cues that refer to a track not accepted by [isKnownTrack] (bundled
+  /// tracks by default) are dropped. When [rejectUnknownTracks] is true, a
+  /// plan containing any unknown track is rejected entirely so it can be
+  /// re-planned later; restore uses this to handle tracks missing on a new
+  /// device safely.
+  static StoredSoundtrackPlan? fromJson(
+    Object? raw, {
+    bool Function(String trackId)? isKnownTrack,
+    bool rejectUnknownTracks = false,
+  }) {
     if (raw is! Map) return null;
+    final known = isKnownTrack ?? (id) => soundtrackTrackById(id) != null;
     try {
       final spine = (raw['spine'] as num).toInt();
       final title = raw['title'];
@@ -794,12 +1053,14 @@ class StoredSoundtrackPlan {
         return null;
       }
       final cues = <SoundtrackCue>[];
+      var missingTrack = false;
       final rawCues = raw['cues'];
       if (rawCues is List) {
         for (final entry in rawCues) {
           if (entry is! Map) continue;
           final trackId = entry['track'];
-          if (trackId is! String || soundtrackTrackById(trackId) == null) {
+          if (trackId is! String || !known(trackId)) {
+            missingTrack = true;
             continue;
           }
           final start = entry['start'];
@@ -836,6 +1097,7 @@ class StoredSoundtrackPlan {
           );
         }
       }
+      if (missingTrack && rejectUnknownTracks) return null;
       return StoredSoundtrackPlan(
         plan: ChapterSoundtrackPlan(
           spineIndex: spine,
@@ -851,6 +1113,278 @@ class StoredSoundtrackPlan {
     } on Object {
       return null;
     }
+  }
+}
+
+/// Registry row for one installed downloadable catalog track.
+class DownloadedSoundtrackRecord {
+  const DownloadedSoundtrackRecord({
+    required this.trackId,
+    required this.fileRelativePath,
+    required this.sha256,
+    required this.sizeBytes,
+    required this.includeInPlans,
+    required this.installedAt,
+  });
+
+  final String trackId;
+
+  /// Path relative to the library root, e.g.
+  /// `.ascbook/soundtracks/catalog/bach-toccata-fugue.mp3`.
+  final String fileRelativePath;
+  final String sha256;
+  final int sizeBytes;
+  final bool includeInPlans;
+  final int installedAt;
+
+  DownloadedSoundtrackRecord copyWith({bool? includeInPlans}) =>
+      DownloadedSoundtrackRecord(
+        trackId: trackId,
+        fileRelativePath: fileRelativePath,
+        sha256: sha256,
+        sizeBytes: sizeBytes,
+        includeInPlans: includeInPlans ?? this.includeInPlans,
+        installedAt: installedAt,
+      );
+
+  Map<String, Object?> toJson() => {
+    'trackId': trackId,
+    'fileRelativePath': fileRelativePath,
+    'sha256': sha256,
+    'sizeBytes': sizeBytes,
+    'includeInPlans': includeInPlans,
+    'installedAt': installedAt,
+  };
+
+  static DownloadedSoundtrackRecord? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final trackId = raw['trackId'];
+    final fileRelativePath = raw['fileRelativePath'];
+    final sha256 = raw['sha256'];
+    if (trackId is! String ||
+        trackId.isEmpty ||
+        fileRelativePath is! String ||
+        fileRelativePath.isEmpty ||
+        sha256 is! String) {
+      return null;
+    }
+    final sizeBytes = (raw['sizeBytes'] as num?)?.toInt() ?? 0;
+    return DownloadedSoundtrackRecord(
+      trackId: trackId,
+      fileRelativePath: fileRelativePath,
+      sha256: sha256,
+      sizeBytes: sizeBytes < 0 ? 0 : sizeBytes,
+      includeInPlans: raw['includeInPlans'] != false,
+      installedAt: (raw['installedAt'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+/// Registry row with editable metadata for one imported custom track.
+class CustomSoundtrackRecord {
+  const CustomSoundtrackRecord({
+    required this.id,
+    required this.fileRelativePath,
+    required this.sha256,
+    required this.sizeBytes,
+    required this.originalFileName,
+    required this.title,
+    required this.composer,
+    required this.mood,
+    required this.moodGroup,
+    required this.traits,
+    required this.description,
+    required this.energy,
+    required this.warmth,
+    required this.useFor,
+    required this.avoidFor,
+    required this.defaultVolume,
+    required this.includeInPlans,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  final String id;
+  final String fileRelativePath;
+  final String sha256;
+  final int sizeBytes;
+  final String originalFileName;
+  final String title;
+  final String composer;
+  final String mood;
+  final String moodGroup;
+  final List<String> traits;
+  final String description;
+  final int energy;
+  final int warmth;
+  final String useFor;
+  final String avoidFor;
+  final double defaultVolume;
+  final bool includeInPlans;
+  final int createdAt;
+  final int updatedAt;
+
+  CustomSoundtrackRecord copyWith({
+    String? title,
+    String? composer,
+    String? mood,
+    String? moodGroup,
+    List<String>? traits,
+    String? description,
+    int? energy,
+    int? warmth,
+    String? useFor,
+    String? avoidFor,
+    double? defaultVolume,
+    bool? includeInPlans,
+    int? updatedAt,
+  }) => CustomSoundtrackRecord(
+    id: id,
+    fileRelativePath: fileRelativePath,
+    sha256: sha256,
+    sizeBytes: sizeBytes,
+    originalFileName: originalFileName,
+    title: title ?? this.title,
+    composer: composer ?? this.composer,
+    mood: mood ?? this.mood,
+    moodGroup: moodGroup ?? this.moodGroup,
+    traits: traits ?? this.traits,
+    description: description ?? this.description,
+    energy: energy ?? this.energy,
+    warmth: warmth ?? this.warmth,
+    useFor: useFor ?? this.useFor,
+    avoidFor: avoidFor ?? this.avoidFor,
+    defaultVolume: defaultVolume ?? this.defaultVolume,
+    includeInPlans: includeInPlans ?? this.includeInPlans,
+    createdAt: createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'fileRelativePath': fileRelativePath,
+    'sha256': sha256,
+    'sizeBytes': sizeBytes,
+    'originalFileName': originalFileName,
+    'title': title,
+    'composer': composer,
+    'mood': mood,
+    'moodGroup': moodGroup,
+    'traits': traits,
+    'description': description,
+    'energy': energy,
+    'warmth': warmth,
+    'useFor': useFor,
+    'avoidFor': avoidFor,
+    'defaultVolume': defaultVolume,
+    'includeInPlans': includeInPlans,
+    'createdAt': createdAt,
+    'updatedAt': updatedAt,
+  };
+
+  static CustomSoundtrackRecord? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final id = raw['id'];
+    final fileRelativePath = raw['fileRelativePath'];
+    if (id is! String ||
+        id.isEmpty ||
+        fileRelativePath is! String ||
+        fileRelativePath.isEmpty) {
+      return null;
+    }
+    String text(String key) => raw[key] is String ? raw[key] as String : '';
+    final rawTraits = raw['traits'];
+    final traits = <String>[
+      if (rawTraits is List)
+        for (final trait in rawTraits)
+          if (trait is String && trait.trim().isNotEmpty) trait.trim(),
+    ];
+    final energy = ((raw['energy'] as num?)?.toInt() ?? 3).clamp(1, 5).toInt();
+    final warmth = ((raw['warmth'] as num?)?.toInt() ?? 3).clamp(1, 5).toInt();
+    final rawVolume = raw['defaultVolume'];
+    final volume = rawVolume is num && rawVolume.isFinite
+        ? rawVolume.toDouble().clamp(0.1, 0.8)
+        : 0.55;
+    return CustomSoundtrackRecord(
+      id: id,
+      fileRelativePath: fileRelativePath,
+      sha256: text('sha256'),
+      sizeBytes: ((raw['sizeBytes'] as num?)?.toInt() ?? 0).clamp(0, 1 << 62).toInt(),
+      originalFileName: text('originalFileName'),
+      title: text('title'),
+      composer: text('composer'),
+      mood: text('mood'),
+      moodGroup: text('moodGroup'),
+      traits: List.unmodifiable(traits),
+      description: text('description'),
+      energy: energy,
+      warmth: warmth,
+      useFor: text('useFor'),
+      avoidFor: text('avoidFor'),
+      defaultVolume: volume,
+      includeInPlans: raw['includeInPlans'] == true,
+      createdAt: (raw['createdAt'] as num?)?.toInt() ?? 0,
+      updatedAt: (raw['updatedAt'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+/// Storage boundary for downloaded and user-imported soundtrack tracks.
+abstract interface class SoundtrackTrackStore {
+  List<DownloadedSoundtrackRecord> loadSoundtrackDownloads();
+
+  void saveSoundtrackDownload(DownloadedSoundtrackRecord record);
+
+  void deleteSoundtrackDownload(String trackId);
+
+  List<CustomSoundtrackRecord> loadSoundtrackCustomTracks();
+
+  void saveSoundtrackCustomTrack(CustomSoundtrackRecord record);
+
+  void deleteSoundtrackCustomTrack(String id);
+
+  /// Removes stored chapter plans that reference [trackId] so those chapters
+  /// are planned again without the removed track.
+  void deleteSoundtrackPlansUsingTrack(String trackId);
+}
+
+/// Simple in-memory store used when no repository is available and in tests.
+class InMemorySoundtrackTrackStore implements SoundtrackTrackStore {
+  final Map<String, DownloadedSoundtrackRecord> _downloads = {};
+  final Map<String, CustomSoundtrackRecord> _custom = {};
+  final List<String> invalidatedTrackIds = [];
+
+  @override
+  List<DownloadedSoundtrackRecord> loadSoundtrackDownloads() =>
+      List.unmodifiable(_downloads.values);
+
+  @override
+  void saveSoundtrackDownload(DownloadedSoundtrackRecord record) {
+    _downloads[record.trackId] = record;
+  }
+
+  @override
+  void deleteSoundtrackDownload(String trackId) {
+    _downloads.remove(trackId);
+  }
+
+  @override
+  List<CustomSoundtrackRecord> loadSoundtrackCustomTracks() =>
+      List.unmodifiable(_custom.values);
+
+  @override
+  void saveSoundtrackCustomTrack(CustomSoundtrackRecord record) {
+    _custom[record.id] = record;
+  }
+
+  @override
+  void deleteSoundtrackCustomTrack(String id) {
+    _custom.remove(id);
+  }
+
+  @override
+  void deleteSoundtrackPlansUsingTrack(String trackId) {
+    invalidatedTrackIds.add(trackId);
   }
 }
 
@@ -881,6 +1415,7 @@ List<SoundtrackCue> parseSoundtrackCues(
   String content, {
   required List<SoundtrackPassage> passages,
   required int chapterLength,
+  List<SoundtrackTrack>? catalog,
 }) {
   final decoded = _decodePlannerJson(content);
   final rawCues = switch (decoded) {
@@ -893,7 +1428,10 @@ List<SoundtrackCue> parseSoundtrackCues(
   final candidates = <SoundtrackCue>[];
   for (final raw in rawCues) {
     if (raw is! Map) continue;
-    final track = _trackFor(raw['track'] ?? raw['trackId'] ?? raw['track_id']);
+    final track = _trackFor(
+      raw['track'] ?? raw['trackId'] ?? raw['track_id'],
+      catalog ?? soundtrackTracks,
+    );
     if (track == null) continue;
     final startRaw = raw['start'] ?? raw['startPassage'] ?? raw['from'];
     final endRaw = raw['end'] ?? raw['endPassage'] ?? raw['to'];
@@ -961,6 +1499,7 @@ List<SoundtrackCue> parseJevCues(
   required List<SoundtrackPassage> passages,
   required List<SoundtrackScene> scenes,
   required int chapterLength,
+  List<SoundtrackTrack>? catalog,
   double minConfidence = soundtrackMinJevConfidence,
 }) {
   final root = decoded is String ? _decodePlannerJson(decoded) : decoded;
@@ -982,7 +1521,10 @@ List<SoundtrackCue> parseJevCues(
     if (raw is! Map) continue;
     final choice = raw['choice'];
     if (choice is! String) continue;
-    final track = soundtrackTrackById(choice.trim());
+    final track = soundtrackTrackByIdIn(
+      catalog ?? soundtrackTracks,
+      choice.trim(),
+    );
     if (track == null) continue;
     final rawConfidence = raw['confidence'];
     final confidence = rawConfidence is num && rawConfidence.isFinite
@@ -1027,10 +1569,10 @@ List<SoundtrackCue> parseJevCues(
   ];
 }
 
-SoundtrackTrack? _trackFor(Object? raw) {
+SoundtrackTrack? _trackFor(Object? raw, Iterable<SoundtrackTrack> catalog) {
   if (raw is! String) return null;
   final value = raw.trim().toLowerCase();
-  for (final track in soundtrackTracks) {
+  for (final track in catalog) {
     if (track.id == value || track.title.toLowerCase() == value) return track;
   }
   return null;
