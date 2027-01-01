@@ -159,6 +159,30 @@ preview each one. Previews stop automatically after 24 seconds and release the
 audio player when the screen closes. The source & license action opens the
 Wikimedia Commons page for the recording.
 
+The **Music library** row opens a unified screen with three tabs: **Bundled**
+(six app excerpts), **Downloads** (the downloadable catalog grouped by mood,
+with storage usage, download all, mood packs, installed state, include-in-plans
+switches, previews, and delete), and **My music** (import local audio, edit
+metadata, include in AI plans, preview, and remove). The curated catalog in
+`tool/soundtrack_catalog_spec.ts` has 48 tracks (30 public-domain classical and
+18 CC0/CC BY Kevin MacLeod pieces, eight per mood); the bundled manifest
+`assets/soundtrack/catalog.json` currently contains only the one built test
+track, `km-horroriffic` (532,975 bytes). The remaining 47 tracks are not built
+or hosted yet. Built audio is uploaded manually to the GitHub release
+`soundtrack-catalog-v1` (`bun tool/build_soundtrack_catalog.ts` then
+`bun tool/upload_soundtrack_catalog.ts`); until that release exists, tapping
+Download for the one manifest entry reports a download failure.
+
+Downloaded catalog files are stored under
+`<library root>/.ascbook/soundtracks/catalog/`; imported My music files are
+copied under `<library root>/.ascbook/soundtracks/custom/` and deduped by
+SHA-256. Both are device-local: they are never bundled in the app, uploaded, or
+included in backups. Imported tracks start excluded from plans until a title,
+mood group, at least one trait, energy/warmth (1–5), and default volume
+(10–80%) are set. Deleting a downloaded or custom track removes its audio file
+and registry row and clears stored plans that reference it. Only track metadata
+from the plannable catalog is sent to planners.
+
 Settings saved before the provider selector existed are read as
 OpenAI-compatible, since that is what their endpoint and model meant.
 
@@ -167,12 +191,16 @@ already stored on that device while applying the backed-up provider, switch,
 endpoint, model, and volume.
 
 Soundtrack plans are per-book data, not settings: they live in
-`soundtrack_plans` (schema version 7) with the chapter fingerprint, cues,
-provider, model, and save time. Every normal plan is stored automatically;
-**Index full book** in the reader's Soundtrack sheet plans every remaining
-chapter at once after showing an approximate request/token/cost estimate.
-Plans are included in book backup snapshots and validated against chapter text
-when reopened. **Refresh plans** replaces the current and next chapters only.
+`soundtrack_plans` (schema version 7; schema v8 adds the music registry tables
+`soundtrack_downloads` and `soundtrack_custom_tracks`) with the chapter
+fingerprint, cues, provider, model, and save time. Every normal plan is stored
+automatically; **Index full book** in the reader's Soundtrack sheet plans every
+remaining chapter at once after showing an approximate request/token/cost
+estimate that includes the current plannable catalog metadata. Plans are
+included in book backup snapshots and validated against chapter text when
+reopened; restore drops a plan that references a track missing on the device so
+the chapter can be planned again. **Refresh plans** replaces the current and
+next chapters only.
 
 ## Daily goal
 
@@ -231,6 +259,9 @@ Per-book overrides are cached in memory (up to 32 entries) and persisted in
 - Installed dictionaries.
 - The read-aloud sleep timer.
 - The soundtrack API key (portable fields are backed up; the key is local).
+- Downloaded catalog audio, imported My music audio, and their registry rows.
+  Book backup snapshots keep soundtrack plans, but audio is never included;
+  plans referencing tracks missing on the restoring device are rejected.
 
 Imported fonts are device-specific; the others are either derivable or not
 worth carrying across installs.
