@@ -166,6 +166,14 @@ The API key is omitted from backup snapshots. Restoring a backup keeps the key
 already stored on that device while applying the backed-up provider, switch,
 endpoint, model, and volume.
 
+Soundtrack plans are per-book data, not settings: they live in
+`soundtrack_plans` (schema version 7) with the chapter fingerprint, cues,
+provider, model, and save time. Every normal plan is stored automatically;
+**Index full book** in the reader's Soundtrack sheet plans every remaining
+chapter at once after showing an approximate request/token/cost estimate.
+Plans are included in book backup snapshots and validated against chapter text
+when reopened. **Refresh plans** replaces the current and next chapters only.
+
 ## Daily goal
 
 A minutes-per-day goal, 5–120 minutes in five-minute steps, default 20. Each

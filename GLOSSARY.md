@@ -127,6 +127,9 @@ _Avoid_: ambient mode, background music (it is not always on)
 **Soundtrack Cue**:
 A planned section of one EPUB chapter, stored as passage numbers and character offsets, with a bundled track, volume, and reader-facing reason. A chapter has at most three cues, and no cue or set of cues may cover most of the chapter. A cue only plays while the reading position is within its range.
 
+**Full-Book Index**:
+The saved soundtrack plans for every spine item of one EPUB, created chapter by chapter by **Index full book** or accumulated during reading. Plans live in `soundtrack_plans` with a chapter fingerprint, cues, provider, model, and timestamp; they are validated on reopen, included in backups, and reused without planner calls while the chapter text is unchanged.
+
 **Bundled Track**:
 One of six excerpts from public-domain, CC0, or CC BY recordings of public-domain classical works, packaged in `assets/audio/` for the **Reading Soundtrack** and listed with composer, performer, traits, and source license. Tracks are selected by the model through **Soundtrack Cues**; they are not streamed or fetched at runtime.
 

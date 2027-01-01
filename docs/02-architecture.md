@@ -79,10 +79,11 @@ database and the library folder.
 ## Database
 
 `lib/core/db/app_database.dart` opens the database, enables foreign keys and
-WAL, and runs numbered migrations. The current schema version is 3. Migration 2
-added Readest hash support and `reading_events`; migration 3 replaced the old
+WAL, and runs numbered migrations. The current schema version is 7. Migration
+2 added Readest hash support and `reading_events`; migration 3 replaced the old
 `bookmarks` table with the unified `book_notes` table and copied existing
-bookmarks into it.
+bookmarks into it; migrations 5–6 added the sync and cloud-book tables;
+migration 7 added `soundtrack_plans`.
 
 The schema groups into:
 
@@ -96,6 +97,11 @@ The schema groups into:
   `reading_events`.
 - **Statistics** — `sessions`, `session_days`, `reading_days`, `book_stats`.
 - **Settings and search** — `settings`, `book_settings`, `book_search`.
+- **Reading soundtrack** — `soundtrack_plans`, one persisted plan per
+  `(book_id, spine_index)` with the chapter fingerprint, title, length, cues
+  JSON, provider/model that generated it, and save time. Rows cascade with the
+  book; `deleteAllBooks` clears them explicitly. Full-book restore replaces a
+  book's plans from its backup snapshot when that field is present.
 
 `reading_events` and the written subset of `book_stats` are the live source of
 statistics. The richer session tables (`sessions`, `session_days`,
@@ -179,9 +185,14 @@ sent. `RoutingSoundtrackPlanner` selects one of two clients:
 Both prompts send the rich catalog metadata; the works are famous public-domain
 compositions, so models can also use their public knowledge of the pieces.
 Returned cues are validated locally: unknown tracks, overlaps, and cues that
-would cover too much of the chapter are discarded. Plans live in memory for the
-reader session; settings persist under `reader.soundtrack`. See
-[04](04-readers.md#reading-soundtrack).
+would cover too much of the chapter are discarded. Every completed plan —
+including empty and blank-chapter plans — is saved to `soundtrack_plans` as
+soon as it is created, validated against the chapter fingerprint on the next
+reader open, and reused without a planner call while the fingerprint and
+chapter length still match. The Soundtrack sheet can index the whole book in
+one sequential run, shows a local request/token/cost estimate before starting,
+and saves each chapter as it finishes. Settings persist under
+`reader.soundtrack`. See [04](04-readers.md#reading-soundtrack).
 
 Playback uses `audioplayers` over six MP3 excerpts in `assets/audio/`. They are
 cut from public-domain, CC0, or CC BY 3.0 recordings of public-domain classical

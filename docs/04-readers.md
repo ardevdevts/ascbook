@@ -268,9 +268,52 @@ works are famous public-domain compositions, a model can combine its public
 knowledge of the music with that metadata instead of relying on a made-up
 title alone.
 
-Plans are cached in memory for the reader session and keyed by a SHA-1
-fingerprint of the chapter text. The planner is never called while the feature
-is off or not fully configured.
+Every completed plan is saved through the repository to the
+`soundtrack_plans` table, keyed by book id and spine index, with the chapter
+fingerprint, chapter length, cues, provider, model, and save time. Empty cue
+plans and blank-chapter plans (`chapterLength` 0) are stored too, so a fully
+indexed book needs no planner calls on later opens. On load, a stored plan is
+reused only after its SHA-1 fingerprint and chapter length match the chapter's
+current reading text; otherwise the chapter is planned again and the row is
+overwritten. The planner is never called while the feature is off or not fully
+configured.
+
+### Indexing the full book
+
+The Soundtrack sheet has an **Index full book** section. It runs only in the
+reader, because chapter text comes from the open EPUB. Tapping it opens a
+confirmation dialog that first computes a local estimate without calling the
+network:
+
+- It loads each chapter's text and builds the same prompt/body the planner
+  would send, then estimates tokens at roughly 4 characters per token.
+- It reports how many chapters are already indexed and reusable, how many API
+  requests are needed, and the approximate input tokens.
+- For the free Jev route (`*.opencode.ai` endpoint with a `-free` model) the
+  estimated cost is `$0`.
+- For a paid Jev model it estimates USD at Jev's current list price of $0.042
+  per million input tokens (output tokens are free).
+- For the OpenAI-compatible provider it shows requests and tokens but leaves
+  the dollar amount to the reader, since provider pricing is unknown.
+- **Re-analyze chapters that are already indexed** forces every readable
+  chapter through the planner again (and updates the estimate to cover them).
+- **Start indexing** runs chapters sequentially in spine order. Each finished
+  chapter is saved immediately; existing valid plans are reused unless
+  re-analysis is on; blank chapters are saved as empty length-0 plans without a
+  request.
+- Progress (`Chapter X of Y`, current title, progress bar) stays visible in the
+  sheet while the reader remains open. Closing the sheet does not stop the
+  run; closing the reader or switching the soundtrack off does.
+- The run stops at the first failure, keeps every plan already stored, and
+  shows the error with the processed/planned counts. After success the sheet
+  reports how many plans were created and reused.
+
+Because plans are saved, reopening an indexed book plays its cues with no
+planner calls. Removing the plans happens with the book row (hard delete or
+replace restore), while soft-delete keeps them alongside the rest of the
+book's data. The backup snapshot carries each book's plans, including the
+provider/model metadata; restoring a snapshot replaces that book's plans when
+the archive contains them. The API key is never part of a plan or backup.
 
 ### Keeping music rare
 
@@ -344,11 +387,13 @@ including the CC BY 3.0 notice for Kevin MacLeod's recording. Settings →
 Soundtrack lists the works with composer, performer, mood, traits, and license,
 links to the source page, and offers a 24-second preview player.
 
-Plans are not persisted: reopening a book plans its chapters again. Network
-failures, a rejected key, a timeout, or an invalid response leave the reader
-silent and show the error in the Soundtrack sheet, where the reader can retry
-with **Refresh plans**. Jev API keys are optional and, like the
-OpenAI-compatible key, are stored with local settings and left out of backups.
+Network failures, a rejected key, a timeout, or an invalid response leave the
+reader silent and show the error in the Soundtrack sheet, where the reader can
+retry with **Refresh plans** (current and next chapter) or **Index full book**.
+Jev API keys are optional and, like the OpenAI-compatible key, are stored with
+local settings and left out of backups. Stale plans left by a replaced EPUB
+file are detected by fingerprint and overwritten; rows with corrupt JSON or
+removed track ids are ignored defensively.
 
 The Jev free test route is a limited-time third-party offering and may change
 or start requiring an OpenCode key; adding a key to the Jev settings or

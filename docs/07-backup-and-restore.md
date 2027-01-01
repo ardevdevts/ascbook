@@ -11,7 +11,7 @@ Archives are written to `<library root>/backups/` with the name
 
 | Entry | Contents |
 |-------|----------|
-| `library.json` | One object per book in Readest's shape, plus a full Mestiora snapshot under `ascbook` |
+| `library.json` | One object per book in Readest's shape, plus a full Mestiora snapshot under `ascbook` (including book settings and saved soundtrack plans) |
 | `statistics.json` | Books and their reading events, keyed by Readest MD5 |
 | `settings.json` | App and reader theme modes, reader themes, typography, library view, reading preferences, speech settings, soundtrack preferences (without the API key), daily goal and its history |
 | `<md5>/<file>` | The book file (optional) |
@@ -109,8 +109,6 @@ count.
 - The soundtrack API key. The portable settings include the soundtrack switch,
   provider, endpoint, model, and volume, but the key stays on the device that
   entered it; restoring keeps the current device's key.
-- Plan-generated soundtrack cues (plans are in-memory and re-created by the
-  configured endpoint when needed).
 - Anything on a server: backups are local files. Restoring on another machine
   requires copying the archive.
 
