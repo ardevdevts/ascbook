@@ -25,6 +25,16 @@ class _FakePreviewAudio implements SoundtrackAudio {
   }
 
   @override
+  Future<void> playFile(
+    String filePath, {
+    required double volume,
+    Duration fadeIn = Duration.zero,
+  }) async {
+    played.add(filePath);
+    volumes.add(volume);
+  }
+
+  @override
   Future<void> setVolume(double volume) async {}
 
   @override

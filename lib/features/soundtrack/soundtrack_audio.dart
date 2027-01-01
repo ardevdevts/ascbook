@@ -13,6 +13,14 @@ abstract interface class SoundtrackAudio {
     Duration fadeIn = Duration.zero,
   });
 
+  /// Starts looping the local audio file at [filePath], fading in to [volume]
+  /// over [fadeIn]. Replaces any current track.
+  Future<void> playFile(
+    String filePath, {
+    required double volume,
+    Duration fadeIn = Duration.zero,
+  });
+
   /// Changes the volume of the current track immediately.
   Future<void> setVolume(double volume);
 
@@ -47,6 +55,19 @@ class AudioPlayersSoundtrackAudio implements SoundtrackAudio {
     String assetPath, {
     required double volume,
     Duration fadeIn = Duration.zero,
+  }) => _playSource(AssetSource(assetPath), volume: volume, fadeIn: fadeIn);
+
+  @override
+  Future<void> playFile(
+    String filePath, {
+    required double volume,
+    Duration fadeIn = Duration.zero,
+  }) => _playSource(DeviceFileSource(filePath), volume: volume, fadeIn: fadeIn);
+
+  Future<void> _playSource(
+    Source source, {
+    required double volume,
+    Duration fadeIn = Duration.zero,
   }) async {
     if (_disposed) return;
     final generation = ++_generation;
@@ -55,7 +76,7 @@ class AudioPlayersSoundtrackAudio implements SoundtrackAudio {
     if (generation != _generation || _disposed) return;
     await _player.setReleaseMode(ReleaseMode.loop);
     final startVolume = fadeIn > Duration.zero ? 0.0 : _volume;
-    await _player.play(AssetSource(assetPath), volume: startVolume);
+    await _player.play(source, volume: startVolume);
     if (generation != _generation || _disposed) return;
     if (fadeIn > Duration.zero) {
       unawaited(_fadeIn(fadeIn, generation));

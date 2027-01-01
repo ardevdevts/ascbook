@@ -25,6 +25,7 @@ class _FakePlanner implements SoundtrackPlanner {
     required int chapterNumber,
     required String chapterTitle,
     required String chapterText,
+    List<SoundtrackTrack>? catalog,
   }) async {
     calls++;
     return cues[chapterNumber] ?? const [];
@@ -44,6 +45,15 @@ class _FakeAudio implements SoundtrackAudio {
     Duration fadeIn = Duration.zero,
   }) async {
     played.add(assetPath);
+  }
+
+  @override
+  Future<void> playFile(
+    String filePath, {
+    required double volume,
+    Duration fadeIn = Duration.zero,
+  }) async {
+    played.add(filePath);
   }
 
   @override

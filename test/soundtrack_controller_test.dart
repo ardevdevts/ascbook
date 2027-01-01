@@ -21,6 +21,7 @@ class FakePlanner implements SoundtrackPlanner {
     required int chapterNumber,
     required String chapterTitle,
     required String chapterText,
+    List<SoundtrackTrack>? catalog,
   }) async {
     requestedChapters.add(chapterNumber);
     if (failingChapters.contains(chapterNumber)) {
@@ -69,6 +70,16 @@ class FakeAudio implements SoundtrackAudio {
     final error = playError;
     if (error != null) throw error;
     playedAssets.add(assetPath);
+    playedVolumes.add(volume);
+  }
+
+  @override
+  Future<void> playFile(
+    String filePath, {
+    required double volume,
+    Duration fadeIn = Duration.zero,
+  }) async {
+    playedAssets.add(filePath);
     playedVolumes.add(volume);
   }
 
