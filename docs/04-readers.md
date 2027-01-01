@@ -252,14 +252,17 @@ after the book opens. For the current spine item it:
    the supplied plannable track ids plus `none`. Instructions ask which single track, if any, fits that scene as a
    sparse background bed, matching its dominant tone including danger and
    pursuit. A keyless request omits the `Authorization` header; when a key is
-   configured it is sent as a bearer token. HTTP 429/529 responses are retried
-   once after 700 ms. Only typed `choice` / `confidence` answers are used;
-   Jev never returns free-form text, passage offsets, or playback commands.
+   configured it is sent as a bearer token. Transient HTTP failures (timeouts,
+   408/429/529 rate limits, 5xx, and network errors) are retried up to three
+   attempts with exponential backoff (500 ms, then 1 s). Only typed `choice` /
+   `confidence` answers are used; Jev never returns free-form text, passage
+   offsets, or playback commands.
 
    **OpenAI-compatible.** `OpenAiSoundtrackClient` sends the same plannable
    catalog and passages to Chat Completions, asks for a JSON object with 0–3
    cues, and uses `response_format: json_object`. It retries once without
-   `response_format` if the endpoint returns HTTP 400.
+   `response_format` if the endpoint returns HTTP 400, and uses the same
+   transient-failure retry and backoff policy as the Jev client.
 
 4. Pre-plans the next readable, non-empty spine item while the reader reads the
    current one. Blank or non-text spine items are skipped.
@@ -304,16 +307,22 @@ network:
   the dollar amount to the reader, since provider pricing is unknown.
 - **Re-analyze chapters that are already indexed** forces every readable
   chapter through the planner again (and updates the estimate to cover them).
-- **Start indexing** runs chapters sequentially in spine order. Each finished
+- **Start indexing** runs up to four chapter planner requests concurrently
+  (bounded concurrency), claiming chapters in spine order. Each finished
   chapter is saved immediately; existing valid plans are reused unless
   re-analysis is on; blank chapters are saved as empty length-0 plans without a
   request.
+- Transient planner failures (timeouts, rate limits, 5xx, network errors) are
+  retried with exponential backoff before a chapter is marked failed. A chapter
+  that still fails is reported in the run error but does not abort the rest of
+  the book, and every plan already stored is kept.
 - Progress (`Chapter X of Y`, current title, progress bar) stays visible in the
   sheet while the reader remains open. Closing the sheet does not stop the
-  run; closing the reader or switching the soundtrack off does.
-- The run stops at the first failure, keeps every plan already stored, and
-  shows the error with the processed/planned counts. After success the sheet
-  reports how many plans were created and reused.
+  run; closing the reader or switching the soundtrack off stops new chapters
+  and cancels pending retry waits.
+- After a run with failures the sheet shows the error with the processed and
+  planned counts. After success it reports how many plans were created and
+  reused.
 
 Because plans are saved, reopening an indexed book plays its cues with no
 planner calls. Removing the plans happens with the book row (hard delete or

@@ -205,8 +205,10 @@ including empty and blank-chapter plans — is saved to `soundtrack_plans` as
 soon as it is created, validated against the chapter fingerprint on the next
 reader open, and reused without a planner call while the fingerprint and
 chapter length still match. The Soundtrack sheet can index the whole book in
-one sequential run, shows a local request/token/cost estimate before starting,
-and saves each chapter as it finishes. Settings persist under
+one bounded-concurrency run (up to four chapter planner requests in flight),
+retries transient failures with exponential backoff without letting one failed
+chapter abort the rest, shows a local request/token/cost estimate before
+starting, and saves each chapter as it finishes. Settings persist under
 `reader.soundtrack`. See [04](04-readers.md#reading-soundtrack).
 
 Playback uses `audioplayers` over six bundled MP3 excerpts in `assets/audio/`
