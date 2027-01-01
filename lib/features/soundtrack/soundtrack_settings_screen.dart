@@ -1,0 +1,496 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart'
+    hide CornerRounding, RoundedPolygon;
+
+import '../../core/app_back_button.dart';
+import '../../core/app_icon_button.dart';
+import '../../core/app_icons.dart';
+import '../../core/app_switch_tile.dart';
+import '../../l10n/strings.dart';
+import '../settings/app_settings.dart';
+import '../settings/settings_widgets.dart';
+import 'soundtrack_audio.dart';
+import 'soundtrack_models.dart';
+
+/// Settings for the optional AI-cued reading soundtrack.
+class SoundtrackSettingsScreen extends StatefulWidget {
+  const SoundtrackSettingsScreen({
+    super.key,
+    required this.settings,
+    this.previewAudioFactory,
+  });
+
+  final AppSettingsController settings;
+
+  /// Test seam for track previews. Defaults to `audioplayers`.
+  final SoundtrackAudio Function()? previewAudioFactory;
+
+  @override
+  State<SoundtrackSettingsScreen> createState() =>
+      _SoundtrackSettingsScreenState();
+}
+
+class _SoundtrackSettingsScreenState extends State<SoundtrackSettingsScreen> {
+  late final TextEditingController _endpoint;
+  late final TextEditingController _model;
+  late final TextEditingController _apiKey;
+  late final _PreviewController _preview;
+  bool _obscureKey = true;
+
+  AppSettingsController get _settings => widget.settings;
+
+  @override
+  void initState() {
+    super.initState();
+    final soundtrack = _settings.soundtrack;
+    _endpoint = TextEditingController(text: soundtrack.endpoint);
+    _model = TextEditingController(text: soundtrack.model);
+    _apiKey = TextEditingController(text: soundtrack.apiKey);
+    _preview = _PreviewController(
+      widget.previewAudioFactory ?? AudioPlayersSoundtrackAudio.new,
+      onError: _onPreviewError,
+    );
+  }
+
+  @override
+  void dispose() {
+    _preview.dispose();
+    _endpoint.dispose();
+    _model.dispose();
+    _apiKey.dispose();
+    super.dispose();
+  }
+
+  void _onPreviewError() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text(AppStrings.soundtrackPreviewFailed)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([_settings, _preview]),
+      builder: (context, _) {
+        final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
+        final soundtrack = _settings.soundtrack;
+        final blockedReason = !soundtrack.enabled
+            ? null
+            : !soundtrack.hasConnection
+            ? AppStrings.soundtrackNeedsConnection
+            : null;
+        return Scaffold(
+          appBar: AppBar(
+            leading: const AppBackButton(),
+            title: const Text(AppStrings.soundtrackSection),
+          ),
+          body: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 760),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+                children: [
+                  const SettingsSectionHeader(
+                    title: AppStrings.soundtrackSection,
+                    description: AppStrings.soundtrackSettingsDescription,
+                  ),
+                  SettingsPanel(
+                    children: [
+                      AppSwitchTile(
+                        key: const ValueKey('soundtrack-enable'),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        controlAffinity: ListTileControlAffinity.trailing,
+                        secondary: const AppIcon(AppIcons.music, size: 20),
+                        title: const Text(AppStrings.soundtrackEnableLabel),
+                        subtitle: const Text(
+                          AppStrings.soundtrackEnableDescription,
+                        ),
+                        value: soundtrack.enabled,
+                        onChanged: _settings.setSoundtrackEnabled,
+                      ),
+                      if (blockedReason != null) ...[
+                        Divider(
+                          height: 0.6,
+                          thickness: 0.6,
+                          indent: 16,
+                          endIndent: 16,
+                          color: scheme.outlineVariant,
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AppIcon(
+                                AppIcons.warning,
+                                size: 18,
+                                color: scheme.error,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  blockedReason,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.error,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  const SettingsSectionHeader(
+                    title: AppStrings.soundtrackConnectionSection,
+                    description: AppStrings.soundtrackConnectionDescription,
+                  ),
+                  SettingsPanel(
+                    children: [
+                      _SettingsField(
+                        child: TextField(
+                          key: const ValueKey('soundtrack-endpoint'),
+                          controller: _endpoint,
+                          keyboardType: TextInputType.url,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          textInputAction: TextInputAction.next,
+                          onChanged: _settings.setSoundtrackEndpoint,
+                          onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                          decoration: InputDecoration(
+                            labelText: AppStrings.soundtrackEndpointLabel,
+                            hintText: AppStrings.soundtrackEndpointHint,
+                            prefixIcon: const Padding(
+                              padding: EdgeInsets.only(left: 12, right: 8),
+                              child: AppIcon(AppIcons.sparkles, size: 20),
+                            ),
+                            prefixIconConstraints: const BoxConstraints(
+                              minWidth: 0,
+                              minHeight: 0,
+                            ),
+                            errorText: soundtrack.hasEndpoint
+                                ? null
+                                : AppStrings.soundtrackEndpointInvalid,
+                          ),
+                        ),
+                      ),
+                      _SettingsField(
+                        child: TextField(
+                          key: const ValueKey('soundtrack-model'),
+                          controller: _model,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          textInputAction: TextInputAction.next,
+                          onChanged: _settings.setSoundtrackModel,
+                          onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                          decoration: InputDecoration(
+                            labelText: AppStrings.soundtrackModelLabel,
+                            hintText: AppStrings.soundtrackModelHint,
+                            prefixIcon: const Padding(
+                              padding: EdgeInsets.only(left: 12, right: 8),
+                              child: AppIcon(AppIcons.sparkles, size: 20),
+                            ),
+                            prefixIconConstraints: const BoxConstraints(
+                              minWidth: 0,
+                              minHeight: 0,
+                            ),
+                            errorText: soundtrack.model.trim().isEmpty
+                                ? AppStrings.soundtrackModelRequired
+                                : null,
+                          ),
+                        ),
+                      ),
+                      _SettingsField(
+                        child: TextField(
+                          key: const ValueKey('soundtrack-api-key'),
+                          controller: _apiKey,
+                          obscureText: _obscureKey,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          textInputAction: TextInputAction.done,
+                          onChanged: _settings.setSoundtrackApiKey,
+                          onTapOutside: (_) => FocusScope.of(context).unfocus(),
+                          onSubmitted: (_) => FocusScope.of(context).unfocus(),
+                          decoration: InputDecoration(
+                            labelText: AppStrings.soundtrackApiKeyLabel,
+                            prefixIcon: const Padding(
+                              padding: EdgeInsets.only(left: 12, right: 8),
+                              child: AppIcon(AppIcons.key, size: 20),
+                            ),
+                            prefixIconConstraints: const BoxConstraints(
+                              minWidth: 0,
+                              minHeight: 0,
+                            ),
+                            suffixIcon: AppIconButton(
+                              key: const ValueKey('soundtrack-reveal-key'),
+                              tooltip: _obscureKey
+                                  ? AppStrings.soundtrackShowApiKey
+                                  : AppStrings.soundtrackHideApiKey,
+                              onPressed: () =>
+                                  setState(() => _obscureKey = !_obscureKey),
+                              variant: AppIconButtonVariant.standard,
+                              size: AppIconButtonSize.xs,
+                              inflateHitTarget: false,
+                              icon: AppIcon(AppIcons.preview, size: 18),
+                            ),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                        child: Text(
+                          AppStrings.soundtrackApiKeyNote,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  const SettingsSectionHeader(
+                    title: AppStrings.soundtrackVolumeSection,
+                    description: AppStrings.soundtrackVolumeDescription,
+                  ),
+                  SettingsPanel(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 2),
+                        child: Row(
+                          children: [
+                            const AppIcon(AppIcons.volume, size: 20),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                AppStrings.soundtrackVolumeSection,
+                                style: theme.textTheme.bodyLargeEmphasized,
+                              ),
+                            ),
+                            Text(
+                              AppStrings.readingDimPercent(
+                                (soundtrack.volume * 100).round(),
+                              ),
+                              style: theme.textTheme.labelLargeEmphasized
+                                  ?.copyWith(
+                                    color: scheme.primary,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+                        child: Slider(
+                          key: const ValueKey('soundtrack-volume'),
+                          value: soundtrack.volume,
+                          min: 0.1,
+                          max: 1.0,
+                          divisions: 18,
+                          label: AppStrings.readingDimPercent(
+                            (soundtrack.volume * 100).round(),
+                          ),
+                          onChanged: _settings.setSoundtrackVolume,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  const SettingsSectionHeader(
+                    title: AppStrings.soundtrackBundledSection,
+                    description: AppStrings.soundtrackBundledDescription,
+                  ),
+                  SettingsPanel(
+                    padding: EdgeInsets.zero,
+                    children: [
+                      for (var i = 0; i < soundtrackTracks.length; i++) ...[
+                        if (i > 0)
+                          Divider(
+                            height: 0.6,
+                            thickness: 0.6,
+                            indent: 16,
+                            endIndent: 16,
+                            color: scheme.outlineVariant,
+                          ),
+                        _TrackRow(
+                          track: soundtrackTracks[i],
+                          playing: _preview.playingId == soundtrackTracks[i].id,
+                          onToggle: () => unawaited(
+                            _preview.toggle(
+                              soundtrackTracks[i],
+                              soundtrack.volume,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _SettingsField extends StatelessWidget {
+  const _SettingsField({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: child,
+    );
+  }
+}
+
+class _TrackRow extends StatelessWidget {
+  const _TrackRow({
+    required this.track,
+    required this.playing,
+    required this.onToggle,
+  });
+
+  final SoundtrackTrack track;
+  final bool playing;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 16, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppIconButton(
+            key: ValueKey('soundtrack-preview-${track.id}'),
+            tooltip: playing
+                ? AppStrings.soundtrackStopPreview
+                : AppStrings.soundtrackPreviewTrack,
+            onPressed: onToggle,
+            variant: AppIconButtonVariant.tonal,
+            size: AppIconButtonSize.sm,
+            icon: AppIcon(playing ? AppIcons.stop : AppIcons.play, size: 20),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(track.title, style: theme.textTheme.titleMediumEmphasized),
+                const SizedBox(height: 2),
+                Text(
+                  track.mood,
+                  style: theme.textTheme.labelMediumEmphasized?.copyWith(
+                    color: playing ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  track.description,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One preview player for the bundled music list.
+///
+/// The audio player is created on first preview so opening this screen does
+/// not touch platform audio at all.
+class _PreviewController extends ChangeNotifier {
+  _PreviewController(this._audioFactory, {required this.onError});
+
+  final SoundtrackAudio Function() _audioFactory;
+  final VoidCallback onError;
+  SoundtrackAudio? _audio;
+  String? _playingId;
+  Timer? _autoStop;
+  int _generation = 0;
+  bool _disposed = false;
+
+  SoundtrackAudio get _player => _audio ??= _audioFactory();
+  String? get playingId => _playingId;
+
+  Future<void> toggle(SoundtrackTrack track, double volume) async {
+    if (_playingId == track.id) {
+      await _stop(notify: true);
+      return;
+    }
+    await _stop(notify: false);
+    if (_disposed) return;
+    final generation = ++_generation;
+    _playingId = track.id;
+    notifyListeners();
+    try {
+      await _player.playAsset(
+        track.assetPath,
+        volume: clampSoundtrackVolume(volume),
+        fadeIn: const Duration(milliseconds: 250),
+      );
+    } on Object {
+      if (_disposed || generation != _generation) return;
+      _playingId = null;
+      notifyListeners();
+      onError();
+      return;
+    }
+    if (_disposed || generation != _generation) {
+      unawaited(_player.stop());
+      return;
+    }
+    _autoStop = Timer(const Duration(seconds: 24), () {
+      unawaited(_stop(notify: true));
+    });
+  }
+
+  Future<void> _stop({required bool notify}) async {
+    _autoStop?.cancel();
+    _autoStop = null;
+    _generation++;
+    final wasPlaying = _playingId != null;
+    _playingId = null;
+    if (notify && wasPlaying) notifyListeners();
+    if (wasPlaying) {
+      await _player.stop(fadeOut: const Duration(milliseconds: 300));
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _autoStop?.cancel();
+    _generation++;
+    _playingId = null;
+    final audio = _audio;
+    _audio = null;
+    if (audio != null) {
+      unawaited(audio.stop());
+      unawaited(audio.dispose());
+    }
+    super.dispose();
+  }
+}

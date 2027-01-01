@@ -61,6 +61,7 @@ dependencies:
   inspire_blur: ^0.4.1
   hugeicons: ^4.5.0
   material_new_shapes: ^1.0.0
+  audioplayers: ^6.8.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -84,6 +85,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/icon/splash_mark.png
+    - assets/audio/
   fonts:
     - family: Google Sans
       fonts:
