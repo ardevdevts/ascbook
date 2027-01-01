@@ -22,6 +22,9 @@ import '../dictionary/dictionary_lookup_sheet.dart';
 import '../library/book_record.dart';
 import '../library/library_repository.dart';
 import '../settings/app_settings.dart';
+import '../soundtrack/reader_soundtrack_sheet.dart';
+import '../soundtrack/soundtrack_controller.dart';
+import '../soundtrack/soundtrack_settings_screen.dart';
 import '../stats/reading_pace.dart';
 import '../stats/reading_tracker.dart';
 import '../tts/speech_engine.dart';
@@ -89,6 +92,12 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   BookReadingPace? _pace;
   Timer? _paceTimer;
   TtsController? _tts;
+  SoundtrackController? _soundtrack;
+  SoundtrackPlayingCue? _soundtrackHudCue;
+  Timer? _soundtrackHudTimer;
+  String? _shownSoundtrackError;
+  bool _soundtrackBackground = false;
+  bool _soundtrackCovered = false;
   ReaderNote? _footnote;
   late final ReaderGestureController _gestureController;
   ReaderColors? _appliedColors;
@@ -444,11 +453,21 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
       if (_keepAwake) unawaited(setKeepAwake(true));
       unawaited(setReaderFullscreen(true));
       unawaited(_gestureController.resumeDeviceControls());
+      _soundtrackBackground = false;
+      _syncSoundtrackSuspension();
     } else {
       _tracker?.pause();
       unawaited(setKeepAwake(false));
       unawaited(_gestureController.pauseDeviceControls());
+      _soundtrackBackground = true;
+      _syncSoundtrackSuspension();
     }
+  }
+
+  void _syncSoundtrackSuspension() {
+    _soundtrack?.setLifecycleSuspended(
+      _soundtrackBackground || _soundtrackCovered,
+    );
   }
 
   int get _trackTotalPages =>
@@ -462,6 +481,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   }
 
   void _onTtsChanged() {
+    _soundtrack?.setSpeechActive(_tts?.isActive == true);
     if (mounted) setState(() {});
   }
 
@@ -585,6 +605,20 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
         _book = book;
         _controller = controller;
       });
+      final soundtrack = SoundtrackController(
+        settings: widget.settings,
+        bookTitle: widget.book.title,
+        chapterCount: book.spine.items.length,
+        loadChapter: _loadSoundtrackChapter,
+        resolveCueRange: _resolveSoundtrackCueRange,
+      )..addListener(_onSoundtrackChanged);
+      _soundtrack = soundtrack;
+      if (_tts?.isActive == true) soundtrack.setSpeechActive(true);
+      final lifecycle = WidgetsBinding.instance.lifecycleState;
+      _soundtrackBackground =
+          lifecycle != null && lifecycle != AppLifecycleState.resumed;
+      _syncSoundtrackSuspension();
+      _syncSoundtrackPosition();
       final repository = widget.repository;
       if (repository != null) {
         _annotations = repository.bookNotes(widget.book.id);
@@ -663,9 +697,115 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     );
   }
 
+  void _syncSoundtrackPosition() {
+    final state = _controller?.value;
+    final chapter = state?.chapter;
+    if (state == null || chapter == null) return;
+    _soundtrack?.setReadingPosition(chapter.spineIndex, state.position);
+  }
+
+  void _onSoundtrackChanged() {
+    if (!mounted) return;
+    final controller = _soundtrack;
+    final playing = controller?.playingCue;
+    if (playing?.key != _soundtrackHudCue?.key) {
+      _soundtrackHudTimer?.cancel();
+      _soundtrackHudCue = playing;
+      if (playing != null) {
+        _soundtrackHudTimer = Timer(const Duration(seconds: 6), () {
+          if (mounted) setState(() => _soundtrackHudCue = null);
+        });
+      }
+    }
+    final error = controller?.playbackError;
+    if (error != null && error != _shownSoundtrackError) {
+      _shownSoundtrackError = error;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _showSnackBar(AppStrings.soundtrackPlaybackFailed(error));
+        }
+      });
+    }
+    setState(() {});
+  }
+
+  Future<SoundtrackChapterContent?> _loadSoundtrackChapter(int spine) async {
+    final book = _book;
+    final controller = _controller;
+    if (book == null ||
+        controller == null ||
+        spine < 0 ||
+        spine >= book.spine.items.length) {
+      return null;
+    }
+    final text = await controller.textBetween(
+      DocumentPosition(spine, 0, 0),
+      DocumentPosition(spine, 1 << 30, 0),
+    );
+    return SoundtrackChapterContent(
+      spineIndex: spine,
+      title: _soundtrackChapterTitle(book, spine),
+      text: text,
+    );
+  }
+
+  String _soundtrackChapterTitle(EpubBook book, int spine) {
+    final path = book.spine.items[spine].item.path;
+    String? title;
+    void visit(List<NavPoint> points) {
+      for (final point in points) {
+        final label = point.label.trim();
+        if (point.path == path && label.isNotEmpty) title = label;
+        visit(point.children);
+      }
+    }
+
+    visit(book.navigation.toc);
+    return title ?? AppStrings.chapterNumber(spine + 1);
+  }
+
+  Future<SoundtrackCueRange?> _resolveSoundtrackCueRange(
+    int spine,
+    int startOffset,
+    int endOffset,
+  ) async {
+    final controller = _controller;
+    if (controller == null) return null;
+    final chapterStart = DocumentPosition(spine, 0, 0);
+    final start = await controller.positionAfter(chapterStart, startOffset);
+    final end = await controller.positionAfter(chapterStart, endOffset);
+    return SoundtrackCueRange(start: start, end: end);
+  }
+
+  Future<void> _openSoundtrack() async {
+    final soundtrack = _soundtrack;
+    if (soundtrack == null) return;
+    _hideChrome();
+    await showReaderSoundtrackSheet(
+      context,
+      controller: soundtrack,
+      onOpenSettings: () => unawaited(_openSoundtrackSettings()),
+    );
+  }
+
+  Future<void> _openSoundtrackSettings() async {
+    if (!mounted) return;
+    _soundtrackCovered = true;
+    _syncSoundtrackSuspension();
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => SoundtrackSettingsScreen(settings: widget.settings),
+      ),
+    );
+    if (!mounted) return;
+    _soundtrackCovered = false;
+    _syncSoundtrackSuspension();
+  }
+
   void _onControllerChanged() {
     final state = _controller?.value;
     if (state == null) return;
+    _syncSoundtrackPosition();
     final next = state.estimatedTotalPages;
     if (next <= 0) return;
     if (state.layoutComplete) {
@@ -1078,6 +1218,11 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
   void dispose() {
     _chromeTimer?.cancel();
     _paceTimer?.cancel();
+    _soundtrackHudTimer?.cancel();
+    final soundtrack = _soundtrack;
+    _soundtrack = null;
+    soundtrack?.removeListener(_onSoundtrackChanged);
+    soundtrack?.dispose();
     _gestureController.dispose();
     widget.settings.removeListener(_onSettingsChanged);
     unawaited(setKeepAwake(false));
@@ -1210,6 +1355,23 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
               child: ReaderQuickControlOverlay(controller: _gestureController),
             ),
           ),
+          if (_soundtrackHudCue != null)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                  child: ReaderSoundtrackHud(
+                    colors: colors,
+                    track: _soundtrackHudCue!.cue.track,
+                    onStop: () => _soundtrack?.stopCurrentCue(),
+                    animate: animate,
+                  ),
+                ),
+              ),
+            ),
           Positioned(
             top: 0,
             left: 0,
@@ -1286,6 +1448,9 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                                     _scheduleAutoHide();
                                   },
                             onContents: _openContents,
+                            onSoundtrack: _soundtrack == null
+                                ? null
+                                : () => unawaited(_openSoundtrack()),
                             onQuickActions: () =>
                                 unawaited(_openQuickActions()),
                             onListen: _tts?.isActive == true

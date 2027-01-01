@@ -75,6 +75,7 @@ class ReaderBottomBar extends StatelessWidget {
     this.onFont,
     this.onListen,
     this.onSearch,
+    this.onSoundtrack,
     this.onZoomOut,
     this.onZoomIn,
     this.onFitWidth,
@@ -96,6 +97,7 @@ class ReaderBottomBar extends StatelessWidget {
   final VoidCallback? onFont;
   final VoidCallback? onListen;
   final VoidCallback? onSearch;
+  final VoidCallback? onSoundtrack;
   final VoidCallback? onZoomOut;
   final VoidCallback? onZoomIn;
   final VoidCallback? onFitWidth;
@@ -230,6 +232,12 @@ class ReaderBottomBar extends StatelessWidget {
             );
     }
     final overflow = <({AppIconData icon, String label, VoidCallback onTap})>[
+      if (onSoundtrack != null)
+        (
+          icon: AppIcons.music,
+          label: AppStrings.soundtrackAction,
+          onTap: onSoundtrack!,
+        ),
       if (onQuickActions != null)
         (
           icon: AppIcons.tune,
