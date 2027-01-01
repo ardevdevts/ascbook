@@ -13,7 +13,7 @@ Archives are written to `<library root>/backups/` with the name
 |-------|----------|
 | `library.json` | One object per book in Readest's shape, plus a full Mestiora snapshot under `ascbook` |
 | `statistics.json` | Books and their reading events, keyed by Readest MD5 |
-| `settings.json` | Theme mode, reader themes, typography, library view, reading preferences, speech settings, daily goal and its history |
+| `settings.json` | App and reader theme modes, reader themes, typography, library view, reading preferences, speech settings, daily goal and its history |
 | `<md5>/<file>` | The book file (optional) |
 | `<md5>/cover.<ext>` | Cover file |
 | `<md5>/config.json` | Reading progress, position, status, dates, and non-deleted book notes |

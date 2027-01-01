@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart'
 
 import '../../core/app_icons.dart';
 import '../../core/m3_surface.dart';
+import '../../l10n/strings.dart';
 
 /// Shared section header used by every settings category screen.
 class SettingsSectionHeader extends StatelessWidget {
@@ -62,6 +63,56 @@ class SettingsPanel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: children,
       ),
+    );
+  }
+}
+
+/// Shared light/dark/system selector for app and reader appearance settings.
+class AppearanceModeSelector extends StatelessWidget {
+  const AppearanceModeSelector({
+    super.key,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final String selected;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 400;
+        ButtonSegment<String> segment(
+          String value,
+          AppIconData icon,
+          String label,
+        ) => ButtonSegment(
+          value: value,
+          icon: compact ? null : AppIcon(icon, size: 18),
+          label: Text(
+            label,
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+          ),
+        );
+        return SegmentedButton<String>(
+          segments: [
+            segment('light', AppIcons.lightMode, AppStrings.themeLight),
+            segment('dark', AppIcons.darkMode, AppStrings.themeDark),
+            segment('system', AppIcons.systemMode, AppStrings.themeSystem),
+          ],
+          selected: {selected},
+          showSelectedIcon: false,
+          style: ButtonStyle(
+            padding: WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
+            ),
+          ),
+          onSelectionChanged: (selection) => onChanged(selection.first),
+        );
+      },
     );
   }
 }

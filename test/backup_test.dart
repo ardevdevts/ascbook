@@ -107,6 +107,7 @@ Future<_Library> _createLibrary() async {
   final settings = AppSettingsController();
   await settings.load(repository);
   settings.setAppThemeMode('dark');
+  settings.setReaderThemeMode('light');
   settings.setLibraryViewMode('list');
   return (root: root, store: store, repository: repository, settings: settings);
 }
@@ -273,6 +274,7 @@ void main() {
       [1, 2, 3],
     );
     expect(target.settings.appThemeMode, 'dark');
+    expect(target.settings.readerThemeMode, 'light');
     expect(target.settings.libraryPrefs.viewMode, 'list');
   });
 

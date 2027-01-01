@@ -3,7 +3,8 @@
 Settings split into four scopes:
 
 - **App appearance** — theme mode.
-- **Global reader defaults** — themes, typography, and reading behavior.
+- **Global reader defaults** — reader light/dark mode, themes, typography, and
+  reading behavior.
 - **Library preferences** — view mode and sort.
 - **Per-book overrides** — an optional override of the reader defaults for one
   book.
@@ -14,7 +15,8 @@ group listed below except where noted.
 
 | Key | Group |
 |-----|-------|
-| `app.theme_mode` | Light / dark / system |
+| `app.theme_mode` | App shell light / dark / system |
+| `reader.theme_mode` | Reader light / dark / system |
 | `reader.themes` | Saved reader themes |
 | `reader.selected_theme` | Active reader theme |
 | `reader.typography` | Global typography |
@@ -60,6 +62,11 @@ edge for volume. Bindings are global across books and formats, persist under
 `reader.gestures`, and are included in backups.
 
 ## Reader themes
+
+Reader light/dark mode is independent of the app theme: light, dark, or system
+(default light). It picks which variant of the active reader theme and the
+Dynamic accent theme the reader uses. Data saved before this setting existed
+migrates the reader mode from the app theme mode.
 
 Built-in themes: **Default**, **Sepia**, and **Black**, plus **Dynamic** when
 platform colors are available. Each theme defines separate light and dark page
