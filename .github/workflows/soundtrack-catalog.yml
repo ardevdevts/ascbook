@@ -9,7 +9,6 @@ on:
       - 'tool/soundtrack_catalog_spec.ts'
       - 'tool/build_soundtrack_catalog.ts'
       - 'tool/upload_soundtrack_catalog.ts'
-      - '.github/workflows/soundtrack-catalog.yml'
 
 permissions:
   contents: write
