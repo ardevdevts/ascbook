@@ -1397,9 +1397,6 @@ abstract interface class SoundtrackPlanStore {
   void saveSoundtrackPlan(String bookId, StoredSoundtrackPlan plan);
 }
 
-/// Maximum cues accepted from one model response.
-const int soundtrackMaxCues = 3;
-
 /// Largest share of a chapter a single cue may cover.
 const double soundtrackMaxCueFraction = 0.35;
 
@@ -1470,7 +1467,6 @@ List<SoundtrackCue> parseSoundtrackCues(
   final accepted = <SoundtrackCue>[];
   var covered = 0;
   for (final cue in candidates) {
-    if (accepted.length >= soundtrackMaxCues) break;
     if (accepted.isNotEmpty && cue.startOffset < accepted.last.endOffset) {
       continue;
     }
@@ -1543,7 +1539,6 @@ List<SoundtrackCue> parseJevCues(
   final chosen = <({SoundtrackScene scene, SoundtrackTrack track})>[];
   var covered = 0;
   for (final candidate in candidates) {
-    if (chosen.length >= soundtrackMaxCues) break;
     if (chosen.any((item) => (item.scene.id - candidate.scene.id).abs() <= 1)) {
       continue;
     }

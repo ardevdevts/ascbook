@@ -329,10 +329,9 @@ part of a plan or backup.
 
 ### Keeping music rare
 
-The prompts ask for sparse music. The app also enforces the rule after each
-answer:
+The prompts ask for sparse music and leave the number of cues per chapter to
+the model. The app enforces these rules after each answer:
 
-- At most 3 cues per chapter.
 - Only tracks present in the supplied plannable catalog are accepted (OpenAI
   cues may also name a supplied track by title); unknown track ids are
   dropped.

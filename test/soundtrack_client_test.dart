@@ -77,6 +77,10 @@ void main() {
     expect(messages.length, 2);
     expect(messages.first['role'], 'system');
     expect(
+      messages.first['content'],
+      contains('Choose as many or as few cues as the chapter genuinely needs'),
+    );
+    expect(
       messages.last['content'],
       contains('Chapter 3: The Hall of Mirrors'),
     );

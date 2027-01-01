@@ -295,29 +295,41 @@ void main() {
     });
 
     test(
-      'drops unknown tracks, out-of-range fields, overlaps, and extra cues',
+      'allows the model to choose more than three cues when coverage fits',
       () {
         final cues = parse({
           'cues': [
-            {'start': 1, 'end': 2, 'track': 'not-a-track'},
-            {'start': 11, 'end': 12, 'track': 'canon-in-d'},
-            {'start': 2, 'end': 3, 'track': 'Canon in D', 'volume': 9},
-            {'start': 3, 'end': 4, 'track': 'mountain-king'},
-            {'start': 5, 'end': 9, 'track': 'danse-macabre'},
-            {'start': 7, 'end': 8, 'track': 'gymnopedie-no-1'},
-            {'start': 9, 'end': 10, 'track': 'morning-mood'},
-            {'start': 10, 'end': 10, 'track': 'sugar-plum-fairy'},
+            {'start': 1, 'end': 1, 'track': 'canon-in-d'},
+            {'start': 3, 'end': 3, 'track': 'gymnopedie-no-1'},
+            {'start': 5, 'end': 5, 'track': 'morning-mood'},
+            {'start': 7, 'end': 7, 'track': 'sugar-plum-fairy'},
           ],
         });
-        // Passage 5-9 covers half the chapter (>35% single-cue cap), and adding
-        // the final cues would exceed the 45% total coverage cap.
-        expect(cues.map((cue) => cue.trackId).toList(), [
-          'canon-in-d',
-          'gymnopedie-no-1',
-        ]);
-        expect(cues.first.volume, 0.8);
+        expect(cues, hasLength(4));
       },
     );
+
+    test('drops unknown tracks, out-of-range fields, overlaps, and over-coverage cues', () {
+      final cues = parse({
+        'cues': [
+          {'start': 1, 'end': 2, 'track': 'not-a-track'},
+          {'start': 11, 'end': 12, 'track': 'canon-in-d'},
+          {'start': 2, 'end': 3, 'track': 'Canon in D', 'volume': 9},
+          {'start': 3, 'end': 4, 'track': 'mountain-king'},
+          {'start': 5, 'end': 9, 'track': 'danse-macabre'},
+          {'start': 7, 'end': 8, 'track': 'gymnopedie-no-1'},
+          {'start': 9, 'end': 10, 'track': 'morning-mood'},
+          {'start': 10, 'end': 10, 'track': 'sugar-plum-fairy'},
+        ],
+      });
+      // Passage 5-9 covers half the chapter (>35% single-cue cap), and adding
+      // the final cues would exceed the 45% total coverage cap.
+      expect(cues.map((cue) => cue.trackId).toList(), [
+        'canon-in-d',
+        'gymnopedie-no-1',
+      ]);
+      expect(cues.first.volume, 0.8);
+    });
 
     test('enforces the total coverage cap so music stays sparse', () {
       final cues = parse({
@@ -343,7 +355,7 @@ void main() {
   });
 
   group('Jev System One answer parsing', () {
-    test('picks the highest-confidence non-adjacent scenes up to three', () {
+    test('picks the highest-confidence non-adjacent scenes without a fixed cue cap', () {
       final chapter = _chapterText(30);
       final passages = buildSoundtrackPassages(chapter);
       final scenes = buildSoundtrackScenes(passages);
@@ -353,11 +365,7 @@ void main() {
         {
           'model': 'jev-1.13-free',
           'answers': {
-            'scene_1': {
-              'type': 'choice',
-              'choice': 'morning-mood',
-              'confidence': 0.8,
-            },
+            'scene_1': {'type': 'choice', 'choice': 'none', 'confidence': 0.99},
             'scene_2': {
               'type': 'choice',
               'choice': 'sugar-plum-fairy',
@@ -385,8 +393,8 @@ void main() {
             },
             'scene_10': {
               'type': 'choice',
-              'choice': 'none',
-              'confidence': 0.99,
+              'choice': 'danse-macabre',
+              'confidence': 0.65,
             },
           },
         },
@@ -395,15 +403,17 @@ void main() {
         chapterLength: chapter.length,
       );
 
-      // Scene 2 beats its adjacent scene 1; scene 4 beats adjacent scene 5;
-      // scene 7 is the third cue; scene 9 is below the confidence floor.
+      // Scene 2 beats adjacent scene 1; scene 4 beats adjacent scene 5;
+      // scenes 7 and 10 are the third and fourth accepted cues; scene 9 is
+      // below the confidence floor.
       expect(cues.map((cue) => cue.trackId).toList(), [
         'sugar-plum-fairy',
         'mountain-king',
         'gymnopedie-no-1',
+        'danse-macabre',
       ]);
-      expect(cues.map((cue) => cue.startPassage).toList(), [4, 10, 19]);
-      expect(cues.map((cue) => cue.endPassage).toList(), [6, 12, 21]);
+      expect(cues.map((cue) => cue.startPassage).toList(), [4, 10, 19, 28]);
+      expect(cues.map((cue) => cue.endPassage).toList(), [6, 12, 21, 30]);
       expect(
         cues.first.reason,
         soundtrackTrackById('sugar-plum-fairy')!.cueReason,

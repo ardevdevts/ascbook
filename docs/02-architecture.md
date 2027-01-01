@@ -177,9 +177,9 @@ Two unrelated things share the word "search":
 ## Reading soundtrack
 
 `soundtrack` is an optional EPUB feature and is off by default. When the reader
-enables it, `SoundtrackController` asks the configured decision backend to pick
-up to three sparse music cues for the chapter currently on screen and
-pre-plans the next readable chapter. Only the current chapter's reading text
+enables it, `SoundtrackController` asks the configured decision backend to pick the
+sparse music cues it judges useful for the chapter currently on screen and
+pre-plans the next readable chapter; there is no fixed per-chapter cue count. Only the current chapter's reading text
 (sampled to a bounded passage budget) and metadata for the plannable catalog
 are sent: the six bundled works, installed and enabled downloadable catalog
 tracks, and imported custom tracks with valid metadata and inclusion enabled.
@@ -191,8 +191,8 @@ Audio is never sent. `RoutingSoundtrackPlanner` selects one of two clients:
   groups passages into three-passage scenes and asks one `choice` question per
   scene, with every supplied plannable track id plus `none` as options. Choices
   below the confidence floor (0.40) are dropped; the highest-confidence
-  non-adjacent scenes win, up to three cues and the same coverage limits as the
-  text path.
+  non-adjacent scenes win, without a fixed cue-count cap, under the same
+  coverage limits as the text path.
 - **OpenAI-compatible** — `OpenAiSoundtrackClient` calls Chat Completions and
   parses the JSON cue plan.
 

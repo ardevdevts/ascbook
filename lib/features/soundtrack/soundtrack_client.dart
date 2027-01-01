@@ -559,7 +559,7 @@ Return ONLY a JSON object, with no prose or code fences, in this exact shape:
 {"cues":[{"start":1,"end":3,"track":"track-id","volume":0.55,"reason":"short reader-facing reason"}]}
 
 Rules:
-- Music is rare. Choose 0 to 3 cues. Many chapters need 0 or 1; only score a scene, mood shift, revelation, or emotional beat that would genuinely be enhanced by music.
+- Choose as many or as few cues as the chapter genuinely needs; many chapters need none or one. Only score a scene, mood shift, revelation, or emotional beat that would genuinely be enhanced by music.
 - Never cover most of the chapter. Leave long stretches silent. Each cue may cover at most about a third of the chapter, and all cues together must stay under half.
 - Cues must not overlap. Each start/end pair is inclusive, 1-based passage numbers from the passages provided.
 - Prefer compact ranges (usually 2-8 passages) that begin at the start of the moment, not at passage 1 unless the chapter opens in a strong scene.
