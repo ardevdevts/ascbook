@@ -8,6 +8,7 @@ import 'package:galley/galley.dart' show DocumentPosition;
 import '../settings/app_settings.dart';
 import 'soundtrack_audio.dart';
 import 'soundtrack_client.dart';
+import 'soundtrack_library.dart';
 import 'soundtrack_models.dart';
 
 /// Loads the readable text and title of one EPUB spine item.
@@ -182,14 +183,21 @@ class SoundtrackController extends ChangeNotifier {
     this.bookId,
     SoundtrackPlanner? planner,
     this.audioFactory,
+    SoundtrackLibrary? library,
   }) : _settingsController = settings,
+       _library = library ?? SoundtrackLibrary.bundledOnly(),
        _planner = planner ?? RoutingSoundtrackPlanner() {
     _settingsSnapshot = settings.soundtrack;
     settings.addListener(_onSettingsChanged);
+    _library.addListener(_onLibraryChanged);
     _loadStoredPlans();
   }
 
   final AppSettingsController _settingsController;
+  final SoundtrackLibrary _library;
+
+  /// Unified bundled/downloaded/custom track library.
+  SoundtrackLibrary get library => _library;
   final String bookTitle;
   final int chapterCount;
   final SoundtrackChapterLoader loadChapter;
@@ -258,6 +266,14 @@ class SoundtrackController extends ChangeNotifier {
   /// Number of chapters that currently have a plan (stored or in memory).
   int get indexedChapterCount => _plans.length;
 
+  /// Resolves a track id against the current library.
+  SoundtrackTrack? trackById(String id) => _library.trackById(id);
+
+  /// Resolves the track for [cue], falling back to the bundled lookup only
+  /// for legacy callers.
+  SoundtrackTrack trackForCue(SoundtrackCue cue) =>
+      _library.trackById(cue.trackId) ?? cue.track;
+
   /// Whether a full-book index run is in progress.
   bool get isIndexing => _indexing;
 
@@ -282,6 +298,11 @@ class SoundtrackController extends ChangeNotifier {
       for (final entry in stored.values) {
         final spine = entry.plan.spineIndex;
         if (spine < 0 || spine >= chapterCount) continue;
+        if (entry.plan.cues.any((cue) => _library.trackById(cue.trackId) == null)) {
+          // A stored plan with a track missing on this device is skipped so
+          // the chapter can be planned again when the soundtrack is active.
+          continue;
+        }
         _plans[spine] = entry.plan;
         _states[spine] = entry.plan.cues.isEmpty
             ? SoundtrackPlanState.empty(entry.plan)
@@ -415,6 +436,7 @@ class SoundtrackController extends ChangeNotifier {
             chapterTitle: content.title,
             passages: passages,
             scenes: scenes,
+            catalog: _library.plannableTracks,
           ),
         ).length;
       } else {
@@ -425,6 +447,7 @@ class SoundtrackController extends ChangeNotifier {
             chapterNumber: spine + 1,
             chapterTitle: content.title,
             passages: passages,
+            catalog: _library.plannableTracks,
           ),
         ).length;
       }
@@ -687,14 +710,19 @@ class SoundtrackController extends ChangeNotifier {
         _validatedSpines.add(spine);
         return;
       }
-      final cues = await _planner.planChapter(
+      final rawCues = await _planner.planChapter(
         settings: settings,
         bookTitle: bookTitle,
         chapterNumber: spine + 1,
         chapterTitle: content.title,
         chapterText: content.text,
+        catalog: _library.plannableTracks,
       );
       if (_disposed) return;
+      final cues = [
+        for (final cue in rawCues)
+          if (_library.trackById(cue.trackId) != null) cue,
+      ];
       final plan = ChapterSoundtrackPlan(
         spineIndex: spine,
         chapterTitle: content.title,
@@ -725,6 +753,36 @@ class SoundtrackController extends ChangeNotifier {
   String _messageFor(Object error) {
     if (error is SoundtrackClientException) return error.message;
     return '$error';
+  }
+
+  void _onLibraryChanged() {
+    if (_disposed) return;
+    var changed = false;
+    final removed = <int>{};
+    for (final entry in _plans.entries.toList()) {
+      final missing = entry.value.cues.any(
+        (cue) => _library.trackById(cue.trackId) == null,
+      );
+      if (!missing) continue;
+      _plans.remove(entry.key);
+      _states.remove(entry.key);
+      _validatedSpines.remove(entry.key);
+      _resolvedCues.remove(entry.key);
+      _resolvedPlan.remove(entry.key);
+      removed.add(entry.key);
+      changed = true;
+    }
+    final playing = _playingCue;
+    if (playing != null && _library.trackById(playing.cue.trackId) == null) {
+      _clearPlayback(notify: false);
+      changed = true;
+    }
+    if (!changed) return;
+    if (isActive && _currentSpine != null) {
+      _syncUpcoming(forceFirst: removed.contains(_currentSpine));
+    }
+    unawaited(_evaluate());
+    notifyListeners();
   }
 
   void _onSettingsChanged() {
@@ -868,11 +926,29 @@ class SoundtrackController extends ChangeNotifier {
     _audioActive = true;
     notifyListeners();
     try {
-      await _audio.playAsset(
-        match.cue.track.assetPath,
-        volume: clampSoundtrackVolume(settings.volume * match.cue.volume),
-        fadeIn: const Duration(milliseconds: 900),
-      );
+      final track = _library.trackById(match.cue.trackId);
+      if (track == null) {
+        throw StateError('The track is no longer in the music library.');
+      }
+      if (!_library.isTrackFileAvailable(track)) {
+        throw StateError('The track audio file is missing.');
+      }
+      final volume = clampSoundtrackVolume(settings.volume * match.cue.volume);
+      if (track.isBundled && track.assetPath.isNotEmpty) {
+        await _audio.playAsset(
+          track.assetPath,
+          volume: volume,
+          fadeIn: const Duration(milliseconds: 900),
+        );
+      } else if (track.localPath != null && track.localPath!.isNotEmpty) {
+        await _audio.playFile(
+          track.localPath!,
+          volume: volume,
+          fadeIn: const Duration(milliseconds: 900),
+        );
+      } else {
+        throw StateError('The track has no playable audio source.');
+      }
     } on Object catch (error) {
       if (_disposed || playToken != _playToken) return;
       _audioActive = false;
@@ -911,6 +987,7 @@ class SoundtrackController extends ChangeNotifier {
     _evaluateSequence++;
     _playToken++;
     _settingsController.removeListener(_onSettingsChanged);
+    _library.removeListener(_onLibraryChanged);
     _playingCue = null;
     if (_audioActive) {
       _audioActive = false;

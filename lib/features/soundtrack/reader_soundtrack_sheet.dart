@@ -106,6 +106,7 @@ class _ReaderSoundtrackSheet extends StatelessWidget {
                     if (playing != null) ...[
                       _NowPlayingCard(
                         playing: playing,
+                        track: controller.trackForCue(playing.cue),
                         onStop: controller.stopCurrentCue,
                       ),
                       const SizedBox(height: 12),
@@ -129,8 +130,11 @@ class _ReaderSoundtrackSheet extends StatelessWidget {
                       emptyText: AppStrings.soundtrackNoCues,
                       loadingText: AppStrings.soundtrackPlanning,
                       failedText: AppStrings.soundtrackPlanFailed,
-                      cueBuilder: (state) =>
-                          _CueList(state: state, playingKey: playing?.key),
+                      cueBuilder: (state) => _CueList(
+                        state: state,
+                        playingKey: playing?.key,
+                        trackFor: controller.trackForCue,
+                      ),
                     ),
                     const SizedBox(height: 20),
                     _SectionHeader(
@@ -586,9 +590,14 @@ class _SetupCard extends StatelessWidget {
 }
 
 class _NowPlayingCard extends StatelessWidget {
-  const _NowPlayingCard({required this.playing, required this.onStop});
+  const _NowPlayingCard({
+    required this.playing,
+    required this.track,
+    required this.onStop,
+  });
 
   final SoundtrackPlayingCue playing;
+  final SoundtrackTrack track;
   final VoidCallback onStop;
 
   @override
@@ -596,7 +605,6 @@ class _NowPlayingCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final cue = playing.cue;
-    final track = cue.track;
     return AppCard(
       color: scheme.secondaryContainer,
       borderRadius: BorderRadius.circular(16),
@@ -868,10 +876,15 @@ class _NextStateCard extends StatelessWidget {
 }
 
 class _CueList extends StatelessWidget {
-  const _CueList({required this.state, required this.playingKey});
+  const _CueList({
+    required this.state,
+    required this.playingKey,
+    required this.trackFor,
+  });
 
   final SoundtrackPlanState state;
   final String? playingKey;
+  final SoundtrackTrack Function(SoundtrackCue cue) trackFor;
 
   @override
   Widget build(BuildContext context) {
@@ -895,6 +908,7 @@ class _CueList extends StatelessWidget {
           if (i > 0) const SizedBox(height: 8),
           _CueCard(
             cue: cues[i],
+            track: trackFor(cues[i]),
             spineIndex: plan!.spineIndex,
             playingKey: playingKey,
           ),
@@ -907,11 +921,13 @@ class _CueList extends StatelessWidget {
 class _CueCard extends StatelessWidget {
   const _CueCard({
     required this.cue,
+    required this.track,
     required this.spineIndex,
     required this.playingKey,
   });
 
   final SoundtrackCue cue;
+  final SoundtrackTrack track;
   final int spineIndex;
   final String? playingKey;
 
@@ -922,7 +938,6 @@ class _CueCard extends StatelessWidget {
     final key =
         '$spineIndex:${cue.startOffset}:${cue.endOffset}:${cue.trackId}';
     final active = key == playingKey;
-    final track = cue.track;
     return AppCard(
       color: active ? scheme.secondaryContainer : scheme.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(16),

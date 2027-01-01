@@ -24,6 +24,8 @@ import '../library/library_repository.dart';
 import '../settings/app_settings.dart';
 import '../soundtrack/reader_soundtrack_sheet.dart';
 import '../soundtrack/soundtrack_controller.dart';
+import '../soundtrack/soundtrack_library.dart';
+import '../soundtrack/soundtrack_models.dart';
 import '../soundtrack/soundtrack_settings_screen.dart';
 import '../stats/reading_pace.dart';
 import '../stats/reading_tracker.dart';
@@ -605,6 +607,15 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
         _book = book;
         _controller = controller;
       });
+      final soundtrackLibrary = await SoundtrackLibrary.load(
+        store: widget.repository ?? InMemorySoundtrackTrackStore(),
+        rootDirectory: widget.rootDirectory,
+      );
+      if (!mounted) {
+        controller.dispose();
+        await book.close();
+        return;
+      }
       final soundtrack = SoundtrackController(
         settings: widget.settings,
         bookTitle: widget.book.title,
@@ -613,6 +624,7 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
         resolveCueRange: _resolveSoundtrackCueRange,
         planStore: widget.repository,
         bookId: widget.book.id,
+        library: soundtrackLibrary,
       )..addListener(_onSoundtrackChanged);
       _soundtrack = soundtrack;
       if (_tts?.isActive == true) soundtrack.setSpeechActive(true);
@@ -796,7 +808,12 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
     _syncSoundtrackSuspension();
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => SoundtrackSettingsScreen(settings: widget.settings),
+        builder: (_) => SoundtrackSettingsScreen(
+          settings: widget.settings,
+          rootDirectory: widget.rootDirectory,
+          trackStore: widget.repository,
+          library: _soundtrack?.library,
+        ),
       ),
     );
     if (!mounted) return;
@@ -1367,7 +1384,9 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
                   child: ReaderSoundtrackHud(
                     colors: colors,
-                    track: _soundtrackHudCue!.cue.track,
+                    track:
+                        _soundtrack?.trackForCue(_soundtrackHudCue!.cue) ??
+                        _soundtrackHudCue!.cue.track,
                     onStop: () => _soundtrack?.stopCurrentCue(),
                     animate: animate,
                   ),

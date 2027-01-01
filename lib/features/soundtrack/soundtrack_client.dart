@@ -23,6 +23,7 @@ abstract interface class SoundtrackPlanner {
     required int chapterNumber,
     required String chapterTitle,
     required String chapterText,
+    List<SoundtrackTrack>? catalog,
   });
 
   /// Releases any network resources. Pending requests may still finish.
@@ -41,6 +42,7 @@ class RoutingSoundtrackPlanner implements SoundtrackPlanner {
     required int chapterNumber,
     required String chapterTitle,
     required String chapterText,
+    List<SoundtrackTrack>? catalog,
   }) {
     switch (settings.provider) {
       case SoundtrackDecisionProvider.jev:
@@ -50,6 +52,7 @@ class RoutingSoundtrackPlanner implements SoundtrackPlanner {
           chapterNumber: chapterNumber,
           chapterTitle: chapterTitle,
           chapterText: chapterText,
+          catalog: catalog,
         );
       case SoundtrackDecisionProvider.openAiCompatible:
         return (_openAi ??= OpenAiSoundtrackClient()).planChapter(
@@ -58,6 +61,7 @@ class RoutingSoundtrackPlanner implements SoundtrackPlanner {
           chapterNumber: chapterNumber,
           chapterTitle: chapterTitle,
           chapterText: chapterText,
+          catalog: catalog,
         );
     }
   }
@@ -94,6 +98,7 @@ class JevSoundtrackClient implements SoundtrackPlanner {
     required int chapterNumber,
     required String chapterTitle,
     required String chapterText,
+    List<SoundtrackTrack>? catalog,
   }) async {
     if (!settings.hasJevConnection) {
       throw const SoundtrackClientException(
@@ -109,6 +114,7 @@ class JevSoundtrackClient implements SoundtrackPlanner {
     final passages = buildSoundtrackPassages(chapterText);
     if (passages.isEmpty) return const [];
     final scenes = buildSoundtrackScenes(passages);
+    final tracks = catalog ?? soundtrackTracks;
     final payload = buildJevSystemOneRequest(
       model: settings.model.trim(),
       bookTitle: bookTitle,
@@ -116,6 +122,7 @@ class JevSoundtrackClient implements SoundtrackPlanner {
       chapterTitle: chapterTitle,
       passages: passages,
       scenes: scenes,
+      catalog: tracks,
     );
     final apiKey = settings.apiKey.trim();
 
@@ -154,6 +161,7 @@ class JevSoundtrackClient implements SoundtrackPlanner {
           passages: passages,
           scenes: scenes,
           chapterLength: chapterText.length,
+          catalog: tracks,
         );
       } on FormatException catch (error) {
         throw SoundtrackClientException(
@@ -202,9 +210,11 @@ Map<String, Object?> buildJevSystemOneRequest({
   required String chapterTitle,
   required List<SoundtrackPassage> passages,
   required List<SoundtrackScene> scenes,
+  List<SoundtrackTrack>? catalog,
 }) {
+  final tracks = catalog ?? soundtrackTracks;
   final criteria = <String, String>{
-    for (final track in soundtrackTracks) track.id: track.jevCriterion,
+    for (final track in tracks) track.id: track.jevCriterion,
     'none':
         'Stay silent. Use for ordinary exposition, dialogue, or any scene '
         'that would not clearly be improved by background music.',
@@ -215,11 +225,13 @@ Map<String, Object?> buildJevSystemOneRequest({
       'book_title': bookTitle,
       'chapter': {'number': chapterNumber, 'title': chapterTitle},
       'note':
-          'The catalog contains famous public-domain instrumental works in '
-          'public recordings. Use both the metadata and what you know about '
-          'the pieces to judge the fit.',
+          'The catalog may contain public-domain classical works in public '
+          'recordings and curated or user-supplied instrumental tracks. Use '
+          'the supplied metadata for every track and what you know about '
+          'public works to judge the fit. User tracks are represented by '
+          'metadata only; their audio never leaves the device.',
       'track_catalog': [
-        for (final track in soundtrackTracks)
+        for (final track in tracks)
           {
             'id': track.id,
             'title': track.title,
@@ -287,6 +299,7 @@ class OpenAiSoundtrackClient implements SoundtrackPlanner {
     required int chapterNumber,
     required String chapterTitle,
     required String chapterText,
+    List<SoundtrackTrack>? catalog,
   }) async {
     if (!settings.hasOpenAiConnection) {
       throw const SoundtrackClientException(
@@ -302,12 +315,14 @@ class OpenAiSoundtrackClient implements SoundtrackPlanner {
     final passages = buildSoundtrackPassages(chapterText);
     if (passages.isEmpty) return const [];
 
+    final tracks = catalog ?? soundtrackTracks;
     final payload = buildOpenAiSoundtrackRequest(
       settings: settings,
       bookTitle: bookTitle,
       chapterNumber: chapterNumber,
       chapterTitle: chapterTitle,
       passages: passages,
+      catalog: tracks,
     );
 
     try {
@@ -343,6 +358,7 @@ class OpenAiSoundtrackClient implements SoundtrackPlanner {
           content,
           passages: passages,
           chapterLength: chapterText.length,
+          catalog: tracks,
         );
       } on FormatException catch (error) {
         throw SoundtrackClientException(
@@ -429,6 +445,7 @@ Map<String, Object?> buildOpenAiSoundtrackRequest({
   required int chapterNumber,
   required String chapterTitle,
   required List<SoundtrackPassage> passages,
+  List<SoundtrackTrack>? catalog,
 }) => {
   'model': settings.model.trim(),
   'messages': [
@@ -440,6 +457,7 @@ Map<String, Object?> buildOpenAiSoundtrackRequest({
         chapterNumber: chapterNumber,
         chapterTitle: chapterTitle,
         passages: passages,
+        catalog: catalog ?? soundtrackTracks,
       ),
     },
   ],
@@ -535,7 +553,7 @@ bool _looksLikeHtml(String value) =>
 const String _systemPrompt = '''
 You are the soundtrack planner for a reading app. You choose sparse background music cues for a chapter so music supports a few atmospheric moments, never continuous playback.
 
-The catalog contains famous public-domain instrumental works in public recordings. Use both the supplied metadata (mood, energy, warmth, traits, instrumentation, use/avoid guidance) and what you know about each public work to judge the fit.
+The catalog may contain public-domain classical works in public recordings and curated or user-supplied instrumental tracks. Use the supplied metadata (mood, energy, warmth, traits, instrumentation, description, use/avoid guidance) for every track, and what you know about public works where reliable. User tracks are represented by metadata only; their audio never leaves the device.
 
 Return ONLY a JSON object, with no prose or code fences, in this exact shape:
 {"cues":[{"start":1,"end":3,"track":"track-id","volume":0.55,"reason":"short reader-facing reason"}]}
@@ -557,15 +575,14 @@ String _userPrompt({
   required int chapterNumber,
   required String chapterTitle,
   required List<SoundtrackPassage> passages,
+  required List<SoundtrackTrack> catalog,
 }) {
   final buffer = StringBuffer()
     ..writeln('Book: $bookTitle')
     ..writeln('Chapter $chapterNumber: $chapterTitle')
     ..writeln()
-    ..writeln(
-      'Track catalog (public-domain compositions in public recordings):',
-    );
-  for (final track in soundtrackTracks) {
+    ..writeln('Track catalog:');
+  for (final track in catalog) {
     buffer.writeln(track.promptBlock);
   }
   buffer
