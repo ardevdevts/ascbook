@@ -84,6 +84,11 @@ console.log(
 );
 console.log(`Release: ${SOUNDTRACK_CATALOG_RELEASE_URL}`);
 
+const expectedAssets = new Set([
+  ...tracks.map((track) => track.fileName),
+  "catalog.json",
+]);
+
 if (dryRun) {
   console.log("Dry run: verified every built file against the manifest.");
   console.log("Would run:");
@@ -94,6 +99,9 @@ if (dryRun) {
   console.log(
     `  gh release upload ${SOUNDTRACK_CATALOG_RELEASE_TAG} -R ${REPO} --clobber <files>`,
   );
+  console.log(
+    `  remove any release assets not listed in the new manifest (keeping ${expectedAssets.size} files)`,
+  );
   process.exit(0);
 }
 
@@ -103,6 +111,14 @@ function run(args: string[], allowFailure = false): boolean {
     fail(`gh ${args.join(" ")} failed with exit code ${result.status}`);
   }
   return result.status === 0;
+}
+
+function ghOutput(args: string[]): string {
+  const result = spawnSync("gh", args, { encoding: "utf8" });
+  if (result.status !== 0) {
+    fail(`gh ${args.join(" ")} failed with exit code ${result.status}`);
+  }
+  return result.stdout;
 }
 
 const releaseExists = run(
@@ -119,7 +135,7 @@ if (!releaseExists) {
     "--title",
     "Soundtrack catalog v1",
     "--notes",
-    "Looped 38-second excerpts for the optional reading soundtrack catalog. Public domain, CC0, and CC BY recordings; attribution and source links are in assets/soundtrack/README.md and catalog.json.",
+    "Looped excerpts for the optional reading soundtrack catalog. Public domain, CC0, and CC BY instrumental recordings; attribution and source links are in assets/soundtrack/README.md and catalog.json.",
   ]);
 }
 run([
@@ -131,4 +147,28 @@ run([
   "--clobber",
   ...uploadFiles,
 ]);
+const releaseAssets = JSON.parse(
+  ghOutput([
+    "release",
+    "view",
+    SOUNDTRACK_CATALOG_RELEASE_TAG,
+    "-R",
+    REPO,
+    "--json",
+    "assets",
+  ]),
+).assets as Array<{ name: string }>;
+for (const asset of releaseAssets) {
+  if (expectedAssets.has(asset.name)) continue;
+  console.log(`Removing stale release asset: ${asset.name}`);
+  run([
+    "release",
+    "delete-asset",
+    SOUNDTRACK_CATALOG_RELEASE_TAG,
+    asset.name,
+    "-R",
+    REPO,
+    "--yes",
+  ]);
+}
 console.log("Upload complete.");

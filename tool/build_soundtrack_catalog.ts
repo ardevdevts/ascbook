@@ -2,12 +2,13 @@
 /**
  * Builds the downloadable soundtrack catalog.
  *
- * Each spec entry points at a Wikimedia Commons recording whose license is
- * public domain, CC0, or CC BY. This script:
- *   1. resolves the Commons audio file to a small MP3 transcode (or original
- *      MP3 when that is already the source),
- *   2. picks a 38-second excerpt with steady, audible energy (or uses the
- *      pinned `startSeconds` from the spec),
+ * Each spec entry points at a public-domain, CC0, or CC BY recording. Commons
+ * sources are resolved through the Commons API to a small MP3 transcode (or
+ * original MP3); direct sources (ccMixter, Jamendo, and similar archives) use
+ * the pinned download URL from the spec. This script:
+ *   1. resolves each source and verifies the license metadata,
+ *   2. cuts the spec's pinned `startSeconds` excerpt for `loopSeconds` plus a
+ *      short crossfade tail,
  *   3. crossfades the excerpt into a seamless loop, normalizes loudness, and
  *      encodes a 112 kbps MP3,
  *   4. computes size and SHA-256, and
@@ -17,7 +18,7 @@
  * uploaded to the GitHub release with `tool/upload_soundtrack_catalog.ts`.
  *
  *   bun tool/build_soundtrack_catalog.ts
- *   bun tool/build_soundtrack_catalog.ts --only km-horroriffic
+ *   bun tool/build_soundtrack_catalog.ts --only creepy-doll
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -41,11 +42,12 @@ import {
 } from "./soundtrack_catalog_spec.ts";
 
 const SAMPLE_RATE = 44100;
-const SCAN_RATE = 8000;
 const TARGET_RMS = 0.11;
 const PEAK_CEILING = 0.92;
 const MP3_BITRATE = "112k";
 const USER_AGENT = "MestioraCatalogBuilder/0.1 (local build script)";
+const DOWNLOAD_USER_AGENT =
+  "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36 MestioraCatalogBuilder/0.1";
 
 const root = resolve(import.meta.dir, "..");
 const outDir = join(root, "build", "soundtrack_catalog");
@@ -68,6 +70,85 @@ const only = new Set(
 const specs = SOUNDTRACK_CATALOG_SPEC.filter(
   (spec) => only.size === 0 || only.has(spec.id),
 );
+
+function isAllowedLicense(license: string): boolean {
+  const normalized = license.trim().toUpperCase();
+  if (!normalized) return false;
+  for (const disallowed of [
+    "BY-SA",
+    "BY-NC",
+    "BY-ND",
+    "SHAREALIKE",
+    "NONCOMMERCIAL",
+    "NO DERIVATIVES",
+    "NODERIVATIVES",
+  ]) {
+    if (normalized.includes(disallowed)) return false;
+  }
+  return (
+    normalized.startsWith("PUBLIC DOMAIN") ||
+    normalized.startsWith("CC0") ||
+    normalized.startsWith("CC BY")
+  );
+}
+
+function validateSpecs() {
+  const ids = new Set<string>();
+  const moodCounts = new Map<string, number>();
+  for (const spec of SOUNDTRACK_CATALOG_SPEC) {
+    if (ids.has(spec.id)) throw new Error(`duplicate track id: ${spec.id}`);
+    ids.add(spec.id);
+    if (!/^[a-z0-9][a-z0-9-]{1,63}$/.test(spec.id)) {
+      throw new Error(`invalid track id: ${spec.id}`);
+    }
+    moodCounts.set(spec.moodGroup, (moodCounts.get(spec.moodGroup) ?? 0) + 1);
+    if (
+      !Number.isFinite(spec.loopSeconds) ||
+      spec.loopSeconds < 30 ||
+      spec.loopSeconds > 300
+    ) {
+      throw new Error(`${spec.id}: loopSeconds must be between 30 and 300`);
+    }
+    if (!Number.isFinite(spec.startSeconds) || spec.startSeconds < 0) {
+      throw new Error(`${spec.id}: startSeconds must be a non-negative number`);
+    }
+    if (!isAllowedLicense(spec.license)) {
+      throw new Error(`${spec.id}: disallowed license "${spec.license}"`);
+    }
+    if (!spec.sourceUrl || !/^https?:\/\//.test(spec.sourceUrl)) {
+      throw new Error(`${spec.id}: missing sourceUrl`);
+    }
+    if (!spec.licenseUrl || !/^https:\/\//.test(spec.licenseUrl)) {
+      throw new Error(`${spec.id}: missing licenseUrl`);
+    }
+    if (spec.sourceKind === "commons") {
+      if (!spec.sourceTitle) {
+        throw new Error(`${spec.id}: Commons track needs sourceTitle`);
+      }
+    } else if (spec.sourceKind === "direct") {
+      if (!spec.downloadUrl || !/^https:\/\//.test(spec.downloadUrl)) {
+        throw new Error(`${spec.id}: direct track needs an https downloadUrl`);
+      }
+    } else {
+      throw new Error(`${spec.id}: unknown sourceKind`);
+    }
+  }
+  for (const mood of [
+    "eerie",
+    "tender",
+    "wondrous",
+    "whimsical",
+    "tense",
+    "reflective",
+  ]) {
+    const count = moodCounts.get(mood) ?? 0;
+    if (count !== 5) {
+      throw new Error(`mood ${mood} must have 5 tracks (found ${count})`);
+    }
+  }
+}
+
+validateSpecs();
 
 function runChecked(command: string[], label: string, cwd?: string) {
   const result = spawnSync(command[0], command.slice(1), {
@@ -98,6 +179,7 @@ function cleanMetadata(value: any): string {
 }
 
 type SourceResolution = {
+  sourceKind: "commons" | "direct";
   downloadUrl: string;
   license: string;
   artist: string;
@@ -105,13 +187,38 @@ type SourceResolution = {
   descriptionUrl: string;
 };
 
-function resolveSources(tracks: SoundtrackCatalogSpecTrack[]): Map<string, SourceResolution> {
-  const byTitle = new Map<string, SourceResolution>();
-  for (let i = 0; i < tracks.length; i += 20) {
-    const batch = tracks.slice(i, i + 20);
+function resolveSources(
+  tracks: SoundtrackCatalogSpecTrack[],
+): Map<string, SourceResolution> {
+  const byId = new Map<string, SourceResolution>();
+  const commonsTracks = tracks.filter((track) => track.sourceKind === "commons");
+  for (const track of tracks) {
+    if (track.sourceKind !== "direct") continue;
+    if (!track.downloadUrl) {
+      throw new Error(`${track.id}: direct track needs downloadUrl`);
+    }
+    if (!isAllowedLicense(track.license)) {
+      throw new Error(
+        `${track.id}: disallowed recording license "${track.license}"`,
+      );
+    }
+    byId.set(track.id, {
+      sourceKind: "direct",
+      downloadUrl: track.downloadUrl,
+      license: track.license,
+      artist: track.composer,
+      duration: 0,
+      descriptionUrl: track.sourceUrl,
+    });
+  }
+  for (let i = 0; i < commonsTracks.length; i += 20) {
+    const batch = commonsTracks.slice(i, i + 20);
     const url = new URL("https://commons.wikimedia.org/w/api.php");
     url.searchParams.set("action", "query");
-    url.searchParams.set("titles", batch.map((track) => track.sourceTitle).join("|"));
+    url.searchParams.set(
+      "titles",
+      batch.map((track) => track.sourceTitle!).join("|"),
+    );
     url.searchParams.set("prop", "videoinfo");
     url.searchParams.set("viprop", "url|size|mime|derivatives|extmetadata");
     url.searchParams.set("format", "json");
@@ -121,16 +228,13 @@ function resolveSources(tracks: SoundtrackCatalogSpecTrack[]): Map<string, Sourc
       pages.set(page.title, page);
     }
     for (const track of batch) {
-      const page = pages.get(track.sourceTitle);
+      const page = pages.get(track.sourceTitle!);
       const info = page?.videoinfo?.[0];
       if (!info) {
         throw new Error(`Commons file not found: ${track.sourceTitle}`);
       }
       const license = cleanMetadata(info.extmetadata?.LicenseShortName);
-      if (
-        !/^(Public domain|CC0|CC BY)/i.test(license) ||
-        /(SA|NC|ND)\b/i.test(license)
-      ) {
+      if (!isAllowedLicense(license)) {
         throw new Error(
           `${track.id}: disallowed recording license "${license}" on ${track.sourceTitle}`,
         );
@@ -147,7 +251,8 @@ function resolveSources(tracks: SoundtrackCatalogSpecTrack[]): Map<string, Sourc
       if (!downloadUrl) {
         throw new Error(`${track.id}: no MP3 source or transcode available`);
       }
-      byTitle.set(track.sourceTitle, {
+      byId.set(track.id, {
+        sourceKind: "commons",
         downloadUrl,
         license,
         artist: cleanMetadata(info.extmetadata?.Artist),
@@ -156,7 +261,7 @@ function resolveSources(tracks: SoundtrackCatalogSpecTrack[]): Map<string, Sourc
       });
     }
   }
-  return byTitle;
+  return byId;
 }
 
 function runAsync(command: string[]): Promise<void> {
@@ -190,7 +295,7 @@ async function downloadSource(
   let lastError: unknown;
   for (let attempt = 1; attempt <= 4; attempt++) {
     try {
-      await runAsync([
+      const args = [
         "curl",
         "-L",
         "--fail",
@@ -203,11 +308,13 @@ async function downloadSource(
         "--retry-delay",
         "1",
         "-A",
-        USER_AGENT,
-        "-o",
-        temporary,
-        source.downloadUrl,
-      ]);
+        DOWNLOAD_USER_AGENT,
+      ];
+      if (track.referer) {
+        args.push("-e", track.referer);
+      }
+      args.push("-o", temporary, source.downloadUrl);
+      await runAsync(args);
       if (readFileSync(temporary).length < 10_000) {
         throw new Error("downloaded source is too small");
       }
@@ -240,7 +347,7 @@ async function downloadAll(
     async () => {
       while (queue.length > 0) {
         const track = queue.shift()!;
-        await downloadSource(track, sources.get(track.sourceTitle)!);
+        await downloadSource(track, sources.get(track.id)!);
       }
     },
   );
@@ -262,87 +369,6 @@ function probeDuration(path: string): number {
     `probe ${path}`,
   );
   return Number(out.toString().trim());
-}
-
-function scanRms(sourcePath: string): number[] {
-  const out = runChecked(
-    [
-      "ffmpeg",
-      "-hide_banner",
-      "-loglevel",
-      "error",
-      "-i",
-      sourcePath,
-      "-map",
-      "0:a:0",
-      "-vn",
-      "-ac",
-      "1",
-      "-ar",
-      String(SCAN_RATE),
-      "-f",
-      "f32le",
-      "pipe:1",
-    ],
-    `scan ${sourcePath}`,
-  );
-  const samples = new Float32Array(
-    out.buffer,
-    out.byteOffset,
-    Math.floor(out.byteLength / 4),
-  );
-  const seconds = Math.floor(samples.length / SCAN_RATE);
-  const rms: number[] = [];
-  for (let second = 0; second < seconds; second++) {
-    let sum = 0;
-    const start = second * SCAN_RATE;
-    for (let i = 0; i < SCAN_RATE; i++) {
-      const value = samples[start + i];
-      sum += value * value;
-    }
-    rms.push(Math.sqrt(sum / SCAN_RATE));
-  }
-  return rms;
-}
-
-function chooseStart(
-  track: SoundtrackCatalogSpecTrack,
-  duration: number,
-  rms: number[],
-  loopSeconds: number,
-  fadeSeconds: number,
-): number {
-  if (track.startSeconds != null) return track.startSeconds;
-  const total = loopSeconds + fadeSeconds;
-  const maxStart = Math.max(0, duration - total - 0.5);
-  if (maxStart <= 0) {
-    throw new Error(`${track.id}: source ${duration.toFixed(1)}s is too short for ${total}s`);
-  }
-  const minStart = duration > 90 ? Math.min(maxStart, duration * 0.04) : 0;
-  const upperStart = Math.min(maxStart, duration > 90 ? duration * 0.7 : maxStart);
-  let bestStart = minStart;
-  let bestScore = -1;
-  for (let start = minStart; start <= upperStart + 1e-6; start += 0.5) {
-    const from = Math.floor(start);
-    const to = Math.min(rms.length, Math.ceil(start + loopSeconds));
-    if (to <= from) continue;
-    let energy = 0;
-    let quiet = 0;
-    let count = 0;
-    for (let second = from; second < to; second++) {
-      const value = rms[second] ?? 0;
-      energy += value * value;
-      if (value < 0.004) quiet++;
-      count++;
-    }
-    if (count === 0) continue;
-    const score = Math.sqrt(energy / count) - quiet * 0.0015;
-    if (score > bestScore) {
-      bestScore = score;
-      bestStart = start;
-    }
-  }
-  return Math.round(bestStart * 10) / 10;
 }
 
 function smoothstep(x: number): number {
@@ -462,10 +488,15 @@ function buildTrack(
   sha256: string;
 } {
   const duration = probeDuration(sourcePath);
-  const loopSeconds = track.loopSeconds ?? 38;
+  const loopSeconds = track.loopSeconds;
   const fadeSeconds = track.fadeSeconds ?? 2.2;
-  const rms = scanRms(sourcePath);
-  const startSeconds = chooseStart(track, duration, rms, loopSeconds, fadeSeconds);
+  const startSeconds = track.startSeconds;
+  const required = startSeconds + loopSeconds + fadeSeconds;
+  if (required > duration + 0.05) {
+    throw new Error(
+      `${track.id}: source is ${duration.toFixed(1)}s, needs at least ${required.toFixed(1)}s for start ${startSeconds}s + loop ${loopSeconds}s + fade ${fadeSeconds}s`,
+    );
+  }
   const samples = buildLoop(track, sourcePath, startSeconds, loopSeconds, fadeSeconds);
   const wavPath = join(workDir, `${track.id}.wav`);
   const mp3Path = join(audioDir, `${track.id}.mp3`);
@@ -560,18 +591,21 @@ const report: Record<string, unknown>[] = [];
 let totalBytes = 0;
 
 for (const spec of specs) {
-  const source = sources.get(spec.sourceTitle)!;
+  const source = sources.get(spec.id)!;
   const sourcePath = join(sourceCacheDir, `${spec.id}.mp3`);
   const result = buildTrack(spec, source, sourcePath);
   entries.push(result.manifestEntry);
   totalBytes += result.sizeBytes;
   report.push({
     id: spec.id,
-    sourceTitle: spec.sourceTitle,
+    sourceKind: spec.sourceKind,
+    sourceTitle: spec.sourceTitle ?? null,
+    sourceName: spec.sourceName,
     sourceUrl: sourcePageUrl(spec),
     sourceDownloadUrl: source.downloadUrl,
-    license: spec.license,
-    commonsLicense: source.license,
+    sourceArtist: source.artist,
+    specLicense: spec.license,
+    verifiedLicense: source.license,
     durationSeconds: Math.round(result.duration * 10) / 10,
     startSeconds: result.startSeconds,
     loopSeconds: result.manifestEntry.loopSeconds,
@@ -605,6 +639,7 @@ writeFileSync(
 );
 
 // Keep the full attribution/source list readable in the repository.
+const markdownCell = (value: string) => value.replace(/\|/g, "\\|").replace(/\n/g, " ");
 const readmeLines = [
   "# Downloadable soundtrack catalog",
   "",
@@ -620,11 +655,14 @@ const readmeLines = [
   "- Upload tool: `tool/upload_soundtrack_catalog.ts`",
   "- GitHub Actions workflow: `.github/workflows/soundtrack-catalog.yml`",
   "",
-  `The curated source list in \`tool/soundtrack_catalog_spec.ts\` contains ${SOUNDTRACK_CATALOG_SPEC.length} tracks`,
-  "(30 public-domain classical works and 18 CC0/CC BY instrumental or ambient",
-  "pieces, 8 per mood). The manifest contains only tracks that have been built;",
-  "a partial build such as `--only km-horroriffic` writes a partial manifest",
-  "until the full build is run without `--only`.",
+  `The curated source list in \`tool/soundtrack_catalog_spec.ts\` contains ${SOUNDTRACK_CATALOG_SPEC.length} tracks:`,
+  "five in each of the six mood groups (eerie, tender, wondrous, whimsical,",
+  "tense, reflective). All are instrumental tracks with one or two instruments,",
+  "mostly sparse or lo-fi in character (solo piano, acoustic guitar, ukulele,",
+  "music box, kalimba, soft synth pad or drone, or a lo-fi beat plus one",
+  "instrument). The manifest contains only tracks that have been built; a",
+  "partial build such as `--only creepy-doll` writes a partial manifest until",
+  "the full build is run without `--only`.",
   "",
   ...(tracks.length < SOUNDTRACK_CATALOG_SPEC.length
     ? [
@@ -637,19 +675,21 @@ const readmeLines = [
         "",
       ]
     : []),
-  "Every recording is from Wikimedia Commons and is public domain, CC0 1.0,",
-  "or CC BY (3.0, 3.0 US, or 4.0). No share-alike, non-commercial, or",
-  "no-derivatives recording is used. Each loop is an edited excerpt: trimmed,",
-  "crossfaded for seamless looping, loudness-normalized, and encoded at",
-  "112 kbps MP3 (about 38 seconds each).",
+  "Every recording is public domain, CC0 1.0, or CC BY (2.5, 3.0, 3.0 US, or",
+  "4.0) from Wikimedia Commons, ccMixter, Jamendo, or a similar free-culture",
+  "archive. No share-alike, non-commercial, or no-derivatives recording is",
+  "used. Each loop is an edited excerpt: trimmed, crossfaded for seamless",
+  "looping, loudness-normalized, and encoded at 112 kbps MP3. Loop lengths vary",
+  "from 50 to 195 seconds; `catalog.json` records each track's exact",
+  "`loopSeconds`.",
   "",
   "## Tracks and attribution",
   "",
-  "| Id | Title | Composer / artist | Year | Performer / recording | License | Source |",
-  "| --- | --- | --- | --- | --- | --- | --- |",
+  "| Id | Title | Artist | Mood | Instruments | Loop | License | Source |",
+  "| --- | --- | --- | --- | --- | --- | --- | --- |",
   ...SOUNDTRACK_CATALOG_SPEC.map(
     (track) =>
-      `| \`${track.id}\` | ${track.title.replace(/\|/g, "\\|")} | ${track.composer} | ${track.year} | ${track.performer} | ${track.license} | [Commons](${sourcePageUrl(track)}) |`,
+      `| \`${track.id}\` | ${markdownCell(track.title)} | ${markdownCell(track.composer)} | ${markdownCell(track.mood)} | ${markdownCell(track.instrumentation)} | ${track.loopSeconds}s | ${markdownCell(track.license)} | [${markdownCell(track.sourceName)}](${sourcePageUrl(track)}) |`,
   ),
   "",
   "## Full attribution notices",
@@ -662,7 +702,7 @@ const readmeLines = [
   "",
   "Run the **Soundtrack catalog** workflow manually from the repository's",
   "**Actions** tab (**Run workflow**). The workflow downloads the sources,",
-  "builds all 48 looped MP3s, uploads them to the GitHub release, and commits",
+  `builds all ${SOUNDTRACK_CATALOG_SPEC.length} looped MP3s, uploads them to the GitHub release, and commits`,
   "the refreshed `catalog.json` and README back to the branch. It uses",
   "GitHub-hosted runner bandwidth instead of local data.",
   "",
@@ -675,11 +715,13 @@ const readmeLines = [
   "",
   "The build writes MP3s to `build/soundtrack_catalog/audio/` and updates",
   "`assets/soundtrack/catalog.json`. It downloads the source recordings from",
-  "Wikimedia Commons, so use the workflow if you want to avoid that local data",
-  "use. The upload tool verifies every built file against the manifest",
-  "(`--dry-run` works offline) and creates or updates the GitHub release with",
-  "every MP3 plus `catalog.json`. The app loads the bundled manifest and never",
-  "depends on a third-party music API at runtime.",
+  "Wikimedia Commons and the direct source URLs pinned in the spec (ccMixter,",
+  "Jamendo, and similar archives), so use the workflow if you want to avoid",
+  "that local data use. The upload tool verifies every built file against the",
+  "manifest (`--dry-run` works offline) and creates or updates the GitHub",
+  "release with every MP3 plus `catalog.json` and removes stale release assets.",
+  "The app loads the manifest packaged with it and never depends on a",
+  "third-party music API at runtime.",
   "",
 ];
 writeFileSync(readmePath, readmeLines.join("\n"));
