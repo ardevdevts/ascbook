@@ -94,7 +94,9 @@ class _ReaderSoundtrackSheet extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    AppStrings.soundtrackSheetDescription,
+                    settings.backgroundMusic
+                        ? AppStrings.soundtrackSheetBackgroundDescription
+                        : AppStrings.soundtrackSheetDescription,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -118,6 +120,13 @@ class _ReaderSoundtrackSheet extends StatelessWidget {
                       _NowPlayingCard(
                         playing: playing,
                         track: playingTrack,
+                        onStop: controller.stopCurrentCue,
+                      ),
+                      const SizedBox(height: 12),
+                    ] else if (settings.backgroundMusic &&
+                        controller.playingBackgroundTrack != null) ...[
+                      _BackgroundNowPlayingCard(
+                        track: controller.playingBackgroundTrack!,
                         onStop: controller.stopCurrentCue,
                       ),
                       const SizedBox(height: 12),
@@ -651,6 +660,59 @@ class _NowPlayingCard extends StatelessWidget {
                     ),
                   ),
                 ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            onPressed: onStop,
+            child: const Text(AppStrings.speechStop),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BackgroundNowPlayingCard extends StatelessWidget {
+  const _BackgroundNowPlayingCard({
+    required this.track,
+    required this.onStop,
+  });
+
+  final SoundtrackTrack track;
+  final VoidCallback onStop;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return AppCard(
+      color: scheme.secondaryContainer,
+      borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+      child: Row(
+        children: [
+          AppIcon(AppIcons.music, size: 22, color: scheme.onSecondaryContainer),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  AppStrings.soundtrackBackgroundNowPlayingLabel,
+                  style: theme.textTheme.labelMediumEmphasized?.copyWith(
+                    color: scheme.onSecondaryContainer,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  track.title,
+                  style: theme.textTheme.titleMediumEmphasized?.copyWith(
+                    color: scheme.onSecondaryContainer,
+                  ),
+                ),
               ],
             ),
           ),

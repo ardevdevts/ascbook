@@ -98,6 +98,7 @@ void main() {
       const defaults = SoundtrackSettings();
       expect(defaults.provider, SoundtrackDecisionProvider.jev);
       expect(defaults.enabled, isFalse);
+      expect(defaults.backgroundMusic, isFalse);
       expect(defaults.isActive, isFalse);
       expect(defaults.hasConnection, isTrue);
       expect(defaults.endpoint, soundtrackJevEndpoint);
@@ -138,6 +139,7 @@ void main() {
       const settings = SoundtrackSettings(
         provider: SoundtrackDecisionProvider.openAiCompatible,
         enabled: true,
+        backgroundMusic: true,
         endpoint: 'http://localhost:11434/v1/',
         model: 'local-model',
         apiKey: 'sk-secret',
@@ -148,6 +150,7 @@ void main() {
       );
       expect(local.provider, SoundtrackDecisionProvider.openAiCompatible);
       expect(local.enabled, isTrue);
+      expect(local.backgroundMusic, isTrue);
       expect(local.endpoint, 'http://localhost:11434/v1/');
       expect(local.model, 'local-model');
       expect(local.apiKey, 'sk-secret');
@@ -156,22 +159,30 @@ void main() {
       final backup = settings.toBackupJson();
       expect(backup.containsKey('apiKey'), isFalse);
       expect(backup['provider'], 'openAiCompatible');
+      expect(backup['backgroundMusic'], isTrue);
       final restored = SoundtrackSettings.fromBackupJson({
         ...backup,
         'apiKey': 'sk-from-backup-must-be-ignored',
       }, apiKey: 'sk-this-device');
       expect(restored.provider, SoundtrackDecisionProvider.openAiCompatible);
       expect(restored.enabled, isTrue);
+      expect(restored.backgroundMusic, isTrue);
       expect(restored.endpoint, 'http://localhost:11434/v1/');
       expect(restored.model, 'local-model');
       expect(restored.volume, closeTo(0.35, 1e-9));
       expect(restored.apiKey, 'sk-this-device');
+
+      final withoutBackground = SoundtrackSettings.fromJson({
+        ...settings.toJson(),
+      }..remove('backgroundMusic'));
+      expect(withoutBackground.backgroundMusic, isFalse);
 
       final jevLocal = SoundtrackSettings.fromJson(
         jsonDecode(jsonEncode(const SoundtrackSettings().toJson()))
             as Map<String, dynamic>,
       );
       expect(jevLocal.provider, SoundtrackDecisionProvider.jev);
+      expect(jevLocal.backgroundMusic, isFalse);
       expect(jevLocal.endpoint, soundtrackJevEndpoint);
       expect(jevLocal.model, soundtrackJevModel);
     });

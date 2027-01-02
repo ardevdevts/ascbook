@@ -20,6 +20,7 @@ class _FakePreviewAudio implements SoundtrackAudio {
     String assetPath, {
     required double volume,
     Duration fadeIn = Duration.zero,
+    Duration crossfade = Duration.zero,
   }) async {
     played.add(assetPath);
     volumes.add(volume);
@@ -30,6 +31,7 @@ class _FakePreviewAudio implements SoundtrackAudio {
     String filePath, {
     required double volume,
     Duration fadeIn = Duration.zero,
+    Duration crossfade = Duration.zero,
   }) async {
     played.add(filePath);
     volumes.add(volume);
@@ -59,6 +61,7 @@ void main() {
       final settings = AppSettingsController();
       await settings.load(repo);
       expect(settings.soundtrack.enabled, isFalse);
+      expect(settings.soundtrack.backgroundMusic, isFalse);
       expect(settings.soundtrack.provider, SoundtrackDecisionProvider.jev);
       expect(settings.soundtrack.endpoint, soundtrackJevEndpoint);
       expect(settings.soundtrack.apiKey, isEmpty);
@@ -69,6 +72,7 @@ void main() {
         ..setSoundtrackModel(' local-model ')
         ..setSoundtrackApiKey(' sk-local-secret ')
         ..setSoundtrackVolume(0.35)
+        ..setSoundtrackBackgroundMusic(true)
         ..setSoundtrackEnabled(true);
       expect(settings.soundtrack.endpoint, 'http://localhost:11434/v1/');
       expect(settings.soundtrack.apiKey, 'sk-local-secret');
@@ -81,6 +85,7 @@ void main() {
         SoundtrackDecisionProvider.openAiCompatible,
       );
       expect(reloaded.soundtrack.enabled, isTrue);
+      expect(reloaded.soundtrack.backgroundMusic, isTrue);
       expect(reloaded.soundtrack.endpoint, 'http://localhost:11434/v1/');
       expect(reloaded.soundtrack.model, 'local-model');
       expect(reloaded.soundtrack.apiKey, 'sk-local-secret');
@@ -91,6 +96,7 @@ void main() {
       expect(backupSoundtrack.containsKey('apiKey'), isFalse);
       expect(backupSoundtrack['provider'], 'openAiCompatible');
       expect(backupSoundtrack['enabled'], isTrue);
+      expect(backupSoundtrack['backgroundMusic'], isTrue);
       expect(backupSoundtrack['model'], 'local-model');
 
       final restored = AppSettingsController()
@@ -110,6 +116,7 @@ void main() {
         SoundtrackDecisionProvider.openAiCompatible,
       );
       expect(restored.soundtrack.enabled, isTrue);
+      expect(restored.soundtrack.backgroundMusic, isTrue);
       expect(restored.soundtrack.endpoint, 'https://api.example.com/v1');
       expect(restored.soundtrack.model, 'restored-model');
       expect(restored.soundtrack.volume, closeTo(0.8, 1e-9));
@@ -126,6 +133,7 @@ void main() {
 
       settings.resetForNewLibrary(repo);
       expect(settings.soundtrack.enabled, isFalse);
+      expect(settings.soundtrack.backgroundMusic, isFalse);
       expect(settings.soundtrack.provider, SoundtrackDecisionProvider.jev);
       expect(settings.soundtrack.apiKey, isEmpty);
       expect(settings.soundtrack.endpoint, soundtrackJevEndpoint);
@@ -154,6 +162,11 @@ void main() {
 
       expect(find.text(AppStrings.soundtrackSection), findsWidgets);
       expect(find.text(AppStrings.soundtrackProviderSection), findsOneWidget);
+      expect(find.text(AppStrings.soundtrackBackgroundLabel), findsOneWidget);
+      expect(
+        find.text(AppStrings.soundtrackBackgroundDescription),
+        findsOneWidget,
+      );
       expect(
         find.text(AppStrings.soundtrackJevConnectionDescription),
         findsOneWidget,
@@ -171,12 +184,45 @@ void main() {
       expect(modelField().controller!.text, soundtrackJevModel);
 
       // The default Jev test option needs no API key at all.
-      await tester.tap(find.byType(Switch));
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('soundtrack-enable')),
+          matching: find.byType(Switch),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(settings.soundtrack.enabled, isTrue);
       expect(settings.soundtrack.provider, SoundtrackDecisionProvider.jev);
       expect(settings.soundtrack.isActive, isTrue);
       expect(find.text(AppStrings.soundtrackNeedsConnection), findsNothing);
+
+      // Continuous background music is opt-in and independent of the master
+      // switch, though it only plays while the soundtrack is active.
+      expect(settings.soundtrack.backgroundMusic, isFalse);
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('soundtrack-background')),
+          matching: find.byType(Switch),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(settings.soundtrack.backgroundMusic, isTrue);
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('soundtrack-background')),
+          matching: find.byType(Switch),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(settings.soundtrack.backgroundMusic, isFalse);
+      await tester.tap(
+        find.descendant(
+          of: find.byKey(const ValueKey('soundtrack-background')),
+          matching: find.byType(Switch),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(settings.soundtrack.backgroundMusic, isTrue);
 
       // Switching to the OpenAI-compatible provider resets its defaults and
       // asks for a key before it counts as connected.

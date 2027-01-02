@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:ascbook/features/settings/app_settings.dart';
 import 'package:ascbook/features/soundtrack/soundtrack_audio.dart';
+import 'package:ascbook/features/soundtrack/soundtrack_catalog.dart';
 import 'package:ascbook/features/soundtrack/soundtrack_client.dart';
 import 'package:ascbook/features/soundtrack/soundtrack_controller.dart';
 import 'package:ascbook/features/soundtrack/soundtrack_library.dart';
@@ -130,6 +132,8 @@ class FakeAudio implements SoundtrackAudio {
   final List<String> playedAssets = [];
   final List<double> playedVolumes = [];
   final List<double> volumeChanges = [];
+  final List<Duration> crossfades = [];
+  final List<Duration> fadeIns = [];
   int stops = 0;
   bool disposed = false;
   Object? playError;
@@ -139,11 +143,14 @@ class FakeAudio implements SoundtrackAudio {
     String assetPath, {
     required double volume,
     Duration fadeIn = Duration.zero,
+    Duration crossfade = Duration.zero,
   }) async {
     final error = playError;
     if (error != null) throw error;
     playedAssets.add(assetPath);
     playedVolumes.add(volume);
+    fadeIns.add(fadeIn);
+    crossfades.add(crossfade);
   }
 
   @override
@@ -151,9 +158,14 @@ class FakeAudio implements SoundtrackAudio {
     String filePath, {
     required double volume,
     Duration fadeIn = Duration.zero,
+    Duration crossfade = Duration.zero,
   }) async {
+    final error = playError;
+    if (error != null) throw error;
     playedAssets.add(filePath);
     playedVolumes.add(volume);
+    fadeIns.add(fadeIn);
+    crossfades.add(crossfade);
   }
 
   @override
@@ -199,15 +211,20 @@ SoundtrackCue cueOn(
 DocumentPosition at(int spine, int characterOffset) =>
     DocumentPosition(spine, characterOffset, 0);
 
-SoundtrackTrack _fixtureTrack(String id, String title, String assetPath) =>
-    SoundtrackTrack(
+SoundtrackTrack _fixtureTrack(
+  String id,
+  String title,
+  String assetPath, {
+  String moodGroup = 'eerie',
+  double loopSeconds = 0,
+}) => SoundtrackTrack(
       id: id,
       title: title,
       composer: 'Test Composer',
       year: '1900',
       performer: 'Test Performer',
-      mood: 'Eerie · ominous',
-      moodGroup: 'eerie',
+      mood: soundtrackMoodLabel(moodGroup),
+      moodGroup: moodGroup,
       description: 'A test track.',
       traits: const ['eerie', 'slow'],
       instrumentation: 'solo piano',
@@ -221,6 +238,7 @@ SoundtrackTrack _fixtureTrack(String id, String title, String assetPath) =>
       sourceUrl: 'https://commons.wikimedia.org/wiki/File:Test.ogg',
       license: 'CC0 1.0',
       assetPath: assetPath,
+      loopSeconds: loopSeconds,
     );
 
 final _fixtureBundledTracks = [
@@ -269,7 +287,9 @@ Harness buildHarness({
   FakePlanStore? store,
   String? bookId,
   bool enabled = true,
+  bool backgroundMusic = false,
   double volume = 0.55,
+  math.Random? random,
   int indexConcurrency = 4,
   int plannerMaxAttempts = 4,
   Duration plannerRetryBaseDelay = const Duration(milliseconds: 300),
@@ -284,6 +304,7 @@ Harness buildHarness({
     ..setSoundtrackModel('test-model')
     ..setSoundtrackApiKey('sk-test')
     ..setSoundtrackVolume(volume);
+  if (backgroundMusic) settings.setSoundtrackBackgroundMusic(true);
   if (enabled) settings.setSoundtrackEnabled(true);
   final fakeAudio = audio ?? FakeAudio();
   final fakeStore = store ?? FakePlanStore();
@@ -310,6 +331,7 @@ Harness buildHarness({
     indexConcurrency: indexConcurrency,
     plannerMaxAttempts: plannerMaxAttempts,
     plannerRetryBaseDelay: plannerRetryBaseDelay,
+    random: random,
     library: resolvedLibrary,
   );
   addTearDown(ctrl.dispose);
@@ -322,6 +344,40 @@ Harness buildHarness({
     store: fakeStore,
   );
 }
+
+SoundtrackLibrary _moodLibrary({double loopSeconds = 0}) =>
+    SoundtrackLibrary.bundledOnly(
+      bundledTracks: [
+        _fixtureTrack(
+          'eerie-one',
+          'Eerie One',
+          'audio/eerie_one.mp3',
+          moodGroup: 'eerie',
+          loopSeconds: loopSeconds,
+        ),
+        _fixtureTrack(
+          'eerie-two',
+          'Eerie Two',
+          'audio/eerie_two.mp3',
+          moodGroup: 'eerie',
+          loopSeconds: loopSeconds,
+        ),
+        _fixtureTrack(
+          'tender-one',
+          'Tender One',
+          'audio/tender_one.mp3',
+          moodGroup: 'tender',
+          loopSeconds: loopSeconds,
+        ),
+        _fixtureTrack(
+          'tender-two',
+          'Tender Two',
+          'audio/tender_two.mp3',
+          moodGroup: 'tender',
+          loopSeconds: loopSeconds,
+        ),
+      ],
+    );
 
 Future<void> settle() => pumpEventQueue(times: 30);
 
@@ -1169,6 +1225,392 @@ void main() {
       expect(h.ctrl.playingCue, isNull);
       expect(h.audio.playedAssets, isEmpty);
       expect(h.ctrl.trackForCue(cue0), isNull);
+    },
+  );
+
+  test(
+    'continuous background music plays outside cues and crossfades into and out of a cue',
+    () async {
+      final c0 = chapterText('Alpha');
+      final cue0 = cueOn(c0, start: 5, end: 6, trackId: 'tender-one');
+      final h = buildHarness(
+        chapters: {0: c0},
+        planner: FakePlanner({
+          1: [cue0],
+        }),
+        backgroundMusic: true,
+        library: _moodLibrary(),
+        random: math.Random(1),
+      );
+
+      h.ctrl.setReadingPosition(0, at(0, 0));
+      await settle();
+      expect(h.ctrl.playingCue, isNull);
+      expect(h.ctrl.playingBackgroundTrack, isNotNull);
+      expect(h.ctrl.playingBackgroundTrack!.moodGroup, 'tender');
+      expect(
+        h.audio.playedAssets.last,
+        anyOf('audio/tender_one.mp3', 'audio/tender_two.mp3'),
+      );
+      expect(h.audio.crossfades.last, const Duration(milliseconds: 1200));
+      expect(h.audio.playedVolumes.last, closeTo(0.55 * 0.5, 1e-9));
+      expect(h.audio.stops, 0);
+      final beforeCue = h.audio.playedAssets.length;
+
+      // Entering the cue crossfades from the background track to the cue.
+      h.ctrl.setReadingPosition(0, at(0, cue0.startOffset + 1));
+      await settle();
+      expect(h.ctrl.playingCue?.cue.trackId, 'tender-one');
+      expect(h.ctrl.playingBackgroundTrack, isNull);
+      expect(h.audio.playedAssets, hasLength(beforeCue + 1));
+      expect(h.audio.playedAssets.last, 'audio/tender_one.mp3');
+      expect(h.audio.crossfades.last, const Duration(milliseconds: 1200));
+      expect(h.audio.playedVolumes.last, closeTo(0.55 * 0.5, 1e-9));
+      expect(h.audio.stops, 0);
+
+      h.ctrl.setReadingPosition(0, at(0, cue0.startOffset + 3));
+      await settle();
+      expect(h.audio.playedAssets, hasLength(beforeCue + 1));
+
+      // Leaving the cue crossfades back to a different mood-matched track.
+      h.ctrl.setReadingPosition(0, at(0, cue0.endOffset));
+      await settle();
+      expect(h.ctrl.playingCue, isNull);
+      expect(h.ctrl.playingBackgroundTrack, isNotNull);
+      expect(h.ctrl.playingBackgroundTrack!.moodGroup, 'tender');
+      expect(h.ctrl.playingBackgroundTrack!.id, isNot('tender-one'));
+      expect(h.audio.playedAssets, hasLength(beforeCue + 2));
+      expect(h.audio.playedAssets.last, isNot('audio/tender_one.mp3'));
+      expect(h.audio.crossfades.last, const Duration(milliseconds: 1200));
+      expect(h.audio.stops, 0);
+    },
+  );
+
+  test(
+    'background selection follows the nearest planned cue mood and falls back without a signal',
+    () async {
+      final c0 = chapterText('Alpha');
+      final cueTender = cueOn(c0, start: 2, end: 3, trackId: 'tender-one');
+      final cueEerie = cueOn(c0, start: 8, end: 9, trackId: 'eerie-one');
+      final h = buildHarness(
+        chapters: {0: c0},
+        planner: FakePlanner({
+          1: [cueTender, cueEerie],
+        }),
+        backgroundMusic: true,
+        library: _moodLibrary(),
+        random: math.Random(3),
+      );
+
+      h.ctrl.setReadingPosition(0, at(0, 0));
+      await settle();
+      expect(h.ctrl.playingBackgroundTrack?.moodGroup, 'tender');
+      expect(h.audio.playedAssets, hasLength(1));
+
+      // Between the cues the next planned cue (eerie) is the nearest signal.
+      h.ctrl.setReadingPosition(
+        0,
+        at(0, (cueTender.endOffset + cueEerie.startOffset) ~/ 2),
+      );
+      await settle();
+      expect(h.ctrl.playingBackgroundTrack?.moodGroup, 'eerie');
+      expect(h.audio.playedAssets, hasLength(2));
+      expect(h.audio.crossfades.last, const Duration(milliseconds: 1200));
+
+      // Past the last cue the previous cue keeps the mood stable.
+      h.ctrl.setReadingPosition(0, at(0, cueEerie.endOffset + 1));
+      await settle();
+      expect(h.ctrl.playingBackgroundTrack?.moodGroup, 'eerie');
+      expect(h.audio.playedAssets, hasLength(2));
+    },
+  );
+
+  test(
+    'continuous background plays before a plan is ready and without a mood signal',
+    () async {
+      final c0 = chapterText('Alpha');
+      final planner = BlockingPlanner();
+      final h = buildHarness(
+        chapters: {0: c0},
+        planner: planner,
+        backgroundMusic: true,
+        library: _moodLibrary(),
+        random: math.Random(4),
+      );
+
+      h.ctrl.setReadingPosition(0, at(0, 0));
+      await settle();
+      expect(h.ctrl.stateFor(0).phase, SoundtrackPlanPhase.loading);
+      expect(h.ctrl.playingCue, isNull);
+      expect(h.ctrl.playingBackgroundTrack, isNotNull);
+      expect(h.audio.playedAssets, hasLength(1));
+
+      planner.releaseAll();
+      await settle();
+      expect(h.ctrl.stateFor(0).phase, SoundtrackPlanPhase.empty);
+      expect(h.ctrl.playingBackgroundTrack, isNotNull);
+    },
+  );
+
+  test(
+    'background rotates after the loop length without repeating the same track',
+    () async {
+      final c0 = chapterText('Alpha');
+      final cue0 = cueOn(c0, start: 5, end: 6, trackId: 'tender-one');
+      final h = buildHarness(
+        chapters: {0: c0},
+        planner: FakePlanner({
+          1: [cue0],
+        }),
+        backgroundMusic: true,
+        library: _moodLibrary(loopSeconds: 0.05),
+        random: math.Random(2),
+      );
+
+      h.ctrl.setReadingPosition(0, at(0, 0));
+      await settle();
+      expect(h.ctrl.playingBackgroundTrack?.moodGroup, 'tender');
+      final tenderStart = h.audio.playedAssets.indexWhere(
+        (asset) =>
+            asset == 'audio/tender_one.mp3' || asset == 'audio/tender_two.mp3',
+      );
+      expect(tenderStart, isNonNegative);
+
+      await Future<void>.delayed(const Duration(milliseconds: 170));
+      await settle();
+      final played = h.audio.playedAssets;
+      expect(played.length, greaterThanOrEqualTo(tenderStart + 2));
+      for (var i = tenderStart + 1; i < played.length; i++) {
+        expect(played[i], isNot(played[i - 1]));
+        expect(
+          played[i],
+          anyOf('audio/tender_one.mp3', 'audio/tender_two.mp3'),
+        );
+      }
+      expect(h.ctrl.playingBackgroundTrack?.moodGroup, 'tender');
+
+      // Turning the option off stops the track and cancels the rotation timer.
+      final beforeOff = h.audio.playedAssets.length;
+      h.settings.setSoundtrackBackgroundMusic(false);
+      await settle();
+      expect(h.ctrl.playingBackgroundTrack, isNull);
+      expect(h.audio.stops, greaterThanOrEqualTo(1));
+      await Future<void>.delayed(const Duration(milliseconds: 140));
+      await settle();
+      expect(h.audio.playedAssets, hasLength(beforeOff));
+    },
+  );
+
+  test(
+    'continuous background starts only while the soundtrack is active and follows volume changes',
+    () async {
+      final c0 = chapterText('Alpha');
+      final planner = FakePlanner(const {});
+      final h = buildHarness(
+        chapters: {0: c0},
+        planner: planner,
+        enabled: false,
+        backgroundMusic: true,
+        library: _moodLibrary(),
+        random: math.Random(5),
+      );
+
+      h.ctrl.setReadingPosition(0, at(0, 0));
+      await settle();
+      expect(h.ctrl.playingBackgroundTrack, isNull);
+      expect(h.audio.playedAssets, isEmpty);
+      expect(planner.requestedChapters, isEmpty);
+
+      h.settings.setSoundtrackEnabled(true);
+      await settle();
+      expect(h.ctrl.playingBackgroundTrack, isNotNull);
+      expect(h.audio.playedAssets, hasLength(1));
+      expect(h.audio.playedVolumes.last, closeTo(0.55 * 0.5, 1e-9));
+
+      h.settings.setSoundtrackVolume(0.9);
+      await settle();
+      expect(h.audio.volumeChanges.last, closeTo(0.9 * 0.5, 1e-9));
+      expect(h.audio.playedAssets, hasLength(1));
+
+      h.settings.setSoundtrackEnabled(false);
+      await settle();
+      expect(h.ctrl.playingBackgroundTrack, isNull);
+      expect(h.audio.stops, greaterThanOrEqualTo(1));
+      final beforeDisable = h.audio.playedAssets.length;
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      await settle();
+      expect(h.audio.playedAssets, hasLength(beforeDisable));
+    },
+  );
+
+  test(
+    'manual stop dismisses continuous background until refresh and silences a dismissed cue section',
+    () async {
+      final c0 = chapterText('Alpha');
+      final cue0 = cueOn(c0, start: 5, end: 6, trackId: 'eerie-one');
+      final planner = FakePlanner({
+        1: [cue0],
+      });
+      final h = buildHarness(
+        chapters: {0: c0},
+        planner: planner,
+        backgroundMusic: true,
+        library: _moodLibrary(loopSeconds: 0.05),
+        random: math.Random(6),
+      );
+
+      h.ctrl.setReadingPosition(0, at(0, 0));
+      await settle();
+      expect(h.ctrl.playingBackgroundTrack, isNotNull);
+      final beforeStop = h.audio.playedAssets.length;
+
+      h.ctrl.stopCurrentCue();
+      await settle();
+      expect(h.ctrl.playingBackgroundTrack, isNull);
+      expect(h.audio.stops, greaterThanOrEqualTo(1));
+      h.ctrl.setReadingPosition(0, at(0, 2));
+      await settle();
+      expect(h.audio.playedAssets, hasLength(beforeStop));
+
+      // A plan refresh clears the dismissal and starts background again.
+      h.ctrl.refreshPlans();
+      await settle();
+      expect(h.ctrl.playingBackgroundTrack, isNotNull);
+      expect(h.audio.playedAssets, hasLength(beforeStop + 1));
+
+      // Dismissing a cue keeps its section silent, then background resumes
+      // after leaving it.
+      h.ctrl.setReadingPosition(0, at(0, cue0.startOffset + 1));
+      await settle();
+      expect(h.ctrl.playingCue?.cue.trackId, 'eerie-one');
+      final beforeCueStop = h.audio.playedAssets.length;
+      h.ctrl.stopCurrentCue();
+      await settle();
+      expect(h.ctrl.playingCue, isNull);
+      expect(h.ctrl.playingBackgroundTrack, isNull);
+      h.ctrl.setReadingPosition(0, at(0, cue0.startOffset + 2));
+      await settle();
+      expect(h.audio.playedAssets, hasLength(beforeCueStop));
+      h.ctrl.setReadingPosition(0, at(0, cue0.endOffset));
+      await settle();
+      expect(h.ctrl.playingBackgroundTrack, isNotNull);
+      expect(h.audio.playedAssets, hasLength(beforeCueStop + 1));
+    },
+  );
+
+  test(
+    'speech, backgrounding, and disposal stop continuous background and cancel its timer',
+    () async {
+      final c0 = chapterText('Alpha');
+      final h = buildHarness(
+        chapters: {0: c0},
+        planner: FakePlanner(const {}),
+        backgroundMusic: true,
+        library: _moodLibrary(loopSeconds: 0.05),
+        random: math.Random(7),
+      );
+
+      h.ctrl.setReadingPosition(0, at(0, 0));
+      await settle();
+      expect(h.ctrl.playingBackgroundTrack, isNotNull);
+
+      h.ctrl.setSpeechActive(true);
+      await settle();
+      expect(h.ctrl.playingBackgroundTrack, isNull);
+      expect(h.audio.stops, greaterThanOrEqualTo(1));
+      h.ctrl.setSpeechActive(false);
+      await settle();
+      expect(h.ctrl.playingBackgroundTrack, isNotNull);
+
+      h.ctrl.setLifecycleSuspended(true);
+      await settle();
+      expect(h.ctrl.playingBackgroundTrack, isNull);
+      h.ctrl.setLifecycleSuspended(false);
+      await settle();
+      expect(h.ctrl.playingBackgroundTrack, isNotNull);
+
+      final beforeDispose = h.audio.playedAssets.length;
+      h.ctrl.dispose();
+      await settle();
+      expect(h.audio.disposed, isTrue);
+      expect(h.ctrl.playingBackgroundTrack, isNull);
+      await Future<void>.delayed(const Duration(milliseconds: 140));
+      await settle();
+      expect(h.audio.playedAssets, hasLength(beforeDispose));
+    },
+  );
+
+  test(
+    'continuous background stays silent with an empty library and adapts when tracks are deleted',
+    () async {
+      final c0 = chapterText('Alpha');
+      final emptyLibrary = SoundtrackLibrary.bundledOnly();
+      final silent = buildHarness(
+        chapters: {0: c0},
+        planner: FakePlanner(const {}),
+        backgroundMusic: true,
+        library: emptyLibrary,
+        random: math.Random(8),
+      );
+      silent.ctrl.setReadingPosition(0, at(0, 0));
+      await settle();
+      expect(silent.ctrl.playingBackgroundTrack, isNull);
+      expect(silent.audio.playedAssets, isEmpty);
+
+      final root = await Directory.systemTemp.createTemp('ascbook_bg_delete');
+      addTearDown(() => root.delete(recursive: true));
+      final store = InMemorySoundtrackTrackStore();
+      final library = SoundtrackLibrary(
+        store: store,
+        rootDirectory: root,
+        catalog: const SoundtrackCatalog.empty(),
+        bundledTracks: const [],
+      );
+      final sourceA = File('${root.path}/a.mp3');
+      final sourceB = File('${root.path}/b.mp3');
+      await sourceA.writeAsBytes([1, 2, 3]);
+      await sourceB.writeAsBytes([4, 5, 6]);
+      final imported = await library.importCustomFiles([
+        sourceA.path,
+        sourceB.path,
+      ]);
+      for (final track in imported.imported) {
+        await library.updateCustomTrack(
+          id: track.id,
+          title: track.title,
+          moodGroup: 'eerie',
+          traits: const ['eerie'],
+          energy: 2,
+          warmth: 2,
+          defaultVolume: 0.5,
+          includeInPlans: true,
+        );
+      }
+      expect(library.plannableTracks, hasLength(2));
+
+      final h = buildHarness(
+        chapters: {0: c0},
+        planner: FakePlanner(const {}),
+        backgroundMusic: true,
+        library: library,
+        random: math.Random(9),
+      );
+      h.ctrl.setReadingPosition(0, at(0, 0));
+      await settle();
+      final first = h.ctrl.playingBackgroundTrack;
+      expect(first, isNotNull);
+      final beforeDelete = h.audio.playedAssets.length;
+
+      await library.removeCustomTrack(first!.id);
+      await settle();
+      expect(h.ctrl.playingBackgroundTrack, isNotNull);
+      expect(h.ctrl.playingBackgroundTrack!.id, isNot(first.id));
+      expect(h.audio.playedAssets, hasLength(beforeDelete + 1));
+
+      await library.removeCustomTrack(h.ctrl.playingBackgroundTrack!.id);
+      await settle();
+      expect(h.ctrl.playingBackgroundTrack, isNull);
+      expect(h.audio.stops, greaterThanOrEqualTo(1));
     },
   );
 }

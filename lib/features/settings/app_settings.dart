@@ -1289,6 +1289,11 @@ class AppSettingsController extends ChangeNotifier {
     _setSoundtrack(_soundtrack.copyWith(enabled: value));
   }
 
+  void setSoundtrackBackgroundMusic(bool value) {
+    if (_soundtrack.backgroundMusic == value) return;
+    _setSoundtrack(_soundtrack.copyWith(backgroundMusic: value));
+  }
+
   void setSoundtrackEndpoint(String value) {
     final next = value.trim();
     if (_soundtrack.endpoint == next) return;

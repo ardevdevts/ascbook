@@ -52,6 +52,7 @@ class _FakeAudio implements SoundtrackAudio {
     String assetPath, {
     required double volume,
     Duration fadeIn = Duration.zero,
+    Duration crossfade = Duration.zero,
   }) async {
     playedAssets.add(assetPath);
     volumes.add(volume);
@@ -62,6 +63,7 @@ class _FakeAudio implements SoundtrackAudio {
     String filePath, {
     required double volume,
     Duration fadeIn = Duration.zero,
+    Duration crossfade = Duration.zero,
   }) async {
     playedFiles.add(filePath);
     volumes.add(volume);

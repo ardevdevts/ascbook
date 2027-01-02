@@ -11,6 +11,10 @@ import 'soundtrack_client.dart';
 import 'soundtrack_library.dart';
 import 'soundtrack_models.dart';
 
+const Duration _soundtrackCrossfade = Duration(milliseconds: 1200);
+const Duration _soundtrackFadeIn = Duration(milliseconds: 900);
+const Duration _soundtrackFadeOut = Duration(milliseconds: 500);
+
 /// Loads the readable text and title of one EPUB spine item.
 class SoundtrackChapterContent {
   const SoundtrackChapterContent({
@@ -172,7 +176,9 @@ class SoundtrackIndexProgress {
 /// index every readable chapter in the EPUB with bounded concurrency. Transient
 /// planner failures are retried with exponential backoff. Plans are saved
 /// through [planStore] when one is supplied, so reopening the book reuses them.
-/// Playback only runs while the reading position is inside a planned cue.
+/// Playback runs while the reading position is inside a planned cue, and when
+/// continuous background music is enabled it also plays mood-matched random
+/// library tracks outside cues with crossfades between them.
 class SoundtrackController extends ChangeNotifier {
   SoundtrackController({
     required AppSettingsController settings,
@@ -188,8 +194,10 @@ class SoundtrackController extends ChangeNotifier {
     this.indexConcurrency = 4,
     this.plannerMaxAttempts = 4,
     this.plannerRetryBaseDelay = const Duration(milliseconds: 300),
+    math.Random? random,
   }) : assert(indexConcurrency > 0),
        assert(plannerMaxAttempts > 0),
+       _random = random ?? math.Random(),
        _settingsController = settings,
        _library = library ?? SoundtrackLibrary.bundledOnly(),
        _planner = planner ?? RoutingSoundtrackPlanner() {
@@ -201,6 +209,7 @@ class SoundtrackController extends ChangeNotifier {
 
   final AppSettingsController _settingsController;
   final SoundtrackLibrary _library;
+  final math.Random _random;
 
   /// Unified downloadable catalog and custom track library.
   SoundtrackLibrary get library => _library;
@@ -261,7 +270,12 @@ class SoundtrackController extends ChangeNotifier {
   bool _speechActive = false;
   bool _indexing = false;
   SoundtrackPlayingCue? _playingCue;
+  SoundtrackTrack? _playingBackgroundTrack;
+  Timer? _backgroundRotationTimer;
+  String? _backgroundRotationTrackId;
+  String? _lastPlayedTrackId;
   String? _dismissedCueKey;
+  bool _backgroundDismissed = false;
   String? _playbackError;
   SoundtrackIndexProgress _indexProgress = const SoundtrackIndexProgress();
 
@@ -271,8 +285,13 @@ class SoundtrackController extends ChangeNotifier {
   /// The next non-empty chapter being pre-planned, if any.
   int? get nextSpine => _nextSpine;
 
-  /// Cue currently playing, or `null` when the reader is in a silent stretch.
+  /// Cue currently playing, or `null` when the reader is in a silent stretch
+  /// or listening to continuous background music.
   SoundtrackPlayingCue? get playingCue => _playingCue;
+
+  /// Random background track currently playing outside planned cues, or
+  /// `null` when continuous background music is off, paused, or silent.
+  SoundtrackTrack? get playingBackgroundTrack => _playingBackgroundTrack;
 
   /// Latest audio playback error, if any.
   String? get playbackError => _playbackError;
@@ -363,8 +382,18 @@ class SoundtrackController extends ChangeNotifier {
     _position = position;
     if (spineChanged) {
       _dismissedCueKey = null;
+      _backgroundDismissed = false;
       _playbackError = null;
-      _clearPlayback(notify: false);
+      final continuous =
+          _settingsController.soundtrack.isActive &&
+          _settingsController.soundtrack.backgroundMusic;
+      if (continuous &&
+          (_playingCue != null || _playingBackgroundTrack != null)) {
+        _evaluateSequence++;
+        _playToken++;
+      } else {
+        _clearPlayback(notify: false);
+      }
       _upcomingToken++;
       _nextSpine = spineIndex + 1 < chapterCount ? spineIndex + 1 : null;
       if (isActive) _syncUpcoming(notifySearch: false);
@@ -396,19 +425,28 @@ class SoundtrackController extends ChangeNotifier {
     }
   }
 
-  /// Stops the current cue for the rest of its section. Music stays silent
-  /// until a later cue or a re-plan.
+  /// Stops the current cue for the rest of its section. When no cue is
+  /// playing, stops continuous background music for the rest of the chapter.
+  /// Planned cues still play, and a chapter change or plan refresh clears the
+  /// dismissal.
   void stopCurrentCue() {
     final playing = _playingCue;
-    if (playing == null) return;
-    _dismissedCueKey = playing.key;
-    _clearPlayback();
+    if (playing != null) {
+      _dismissedCueKey = playing.key;
+      _clearPlayback();
+      return;
+    }
+    if (_playingBackgroundTrack != null) {
+      _backgroundDismissed = true;
+      _clearPlayback();
+    }
   }
 
   /// Forces a fresh plan for the current chapter and the next readable one.
   void refreshPlans() {
     if (_disposed || _currentSpine == null || !isActive) return;
     _dismissedCueKey = null;
+    _backgroundDismissed = false;
     _playbackError = null;
     _syncUpcoming(forceFirst: true);
   }
@@ -941,12 +979,23 @@ class SoundtrackController extends ChangeNotifier {
       _clearPlayback(notify: false);
       changed = true;
     }
-    if (!changed) return;
-    if (isActive && _currentSpine != null) {
-      _syncUpcoming(forceFirst: removed.contains(_currentSpine));
+    final background = _playingBackgroundTrack;
+    if (background != null) {
+      final current = _library.trackById(background.id);
+      if (current == null ||
+          !current.canBePlanned ||
+          !_library.isTrackFileAvailable(current)) {
+        _clearPlayback(notify: false);
+        changed = true;
+      }
     }
-    unawaited(_evaluate());
-    notifyListeners();
+    if (isActive && _currentSpine != null) {
+      if (changed) {
+        _syncUpcoming(forceFirst: removed.contains(_currentSpine));
+      }
+      unawaited(_evaluate());
+    }
+    if (changed) notifyListeners();
   }
 
   void _onSettingsChanged() {
@@ -960,11 +1009,20 @@ class SoundtrackController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    if (_playingCue != null && previous.volume != next.volume) {
-      final cue = _playingCue!.cue;
-      unawaited(
-        _audio.setVolume(clampSoundtrackVolume(next.volume * cue.volume)),
-      );
+    if (previous.volume != next.volume) {
+      if (_playingCue != null) {
+        final cue = _playingCue!.cue;
+        unawaited(
+          _audio.setVolume(clampSoundtrackVolume(next.volume * cue.volume)),
+        );
+      } else if (_playingBackgroundTrack != null) {
+        final track = _playingBackgroundTrack!;
+        unawaited(
+          _audio.setVolume(
+            clampSoundtrackVolume(next.volume * track.defaultVolume),
+          ),
+        );
+      }
     }
     final configChanged =
         previous.provider != next.provider ||
@@ -974,6 +1032,7 @@ class SoundtrackController extends ChangeNotifier {
     final becameActive = !previous.isActive;
     if (becameActive) {
       _dismissedCueKey = null;
+      _backgroundDismissed = false;
       _syncUpcoming();
     } else if (configChanged) {
       final currentState = stateFor(_currentSpine);
@@ -983,6 +1042,10 @@ class SoundtrackController extends ChangeNotifier {
       if (currentFailed || nextFailed) {
         _retryFailed(currentFailed ? _currentSpine : _nextSpine);
       }
+    }
+    if (previous.backgroundMusic != next.backgroundMusic &&
+        next.backgroundMusic) {
+      _backgroundDismissed = false;
     }
     unawaited(_evaluate());
     notifyListeners();
@@ -1017,14 +1080,13 @@ class SoundtrackController extends ChangeNotifier {
     }
     final state = stateFor(spine);
     final plan = state.plan;
-    if (state.phase != SoundtrackPlanPhase.ready || plan == null) {
-      _clearPlayback();
-      return;
-    }
+    final planReady = state.phase == SoundtrackPlanPhase.ready && plan != null;
 
     final sequence = ++_evaluateSequence;
-    var resolved = _resolvedCues[spine];
-    if (resolved == null || !identical(_resolvedPlan[spine], plan)) {
+    var resolved = _resolvedCues[spine] ?? const <_ResolvedCue>[];
+    if (planReady &&
+        (_resolvedCues[spine] == null ||
+            !identical(_resolvedPlan[spine], plan))) {
       final list = <_ResolvedCue>[];
       for (final cue in plan.cues) {
         if (_disposed) return;
@@ -1064,84 +1126,319 @@ class SoundtrackController extends ChangeNotifier {
     }
 
     _ResolvedCue? match;
-    for (final candidate in resolved) {
-      if (currentPosition.compareTo(candidate.start) >= 0 &&
-          currentPosition.compareTo(candidate.end) < 0) {
-        match = candidate;
-        break;
+    if (planReady) {
+      for (final candidate in resolved) {
+        if (currentPosition.compareTo(candidate.start) >= 0 &&
+            currentPosition.compareTo(candidate.end) < 0) {
+          match = candidate;
+          break;
+        }
       }
     }
-    if (match == null) {
-      _clearPlayback();
+    if (match != null) {
+      final key = _cueKey(spine, match.cue);
+      if (key == _dismissedCueKey) {
+        _clearPlayback();
+        return;
+      }
+      if (_playingCue?.key == key) return;
+      await _playCue(spine, match.cue, settings);
       return;
     }
-    final key = _cueKey(spine, match.cue);
-    if (key == _dismissedCueKey) {
-      _clearPlayback();
-      return;
-    }
-    if (_playingCue?.key == key) return;
 
-    // Switching cues: stop the old one and start the new one.
-    _clearPlayback(notify: false, invalidateEvaluation: false);
+    if (!settings.backgroundMusic) {
+      _clearPlayback();
+      return;
+    }
+    if (_backgroundDismissed) {
+      _clearPlayback();
+      return;
+    }
+    final candidates = _library.plannableTracks;
+    if (candidates.isEmpty) {
+      _clearPlayback();
+      return;
+    }
+    final moodGroups = planReady
+        ? _backgroundMoodGroups(currentPosition, resolved)
+        : const <String>{};
+    final currentBackground = _playingBackgroundTrack;
+    if (currentBackground != null &&
+        _playingCue == null &&
+        _isAvailableBackground(currentBackground, candidates) &&
+        _backgroundMatchesMood(currentBackground, moodGroups)) {
+      _scheduleBackgroundRotation(currentBackground);
+      return;
+    }
+    await _startBackground(
+      settings: settings,
+      candidates: candidates,
+      moodGroups: moodGroups,
+      excludeTrackId: _lastPlayedTrackId,
+    );
+  }
+
+  Future<void> _playCue(
+    int spine,
+    SoundtrackCue cue,
+    SoundtrackSettings settings,
+  ) async {
     final playToken = ++_playToken;
-    final playing = SoundtrackPlayingCue(spineIndex: spine, cue: match.cue);
+    _cancelBackgroundRotation();
+    final playing = SoundtrackPlayingCue(spineIndex: spine, cue: cue);
     _playingCue = playing;
+    _playingBackgroundTrack = null;
+    _lastPlayedTrackId = cue.trackId;
     _playbackError = null;
     _audioActive = true;
     notifyListeners();
     try {
-      final track = _library.trackById(match.cue.trackId);
+      final track = _library.trackById(cue.trackId);
       if (track == null) {
         throw StateError('The track is no longer in the music library.');
       }
       if (!_library.isTrackFileAvailable(track)) {
         throw StateError('The track audio file is missing.');
       }
-      final volume = clampSoundtrackVolume(settings.volume * match.cue.volume);
-      if (track.isBundled && track.assetPath.isNotEmpty) {
-        await _audio.playAsset(
-          track.assetPath,
-          volume: volume,
-          fadeIn: const Duration(milliseconds: 900),
-        );
-      } else if (track.localPath != null && track.localPath!.isNotEmpty) {
-        await _audio.playFile(
-          track.localPath!,
-          volume: volume,
-          fadeIn: const Duration(milliseconds: 900),
-        );
-      } else {
-        throw StateError('The track has no playable audio source.');
-      }
+      final volume = clampSoundtrackVolume(settings.volume * cue.volume);
+      await _playTrack(track, volume: volume);
     } on Object catch (error) {
       if (_disposed || playToken != _playToken) return;
       _audioActive = false;
       _playingCue = null;
       _playbackError = _messageFor(error);
+      unawaited(_audio.stop(fadeOut: _soundtrackFadeOut));
       notifyListeners();
       return;
     }
     if (_disposed || playToken != _playToken) {
-      unawaited(_audio.stop());
+      if (!_audioActive) unawaited(_audio.stop());
     }
+  }
+
+  Future<void> _startBackground({
+    required SoundtrackSettings settings,
+    required List<SoundtrackTrack> candidates,
+    required Set<String> moodGroups,
+    String? excludeTrackId,
+  }) async {
+    if (_disposed) return;
+    final track = _pickBackgroundTrack(
+      candidates,
+      moodGroups,
+      excludeTrackId: excludeTrackId,
+    );
+    if (track == null) {
+      _clearPlayback();
+      return;
+    }
+    if (_playingCue == null && _playingBackgroundTrack?.id == track.id) {
+      _scheduleBackgroundRotation(track);
+      return;
+    }
+    final playToken = ++_playToken;
+    _cancelBackgroundRotation();
+    _playingCue = null;
+    _playingBackgroundTrack = track;
+    _lastPlayedTrackId = track.id;
+    _playbackError = null;
+    _audioActive = true;
+    notifyListeners();
+    try {
+      final volume = clampSoundtrackVolume(
+        settings.volume * track.defaultVolume,
+      );
+      await _playTrack(track, volume: volume);
+    } on Object catch (error) {
+      if (_disposed || playToken != _playToken) return;
+      _audioActive = false;
+      _playingBackgroundTrack = null;
+      _playbackError = _messageFor(error);
+      unawaited(_audio.stop(fadeOut: _soundtrackFadeOut));
+      notifyListeners();
+      return;
+    }
+    if (_disposed || playToken != _playToken) {
+      if (!_audioActive) unawaited(_audio.stop());
+      return;
+    }
+    _scheduleBackgroundRotation(track);
+  }
+
+  Future<void> _playTrack(SoundtrackTrack track, {required double volume}) {
+    if (track.isBundled && track.assetPath.isNotEmpty) {
+      return _audio.playAsset(
+        track.assetPath,
+        volume: volume,
+        fadeIn: _soundtrackFadeIn,
+        crossfade: _soundtrackCrossfade,
+      );
+    }
+    if (track.localPath != null && track.localPath!.isNotEmpty) {
+      return _audio.playFile(
+        track.localPath!,
+        volume: volume,
+        fadeIn: _soundtrackFadeIn,
+        crossfade: _soundtrackCrossfade,
+      );
+    }
+    throw StateError('The track has no playable audio source.');
+  }
+
+  SoundtrackTrack? _pickBackgroundTrack(
+    List<SoundtrackTrack> candidates,
+    Set<String> moodGroups, {
+    String? excludeTrackId,
+  }) {
+    if (candidates.isEmpty) return null;
+    bool excluded(SoundtrackTrack track) =>
+        excludeTrackId != null && track.id == excludeTrackId;
+    List<SoundtrackTrack> withoutExcluded(List<SoundtrackTrack> tracks) => [
+      for (final track in tracks)
+        if (!excluded(track)) track,
+    ];
+    List<SoundtrackTrack> pool;
+    if (moodGroups.isNotEmpty) {
+      final matched = [
+        for (final track in candidates)
+          if (moodGroups.contains(_moodGroupOf(track))) track,
+      ];
+      final matchedWithoutExcluded = withoutExcluded(matched);
+      if (matchedWithoutExcluded.isNotEmpty) {
+        pool = matchedWithoutExcluded;
+      } else {
+        final others = withoutExcluded(candidates);
+        pool = others.isNotEmpty ? others : matched;
+      }
+    } else {
+      final others = withoutExcluded(candidates);
+      pool = others.isNotEmpty ? others : candidates;
+    }
+    if (pool.isEmpty) pool = candidates;
+    return pool[_random.nextInt(pool.length)];
+  }
+
+  String _moodGroupOf(SoundtrackTrack track) =>
+      track.moodGroup.trim().toLowerCase();
+
+  bool _backgroundMatchesMood(SoundtrackTrack track, Set<String> moodGroups) =>
+      moodGroups.isEmpty || moodGroups.contains(_moodGroupOf(track));
+
+  bool _isAvailableBackground(
+    SoundtrackTrack track,
+    List<SoundtrackTrack> candidates,
+  ) => candidates.any((candidate) => candidate.id == track.id);
+
+  Set<String> _backgroundMoodGroups(
+    DocumentPosition position,
+    List<_ResolvedCue> resolved,
+  ) {
+    if (resolved.isEmpty) return const {};
+    _ResolvedCue? containing;
+    _ResolvedCue? next;
+    _ResolvedCue? previous;
+    for (final candidate in resolved) {
+      if (position.compareTo(candidate.start) < 0) {
+        next = candidate;
+        break;
+      }
+      if (position.compareTo(candidate.end) < 0) {
+        containing = candidate;
+        break;
+      }
+      previous = candidate;
+    }
+    final nearest = containing ?? next ?? previous;
+    if (nearest == null) return const {};
+    final track = _library.trackById(nearest.cue.trackId) ?? nearest.cue.track;
+    final group = track == null ? '' : _moodGroupOf(track);
+    return group.isEmpty ? const {} : {group};
+  }
+
+  void _scheduleBackgroundRotation(SoundtrackTrack track) {
+    if (_disposed) return;
+    if (_backgroundRotationTimer != null &&
+        _backgroundRotationTrackId == track.id) {
+      return;
+    }
+    _cancelBackgroundRotation();
+    final seconds = track.loopSeconds;
+    if (!seconds.isFinite || seconds <= 0) return;
+    final duration = Duration(milliseconds: (seconds * 1000).round());
+    if (duration <= Duration.zero) return;
+    _backgroundRotationTrackId = track.id;
+    _backgroundRotationTimer = Timer(duration, () {
+      _backgroundRotationTimer = null;
+      _backgroundRotationTrackId = null;
+      if (_disposed) return;
+      unawaited(_rotateBackground());
+    });
+  }
+
+  void _cancelBackgroundRotation() {
+    _backgroundRotationTimer?.cancel();
+    _backgroundRotationTimer = null;
+    _backgroundRotationTrackId = null;
+  }
+
+  Future<void> _rotateBackground() async {
+    if (_disposed) return;
+    final settings = _settingsController.soundtrack;
+    if (!settings.isActive ||
+        !settings.backgroundMusic ||
+        _lifecycleSuspended ||
+        _speechActive ||
+        _playingCue != null ||
+        _backgroundDismissed) {
+      return;
+    }
+    final spine = _currentSpine;
+    final position = _position;
+    if (spine == null || position == null) return;
+    final candidates = _library.plannableTracks;
+    if (candidates.isEmpty) {
+      _clearPlayback();
+      return;
+    }
+    final current = _playingBackgroundTrack;
+    if (current != null &&
+        !candidates.any((track) => track.id != current.id)) {
+      _scheduleBackgroundRotation(current);
+      return;
+    }
+    final state = stateFor(spine);
+    final planReady =
+        state.phase == SoundtrackPlanPhase.ready && state.plan != null;
+    final resolved = planReady
+        ? (_resolvedCues[spine] ?? const <_ResolvedCue>[])
+        : const <_ResolvedCue>[];
+    final moodGroups = planReady
+        ? _backgroundMoodGroups(position, resolved)
+        : const <String>{};
+    await _startBackground(
+      settings: settings,
+      candidates: candidates,
+      moodGroups: moodGroups,
+      excludeTrackId: current?.id ?? _lastPlayedTrackId,
+    );
   }
 
   String _cueKey(int spine, SoundtrackCue cue) =>
       '$spine:${cue.startOffset}:${cue.endOffset}:${cue.trackId}';
 
-  /// Clears the current cue and stops audio. [invalidateEvaluation] is false
-  /// only when [_evaluate] immediately replaces one cue with another.
+  /// Clears the current cue or background track and stops audio.
   void _clearPlayback({bool notify = true, bool invalidateEvaluation = true}) {
-    final hadCue = _playingCue != null;
+    final hadAudio = _playingCue != null || _playingBackgroundTrack != null;
     if (invalidateEvaluation) _evaluateSequence++;
     _playToken++;
+    _cancelBackgroundRotation();
     _playingCue = null;
+    _playingBackgroundTrack = null;
     if (_audioActive) {
       _audioActive = false;
-      unawaited(_audio.stop(fadeOut: const Duration(milliseconds: 500)));
+      unawaited(_audio.stop(fadeOut: _soundtrackFadeOut));
     }
-    if (hadCue && notify) notifyListeners();
+    if (hadAudio && notify) notifyListeners();
   }
 
   @override
@@ -1153,9 +1450,11 @@ class SoundtrackController extends ChangeNotifier {
     _upcomingToken++;
     _evaluateSequence++;
     _playToken++;
+    _cancelBackgroundRotation();
     _settingsController.removeListener(_onSettingsChanged);
     _library.removeListener(_onLibraryChanged);
     _playingCue = null;
+    _playingBackgroundTrack = null;
     if (_audioActive) {
       _audioActive = false;
       unawaited(_audio.stop());

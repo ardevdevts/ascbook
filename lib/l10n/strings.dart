@@ -1105,6 +1105,9 @@ abstract final class AppStrings {
   static const soundtrackEnableLabel = 'Reading soundtrack';
   static const soundtrackEnableDescription =
       'Plan sparse music cues while reading EPUB books.';
+  static const soundtrackBackgroundLabel = 'Continuous background music';
+  static const soundtrackBackgroundDescription =
+      'While the reading soundtrack is on, play a mood-matched random track from your music library the whole time you read. Planned cues fade in over it, then fade back out to the background when they end.';
   static const soundtrackNeedsConnection =
       'Complete the connection details to start planning.';
   static const soundtrackProviderSection = 'Decision API';
@@ -1149,6 +1152,9 @@ abstract final class AppStrings {
   static const soundtrackAction = 'Soundtrack';
   static const soundtrackSheetDescription =
       'Music plays only at a few planned moments in a chapter. Everywhere else stays quiet.';
+  static const soundtrackSheetBackgroundDescription =
+      'Background music plays between planned cues and crossfades into each cue.';
+  static const soundtrackBackgroundNowPlayingLabel = 'Background music';
   static const soundtrackNoTracksAvailable =
       'No tracks are installed yet. Open the music library to download catalog tracks or import your own.';
   static String soundtrackNowPlaying(String title) => 'Now playing · $title';

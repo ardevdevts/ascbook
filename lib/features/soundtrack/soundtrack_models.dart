@@ -437,6 +437,7 @@ class SoundtrackSettings {
   const SoundtrackSettings({
     this.provider = SoundtrackDecisionProvider.jev,
     this.enabled = false,
+    this.backgroundMusic = false,
     this.endpoint = soundtrackDefaultEndpoint,
     this.model = soundtrackDefaultModel,
     this.apiKey = '',
@@ -460,6 +461,11 @@ class SoundtrackSettings {
 
   /// Off by default: the feature never plans or plays unless explicitly on.
   final bool enabled;
+
+  /// Off by default: while the soundtrack is active, play mood-matched
+  /// background tracks continuously outside planned cues and crossfade into
+  /// and out of those cues.
+  final bool backgroundMusic;
 
   /// Jev System One URL, or an OpenAI-compatible base/chat-completions URL.
   final String endpoint;
@@ -492,6 +498,7 @@ class SoundtrackSettings {
   SoundtrackSettings copyWith({
     SoundtrackDecisionProvider? provider,
     bool? enabled,
+    bool? backgroundMusic,
     String? endpoint,
     String? model,
     String? apiKey,
@@ -499,6 +506,7 @@ class SoundtrackSettings {
   }) => SoundtrackSettings(
     provider: provider ?? this.provider,
     enabled: enabled ?? this.enabled,
+    backgroundMusic: backgroundMusic ?? this.backgroundMusic,
     endpoint: endpoint ?? this.endpoint,
     model: model ?? this.model,
     apiKey: apiKey ?? this.apiKey,
@@ -509,6 +517,7 @@ class SoundtrackSettings {
   Map<String, Object?> toJson() => {
     'provider': provider.name,
     'enabled': enabled,
+    'backgroundMusic': backgroundMusic,
     'endpoint': endpoint,
     'model': model,
     'apiKey': apiKey,
@@ -519,6 +528,7 @@ class SoundtrackSettings {
   Map<String, Object?> toBackupJson() => {
     'provider': provider.name,
     'enabled': enabled,
+    'backgroundMusic': backgroundMusic,
     'endpoint': endpoint,
     'model': model,
     'volume': volume,
@@ -547,6 +557,7 @@ class SoundtrackSettings {
     return SoundtrackSettings(
       provider: provider,
       enabled: json['enabled'] == true,
+      backgroundMusic: json['backgroundMusic'] == true,
       endpoint: text('endpoint', defaultEndpointFor(provider)),
       model: text('model', defaultModelFor(provider)),
       apiKey: text('apiKey', ''),

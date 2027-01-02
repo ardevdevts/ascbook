@@ -176,6 +176,28 @@ class _SoundtrackSettingsScreenState extends State<SoundtrackSettingsScreen> {
                         value: soundtrack.enabled,
                         onChanged: _settings.setSoundtrackEnabled,
                       ),
+                      Divider(
+                        height: 0.6,
+                        thickness: 0.6,
+                        indent: 16,
+                        endIndent: 16,
+                        color: scheme.outlineVariant,
+                      ),
+                      AppSwitchTile(
+                        key: const ValueKey('soundtrack-background'),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        controlAffinity: ListTileControlAffinity.trailing,
+                        secondary: const AppIcon(AppIcons.play, size: 20),
+                        title: const Text(AppStrings.soundtrackBackgroundLabel),
+                        subtitle: const Text(
+                          AppStrings.soundtrackBackgroundDescription,
+                        ),
+                        value: soundtrack.backgroundMusic,
+                        onChanged: _settings.setSoundtrackBackgroundMusic,
+                      ),
                       if (blockedReason != null) ...[
                         Divider(
                           height: 0.6,

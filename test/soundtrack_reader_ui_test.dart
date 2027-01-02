@@ -44,6 +44,7 @@ class _FakeAudio implements SoundtrackAudio {
     String assetPath, {
     required double volume,
     Duration fadeIn = Duration.zero,
+    Duration crossfade = Duration.zero,
   }) async {
     played.add(assetPath);
   }
@@ -53,6 +54,7 @@ class _FakeAudio implements SoundtrackAudio {
     String filePath, {
     required double volume,
     Duration fadeIn = Duration.zero,
+    Duration crossfade = Duration.zero,
   }) async {
     played.add(filePath);
   }
@@ -425,5 +427,53 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(openedSettings, 1);
+  });
+
+  testWidgets('soundtrack sheet shows and stops continuous background music', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(700, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final c0 = _chapter('Alpha');
+    final cue = _cue(c0, 4, 5, 'gymnopedie-no-1');
+    final settings = AppSettingsController()
+      ..setSoundtrackBackgroundMusic(true)
+      ..setSoundtrackEnabled(true);
+    final controller = _controller(
+      settings: settings,
+      planner: _FakePlanner({
+        1: [cue],
+      }),
+      audio: _FakeAudio(),
+      chapters: {0: c0},
+    );
+    addTearDown(controller.dispose);
+    controller.setReadingPosition(0, const DocumentPosition(0, 0, 0));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+    expect(controller.playingCue, isNull);
+    expect(controller.playingBackgroundTrack, isNotNull);
+
+    await _openSheet(tester, controller);
+
+    expect(
+      find.text(AppStrings.soundtrackSheetBackgroundDescription),
+      findsOneWidget,
+    );
+    expect(
+      find.text(AppStrings.soundtrackBackgroundNowPlayingLabel),
+      findsOneWidget,
+    );
+    expect(
+      find.text(controller.playingBackgroundTrack!.title),
+      findsWidgets,
+    );
+    await tester.tap(find.text(AppStrings.speechStop));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(controller.playingBackgroundTrack, isNull);
   });
 }
