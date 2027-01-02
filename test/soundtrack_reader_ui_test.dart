@@ -4,6 +4,7 @@ import 'package:ascbook/features/soundtrack/reader_soundtrack_sheet.dart';
 import 'package:ascbook/features/soundtrack/soundtrack_audio.dart';
 import 'package:ascbook/features/soundtrack/soundtrack_client.dart';
 import 'package:ascbook/features/soundtrack/soundtrack_controller.dart';
+import 'package:ascbook/features/soundtrack/soundtrack_library.dart';
 import 'package:ascbook/features/soundtrack/soundtrack_models.dart';
 import 'package:ascbook/l10n/strings.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -84,12 +85,53 @@ SoundtrackCue _cue(String text, int start, int end, String trackId) {
   );
 }
 
+SoundtrackTrack _bundledTrack(
+  String id,
+  String title,
+  String assetPath,
+) => SoundtrackTrack(
+  id: id,
+  title: title,
+  composer: 'Test Composer',
+  year: '1900',
+  performer: 'Test Performer',
+  mood: 'Eerie · ominous',
+  moodGroup: 'eerie',
+  description: 'A test track.',
+  traits: const ['eerie', 'slow'],
+  instrumentation: 'solo piano',
+  useFor: 'testing',
+  avoidFor: 'nothing',
+  energy: 2,
+  warmth: 2,
+  defaultVolume: 0.5,
+  cueReason: 'A fitting moment.',
+  sourceName: 'Wikimedia Commons',
+  sourceUrl: 'https://commons.wikimedia.org/wiki/File:Test.ogg',
+  license: 'CC0 1.0',
+  assetPath: assetPath,
+);
+
+SoundtrackLibrary _fixtureLibrary() => SoundtrackLibrary.bundledOnly(
+  bundledTracks: [
+    _bundledTrack(
+      'gymnopedie-no-1',
+      'Gymnopédie No. 1',
+      'audio/gymnopedie_no_1.mp3',
+    ),
+    _bundledTrack('canon-in-d', 'Canon in D', 'audio/canon_in_d.mp3'),
+  ],
+);
+
 SoundtrackController _controller({
   required AppSettingsController settings,
   required _FakePlanner planner,
   required _FakeAudio audio,
   required Map<int, String> chapters,
+  SoundtrackLibrary? library,
 }) {
+  final resolvedLibrary = library ?? _fixtureLibrary();
+  addTearDown(resolvedLibrary.dispose);
   return SoundtrackController(
     settings: settings,
     bookTitle: 'A Test Book',
@@ -110,6 +152,7 @@ SoundtrackController _controller({
         ),
     planner: planner,
     audioFactory: () => audio,
+    library: resolvedLibrary,
   );
 }
 
@@ -173,7 +216,7 @@ void main() {
     tester,
   ) async {
     var stopped = 0;
-    final track = soundtrackTracks.first;
+    final track = _bundledTrack('hud-track', 'Hud Track', 'audio/hud.mp3');
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -315,6 +358,36 @@ void main() {
       );
     },
   );
+
+  testWidgets('soundtrack sheet explains when no tracks are installed', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(700, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final c0 = _chapter('Alpha');
+    final settings = AppSettingsController()..setSoundtrackEnabled(true);
+    final library = SoundtrackLibrary.bundledOnly();
+    final planner = _FakePlanner(const {});
+    final controller = _controller(
+      settings: settings,
+      planner: planner,
+      audio: _FakeAudio(),
+      chapters: {0: c0},
+      library: library,
+    );
+    addTearDown(controller.dispose);
+    controller.setReadingPosition(0, const DocumentPosition(0, 0, 0));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+    }
+
+    await _openSheet(tester, controller);
+
+    expect(find.text(AppStrings.soundtrackNoTracksAvailable), findsOneWidget);
+    expect(planner.calls, 0);
+  });
 
   testWidgets('soundtrack sheet offers setup when the feature is off', (
     tester,

@@ -9,44 +9,87 @@ String _chapterText(int paragraphs) => List.generate(
   (i) => 'Paragraph ${i + 1}. ${'Lorem ipsum dolor sit amet. ' * 4}',
 ).join('\n');
 
+SoundtrackTrack _testTrack(
+  String id,
+  String title, {
+  double loopSeconds = 95,
+  double defaultVolume = 0.55,
+  String cueReason = 'A fitting moment.',
+}) => SoundtrackTrack(
+  id: id,
+  title: title,
+  composer: 'Test Composer',
+  year: '1900',
+  performer: 'Test Performer',
+  mood: 'Eerie · ominous',
+  moodGroup: 'eerie',
+  description: 'A test track.',
+  traits: const ['eerie', 'slow'],
+  instrumentation: 'solo piano',
+  useFor: 'testing',
+  avoidFor: 'nothing',
+  energy: 2,
+  warmth: 2,
+  defaultVolume: defaultVolume,
+  cueReason: cueReason,
+  sourceName: 'ccMixter',
+  sourceUrl: 'https://example.com/$id',
+  license: 'CC BY 3.0',
+  licenseUrl: 'https://creativecommons.org/licenses/by/3.0/',
+  attribution: 'Test attribution.',
+  source: SoundtrackTrackSource.catalog,
+  downloadUrl: 'https://example.com/$id.mp3',
+  fileName: '$id.mp3',
+  sha256: List.filled(64, 'a').join(),
+  sizeBytes: 1024,
+  loopSeconds: loopSeconds,
+  localPath: '/tmp/$id.mp3',
+);
+
+final _testCatalog = [
+  _testTrack(
+    'danse-macabre',
+    'Danse Macabre',
+    defaultVolume: 0.5,
+    cueReason: 'A macabre dance.',
+  ),
+  _testTrack('gymnopedie-no-1', 'Gymnopédie No. 1'),
+  _testTrack('morning-mood', 'Morning Mood'),
+  _testTrack(
+    'sugar-plum-fairy',
+    'Dance of the Sugar Plum Fairy',
+    cueReason: 'A playful moment.',
+  ),
+  _testTrack('mountain-king', 'In the Hall of the Mountain King'),
+  _testTrack('canon-in-d', 'Canon in D'),
+];
+
+SoundtrackTrack _testTrackById(String id) =>
+    _testCatalog.firstWhere((track) => track.id == id);
+
 void main() {
   group('bundled music', () {
-    test('catalog has six public works with complete metadata and assets', () {
-      expect(soundtrackTracks.length, 6);
-      final ids = soundtrackTracks.map((track) => track.id).toSet();
-      expect(ids.length, soundtrackTracks.length);
-      for (final track in soundtrackTracks) {
-        expect(soundtrackTrackById(track.id), same(track));
-        expect(track.composer, isNotEmpty);
-        expect(track.year, isNotEmpty);
-        expect(track.performer, isNotEmpty);
-        expect(track.license, isNotEmpty);
-        expect(track.sourceUrl, startsWith('https://commons.wikimedia.org/'));
-        expect(track.traits.length, greaterThanOrEqualTo(6));
-        expect(track.energy, inInclusiveRange(1, 5));
-        expect(track.warmth, inInclusiveRange(1, 5));
-        expect(track.defaultVolume, inInclusiveRange(0.2, 0.8));
-        expect(track.cueReason, isNotEmpty);
-        expect(track.promptBlock, contains('public-domain'));
-        expect(track.promptBlock, contains(track.useFor));
-        expect(track.jevCriterion, contains(track.title));
-        expect(
-          File(track.assetKey).existsSync(),
-          isTrue,
-          reason: '${track.assetKey} should be bundled',
-        );
-        final bytes = File(track.assetKey).readAsBytesSync();
-        expect(bytes.length, greaterThan(300 * 1024));
-      }
+    test('ships no bundled tracks or audio assets', () {
+      expect(soundtrackTracks, isEmpty);
+      expect(soundtrackTrackById('danse-macabre'), isNull);
       expect(soundtrackTrackById('missing'), isNull);
-      expect(soundtrackTracks.map((track) => track.assetPath).toSet(), {
-        'audio/danse_macabre.mp3',
-        'audio/gymnopedie_no_1.mp3',
-        'audio/morning_mood.mp3',
-        'audio/sugar_plum_fairy.mp3',
-        'audio/mountain_king.mp3',
-        'audio/canon_in_d.mp3',
-      });
+      expect(Directory('assets/audio').existsSync(), isFalse);
+    });
+
+    test('describes loop length in planner metadata', () {
+      final track = _testTrack('length-track', 'Length Track', loopSeconds: 140);
+      expect(track.loopLengthLabel, '140-second loop');
+      expect(track.promptBlock, contains('length: 140-second loop'));
+      expect(track.jevCriterion, contains('Length 140s loop.'));
+
+      final unknown = _testTrack(
+        'unknown-length',
+        'Unknown Length',
+        loopSeconds: 0,
+      );
+      expect(unknown.loopLengthLabel, isNull);
+      expect(unknown.promptBlock, contains('length: unknown'));
+      expect(unknown.jevCriterion, contains('Length unknown.'));
     });
   });
 
@@ -262,6 +305,7 @@ void main() {
       json is String ? json : jsonEncode(json),
       passages: passages,
       chapterLength: chapter.length,
+      catalog: _testCatalog,
     );
 
     test('accepts fenced JSON and maps passages to chapter offsets', () {
@@ -352,6 +396,20 @@ void main() {
       expect(() => parse({'plan': []}), throwsFormatException);
       expect(() => parse({'cues': 'none'}), throwsFormatException);
     });
+
+    test('drops every cue when no track catalog is supplied', () {
+      final cues = parseSoundtrackCues(
+        jsonEncode({
+          'cues': [
+            {'start': 1, 'end': 2, 'track': 'gymnopedie-no-1'},
+          ],
+        }),
+        passages: passages,
+        chapterLength: chapter.length,
+        catalog: const [],
+      );
+      expect(cues, isEmpty);
+    });
   });
 
   group('Jev System One answer parsing', () {
@@ -401,6 +459,7 @@ void main() {
         passages: passages,
         scenes: scenes,
         chapterLength: chapter.length,
+        catalog: _testCatalog,
       );
 
       // Scene 2 beats adjacent scene 1; scene 4 beats adjacent scene 5;
@@ -416,11 +475,11 @@ void main() {
       expect(cues.map((cue) => cue.endPassage).toList(), [6, 12, 21, 30]);
       expect(
         cues.first.reason,
-        soundtrackTrackById('sugar-plum-fairy')!.cueReason,
+        _testTrackById('sugar-plum-fairy').cueReason,
       );
       expect(
         cues.first.volume,
-        soundtrackTrackById('sugar-plum-fairy')!.defaultVolume,
+        _testTrackById('sugar-plum-fairy').defaultVolume,
       );
       expect(cues.first.startOffset, passages[3].startOffset);
       expect(cues.first.endOffset, passages[5].endOffset);
@@ -462,6 +521,7 @@ void main() {
         passages: passages,
         scenes: scenes,
         chapterLength: chapter.length,
+        catalog: _testCatalog,
       );
       // Three 3-passage scenes would cover 60%; only two fit under 45%, and
       // scene 4 beats adjacent scene 3 on confidence.
@@ -476,6 +536,7 @@ void main() {
           passages: passages,
           scenes: scenes,
           chapterLength: chapter.length,
+          catalog: _testCatalog,
         ),
         isEmpty,
       );
@@ -485,6 +546,7 @@ void main() {
           passages: passages,
           scenes: scenes,
           chapterLength: chapter.length,
+          catalog: _testCatalog,
         ),
         throwsFormatException,
       );

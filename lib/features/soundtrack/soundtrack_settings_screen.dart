@@ -32,7 +32,7 @@ class SoundtrackSettingsScreen extends StatefulWidget {
   final AppSettingsController settings;
 
   /// Library root for downloads and custom audio. When omitted, the screen
-  /// falls back to an in-memory library (bundled tracks only).
+  /// falls back to an in-memory library with no downloadable catalog loaded.
   final Directory? rootDirectory;
 
   /// Registry store for downloads/custom tracks; usually [LibraryRepository].
@@ -137,6 +137,7 @@ class _SoundtrackSettingsScreenState extends State<SoundtrackSettingsScreen> {
         final theme = Theme.of(context);
         final scheme = theme.colorScheme;
         final soundtrack = _settings.soundtrack;
+        final bundledTracks = _library?.bundledTracks ?? soundtrackTracks;
         final isJev = soundtrack.provider == SoundtrackDecisionProvider.jev;
         final blockedReason = !soundtrack.enabled
             ? null
@@ -445,38 +446,40 @@ class _SoundtrackSettingsScreenState extends State<SoundtrackSettingsScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 24),
-                  const SettingsSectionHeader(
-                    title: AppStrings.soundtrackBundledSection,
-                    description: AppStrings.soundtrackBundledDescription,
-                  ),
-                  SettingsPanel(
-                    padding: EdgeInsets.zero,
-                    children: [
-                      for (var i = 0; i < soundtrackTracks.length; i++) ...[
-                        if (i > 0)
-                          Divider(
-                            height: 0.6,
-                            thickness: 0.6,
-                            indent: 16,
-                            endIndent: 16,
-                            color: scheme.outlineVariant,
-                          ),
-                        _TrackRow(
-                          track: soundtrackTracks[i],
-                          playing: _preview.playingId == soundtrackTracks[i].id,
-                          onToggle: () => unawaited(
-                            _preview.toggle(
-                              soundtrackTracks[i],
-                              soundtrack.volume,
+                  if (bundledTracks.isNotEmpty) ...[
+                    const SizedBox(height: 24),
+                    const SettingsSectionHeader(
+                      title: AppStrings.soundtrackBundledSection,
+                      description: AppStrings.soundtrackBundledDescription,
+                    ),
+                    SettingsPanel(
+                      padding: EdgeInsets.zero,
+                      children: [
+                        for (var i = 0; i < bundledTracks.length; i++) ...[
+                          if (i > 0)
+                            Divider(
+                              height: 0.6,
+                              thickness: 0.6,
+                              indent: 16,
+                              endIndent: 16,
+                              color: scheme.outlineVariant,
                             ),
+                          _TrackRow(
+                            track: bundledTracks[i],
+                            playing: _preview.playingId == bundledTracks[i].id,
+                            onToggle: () => unawaited(
+                              _preview.toggle(
+                                bundledTracks[i],
+                                soundtrack.volume,
+                              ),
+                            ),
+                            onOpenSource: () =>
+                                unawaited(_openSource(bundledTracks[i])),
                           ),
-                          onOpenSource: () =>
-                              unawaited(_openSource(soundtrackTracks[i])),
-                        ),
+                        ],
                       ],
-                    ],
-                  ),
+                    ),
+                  ],
                 ],
               ),
             ),

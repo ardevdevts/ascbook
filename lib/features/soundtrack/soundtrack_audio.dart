@@ -5,7 +5,7 @@ import 'package:flutter/animation.dart';
 
 /// Thin playback boundary so cue timing can be tested without audio hardware.
 abstract interface class SoundtrackAudio {
-  /// Starts looping the bundled asset at [assetPath] (relative to `assets/`),
+  /// Starts looping the asset at [assetPath] (relative to `assets/`),
   /// fading in to [volume] over [fadeIn]. Replaces any current track.
   Future<void> playAsset(
     String assetPath, {

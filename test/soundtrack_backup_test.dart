@@ -80,8 +80,8 @@ void main() {
         p.join(libraryDir.path, 'book-1.epub'),
       ).writeAsString('epub bytes');
 
-      const bundledId = 'danse-macabre';
       const catalogId = 'catalog-one';
+      const secondCatalogId = 'catalog-two';
       const customId = 'custom-one';
       const customBytes = [4, 5, 6];
       const catalogBytes = [1, 2, 3];
@@ -100,6 +100,13 @@ void main() {
         ),
       )..createSync(recursive: true);
       await catalogFile.writeAsBytes(catalogBytes);
+      final secondCatalogFile = File(
+        p.join(
+          source.root.path,
+          '.ascbook/soundtracks/catalog/catalog-two.mp3',
+        ),
+      )..createSync(recursive: true);
+      await secondCatalogFile.writeAsBytes(catalogBytes);
 
       repository.saveSoundtrackCustomTrack(
         const CustomSoundtrackRecord(
@@ -134,9 +141,19 @@ void main() {
           installedAt: 1,
         ),
       );
+      repository.saveSoundtrackDownload(
+        const DownloadedSoundtrackRecord(
+          trackId: secondCatalogId,
+          fileRelativePath: '.ascbook/soundtracks/catalog/catalog-two.mp3',
+          sha256: 'catalog-sha',
+          sizeBytes: 3,
+          includeInPlans: true,
+          installedAt: 1,
+        ),
+      );
       repository.saveSoundtrackPlan(
         'book-1',
-        _plan(spine: 0, trackId: bundledId),
+        _plan(spine: 0, trackId: secondCatalogId),
       );
       repository.saveSoundtrackPlan(
         'book-1',
@@ -204,10 +221,27 @@ void main() {
         ),
       )..createSync(recursive: true);
       await targetCatalogFile.writeAsBytes(catalogBytes);
+      final targetSecondCatalogFile = File(
+        p.join(
+          target.root.path,
+          '.ascbook/soundtracks/catalog/catalog-two.mp3',
+        ),
+      )..createSync(recursive: true);
+      await targetSecondCatalogFile.writeAsBytes(catalogBytes);
       targetRepo.saveSoundtrackDownload(
         const DownloadedSoundtrackRecord(
           trackId: catalogId,
           fileRelativePath: '.ascbook/soundtracks/catalog/catalog-one.mp3',
+          sha256: 'catalog-sha',
+          sizeBytes: 3,
+          includeInPlans: true,
+          installedAt: 1,
+        ),
+      );
+      targetRepo.saveSoundtrackDownload(
+        const DownloadedSoundtrackRecord(
+          trackId: secondCatalogId,
+          fileRelativePath: '.ascbook/soundtracks/catalog/catalog-two.mp3',
           sha256: 'catalog-sha',
           sizeBytes: 3,
           includeInPlans: true,
@@ -224,7 +258,7 @@ void main() {
       expect(targetRepo.loadBooks().single.id, 'book-1');
       final restoredPlans = targetRepo.loadSoundtrackPlans('book-1');
       expect(restoredPlans.keys.toSet(), {0, 2});
-      expect(restoredPlans[0]!.plan.cues.single.trackId, bundledId);
+      expect(restoredPlans[0]!.plan.cues.single.trackId, secondCatalogId);
       expect(restoredPlans[2]!.plan.cues.single.trackId, catalogId);
       expect(restoredPlans.containsKey(1), isFalse);
       expect(
@@ -245,6 +279,7 @@ void main() {
         ).existsSync(),
         isTrue,
       );
+      expect(targetSecondCatalogFile.existsSync(), isTrue);
     },
   );
 }

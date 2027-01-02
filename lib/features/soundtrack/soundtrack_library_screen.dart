@@ -25,7 +25,8 @@ typedef SoundtrackImportPicker = Future<List<String>> Function();
 /// Optional test seam for opening source/license links.
 typedef SoundtrackLinkOpener = Future<bool> Function(Uri uri);
 
-/// Unified Music library: bundled works, downloadable catalog, and My music.
+/// Unified Music library: downloadable catalog and My music, plus bundled
+/// tracks when a build or test supplies them.
 class SoundtrackLibraryScreen extends StatefulWidget {
   const SoundtrackLibraryScreen({
     super.key,
@@ -65,7 +66,10 @@ class _SoundtrackLibraryScreenState extends State<SoundtrackLibraryScreen>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 3, vsync: this);
+    _tabs = TabController(
+      length: _library.bundledTracks.isEmpty ? 2 : 3,
+      vsync: this,
+    );
     _preview = SoundtrackPreviewController(
       widget.previewAudioFactory ?? AudioPlayersSoundtrackAudio.new,
       onError: _onPreviewError,
@@ -310,17 +314,19 @@ class _SoundtrackLibraryScreenState extends State<SoundtrackLibraryScreen>
                 children: [
                   TabBar(
                     controller: _tabs,
-                    tabs: const [
-                      Tab(text: AppStrings.soundtrackTabBundled),
-                      Tab(text: AppStrings.soundtrackTabDownloads),
-                      Tab(text: AppStrings.soundtrackTabMyMusic),
+                    tabs: [
+                      if (_library.bundledTracks.isNotEmpty)
+                        const Tab(text: AppStrings.soundtrackTabBundled),
+                      const Tab(text: AppStrings.soundtrackTabDownloads),
+                      const Tab(text: AppStrings.soundtrackTabMyMusic),
                     ],
                   ),
                   Expanded(
                     child: TabBarView(
                       controller: _tabs,
                       children: [
-                        _buildBundledTab(context),
+                        if (_library.bundledTracks.isNotEmpty)
+                          _buildBundledTab(context),
                         _buildDownloadsTab(context),
                         _buildMyMusicTab(context),
                       ],
@@ -357,7 +363,7 @@ class _SoundtrackLibraryScreenState extends State<SoundtrackLibraryScreen>
             footer: Text(
               AppStrings.soundtrackTrackSize(
                 _formatBytes(_bundledTrackBytes(track)),
-                track.loopSeconds > 0 ? track.loopSeconds : 38,
+                track.loopSeconds,
               ),
               style: theme.textTheme.labelSmall?.copyWith(
                 color: scheme.onSurfaceVariant,

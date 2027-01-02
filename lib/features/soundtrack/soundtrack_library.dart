@@ -46,7 +46,8 @@ class SoundtrackImportResult {
   bool get hasChanges => imported.isNotEmpty;
 }
 
-/// Unified service over bundled, downloaded catalog, and custom local tracks.
+/// Unified service over downloaded catalog and custom local tracks, plus any
+/// legacy bundled tracks supplied by callers.
 ///
 /// The planner only ever receives metadata from [plannableTracks]. Audio files
 /// stay under `<library root>/.ascbook/soundtracks/` and are never uploaded,
@@ -70,7 +71,8 @@ class SoundtrackLibrary extends ChangeNotifier {
     _reload();
   }
 
-  /// Loads the bundled catalog manifest and creates a library service.
+  /// Loads the catalog manifest packaged with the app and creates a library
+  /// service.
   static Future<SoundtrackLibrary> load({
     required SoundtrackTrackStore store,
     required Directory rootDirectory,
@@ -153,8 +155,8 @@ class SoundtrackLibrary extends ChangeNotifier {
     ..._customTracks,
   ]);
 
-  /// Tracks the planner may include: bundled tracks, installed and enabled
-  /// catalog tracks, and custom tracks enabled with useful metadata.
+  /// Tracks the planner may include: legacy bundled tracks (if any), installed
+  /// and enabled catalog tracks, and custom tracks enabled with useful metadata.
   List<SoundtrackTrack> get plannableTracks => List.unmodifiable([
     for (final track in _bundledTracks)
       if (track.canBePlanned && isTrackFileAvailable(track)) track,

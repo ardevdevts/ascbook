@@ -1162,8 +1162,8 @@ class LibraryRepository implements SoundtrackPlanStore, SoundtrackTrackStore {
 
   // ---- Reading soundtrack plans and music registry ----
 
-  /// Track ids known to this device: bundled works plus installed catalog
-  /// tracks and imported custom tracks.
+  /// Track ids known to this device: installed catalog tracks and imported
+  /// custom tracks. The legacy bundled list is empty in production builds.
   Set<String> knownSoundtrackTrackIds() {
     final ids = <String>{for (final track in soundtrackTracks) track.id};
     for (final row in _db.raw.select(

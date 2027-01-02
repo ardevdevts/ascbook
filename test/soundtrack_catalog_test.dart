@@ -12,7 +12,7 @@ Map<String, Object?> _trackJson({
   String? fileName,
   String? sha256,
   int sizeBytes = 1024,
-  double loopSeconds = 38,
+  double loopSeconds = 95,
   int energy = 3,
   int warmth = 3,
   double defaultVolume = 0.5,
@@ -25,7 +25,7 @@ Map<String, Object?> _trackJson({
   'performer': 'Test Performer',
   'mood': 'Eerie · ominous',
   'moodGroup': 'eerie',
-  'kind': 'classical',
+  'kind': 'instrumental',
   'description': 'A test description.',
   'traits': traits,
   'instrumentation': 'piano',
@@ -68,7 +68,7 @@ void main() {
     expect(track.downloadUrl, contains('releases/download'));
     expect(track.sizeBytes, 1024);
     expect(track.sha256, _validSha);
-    expect(track.loopSeconds, 38);
+    expect(track.loopSeconds, 95);
     expect(track.isInstalled, isFalse);
     expect(track.canBePlanned, isFalse);
   });
@@ -96,14 +96,20 @@ void main() {
         _trackJson(id: 'bad-name', fileName: '../escape.mp3'),
         _trackJson(id: 'bad-size', sizeBytes: 0),
         _trackJson(id: 'bad-loop', loopSeconds: 5),
+        _trackJson(id: 'bad-loop-high', loopSeconds: 301),
         _trackJson(id: 'bad-mood', license: 'CC0 1.0')..['moodGroup'] = 'unknown',
         _trackJson(id: 'bad-url', downloadUrl: 'http://example.com/a.mp3'),
         _trackJson(id: 'bad-traits', traits: <String>[]),
         _trackJson(id: 'good-track'),
+        _trackJson(id: 'good-195', loopSeconds: 195),
         _trackJson(id: 'second-good', license: 'CC BY 4.0'),
       ]),
     );
-    expect(catalog.tracks.map((track) => track.id), ['good-track', 'second-good']);
+    expect(catalog.tracks.map((track) => track.id), [
+      'good-track',
+      'good-195',
+      'second-good',
+    ]);
   });
 
   test('license allowlist accepts public domain, CC0, and CC BY only', () {
@@ -119,17 +125,33 @@ void main() {
     expect(isAllowedSoundtrackLicense(''), isFalse);
   });
 
-  test('the bundled catalog manifest parses and contains the built test track', () {
+  test('accepts loop lengths across the extended 30-300 second range', () {
+    final catalog = SoundtrackCatalog.parse(
+      _manifest([
+        _trackJson(id: 'short-loop', loopSeconds: 30),
+        _trackJson(id: 'long-loop', loopSeconds: 300),
+      ]),
+    );
+    expect(catalog.tracks.map((track) => track.loopSeconds), [30, 300]);
+  });
+
+  test('the bundled catalog manifest parses into valid downloadable tracks', () {
     final source = File('assets/soundtrack/catalog.json').readAsStringSync();
     final catalog = SoundtrackCatalog.parse(source);
+    expect(catalog.version, 1);
+    expect(catalog.releaseTag, isNotEmpty);
     expect(catalog.tracks, isNotEmpty);
-    final track = catalog.tracks.firstWhere((t) => t.id == 'km-horroriffic');
-    expect(track.title, 'Horroriffic');
-    expect(track.license, 'CC0 1.0');
-    expect(track.sha256, hasLength(64));
-    expect(track.sizeBytes, greaterThan(0));
-    expect(track.downloadUrl, startsWith('https://'));
-    expect(track.attribution, contains('CC0'));
+    final ids = <String>{};
+    for (final track in catalog.tracks) {
+      expect(ids.add(track.id), isTrue, reason: 'duplicate id ${track.id}');
+      expect(track.isInstalled, isFalse);
+      expect(isAllowedSoundtrackLicense(track.license), isTrue);
+      expect(track.loopSeconds, inInclusiveRange(30, 300));
+      expect(track.sha256, hasLength(64));
+      expect(track.sizeBytes, greaterThan(0));
+      expect(track.downloadUrl, startsWith('https://'));
+      expect(track.attribution, isNotEmpty);
+    }
   });
 
   test('catalog metadata carries the full set of curated moods in the spec', () {

@@ -1101,7 +1101,7 @@ abstract final class AppStrings {
   static const soundtrackDescription =
       'Optional AI-cued music for atmospheric reading moments.';
   static const soundtrackSettingsDescription =
-      'A decision model reads the chapter you are on and the next one, then picks a few passages for public-domain classical music. Everywhere else stays silent. The free Jev test option needs no API key. Only EPUB books are supported.';
+      'A decision model reads the chapter you are on and the next one, then picks a few passages for sparse instrumental music from your installed catalog or imported tracks. Everywhere else stays silent. The free Jev test option needs no API key. Only EPUB books are supported.';
   static const soundtrackEnableLabel = 'Reading soundtrack';
   static const soundtrackEnableDescription =
       'Plan sparse music cues while reading EPUB books.';
@@ -1139,7 +1139,7 @@ abstract final class AppStrings {
       'Background level for every planned cue.';
   static const soundtrackBundledSection = 'Bundled music';
   static const soundtrackBundledDescription =
-      'Six public-domain classical works in public recordings. The planner sees this catalog and knows the pieces; tap one to preview it.';
+      'Tracks packaged with this build. Tap one to preview it.';
   static const soundtrackSourceLabel = 'Source & license';
   static const soundtrackSourceOpenFailed = 'Could not open the track source.';
   static const soundtrackPreviewTrack = 'Preview track';
@@ -1149,6 +1149,8 @@ abstract final class AppStrings {
   static const soundtrackAction = 'Soundtrack';
   static const soundtrackSheetDescription =
       'Music plays only at a few planned moments in a chapter. Everywhere else stays quiet.';
+  static const soundtrackNoTracksAvailable =
+      'No tracks are installed yet. Open the music library to download catalog tracks or import your own.';
   static String soundtrackNowPlaying(String title) => 'Now playing · $title';
   static const soundtrackStop = 'Stop music';
   static const soundtrackOffTitle = 'Soundtrack is off';
@@ -1239,10 +1241,10 @@ abstract final class AppStrings {
   // Music library
   static const soundtrackLibrarySection = 'Music library';
   static const soundtrackLibraryDescription =
-      'Bundled works, downloadable catalog tracks, and your own local music.';
+      'Downloadable catalog tracks and your own local music.';
   static const soundtrackLibraryTitle = 'Music library';
   static const soundtrackLibrarySubtitle =
-      'Browse bundled, download catalog tracks, and import your own music.';
+      'Browse and download catalog tracks, and import your own music.';
   static const soundtrackTabBundled = 'Bundled';
   static const soundtrackTabDownloads = 'Downloads';
   static const soundtrackTabMyMusic = 'My music';

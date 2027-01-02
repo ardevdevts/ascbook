@@ -46,7 +46,7 @@ SoundtrackTrack _catalogTrack(
   fileName: '$id.mp3',
   sha256: _sha,
   sizeBytes: sizeBytes,
-  loopSeconds: 38,
+  loopSeconds: 95,
 );
 
 SoundtrackCatalog _catalog(List<SoundtrackTrack> tracks) => SoundtrackCatalog(
@@ -115,12 +115,12 @@ Future<void> _waitFor(WidgetTester tester, bool Function() condition) async {
 }
 
 void main() {
-  testWidgets('bundled tab previews a bundled track and opens source links', (
+  testWidgets('hides the bundled tab when there are no bundled tracks', (
     tester,
   ) async {
     await _setUpView(tester);
     final root = (await tester.runAsync(
-      () => Directory.systemTemp.createTemp('ascbook_library_screen_bundled'),
+      () => Directory.systemTemp.createTemp('ascbook_library_screen_empty'),
     ))!;
     addTearDown(() => root.delete(recursive: true));
     final library = SoundtrackLibrary(
@@ -131,7 +131,6 @@ void main() {
     addTearDown(library.dispose);
     final settings = AppSettingsController()..setSoundtrackVolume(0.4);
     final audio = _FakePreviewAudio();
-    final openedLinks = <Uri>[];
 
     await tester.pumpWidget(
       MaterialApp(
@@ -139,32 +138,17 @@ void main() {
           library: library,
           settings: settings,
           previewAudioFactory: () => audio,
-          openLink: (uri) async {
-            openedLinks.add(uri);
-            return true;
-          },
+          openLink: (_) async => true,
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    final track = soundtrackTracks.first;
-    expect(find.text(track.title), findsOneWidget);
-    expect(find.text(AppStrings.soundtrackBundledDescription), findsOneWidget);
-
-    await tester.tap(find.byKey(ValueKey('soundtrack-source-${track.id}')));
-    await tester.pump();
-    expect(openedLinks, [Uri.parse(track.sourceUrl)]);
-
-    await tester.tap(find.byKey(ValueKey('soundtrack-preview-${track.id}')));
-    await tester.pumpAndSettle();
-    expect(audio.playedAssets, [track.assetPath]);
-    expect(audio.playedFiles, isEmpty);
-    expect(audio.volumes.single, closeTo(0.4, 1e-9));
-
-    await tester.tap(find.byKey(ValueKey('soundtrack-preview-${track.id}')));
-    await tester.pumpAndSettle();
-    expect(audio.stops, 1);
+    expect(find.text(AppStrings.soundtrackTabBundled), findsNothing);
+    expect(find.text(AppStrings.soundtrackTabDownloads), findsOneWidget);
+    expect(find.text(AppStrings.soundtrackTabMyMusic), findsOneWidget);
+    expect(find.text(AppStrings.soundtrackBundledDescription), findsNothing);
+    expect(find.text(AppStrings.soundtrackCatalogEmpty), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 

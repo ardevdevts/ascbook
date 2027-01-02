@@ -17,6 +17,19 @@ BookRecord _book() => BookRecord(
   wordCount: 50000,
 );
 
+void _registerKnownTrack(LibraryRepository repo, String id) {
+  repo.saveSoundtrackDownload(
+    DownloadedSoundtrackRecord(
+      trackId: id,
+      fileRelativePath: '.ascbook/soundtracks/catalog/$id.mp3',
+      sha256: 'sha-$id',
+      sizeBytes: 10,
+      includeInPlans: true,
+      installedAt: 1,
+    ),
+  );
+}
+
 StoredSoundtrackPlan _storedPlan({int updatedAt = 1700}) =>
     StoredSoundtrackPlan(
       plan: const ChapterSoundtrackPlan(
@@ -28,7 +41,7 @@ StoredSoundtrackPlan _storedPlan({int updatedAt = 1700}) =>
           SoundtrackCue(
             startPassage: 4,
             endPassage: 6,
-            trackId: 'mountain-king',
+            trackId: 'catalog-one',
             volume: 0.42,
             reason: 'The tension is closing in.',
             startOffset: 900,
@@ -70,6 +83,7 @@ void main() {
     addTearDown(db.close);
     final repo = LibraryRepository(db);
     repo.insertBook(_book());
+    _registerKnownTrack(repo, 'catalog-one');
 
     repo.saveSoundtrackPlan('book-1', _storedPlan());
     final loaded = repo.loadSoundtrackPlans('book-1');
@@ -78,7 +92,7 @@ void main() {
     expect(plan.chapterTitle, 'The Cellar');
     expect(plan.fingerprint, 'fingerprint-2');
     expect(plan.chapterLength, 5000);
-    expect(plan.cues.single.trackId, 'mountain-king');
+    expect(plan.cues.single.trackId, 'catalog-one');
     expect(plan.cues.single.startOffset, 900);
     expect(plan.cues.single.endOffset, 1400);
     expect(plan.cues.single.volume, closeTo(0.42, 1e-9));
@@ -119,6 +133,7 @@ void main() {
     final restoredDb = AppDatabase.inMemory();
     addTearDown(restoredDb.close);
     final restoredRepo = LibraryRepository(restoredDb);
+    _registerKnownTrack(restoredRepo, 'catalog-one');
     restoredRepo.restoreBackupSnapshot(
       bookId: 'book-1',
       snapshot: snapshot,
@@ -128,7 +143,7 @@ void main() {
     final restored = restoredRepo.loadSoundtrackPlans('book-1');
     expect(restored.keys, [2]);
     expect(restored[2]!.plan.fingerprint, 'fingerprint-2');
-    expect(restored[2]!.plan.cues.single.trackId, 'mountain-king');
+    expect(restored[2]!.plan.cues.single.trackId, 'catalog-one');
     expect(restored[2]!.updatedAt, 2500);
   });
 
@@ -137,6 +152,7 @@ void main() {
     addTearDown(db.close);
     final repo = LibraryRepository(db);
     repo.insertBook(_book());
+    _registerKnownTrack(repo, 'catalog-one');
     db.raw.execute(
       'INSERT INTO soundtrack_plans(book_id, spine_index, fingerprint, '
       'chapter_title, chapter_length, cues_json, provider, model, updated_at) '
@@ -165,7 +181,9 @@ void main() {
         100,
         '[{"start":1,"end":1,"track":"removed-track","startOffset":0,'
             '"endOffset":50,"volume":0.5,"reason":""},'
-            '{"start":1,"end":1,"track":"canon-in-d","startOffset":0,'
+            '{"start":1,"end":1,"track":"danse-macabre","startOffset":0,'
+            '"endOffset":50,"volume":0.5,"reason":"legacy bundled"},'
+            '{"start":1,"end":1,"track":"catalog-one","startOffset":0,'
             '"endOffset":50,"volume":0.5,"reason":"kept"}]',
         'jev',
         'jev-1.13-free',
@@ -174,7 +192,7 @@ void main() {
     );
     final loaded = repo.loadSoundtrackPlans('book-1');
     expect(loaded.keys, [1]);
-    expect(loaded[1]!.plan.cues.single.trackId, 'canon-in-d');
+    expect(loaded[1]!.plan.cues.single.trackId, 'catalog-one');
     expect(loaded[1]!.plan.cues.single.reason, 'kept');
   });
 

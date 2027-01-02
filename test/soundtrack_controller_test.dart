@@ -5,6 +5,7 @@ import 'package:ascbook/features/settings/app_settings.dart';
 import 'package:ascbook/features/soundtrack/soundtrack_audio.dart';
 import 'package:ascbook/features/soundtrack/soundtrack_client.dart';
 import 'package:ascbook/features/soundtrack/soundtrack_controller.dart';
+import 'package:ascbook/features/soundtrack/soundtrack_library.dart';
 import 'package:ascbook/features/soundtrack/soundtrack_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:galley/galley.dart' show DocumentPosition;
@@ -198,6 +199,51 @@ SoundtrackCue cueOn(
 DocumentPosition at(int spine, int characterOffset) =>
     DocumentPosition(spine, characterOffset, 0);
 
+SoundtrackTrack _fixtureTrack(String id, String title, String assetPath) =>
+    SoundtrackTrack(
+      id: id,
+      title: title,
+      composer: 'Test Composer',
+      year: '1900',
+      performer: 'Test Performer',
+      mood: 'Eerie · ominous',
+      moodGroup: 'eerie',
+      description: 'A test track.',
+      traits: const ['eerie', 'slow'],
+      instrumentation: 'solo piano',
+      useFor: 'testing',
+      avoidFor: 'nothing',
+      energy: 2,
+      warmth: 2,
+      defaultVolume: 0.5,
+      cueReason: 'A fitting moment.',
+      sourceName: 'Wikimedia Commons',
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Test.ogg',
+      license: 'CC0 1.0',
+      assetPath: assetPath,
+    );
+
+final _fixtureBundledTracks = [
+  _fixtureTrack(
+    'gymnopedie-no-1',
+    'Gymnopédie No. 1',
+    'audio/gymnopedie_no_1.mp3',
+  ),
+  _fixtureTrack('danse-macabre', 'Danse Macabre', 'audio/danse_macabre.mp3'),
+  _fixtureTrack('morning-mood', 'Morning Mood', 'audio/morning_mood.mp3'),
+  _fixtureTrack('canon-in-d', 'Canon in D', 'audio/canon_in_d.mp3'),
+  _fixtureTrack(
+    'sugar-plum-fairy',
+    'Dance of the Sugar Plum Fairy',
+    'audio/sugar_plum_fairy.mp3',
+  ),
+  _fixtureTrack(
+    'mountain-king',
+    'In the Hall of the Mountain King',
+    'audio/mountain_king.mp3',
+  ),
+];
+
 class Harness {
   Harness({
     required this.ctrl,
@@ -227,7 +273,12 @@ Harness buildHarness({
   int indexConcurrency = 4,
   int plannerMaxAttempts = 4,
   Duration plannerRetryBaseDelay = const Duration(milliseconds: 300),
+  SoundtrackLibrary? library,
 }) {
+  final resolvedLibrary =
+      library ??
+      SoundtrackLibrary.bundledOnly(bundledTracks: _fixtureBundledTracks);
+  addTearDown(resolvedLibrary.dispose);
   final settings = AppSettingsController()
     ..setSoundtrackEndpoint('http://localhost:11434/v1')
     ..setSoundtrackModel('test-model')
@@ -259,6 +310,7 @@ Harness buildHarness({
     indexConcurrency: indexConcurrency,
     plannerMaxAttempts: plannerMaxAttempts,
     plannerRetryBaseDelay: plannerRetryBaseDelay,
+    library: resolvedLibrary,
   );
   addTearDown(ctrl.dispose);
   return Harness(
@@ -1090,6 +1142,33 @@ void main() {
       expect(planner.requestedChapters, hasLength(4));
       expect(h.ctrl.indexProgress.finished, isTrue);
       expect(h.ctrl.indexProgress.error, 'The soundtrack was turned off.');
+    },
+  );
+
+  test(
+    'stays silent and skips the planner when no tracks are installed',
+    () async {
+      final c0 = chapterText('Alpha');
+      final cue0 = cueOn(c0, start: 5, end: 6, trackId: 'gymnopedie-no-1');
+      final planner = FakePlanner({
+        1: [cue0],
+      });
+      final emptyLibrary = SoundtrackLibrary.bundledOnly();
+      final h = buildHarness(
+        chapters: {0: c0},
+        planner: planner,
+        library: emptyLibrary,
+      );
+
+      h.ctrl.setReadingPosition(0, at(0, cue0.startOffset + 1));
+      await settle();
+
+      expect(planner.requestedChapters, isEmpty);
+      expect(h.ctrl.stateFor(0).phase, SoundtrackPlanPhase.empty);
+      expect(h.ctrl.stateFor(0).plan?.cues, isEmpty);
+      expect(h.ctrl.playingCue, isNull);
+      expect(h.audio.playedAssets, isEmpty);
+      expect(h.ctrl.trackForCue(cue0), isNull);
     },
   );
 }

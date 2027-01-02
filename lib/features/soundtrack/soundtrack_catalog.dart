@@ -4,7 +4,7 @@ import 'package:flutter/services.dart' show rootBundle;
 
 import 'soundtrack_models.dart';
 
-/// Bundled asset path of the downloadable catalog manifest.
+/// Asset path of the downloadable catalog manifest packaged with the app.
 const String soundtrackCatalogAsset = 'assets/soundtrack/catalog.json';
 
 /// Whether [license] is a recording license the catalog may redistribute:
@@ -51,7 +51,7 @@ class SoundtrackCatalog {
 
   bool get isEmpty => tracks.isEmpty;
 
-  /// Loads the manifest bundled in the app.
+  /// Loads the manifest packaged with the app.
   static Future<SoundtrackCatalog> loadBundled() async {
     final source = await rootBundle.loadString(soundtrackCatalogAsset);
     return parse(source);
@@ -167,7 +167,7 @@ SoundtrackTrack? parseCatalogTrack(Object? raw) {
   final sizeBytes = (raw['sizeBytes'] as num?)?.toInt() ?? 0;
   if (sizeBytes <= 0) return null;
   final loopSeconds = (raw['loopSeconds'] as num?)?.toDouble() ?? 0;
-  if (!loopSeconds.isFinite || loopSeconds < 30 || loopSeconds > 60) {
+  if (!loopSeconds.isFinite || loopSeconds < 30 || loopSeconds > 300) {
     return null;
   }
   final energy = (raw['energy'] as num?)?.toInt() ?? 0;

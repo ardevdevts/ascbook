@@ -47,7 +47,7 @@ SoundtrackTrack _catalogTrack(
   fileName: fileName.isEmpty ? '$id.mp3' : fileName,
   sha256: sha256,
   sizeBytes: sizeBytes,
-  loopSeconds: 38,
+  loopSeconds: 95,
 );
 
 SoundtrackCatalog _catalog(List<SoundtrackTrack> tracks) => SoundtrackCatalog(
@@ -101,6 +101,15 @@ void main() {
 
   tearDown(() async {
     if (await root.exists()) await root.delete(recursive: true);
+  });
+
+  test('ships no bundled tracks by default', () {
+    final library = SoundtrackLibrary.bundledOnly();
+    addTearDown(library.dispose);
+    expect(library.bundledTracks, isEmpty);
+    expect(library.allTracks, isEmpty);
+    expect(library.plannableTracks, isEmpty);
+    expect(library.trackById('danse-macabre'), isNull);
   });
 
   test(
@@ -344,55 +353,43 @@ void main() {
       addTearDown(db.close);
       final repository = LibraryRepository(db);
       repository.insertBook(_book());
-      repository.saveSoundtrackPlan('book-1', _plan('bundled-plan', spine: 0));
-      repository.saveSoundtrackPlan('book-1', _plan('custom-track', spine: 1));
-      repository.saveSoundtrackPlan('book-1', _plan('catalog-track', spine: 2));
-      // Replace the first plan with a real bundled track id.
-      repository.saveSoundtrackPlan(
-        'book-1',
-        _plan('canon-in-d', spine: 0),
-      );
 
+      final keepTrack = _catalogTrack('catalog-keep', sizeBytes: 3);
       final catalogTrack = _catalogTrack('catalog-track', sizeBytes: 3);
+      final catalog = _catalog([keepTrack, catalogTrack]);
+      for (final track in [keepTrack, catalogTrack]) {
+        final relativePath =
+            '.ascbook/soundtracks/catalog/${track.fileName}';
+        final file = File(p.join(root.path, relativePath));
+        await file.parent.create(recursive: true);
+        await file.writeAsBytes([1, 2, 3]);
+        repository.saveSoundtrackDownload(
+          DownloadedSoundtrackRecord(
+            trackId: track.id,
+            fileRelativePath: relativePath,
+            sha256: track.sha256,
+            sizeBytes: 3,
+            includeInPlans: true,
+            installedAt: 10,
+          ),
+        );
+      }
       final library = SoundtrackLibrary(
         store: repository,
         rootDirectory: root,
-        catalog: _catalog([catalogTrack]),
+        catalog: catalog,
       );
       addTearDown(library.dispose);
-      final catalogFile = File(
-        p.join(root.path, '.ascbook/soundtracks/catalog/catalog-track.mp3'),
-      );
-      await catalogFile.parent.create(recursive: true);
-      await catalogFile.writeAsBytes([1, 2, 3]);
-      repository.saveSoundtrackDownload(
-        DownloadedSoundtrackRecord(
-          trackId: catalogTrack.id,
-          fileRelativePath: '.ascbook/soundtracks/catalog/catalog-track.mp3',
-          sha256: catalogTrack.sha256,
-          sizeBytes: 3,
-          includeInPlans: true,
-          installedAt: 10,
-        ),
-      );
-      final loaded = SoundtrackLibrary(
-        store: repository,
-        rootDirectory: root,
-        catalog: _catalog([catalogTrack]),
-      );
-      addTearDown(loaded.dispose);
 
       final source = File(p.join(root.path, 'custom.mp3'));
       await source.writeAsBytes([7, 7, 7]);
-      final imported = await loaded.importCustomFiles([source.path]);
+      final imported = await library.importCustomFiles([source.path]);
       final customTrack = imported.imported.single;
-      // The plan above referenced the placeholder id; save one with the real id.
-      repository.saveSoundtrackPlan(
-        'book-1',
-        _plan(customTrack.id, spine: 1),
-      );
+      repository.saveSoundtrackPlan('book-1', _plan(keepTrack.id, spine: 0));
+      repository.saveSoundtrackPlan('book-1', _plan(customTrack.id, spine: 1));
+      repository.saveSoundtrackPlan('book-1', _plan(catalogTrack.id, spine: 2));
 
-      await loaded.removeCustomTrack(customTrack.id);
+      await library.removeCustomTrack(customTrack.id);
       expect(
         repository.loadSoundtrackPlans('book-1').keys.toSet(),
         {0, 2},
@@ -400,9 +397,12 @@ void main() {
       expect(await File(customTrack.localPath!).exists(), isFalse);
       expect(repository.loadSoundtrackCustomTracks(), isEmpty);
 
-      await loaded.removeCatalogTrack(catalogTrack.id);
+      await library.removeCatalogTrack(catalogTrack.id);
       expect(repository.loadSoundtrackPlans('book-1').keys.toSet(), {0});
-      expect(repository.loadSoundtrackDownloads(), isEmpty);
+      expect(
+        repository.loadSoundtrackDownloads().map((record) => record.trackId),
+        [keepTrack.id],
+      );
     },
   );
 
@@ -526,10 +526,11 @@ void main() {
       'fileName': 'parsed-track.mp3',
       'sizeBytes': 100,
       'sha256': _sha,
-      'loopSeconds': 38,
+      'loopSeconds': 195,
     });
     expect(track, isNotNull);
     expect(track!.isInstalled, isFalse);
     expect(track.canBePlanned, isFalse);
+    expect(track.loopSeconds, 195);
   });
 }

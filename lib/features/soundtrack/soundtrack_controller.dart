@@ -202,7 +202,7 @@ class SoundtrackController extends ChangeNotifier {
   final AppSettingsController _settingsController;
   final SoundtrackLibrary _library;
 
-  /// Unified bundled/downloaded/custom track library.
+  /// Unified downloadable catalog and custom track library.
   SoundtrackLibrary get library => _library;
   final String bookTitle;
   final int chapterCount;
@@ -292,8 +292,8 @@ class SoundtrackController extends ChangeNotifier {
   SoundtrackTrack? trackById(String id) => _library.trackById(id);
 
   /// Resolves the track for [cue], falling back to the bundled lookup only
-  /// for legacy callers.
-  SoundtrackTrack trackForCue(SoundtrackCue cue) =>
+  /// for legacy callers. Returns `null` when neither has the track.
+  SoundtrackTrack? trackForCue(SoundtrackCue cue) =>
       _library.trackById(cue.trackId) ?? cue.track;
 
   /// Whether a full-book index run is in progress.
@@ -420,6 +420,7 @@ class SoundtrackController extends ChangeNotifier {
     bool force = false,
   }) async {
     final settings = _settingsController.soundtrack;
+    final plannable = _library.plannableTracks;
     var requests = 0;
     var reusable = 0;
     var blanks = 0;
@@ -448,6 +449,9 @@ class SoundtrackController extends ChangeNotifier {
         blanks++;
         continue;
       }
+      if (plannable.isEmpty) {
+        continue;
+      }
       requests++;
       final int chars;
       if (settings.provider == SoundtrackDecisionProvider.jev) {
@@ -460,7 +464,7 @@ class SoundtrackController extends ChangeNotifier {
             chapterTitle: content.title,
             passages: passages,
             scenes: scenes,
-            catalog: _library.plannableTracks,
+            catalog: plannable,
           ),
         ).length;
       } else {
@@ -471,7 +475,7 @@ class SoundtrackController extends ChangeNotifier {
             chapterNumber: spine + 1,
             chapterTitle: content.title,
             passages: passages,
-            catalog: _library.plannableTracks,
+            catalog: plannable,
           ),
         ).length;
       }
@@ -786,6 +790,22 @@ class SoundtrackController extends ChangeNotifier {
         _plans[spine] = blankPlan;
         _resolvedCues.remove(spine);
         _states[spine] = SoundtrackPlanState.empty(blankPlan);
+        _validatedSpines.add(spine);
+        return;
+      }
+      final catalog = _library.plannableTracks;
+      if (catalog.isEmpty) {
+        final silentPlan = ChapterSoundtrackPlan(
+          spineIndex: spine,
+          chapterTitle: content.title,
+          fingerprint: fingerprint,
+          chapterLength: content.text.length,
+          cues: const [],
+        );
+        _persistPlan(silentPlan);
+        _plans[spine] = silentPlan;
+        _resolvedCues.remove(spine);
+        _states[spine] = SoundtrackPlanState.empty(silentPlan);
         _validatedSpines.add(spine);
         return;
       }

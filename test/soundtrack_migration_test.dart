@@ -114,7 +114,11 @@ void main() {
     expect(migrated.loadSoundtrackCustomTracks().single.id, 'custom-one');
     expect(
       migrated.knownSoundtrackTrackIds(),
-      containsAll(['catalog-one', 'custom-one', 'danse-macabre']),
+      {'catalog-one', 'custom-one'},
+    );
+    expect(
+      migrated.knownSoundtrackTrackIds(),
+      isNot(contains('danse-macabre')),
     );
   });
 }

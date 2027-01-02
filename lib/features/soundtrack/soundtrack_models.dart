@@ -75,9 +75,10 @@ String soundtrackMoodLabel(String id) {
   return id;
 }
 
-/// A bundled, downloadable, or user-imported instrumental track the planner
-/// can choose. Audio itself is never sent to the planner; only this metadata
-/// is included in prompts.
+/// A downloadable or user-imported instrumental track the planner can choose.
+/// Bundled tracks remain supported for legacy callers and tests, though the
+/// app no longer ships any. Audio itself is never sent to the planner; only
+/// this metadata is included in prompts.
 class SoundtrackTrack {
   const SoundtrackTrack({
     required this.id,
@@ -116,16 +117,16 @@ class SoundtrackTrack {
   /// Stable identifier sent to the model and stored in plans.
   final String id;
 
-  /// Title of the public work.
+  /// Title of the track.
   final String title;
 
-  /// Composer of the public-domain composition.
+  /// Artist or composer credited for the track.
   final String composer;
 
-  /// Year or period of the composition, for the model's context.
+  /// Release year or period, for the model's context.
   final String year;
 
-  /// Performer or ensemble of the bundled recording.
+  /// Performer or artist credited on the recording.
   final String performer;
 
   /// Short mood label shown to readers.
@@ -247,17 +248,24 @@ class SoundtrackTrack {
   /// Full pubspec asset key.
   String get assetKey => 'assets/$assetPath';
 
+  /// Human-readable loop length for planner metadata, or `null` when the
+  /// duration is unknown (for example, an imported custom track).
+  String? get loopLengthLabel => loopSeconds > 0
+      ? '${loopSeconds.round()}-second loop'
+      : null;
+
   /// Rich catalog block supplied to both planners.
   String get promptBlock {
     final composerText = [composer.trim(), year.trim()].where((v) => v.isNotEmpty).join(' ');
     final kindText = switch (source) {
       SoundtrackTrackSource.bundled =>
-        'a famous public-domain instrumental work',
+        'a bundled instrumental track',
       SoundtrackTrackSource.catalog =>
-        'a curated public recording of a public-domain or freely licensed instrumental work',
+        'a curated public-domain, CC0, or CC BY instrumental recording',
       SoundtrackTrackSource.custom =>
         'a user-provided instrumental track (metadata only; audio stays on the device)',
     };
+    final lengthText = loopLengthLabel ?? 'unknown';
     final buffer = StringBuffer()
       ..writeln('- id: $id')
       ..writeln('  title: $title');
@@ -271,6 +279,7 @@ class SoundtrackTrack {
     }
     buffer
       ..writeln('  mood: $mood (energy $energy/5, warmth $warmth/5)')
+      ..writeln('  length: $lengthText')
       ..writeln('  traits: ${traits.join(', ')}');
     if (instrumentation.trim().isNotEmpty) {
       buffer.writeln('  instrumentation: $instrumentation');
@@ -287,9 +296,13 @@ class SoundtrackTrack {
 
   /// Compact criterion description for a Jev choice question. The full
   /// use/avoid guidance stays in the shared `state.track_catalog`.
-  String get jevCriterion =>
-      '$title — $mood. Traits: ${traits.take(6).join(', ')}. '
-      'Energy $energy/5, warmth $warmth/5.';
+  String get jevCriterion {
+    final lengthText = loopLengthLabel == null
+        ? 'Length unknown.'
+        : 'Length ${loopSeconds.round()}s loop.';
+    return '$title — $mood. Traits: ${traits.take(6).join(', ')}. '
+        'Energy $energy/5, warmth $warmth/5. $lengthText';
+  }
 
   SoundtrackTrack copyWith({
     String? id,
@@ -381,206 +394,16 @@ List<String> customSoundtrackMetadataIssues({
   return issues;
 }
 
-/// Six famous public-domain instrumental works in public recordings.
+/// Legacy bundled tracks shipped inside the app binary.
 ///
-/// Fresh metadata is sent to both planners, but the works and recordings are
-/// publicly available, so a model can also draw on what it knows about them.
-const List<SoundtrackTrack> soundtrackTracks = [
-  SoundtrackTrack(
-    id: 'danse-macabre',
-    loopSeconds: 36,
-    moodGroup: 'eerie',
-    title: 'Danse Macabre, Op. 40',
-    composer: 'Camille Saint-Saëns',
-    year: '1874',
-    performer: 'Philadelphia Symphony Orchestra, Leopold Stokowski (1925)',
-    mood: 'Eerie · ominous',
-    description: 'A sly midnight waltz that grows from solo violin to full orchestra: uncanny, mischievous, and macabre without being a jump scare.',
-    traits: [
-      'eerie',
-      'ominous',
-      'macabre',
-      'supernatural',
-      'suspenseful',
-      'mischievous',
-      'orchestral',
-      'waltz',
-    ],
-    instrumentation: 'orchestra, solo violin, xylophone, harp',
-    useFor: 'haunted places, strange discoveries, supernatural hints, gothic dread, a sly or mischievous turn',
-    avoidFor: 'tender romance, calm domestic scenes, comic relief, or action already at peak intensity',
-    energy: 3,
-    warmth: 1,
-    defaultVolume: 0.46,
-    cueReason: 'A sly, macabre turn in the scene.',
-    sourceName: 'Wikimedia Commons',
-    sourceUrl: 'https://commons.wikimedia.org/wiki/File:PhiladelphiaSymphonyOrchestra-DanseMacabre.ogg',
-    license: 'Public domain (1925 recording)',
-    assetPath: 'audio/danse_macabre.mp3',
-  ),
-  SoundtrackTrack(
-    id: 'gymnopedie-no-1',
-    loopSeconds: 38,
-    moodGroup: 'tender',
-    title: 'Gymnopédie No. 1',
-    composer: 'Erik Satie',
-    year: '1888',
-    performer: 'Teknopazzo',
-    mood: 'Tender · melancholy',
-    description: 'Slow, unhurried piano chords: wistful, intimate, and gently sad, with plenty of room to think.',
-    traits: [
-      'tender',
-      'melancholy',
-      'wistful',
-      'quiet',
-      'intimate',
-      'solo piano',
-      'slow',
-      'sparse',
-    ],
-    instrumentation: 'solo piano',
-    useFor: 'goodbyes, memories, loneliness, gentle intimacy, quiet grief, and the aftermath of an emotional beat',
-    avoidFor: 'danger, action, triumph, whimsy, or scenes that need momentum',
-    energy: 1,
-    warmth: 4,
-    defaultVolume: 0.58,
-    cueReason: 'A quiet, tender beat.',
-    sourceName: 'Wikimedia Commons',
-    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Gymnopedie_No._1..ogg',
-    license: 'CC0 1.0',
-    assetPath: 'audio/gymnopedie_no_1.mp3',
-  ),
-  SoundtrackTrack(
-    id: 'morning-mood',
-    loopSeconds: 38,
-    moodGroup: 'wondrous',
-    title: 'Morning Mood (Peer Gynt Suite No. 1, Op. 46)',
-    composer: 'Edvard Grieg',
-    year: '1875',
-    performer: 'Musopen Symphony Orchestra',
-    mood: 'Wondrous · hopeful',
-    description: 'A sunlit flute melody over swaying strings: fresh, open, and quietly optimistic.',
-    traits: [
-      'wondrous',
-      'hopeful',
-      'fresh',
-      'pastoral',
-      'lyrical',
-      'orchestral',
-      'flute',
-      'strings',
-    ],
-    instrumentation: 'orchestra, flute, strings, horns',
-    useFor: 'new beginnings, dawn, travel, recovery, wide landscapes, and quiet hope after difficulty',
-    avoidFor: 'danger, grief, irony, darkness, or fast action',
-    energy: 2,
-    warmth: 4,
-    defaultVolume: 0.55,
-    cueReason: 'A bright, wondering moment.',
-    sourceName: 'Wikimedia Commons',
-    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Musopen_-_Morning.ogg',
-    license: 'Public domain (Musopen)',
-    assetPath: 'audio/morning_mood.mp3',
-  ),
-  SoundtrackTrack(
-    id: 'sugar-plum-fairy',
-    loopSeconds: 36,
-    moodGroup: 'whimsical',
-    title: 'Dance of the Sugar Plum Fairy (The Nutcracker)',
-    composer: 'Pyotr Ilyich Tchaikovsky',
-    year: '1892',
-    performer: 'Kevin MacLeod',
-    mood: 'Whimsical · magical',
-    description: 'Celesta sparkles over a tiptoeing bass: delicate, strange, playful, and a little magical.',
-    traits: [
-      'whimsical',
-      'magical',
-      'playful',
-      'delicate',
-      'mysterious',
-      'celesta',
-      'tiptoe',
-      'winter',
-    ],
-    instrumentation: 'celesta, orchestra, low strings',
-    useFor: 'comic timing, fairy-tale wonder, odd little discoveries, clever schemes, toys, and seasonal scenes',
-    avoidFor: 'realistic danger, raw grief, intense romance, or serious confrontation',
-    energy: 2,
-    warmth: 3,
-    defaultVolume: 0.52,
-    cueReason: 'A mischievous, magical spark.',
-    sourceName: 'Wikimedia Commons',
-    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Dance_of_the_Sugar_Plum_Fairy_(ISRC_USUAN1100625).mp3',
-    license: 'CC BY 3.0 (Kevin MacLeod, incompetech.com)',
-    assetPath: 'audio/sugar_plum_fairy.mp3',
-  ),
-  SoundtrackTrack(
-    id: 'mountain-king',
-    loopSeconds: 36,
-    moodGroup: 'tense',
-    title: 'In the Hall of the Mountain King (Peer Gynt Suite No. 1, Op. 46)',
-    composer: 'Edvard Grieg',
-    year: '1875',
-    performer: 'Musopen Symphony Orchestra',
-    mood: 'Tense · dangerous',
-    description: 'A creeping pizzicato theme that accelerates into a full-orchestra chase: suspense, pursuit, and impending trouble.',
-    traits: [
-      'tense',
-      'dangerous',
-      'suspenseful',
-      'pursuit',
-      'accelerating',
-      'orchestral',
-      'pizzicato',
-      'dramatic',
-    ],
-    instrumentation: 'orchestra, pizzicato strings, brass, percussion',
-    useFor: 'chases, confrontations, creeping dread, a trap closing, escalating peril, and determined pursuit',
-    avoidFor: 'calm reflection, romance, comedy, or gentle wonder',
-    energy: 4,
-    warmth: 1,
-    defaultVolume: 0.42,
-    cueReason: 'The tension is closing in.',
-    sourceName: 'Wikimedia Commons',
-    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Grieg_-_Peer_Gynt_Suite_No._1,_Op._46_-_IV._In_the_Hall_of_the_Mountain_King_(Musopen_Symphony).flac',
-    license: 'Public domain (Musopen)',
-    assetPath: 'audio/mountain_king.mp3',
-  ),
-  SoundtrackTrack(
-    id: 'canon-in-d',
-    loopSeconds: 38,
-    moodGroup: 'reflective',
-    title: 'Canon in D',
-    composer: 'Johann Pachelbel',
-    year: 'c. 1680',
-    performer: 'The United States Air Force Band, Strolling Strings',
-    mood: 'Reflective · peaceful',
-    description: 'Warm strings unfold over a repeating bass: steady, consoling, and clear-eyed, like a calm horizon.',
-    traits: [
-      'reflective',
-      'peaceful',
-      'warm',
-      'consoling',
-      'steady',
-      'strings',
-      'lyrical',
-      'classical',
-    ],
-    instrumentation: 'string ensemble, continuo',
-    useFor: 'quiet afterglow, safety, gentle resolution, reflection, companionship, and a calm pause between events',
-    avoidFor: 'danger, tension, raw grief, or fast adventure',
-    energy: 2,
-    warmth: 5,
-    defaultVolume: 0.55,
-    cueReason: 'A calm, reflective pause.',
-    sourceName: 'Wikimedia Commons',
-    sourceUrl: 'https://commons.wikimedia.org/wiki/File:Canon_(2004)_-_Strolling_Strings_-_United_States_Air_Force_Band.mp3',
-    license: 'Public domain (U.S. Air Force Band)',
-    assetPath: 'audio/canon_in_d.mp3',
-  ),
-];
+/// The app no longer bundles audio; every track comes from the optional
+/// downloadable catalog (installed on demand) or the reader's own imported
+/// music. The list stays empty and the UI, planner, and library all handle
+/// an empty bundled library gracefully.
+const List<SoundtrackTrack> soundtrackTracks = [];
 
-/// Finds a bundled track by its [id], or `null` when it is unknown.
+/// Finds a track in the legacy bundled list by its [id], or `null` when it
+/// is unknown. The list is empty in production builds.
 SoundtrackTrack? soundtrackTrackById(String id) => soundtrackTrackByIdIn(
   soundtrackTracks,
   id,
@@ -968,8 +791,10 @@ class SoundtrackCue {
   /// End character offset in the chapter's reading text (exclusive).
   final int endOffset;
 
-  SoundtrackTrack get track =>
-      soundtrackTrackById(trackId) ?? soundtrackTracks.first;
+  /// Bundled track metadata for legacy callers, or `null` when the cue
+  /// references a catalog or custom track. Resolve library tracks through
+  /// [SoundtrackLibrary.trackById] or the controller instead.
+  SoundtrackTrack? get track => soundtrackTrackById(trackId);
 }
 
 /// The complete soundtrack plan for one EPUB spine item.

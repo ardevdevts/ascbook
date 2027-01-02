@@ -259,9 +259,9 @@ class JevSoundtrackClient implements RetryingSoundtrackPlanner {
 
 /// Builds the System One request for a chapter.
 ///
-/// One `choice` question is asked per scene, with every bundled track id plus
-/// `none` as options. The state contains the full public catalog, passages,
-/// and scene ranges so each question can stay compact.
+/// One `choice` question is asked per scene, with every catalog track id plus
+/// `none` as options. The state contains the full catalog, passages, and
+/// scene ranges so each question can stay compact.
 Map<String, Object?> buildJevSystemOneRequest({
   required String model,
   required String bookTitle,
@@ -284,11 +284,13 @@ Map<String, Object?> buildJevSystemOneRequest({
       'book_title': bookTitle,
       'chapter': {'number': chapterNumber, 'title': chapterTitle},
       'note':
-          'The catalog may contain public-domain classical works in public '
-          'recordings and curated or user-supplied instrumental tracks. Use '
-          'the supplied metadata for every track and what you know about '
-          'public works to judge the fit. User tracks are represented by '
-          'metadata only; their audio never leaves the device.',
+          'The catalog contains curated instrumental tracks (public domain, '
+          'CC0, or CC BY; mostly sparse pieces with one or two instruments) '
+          'and may include user-supplied tracks. Each track lists '
+          'length_seconds, its loop length in seconds (or null when unknown); '
+          'the loop restarts after that many seconds. Use the supplied '
+          'metadata for every track. User tracks are represented by metadata '
+          'only; their audio never leaves the device.',
       'track_catalog': [
         for (final track in tracks)
           {
@@ -301,6 +303,9 @@ Map<String, Object?> buildJevSystemOneRequest({
             'description': track.description,
             'traits': track.traits,
             'instrumentation': track.instrumentation,
+            'length_seconds': track.loopSeconds > 0
+                ? track.loopSeconds.round()
+                : null,
             'energy_1_to_5': track.energy,
             'warmth_1_to_5': track.warmth,
             'use_for': track.useFor,
@@ -325,17 +330,31 @@ Map<String, Object?> buildJevSystemOneRequest({
           'type': 'choice',
           'instructions':
               'Which single catalog track, if any, best fits scene_${scene.id} '
-              '(passages ${scene.startPassage}-${scene.endPassage}) as a quiet '
+              '(passages ${scene.startPassage}-${scene.endPassage}, about '
+              '${_sceneReadingSeconds(scene)} seconds of reading) as a quiet '
               'background bed? Music is kept sparse, so pick a track only when '
               'the scene has a clear atmospheric mood, emotional beat, or mood '
               'shift. Match the scene’s dominant tone, including tension, '
-              'danger, or pursuit. Choose none only for ordinary exposition, '
-              'dialogue, or a scene with no clear musical fit. Use the catalog '
-              'metadata and what you know about these public-domain works.',
+              'danger, or pursuit. Consider each track’s length_seconds and '
+              'match it to the likely duration of this passage range: the loop '
+              'restarts after that many seconds, so prefer longer tracks for '
+              'longer scenes and avoid short loops for long moments so the '
+              'loop does not restart noticeably too soon. Choose none only for '
+              'ordinary exposition, dialogue, or a scene with no clear musical '
+              'fit. Use the catalog metadata, including length_seconds, for '
+              'every track.',
           'criteria': criteria,
         },
     },
   };
+}
+
+int _sceneReadingSeconds(SoundtrackScene scene) {
+  final words = scene.passages
+      .expand((passage) => passage.text.split(RegExp(r'\s+')))
+      .where((word) => word.isNotEmpty)
+      .length;
+  return (words / 3.5).round().clamp(1, 3600);
 }
 
 /// Calls an OpenAI-compatible Chat Completions endpoint and parses its JSON
@@ -675,7 +694,7 @@ bool _looksLikeHtml(String value) =>
 const String _systemPrompt = '''
 You are the soundtrack planner for a reading app. You choose sparse background music cues for a chapter so music supports a few atmospheric moments, never continuous playback.
 
-The catalog may contain public-domain classical works in public recordings and curated or user-supplied instrumental tracks. Use the supplied metadata (mood, energy, warmth, traits, instrumentation, description, use/avoid guidance) for every track, and what you know about public works where reliable. User tracks are represented by metadata only; their audio never leaves the device.
+The catalog contains curated instrumental tracks (public domain, CC0, or CC BY; mostly sparse one- or two-instrument pieces) and may include user-supplied tracks. Each track lists its length: the loop length in seconds, after which the loop restarts. Use the supplied metadata (mood, energy, warmth, length, traits, instrumentation, description, use/avoid guidance) for every track. User tracks are represented by metadata only; their audio never leaves the device.
 
 Return ONLY a JSON object, with no prose or code fences, in this exact shape:
 {"cues":[{"start":1,"end":3,"track":"track-id","volume":0.55,"reason":"short reader-facing reason"}]}
@@ -685,6 +704,8 @@ Rules:
 - Never cover most of the chapter. Leave long stretches silent. Each cue may cover at most about a third of the chapter, and all cues together must stay under half.
 - Cues must not overlap. Each start/end pair is inclusive, 1-based passage numbers from the passages provided.
 - Prefer compact ranges (usually 2-8 passages) that begin at the start of the moment, not at passage 1 unless the chapter opens in a strong scene.
+- Consider track length against the likely reading time of the cue's passage range (roughly 3-4 words per second). Match the loop length to the cue duration so the loop does not restart noticeably too soon: prefer longer tracks for longer cues and avoid short loops for long moments.
+- Let cues last long enough for the musical moment rather than starting and ending too soon, while still keeping cues compact and leaving long stretches silent.
 - Use only track ids from the catalog. Match the track's mood and known character to the scene; do not use the same track for every cue.
 - "volume" is between 0.2 and 0.8. Use lower values for subtle beds.
 - "reason" is at most 12 words, reader-facing, and must not spoil anything beyond this chapter.

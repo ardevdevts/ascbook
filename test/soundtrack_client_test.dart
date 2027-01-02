@@ -27,6 +27,57 @@ At the bottom she found the old clock.
 It was ticking backwards.
 ''';
 
+SoundtrackTrack _catalogTrack(
+  String id,
+  String title, {
+  String mood = 'Eerie · ominous',
+  double loopSeconds = 95,
+  String cueReason = 'A fitting moment.',
+}) => SoundtrackTrack(
+  id: id,
+  title: title,
+  composer: 'Test Composer',
+  year: '1900',
+  performer: 'Test Performer',
+  mood: mood,
+  moodGroup: 'eerie',
+  description: 'A test catalog track.',
+  traits: const ['eerie', 'slow'],
+  instrumentation: 'solo piano',
+  useFor: 'testing',
+  avoidFor: 'nothing',
+  energy: 2,
+  warmth: 2,
+  defaultVolume: 0.55,
+  cueReason: cueReason,
+  sourceName: 'ccMixter',
+  sourceUrl: 'https://example.com/$id',
+  license: 'CC BY 3.0',
+  licenseUrl: 'https://creativecommons.org/licenses/by/3.0/',
+  attribution: 'Test attribution.',
+  source: SoundtrackTrackSource.catalog,
+  downloadUrl: 'https://example.com/$id.mp3',
+  fileName: '$id.mp3',
+  sha256: List.filled(64, 'a').join(),
+  sizeBytes: 1024,
+  loopSeconds: loopSeconds,
+  localPath: '/tmp/$id.mp3',
+);
+
+final _testCatalog = [
+  _catalogTrack(
+    'danse-macabre',
+    'Danse Macabre',
+    cueReason: 'A macabre dance.',
+  ),
+  _catalogTrack(
+    'mountain-king',
+    'In the Hall of the Mountain King',
+    mood: 'Tense · dangerous',
+    cueReason: 'The tension is closing in.',
+  ),
+];
+
 void main() {
   test('sends a chat completion request and parses the JSON plan', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -67,6 +118,7 @@ void main() {
       chapterNumber: 3,
       chapterTitle: 'The Hall of Mirrors',
       chapterText: _chapter,
+      catalog: _testCatalog,
     );
 
     expect(path, '/v1/chat/completions');
@@ -82,12 +134,17 @@ void main() {
       contains('Choose as many or as few cues as the chapter genuinely needs'),
     );
     expect(
+      messages.first['content'],
+      contains('Match the loop length to the cue duration'),
+    );
+    expect(
       messages.last['content'],
       contains('Chapter 3: The Hall of Mirrors'),
     );
     expect(messages.last['content'], contains('[4] She tried the handle.'));
     expect(messages.last['content'], contains('[5] The door opened'));
-    expect(messages.last['content'], contains('danse-macabre'));
+    expect(messages.last['content'], contains('id: danse-macabre'));
+    expect(messages.last['content'], contains('length: 95-second loop'));
     expect(messages.last['content'], contains('<chapter>'));
     expect(cues, hasLength(1));
     expect(cues.single.trackId, 'danse-macabre');
@@ -405,6 +462,7 @@ void main() {
         chapterNumber: 3,
         chapterTitle: 'The Hall of Mirrors',
         chapterText: _chapter,
+        catalog: _testCatalog,
       );
 
       expect(requests, 2);
@@ -566,6 +624,7 @@ void main() {
       chapterNumber: 3,
       chapterTitle: 'The Hall of Mirrors',
       chapterText: _chapter,
+      catalog: _testCatalog,
     );
 
     expect(path, '/v1/systemone');
@@ -574,8 +633,12 @@ void main() {
     final state = receivedBody!['state'] as Map<String, dynamic>;
     expect(state['book_title'], 'The Clock');
     expect(state['chapter'], {'number': 3, 'title': 'The Hall of Mirrors'});
-    expect((state['track_catalog'] as List).length, 6);
-    expect((state['track_catalog'] as List).first['id'], 'danse-macabre');
+    expect(state['note'], contains('length_seconds'));
+    expect((state['track_catalog'] as List).length, 2);
+    final firstCatalogEntry =
+        (state['track_catalog'] as List).first as Map<String, dynamic>;
+    expect(firstCatalogEntry['id'], 'danse-macabre');
+    expect(firstCatalogEntry['length_seconds'], 95);
     expect((state['passages'] as List).length, 10);
     expect((state['scenes'] as List).length, 4);
     expect(state['scenes'][1], {
@@ -588,15 +651,19 @@ void main() {
     final scene2 = questions['scene_2'] as Map<String, dynamic>;
     expect(scene2['type'], 'choice');
     expect(scene2['instructions'], contains('scene_2'));
+    expect(scene2['instructions'], contains('length_seconds'));
+    expect(scene2['instructions'], contains('seconds of reading'));
+    expect(scene2['instructions'], contains('loop restarts'));
     final criteria = scene2['criteria'] as Map<String, dynamic>;
     expect(criteria.keys.toSet(), {
-      for (final track in soundtrackTracks) track.id,
+      for (final track in _testCatalog) track.id,
       'none',
     });
     expect(
       criteria['mountain-king'],
       contains('In the Hall of the Mountain King'),
     );
+    expect(criteria['mountain-king'], contains('Length 95s loop.'));
 
     expect(cues, hasLength(1));
     expect(cues.single.trackId, 'mountain-king');

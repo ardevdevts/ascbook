@@ -61,6 +61,9 @@ class _ReaderSoundtrackSheet extends StatelessWidget {
         final nextState = controller.stateFor(nextSpine);
         final active = settings.isActive;
         final playing = controller.playingCue;
+        final playingTrack = playing == null
+            ? null
+            : controller.trackForCue(playing.cue);
         final currentTitle = controller.titleFor(currentSpine);
         final nextTitle = controller.titleFor(nextSpine);
         return SafeArea(
@@ -103,10 +106,18 @@ class _ReaderSoundtrackSheet extends StatelessWidget {
                       onOpenSettings: onOpenSettings,
                     )
                   else ...[
-                    if (playing != null) ...[
+                    if (controller.library.plannableTracks.isEmpty) ...[
+                      _NoticeCard(
+                        icon: AppIcons.library,
+                        text: AppStrings.soundtrackNoTracksAvailable,
+                        color: scheme.primary,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (playing != null && playingTrack != null) ...[
                       _NowPlayingCard(
                         playing: playing,
-                        track: controller.trackForCue(playing.cue),
+                        track: playingTrack,
                         onStop: controller.stopCurrentCue,
                       ),
                       const SizedBox(height: 12),
@@ -884,14 +895,17 @@ class _CueList extends StatelessWidget {
 
   final SoundtrackPlanState state;
   final String? playingKey;
-  final SoundtrackTrack Function(SoundtrackCue cue) trackFor;
+  final SoundtrackTrack? Function(SoundtrackCue cue) trackFor;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final plan = state.plan;
-    final cues = plan?.cues ?? const <SoundtrackCue>[];
+    final cues = [
+      for (final cue in plan?.cues ?? const <SoundtrackCue>[])
+        if (trackFor(cue) != null) cue,
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -908,7 +922,7 @@ class _CueList extends StatelessWidget {
           if (i > 0) const SizedBox(height: 8),
           _CueCard(
             cue: cues[i],
-            track: trackFor(cues[i]),
+            track: trackFor(cues[i])!,
             spineIndex: plan!.spineIndex,
             playingKey: playingKey,
           ),

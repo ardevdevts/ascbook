@@ -1374,7 +1374,10 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
               child: ReaderQuickControlOverlay(controller: _gestureController),
             ),
           ),
-          if (_soundtrackHudCue != null)
+          if (_soundtrackHudCue != null &&
+              (_soundtrack?.trackForCue(_soundtrackHudCue!.cue) ??
+                      _soundtrackHudCue!.cue.track) !=
+                  null)
             Positioned(
               top: 0,
               left: 0,
@@ -1385,8 +1388,8 @@ class _EpubReaderScreenState extends State<EpubReaderScreen>
                   child: ReaderSoundtrackHud(
                     colors: colors,
                     track:
-                        _soundtrack?.trackForCue(_soundtrackHudCue!.cue) ??
-                        _soundtrackHudCue!.cue.track,
+                        (_soundtrack?.trackForCue(_soundtrackHudCue!.cue) ??
+                            _soundtrackHudCue!.cue.track)!,
                     onStop: () => _soundtrack?.stopCurrentCue(),
                     animate: animate,
                   ),

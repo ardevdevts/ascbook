@@ -2,6 +2,7 @@ import 'package:ascbook/core/db/app_database.dart';
 import 'package:ascbook/features/library/library_repository.dart';
 import 'package:ascbook/features/settings/app_settings.dart';
 import 'package:ascbook/features/soundtrack/soundtrack_audio.dart';
+import 'package:ascbook/features/soundtrack/soundtrack_library.dart';
 import 'package:ascbook/features/soundtrack/soundtrack_models.dart';
 import 'package:ascbook/features/soundtrack/soundtrack_settings_screen.dart';
 import 'package:ascbook/l10n/strings.dart';
@@ -132,7 +133,7 @@ void main() {
   );
 
   testWidgets(
-    'settings screen edits connection fields and previews bundled tracks',
+    'settings screen edits connection fields and hides bundled tracks',
     (tester) async {
       tester.view.physicalSize = const Size(900, 3200);
       tester.view.devicePixelRatio = 1;
@@ -157,9 +158,8 @@ void main() {
         find.text(AppStrings.soundtrackJevConnectionDescription),
         findsOneWidget,
       );
-      expect(find.text(AppStrings.soundtrackBundledSection), findsOneWidget);
-      expect(find.text('Danse Macabre, Op. 40'), findsOneWidget);
-      expect(find.text('Gymnopédie No. 1'), findsOneWidget);
+      expect(find.text(AppStrings.soundtrackBundledSection), findsNothing);
+      expect(find.text('Danse Macabre, Op. 40'), findsNothing);
 
       TextField endpointField() => tester.widget<TextField>(
         find.byKey(const ValueKey('soundtrack-endpoint')),
@@ -219,23 +219,73 @@ void main() {
       await tester.pumpAndSettle();
       expect(apiKeyField().obscureText, isFalse);
 
-      await tester.tap(
-        find.byKey(const ValueKey('soundtrack-preview-danse-macabre')),
-      );
-      await tester.pump();
-      expect(audio.played, ['audio/danse_macabre.mp3']);
-      expect(audio.volumes.single, closeTo(0.55, 1e-9));
-
-      // Tapping the same track again stops the preview.
-      await tester.tap(
-        find.byKey(const ValueKey('soundtrack-preview-danse-macabre')),
-      );
-      await tester.pump();
-      expect(audio.stops, greaterThanOrEqualTo(1));
-
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump();
-      expect(audio.disposed, isTrue);
+      expect(audio.played, isEmpty);
     },
   );
+
+  testWidgets('settings screen previews bundled tracks when supplied', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 3200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final track = SoundtrackTrack(
+      id: 'preview-track',
+      title: 'Preview Track',
+      composer: 'Test Composer',
+      year: '2020',
+      performer: 'Test Performer',
+      mood: 'Eerie · ominous',
+      moodGroup: 'eerie',
+      description: 'A bundled preview test track.',
+      traits: const ['eerie', 'slow'],
+      instrumentation: 'solo piano',
+      useFor: 'testing',
+      avoidFor: 'nothing',
+      energy: 2,
+      warmth: 2,
+      defaultVolume: 0.5,
+      cueReason: 'A preview.',
+      sourceName: 'Wikimedia Commons',
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Test.ogg',
+      license: 'CC BY 3.0',
+      assetPath: 'audio/preview.mp3',
+    );
+    final library = SoundtrackLibrary.bundledOnly(bundledTracks: [track]);
+    addTearDown(library.dispose);
+    final settings = AppSettingsController();
+    final audio = _FakePreviewAudio();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SoundtrackSettingsScreen(
+          settings: settings,
+          library: library,
+          previewAudioFactory: () => audio,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppStrings.soundtrackBundledSection), findsOneWidget);
+    expect(find.text(track.title), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(ValueKey('soundtrack-preview-${track.id}')),
+    );
+    await tester.pump();
+    expect(audio.played, [track.assetPath]);
+    expect(audio.volumes.single, closeTo(0.55, 1e-9));
+
+    await tester.tap(
+      find.byKey(ValueKey('soundtrack-preview-${track.id}')),
+    );
+    await tester.pump();
+    expect(audio.stops, greaterThanOrEqualTo(1));
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    expect(audio.disposed, isTrue);
+  });
 }

@@ -103,7 +103,8 @@ SoundtrackTrack _customTrack() => SoundtrackTrack(
   includeInPlans: true,
 );
 
-SoundtrackTrack _catalogTrack(String id) => SoundtrackTrack(
+SoundtrackTrack _catalogTrack(String id, {double loopSeconds = 95}) =>
+    SoundtrackTrack(
   id: id,
   title: 'Catalog $id',
   composer: 'Composer',
@@ -113,7 +114,7 @@ SoundtrackTrack _catalogTrack(String id) => SoundtrackTrack(
   moodGroup: 'wondrous',
   description: 'A catalog test track.',
   traits: const ['hopeful'],
-  instrumentation: 'strings',
+  instrumentation: 'solo piano',
   useFor: 'hope',
   avoidFor: 'danger',
   energy: 3,
@@ -130,7 +131,7 @@ SoundtrackTrack _catalogTrack(String id) => SoundtrackTrack(
   fileName: '$id.mp3',
   sha256: List.filled(64, 'b').join(),
   sizeBytes: 10,
-  loopSeconds: 38,
+  loopSeconds: loopSeconds,
   localPath: '/tmp/$id.mp3',
   includeInPlans: true,
 );
@@ -190,16 +191,24 @@ void main() {
       'custom-test',
       'catalog-one',
     ]);
+    expect((stateCatalog[0] as Map)['length_seconds'], isNull);
+    expect((stateCatalog[1] as Map)['length_seconds'], 95);
     final questions = request['questions'] as Map<String, Object?>;
     final firstQuestion = questions['scene_1'] as Map<String, Object?>;
+    final instructions = firstQuestion['instructions'] as String;
+    expect(instructions, contains('length_seconds'));
+    expect(instructions, contains('seconds of reading'));
     final criteria = firstQuestion['criteria'] as Map<String, String>;
     expect(criteria.keys, containsAll(['custom-test', 'catalog-one', 'none']));
     expect(criteria.keys, isNot(contains('danse-macabre')));
     expect(criteria['custom-test'], contains('My Custom Track'));
+    expect(criteria['custom-test'], contains('Length unknown.'));
+    expect(criteria['catalog-one'], contains('Length 95s loop.'));
     expect(
       (state['note'] as String).toLowerCase(),
       contains('metadata only'),
     );
+    expect(state['note'], contains('length_seconds'));
     expect(jsonEncode(request), isNot(contains('/tmp/custom-test.mp3')));
   });
 
@@ -222,10 +231,13 @@ void main() {
     final system = (messages.first as Map)['content'] as String;
     final user = (messages.last as Map)['content'] as String;
     expect(system, contains('User tracks are represented by metadata only'));
+    expect(system, contains('Match the loop length to the cue duration'));
     expect(user, contains('id: custom-test'));
     expect(user, contains('id: catalog-one'));
     expect(user, isNot(contains('id: danse-macabre')));
     expect(user, contains('My Custom Track'));
+    expect(user, contains('length: unknown'));
+    expect(user, contains('length: 95-second loop'));
     expect(user, contains('A local test track.'));
     expect(user, isNot(contains('/tmp/custom-test.mp3')));
   });
@@ -366,7 +378,7 @@ void main() {
       expect(planner.catalogIds, isNotEmpty);
       expect(planner.catalogIds.first, contains(custom.id));
       expect(planner.catalogIds.first, contains(catalogTrack.id));
-      expect(planner.catalogIds.first, contains('danse-macabre'));
+      expect(planner.catalogIds.first, isNot(contains('danse-macabre')));
       expect(planner.catalogIds.first, isNot(contains('canon-in-d-unknown')));
       expect(controller.playingCue?.cue.trackId, custom.id);
       expect(audio.playedFiles, [custom.localPath]);
@@ -452,14 +464,61 @@ void main() {
 
       await library.removeCustomTrack(custom.id);
       await pumpEventQueue();
-      expect(planner.chapters, [1, 1]);
-      expect(planner.catalogIds.last, isNot(contains(custom.id)));
+      expect(planner.chapters, [1]);
+      expect(planner.catalogIds.single, contains(custom.id));
       expect(repository.loadSoundtrackPlans('book-1')[0]!.plan.cues, isEmpty);
       expect(controller.stateFor(0).phase, SoundtrackPlanPhase.empty);
     },
   );
 
-  test('full-book cost estimate grows with the plannable catalog size', () async {
+  test(
+    'controller stays silent without calling the planner when no tracks are plannable',
+    () async {
+      final text = _chapter('Silent');
+      final planner = _CapturePlanner(
+        (catalog, chapter) => [_cueFor(text, 'custom-test')],
+      );
+      final audio = _FakeAudio();
+      final library = SoundtrackLibrary.bundledOnly();
+      addTearDown(library.dispose);
+      final controller = SoundtrackController(
+        settings: AppSettingsController()..setSoundtrackEnabled(true),
+        bookTitle: 'Book',
+        chapterCount: 1,
+        loadChapter: (spine) async => SoundtrackChapterContent(
+          spineIndex: spine,
+          title: 'Chapter 1',
+          text: text,
+        ),
+        resolveCueRange: (spine, startOffset, endOffset) async =>
+            SoundtrackCueRange(
+              start: DocumentPosition(spine, startOffset, 0),
+              end: DocumentPosition(spine, endOffset, 0),
+            ),
+        planner: planner,
+        audioFactory: () => audio,
+        library: library,
+      );
+      addTearDown(controller.dispose);
+
+      controller.setReadingPosition(0, DocumentPosition(0, 0, 0));
+      await pumpEventQueue();
+      expect(planner.chapters, isEmpty);
+      expect(controller.stateFor(0).phase, SoundtrackPlanPhase.empty);
+      expect(controller.stateFor(0).plan?.cues, isEmpty);
+      expect(controller.playingCue, isNull);
+      expect(audio.playedFiles, isEmpty);
+      expect(audio.playedAssets, isEmpty);
+
+      final estimate = await controller.estimateFullIndex();
+      expect(estimate.requests, 0);
+      expect(estimate.estimatedInputTokens, 0);
+    },
+  );
+
+  test(
+    'full-book cost estimate starts at zero without plannable tracks and grows with the catalog',
+    () async {
     final root = await Directory.systemTemp.createTemp('ascbook_estimate');
     addTearDown(() => root.delete(recursive: true));
     final text = _chapter('Gamma');
@@ -485,6 +544,7 @@ void main() {
     final bundledOnly = SoundtrackLibrary.bundledOnly();
     addTearDown(bundledOnly.dispose);
     final baseTokens = await estimateFor(bundledOnly);
+    expect(baseTokens, 0);
 
     final store = InMemorySoundtrackTrackStore();
     final catalogTrack = _catalogTrack('catalog-one');
