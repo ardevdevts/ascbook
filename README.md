@@ -1,5 +1,9 @@
 # Mestiora
 
+<img width="717" height="1600" alt="image" src="https://github.com/user-attachments/assets/558200eb-4f29-4ba3-ad5d-bb71e054d70b" />
+
+
+
 Mestiora is a local-first library and reader for EPUB and PDF books. It brings both formats, reading progress, organization, and reading statistics together in one app.
 
 ## Features
