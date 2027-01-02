@@ -111,8 +111,8 @@ The schema groups into:
   book; `deleteAllBooks` clears them explicitly. Removing a downloaded or
   custom track clears plans that reference it. Full-book restore replaces a
   book's plans from its backup snapshot when that field is present and rejects
-  any plan whose cues reference a track not known on the device (bundled,
-  installed catalog, or imported custom).
+  any plan whose cues reference a track not known on the device (installed
+  catalog or imported custom).
 
 `reading_events` and the written subset of `book_stats` are the live source of
 statistics. The richer session tables (`sessions`, `session_days`,
@@ -181,65 +181,77 @@ enables it, `SoundtrackController` asks the configured decision backend to pick 
 sparse music cues it judges useful for the chapter currently on screen and
 pre-plans the next readable chapter; there is no fixed per-chapter cue count. Only the current chapter's reading text
 (sampled to a bounded passage budget) and metadata for the plannable catalog
-are sent: the six bundled works, installed and enabled downloadable catalog
-tracks, and imported custom tracks with valid metadata and inclusion enabled.
-Audio is never sent. `RoutingSoundtrackPlanner` selects one of two clients:
+are sent: installed and enabled downloadable catalog tracks and imported custom
+tracks with valid metadata and inclusion enabled. Audio is never sent.
+`RoutingSoundtrackPlanner` selects one of two clients:
 
 - **Jev (default test option)** — `JevSoundtrackClient` posts to a Jev System
   One endpoint. Fresh installs use OpenCode Zen's keyless `jev-1.13-free`
   route at `https://opencode.ai/inference/systemone/v1/systemone`. The request
   groups passages into three-passage scenes and asks one `choice` question per
-  scene, with every supplied plannable track id plus `none` as options. Choices
-  below the confidence floor (0.40) are dropped; the highest-confidence
-  non-adjacent scenes win, without a fixed cue-count cap, under the same
-  coverage limits as the text path.
+  scene, with every supplied plannable track id plus `none` as options. The
+  state sends each track's `length_seconds` (loop length) and each criterion
+  includes the loop length; question instructions ask the model to match loop
+  lengths to the scene's approximate reading time. Choices below the
+  confidence floor (0.40) are dropped; the highest-confidence non-adjacent
+  scenes win, without a fixed cue-count cap, under the same coverage limits as
+  the text path.
 - **OpenAI-compatible** — `OpenAiSoundtrackClient` calls Chat Completions and
   parses the JSON cue plan.
 
-Both prompts send the rich metadata for each plannable track; bundled works are
-famous public-domain compositions, while catalog and custom tracks are
-described only by their metadata. Returned cues are validated locally: unknown
+Both prompts send the rich metadata for each plannable track, including its
+loop length (catalog tracks) or `length: unknown` (imported tracks without a
+recorded length); the OpenAI-compatible system prompt also asks the model to
+match loop length to cue duration. Returned cues are validated locally: unknown
 tracks, overlaps, and cues that would cover too much of the chapter are
 discarded. Every completed plan —
-including empty and blank-chapter plans — is saved to `soundtrack_plans` as
-soon as it is created, validated against the chapter fingerprint on the next
-reader open, and reused without a planner call while the fingerprint and
-chapter length still match. The Soundtrack sheet can index the whole book in
-one bounded-concurrency run (up to four chapter planner requests in flight),
-retries transient failures with exponential backoff without letting one failed
-chapter abort the rest, shows a local request/token/cost estimate before
-starting, and saves each chapter as it finishes. Settings persist under
+including empty, blank-chapter, and no-plannable-tracks plans — is saved to
+`soundtrack_plans` as soon as it is created, validated against the chapter
+fingerprint on the next reader open, and reused without a planner call while
+the fingerprint and chapter length still match. The Soundtrack sheet can index
+the whole book in one bounded-concurrency run (up to four chapter planner
+requests in flight), retries transient failures with exponential backoff
+without letting one failed chapter abort the rest, shows a local
+request/token/cost estimate before starting, and saves each chapter as it
+finishes. Settings persist under
 `reader.soundtrack`. See [04](04-readers.md#reading-soundtrack).
 
-Playback uses `audioplayers` over six bundled MP3 excerpts in `assets/audio/`
-and local files for downloaded catalog and imported custom tracks. The bundled
-excerpts are cut from public-domain, CC0, or CC BY 3.0 recordings of
-public-domain classical works; `tool/build_soundtrack.ts` downloads the
-sources, crossfades the excerpts for looping, normalizes loudness, and encodes
-them. Source links and attribution are in `assets/audio/README.md`, the Music
-library screen, and `soundtrack_models.dart`.
+Playback uses `audioplayers` over local files for downloaded catalog and
+imported custom tracks; the app ships no bundled audio and no `assets/audio/`
+directory. Catalog excerpts are cut from public-domain, CC0, or CC BY
+recordings sourced from Wikimedia Commons, ccMixter, and Jamendo; source links
+and attribution are in `assets/soundtrack/catalog.json`,
+`assets/soundtrack/README.md`, the Music library screen, and
+`soundtrack_models.dart`.
 
-`SoundtrackLibrary` is the unified service over bundled, downloaded catalog,
-and imported custom tracks. It loads the manifest at
-`assets/soundtrack/catalog.json` (curated source list in
-`tool/soundtrack_catalog_spec.ts`: 48 tracks; the manifest lists the tracks that
-have been built), reads/writes the registry through `SoundtrackTrackStore`
-(implemented by `LibraryRepository`), and exposes `plannableTracks` as the only
-catalog source sent to planners. `SoundtrackDownloadManager` downloads catalog
-MP3s over HTTPS (with an insecure-HTTP test seam), verifies size and SHA-256,
-retries once, writes partial files under `.ascbook/soundtracks/tmp/`, and
-atomically installs verified files; catalog files are built and uploaded by the
+`SoundtrackLibrary` is the unified service over downloadable catalog and
+imported custom tracks (the legacy bundled list is empty). It loads the
+manifest at `assets/soundtrack/catalog.json` (curated source list in
+`tool/soundtrack_catalog_spec.ts`: 30 sparse one- or two-instrument tracks,
+five per mood, with pinned loop lengths of 50–195 seconds; the manifest lists
+the tracks that have been built), reads/writes the registry through
+`SoundtrackTrackStore` (implemented by `LibraryRepository`), and exposes
+`plannableTracks` as the only catalog source sent to planners. When
+`plannableTracks` is empty, the controller stores empty plans and stays silent
+without calling a planner. `SoundtrackDownloadManager` downloads catalog MP3s
+over HTTPS (with an insecure-HTTP test seam), verifies size and SHA-256, retries
+once, writes partial files under `.ascbook/soundtracks/tmp/`, and atomically
+installs verified files. `tool/build_soundtrack_catalog.ts` resolves Commons
+files through the Wikimedia API and direct ccMixter/Jamendo URLs, verifies the
+license allowlist (public domain, CC0, or CC BY only), cuts each pinned excerpt,
+crossfades the loop, normalizes loudness, and encodes MP3s.
+`tool/upload_soundtrack_catalog.ts` verifies built files against the manifest,
+uploads them, and prunes release assets that are no longer listed. The
 `Soundtrack catalog` GitHub Actions workflow
-(`.github/workflows/soundtrack-catalog.yml`) to the GitHub release
-`soundtrack-catalog-v1`, which also commits the refreshed manifest and README.
-`tool/build_soundtrack_catalog.ts` and `tool/upload_soundtrack_catalog.ts`
-remain as a manual local fallback. `SoundtrackLibraryScreen` provides
-the Bundled, Downloads, and My music tabs; My music imports copy files into
-`.ascbook/soundtracks/custom/`, dedupe by SHA-256, and require valid metadata
-before inclusion. Removing a track deletes its audio/registry row and clears
-stored plans that reference it. A small controller resolves cue offsets to
-Galley `DocumentPosition`s and plays only while the page start is inside a cue.
-Read-aloud and app backgrounding pause it.
+(`.github/workflows/soundtrack-catalog.yml`) runs both on a GitHub-hosted
+runner and commits the refreshed manifest and README to the branch.
+`SoundtrackLibraryScreen` provides Downloads and My music tabs (the Bundled tab
+is rendered only if a build/test supplies bundled tracks); My music imports copy
+files into `.ascbook/soundtracks/custom/`, dedupe by SHA-256, and require valid
+metadata before inclusion. Removing a track deletes its audio/registry row and
+clears stored plans that reference it. A small controller resolves cue offsets
+to Galley `DocumentPosition`s and plays only while the page start is inside a
+cue. Read-aloud and app backgrounding pause it.
 
 ## Network use
 

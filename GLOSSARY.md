@@ -121,17 +121,17 @@ A configurable tap, horizontal page swipe, or edge slide on a reading surface th
 The brightness and volume sliders and common reader actions reached through an edge gesture, a bound gesture, or the reader's Quick Actions entry without opening the main settings.
 
 **Reading Soundtrack**:
-An optional, off-by-default EPUB feature that sends chapter text to a reader-configured decision backend — the free Jev test model through OpenCode Zen by default, or an OpenAI-compatible model — to choose a few sparse **Soundtrack Cues**, then plays bundled public-domain classical excerpts only while the reading position is inside those cues. It is not continuous background music.
+An optional, off-by-default EPUB feature that sends chapter text to a reader-configured decision backend — the free Jev test model through OpenCode Zen by default, or an OpenAI-compatible model — to choose a few sparse **Soundtrack Cues**, then plays sparse instrumental loops from the optional downloadable catalog (or the reader's own imported music) only while the reading position is inside those cues. It is not continuous background music.
 _Avoid_: ambient mode, background music (it is not always on)
 
 **Soundtrack Cue**:
-A planned section of one EPUB chapter, stored as passage numbers and character offsets, with a bundled track, volume, and reader-facing reason. A chapter has at most three cues, and no cue or set of cues may cover most of the chapter. A cue only plays while the reading position is within its range.
+A planned section of one EPUB chapter, stored as passage numbers and character offsets, with a track id from the plannable catalog, volume, and reader-facing reason. A chapter has no fixed cue count, and no cue or set of cues may cover most of the chapter. A cue only plays while the reading position is within its range.
 
 **Full-Book Index**:
 The saved soundtrack plans for every spine item of one EPUB, created chapter by chapter by **Index full book** or accumulated during reading. Plans live in `soundtrack_plans` with a chapter fingerprint, cues, provider, model, and timestamp; they are validated on reopen, included in backups, and reused without planner calls while the chapter text is unchanged.
 
-**Bundled Track**:
-One of six excerpts from public-domain, CC0, or CC BY recordings of public-domain classical works, packaged in `assets/audio/` for the **Reading Soundtrack** and listed with composer, performer, traits, and source license. Tracks are selected by the model through **Soundtrack Cues**; they are not streamed or fetched at runtime.
+**Catalog Track**:
+One of 30 downloadable sparse 1–2-instrument tracks built from public-domain, CC0, or CC BY recordings and listed in `assets/soundtrack/catalog.json` with artist, mood, instrumentation, loop length, license, attribution, and source URL. Tracks are downloaded on demand from the `soundtrack-catalog-v1` release and selected by the model through **Soundtrack Cues**; the app ships no bundled audio.
 
 ## Dictionary
 

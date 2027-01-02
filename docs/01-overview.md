@@ -52,11 +52,11 @@ orientation choice on mobile, and resizes with the window on desktop.
 | EPUB reading | Reflow, single/spread/scroll modes, nested TOC, in-book search, highlights and notes, bookmarks, read-aloud | [04](04-readers.md) |
 | PDF reading | Continuous and paged modes, zoom, outline, page jump, password-protected files, bookmarks, dictionary lookup, read-aloud for pages with a text layer | [04](04-readers.md) |
 | Text and Markdown | Plain-text and Markdown rendering, Markdown preview, in-place editing and save, read-aloud with follow-scroll | [04](04-readers.md) |
-| Reading soundtrack | Optional, off by default. A decision model (default: keyless Jev test model via OpenCode Zen; or OpenAI-compatible) decides how many sparse moments to score in the current and next EPUB chapter; six bundled public-domain classical excerpts play only inside those planned sections. | [04](04-readers.md#reading-soundtrack) |
+| Reading soundtrack | Optional, off by default. A decision model (default: keyless Jev test model via OpenCode Zen; or OpenAI-compatible) decides how many sparse moments to score in the current and next EPUB chapter; loops from the optional 30-track downloadable catalog (five sparse 1–2-instrument pieces per mood) or imported music play only inside those planned sections. | [04](04-readers.md#reading-soundtrack) |
 | Reading statistics | Reading time, sessions, daily activity heatmap, goals, streaks, most-read books, breakdowns by author, series, tag, collection, and format | [05](05-reading-stats.md) |
 | Dictionary | StarDict packages imported locally; optional catalog with FreeDict and a bundled English dictionary source; selection lookup in EPUB and PDF | [06](06-dictionary.md) |
 | Backup | Local zip archive with books, metadata, positions, notes, statistics, and settings; Readest-compatible layout; merge or replace restore | [07](07-backup-and-restore.md) |
-| Settings | App theme and dynamic color, reader themes, typography, reading behavior, daily goal, speech, soundtrack endpoint and bundled music previews, fonts, library location | [08](08-settings.md) |
+| Settings | App theme and dynamic color, reader themes, typography, reading behavior, daily goal, speech, soundtrack endpoint and music library, fonts, library location | [08](08-settings.md) |
 
 ## Non-goals
 

@@ -86,8 +86,8 @@ imported, and whether settings were restored.
 
 Saved soundtrack plans ride inside each book's `ascbook` snapshot. When the
 snapshot contains `soundtrackPlans`, restore replaces that book's plans and
-keeps only plans whose tracks are available on the restoring device: bundled
-works, installed downloaded catalog tracks, or imported custom tracks. A plan
+keeps only plans whose tracks are available on the restoring device:
+installed downloaded catalog tracks or imported custom tracks. A plan
 referencing a track missing on the new device is dropped so the chapter can be
 planned again; the audio files themselves are never restored.
 
@@ -118,11 +118,11 @@ count.
   entered it; restoring keeps the current device's key.
 - Soundtrack audio: downloaded catalog MP3s under
   `.ascbook/soundtracks/catalog/`, imported My music files under
-  `.ascbook/soundtracks/custom/`, and their registry rows. The app's six
-  bundled excerpts are part of the app, not the archive. Book snapshots keep
-  soundtrack plans, but restore drops plans whose tracks are missing on the
-  restoring device; readers can re-download catalog tracks or re-import their
-  own files, then re-plan those chapters.
+  `.ascbook/soundtracks/custom/`, and their registry rows. Audio files are
+  never included in the archive. Book snapshots keep soundtrack plans, but
+  restore drops plans whose tracks are missing on the restoring device;
+  readers can re-download catalog tracks or re-import their own files, then
+  re-plan those chapters.
 - Anything on a server: backups are local files. Restoring on another machine
   requires copying the archive.
 

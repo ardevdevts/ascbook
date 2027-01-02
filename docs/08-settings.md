@@ -153,26 +153,24 @@ playback work.
 | API key | Empty | Optional for Jev (the free test model is keyless); required for OpenAI-compatible. Stored locally in `reader.soundtrack`. |
 | Music volume | 55% | Overall multiplier, 10–100%, applied on top of each cue's volume. |
 
-Settings also lists the six bundled public-domain classical excerpts — their
-composer, performer, mood, traits, and source/license link — and lets the reader
-preview each one. Previews stop automatically after 24 seconds and release the
-audio player when the screen closes. The source & license action opens the
-Wikimedia Commons page for the recording.
-
-The **Music library** row opens a unified screen with three tabs: **Bundled**
-(six app excerpts), **Downloads** (the downloadable catalog grouped by mood,
-with storage usage, download all, mood packs, installed state, include-in-plans
-switches, previews, and delete), and **My music** (import local audio, edit
-metadata, include in AI plans, preview, and remove). The curated catalog in
-`tool/soundtrack_catalog_spec.ts` has 48 tracks (30 public-domain classical and
-18 CC0/CC BY Kevin MacLeod pieces, eight per mood); the bundled manifest
-`assets/soundtrack/catalog.json` lists the tracks that have been built and
-published (initially the trial track `km-horroriffic`). The **Soundtrack
-catalog** GitHub Actions workflow (`.github/workflows/soundtrack-catalog.yml`)
-builds all 48 tracks on a GitHub-hosted runner, uploads them to the
-`soundtrack-catalog-v1` release, and commits the refreshed manifest and README
-back to the branch. If a release asset is missing, tapping Download reports a
-download failure.
+The app ships no bundled music, so there is no bundled preview section in
+Settings. The **Music library** row opens a unified screen with two tabs:
+**Downloads** (the downloadable catalog grouped by mood, with storage usage,
+download all, mood packs, installed state, include-in-plans switches,
+previews, and delete) and **My music** (import local audio, edit metadata,
+include in AI plans, preview, and remove). Previews stop automatically after 24
+seconds and release the audio player when the screen closes. The source &
+license action opens the recording's source page. The curated catalog in
+`tool/soundtrack_catalog_spec.ts` has 30 sparse instrumental tracks, five per
+mood and one or two instruments each, sourced from Wikimedia Commons, ccMixter,
+and Jamendo under public domain, CC0, or CC BY licenses only, with loop lengths
+from 50 to 195 seconds. The manifest at `assets/soundtrack/catalog.json` lists
+the tracks that have been built and published. The **Soundtrack catalog**
+GitHub Actions workflow (`.github/workflows/soundtrack-catalog.yml`) builds all
+30 tracks on a GitHub-hosted runner, uploads them to the
+`soundtrack-catalog-v1` release, removes stale release assets, and commits the
+refreshed manifest and README back to the branch. If a release asset is
+missing, tapping Download reports a download failure.
 
 Downloaded catalog files are stored under
 `<library root>/.ascbook/soundtracks/catalog/`; imported My music files are

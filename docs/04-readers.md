@@ -239,19 +239,22 @@ after the book opens. For the current spine item it:
    about 36,000 characters).
 3. Sends those passages, the book title, chapter number/title, and the
    plannable catalog to one of two planners. The plannable catalog contains
-   the six bundled works, installed and enabled downloadable catalog tracks,
-   and imported My music tracks that have valid metadata and are enabled for
-   plans. Only metadata is sent; audio files never leave the device.
+   installed and enabled downloadable catalog tracks and imported My music
+   tracks that have valid metadata and are enabled for plans. Only metadata is
+   sent; audio files never leave the device.
 
    **Jev System One (default test path).** `JevSoundtrackClient` groups passages
    into scenes of three (up to 20 scenes) and posts a single System One
    request. The `state` object contains the book/chapter, the supplied
-   plannable track catalog with traits/energy/warmth/use/avoid guidance, the
-   numbered passages, and the scene ranges. The `questions` map has one
-   `choice` question per scene (`scene_1`, `scene_2`, ...) whose criteria are
-   the supplied plannable track ids plus `none`. Instructions ask which single track, if any, fits that scene as a
-   sparse background bed, matching its dominant tone including danger and
-   pursuit. A keyless request omits the `Authorization` header; when a key is
+   plannable track catalog with traits, instrumentation, use/avoid guidance,
+   and `length_seconds` (each track's loop length), the numbered passages, and
+   the scene ranges. The `questions` map has one `choice` question per scene
+   (`scene_1`, `scene_2`, ...) whose criteria are the supplied plannable track
+   ids plus `none`, with each track's loop length in its criterion.
+   Instructions ask which single track, if any, fits that scene as a sparse
+   background bed, matching its dominant tone including danger and pursuit
+   and matching the track's loop length to the scene's approximate reading
+   time. A keyless request omits the `Authorization` header; when a key is
    configured it is sent as a bearer token. Transient HTTP failures (timeouts,
    408/429/529 rate limits, 5xx, and network errors) are retried up to three
    attempts with exponential backoff (500 ms, then 1 s). Only typed `choice` /
@@ -259,22 +262,24 @@ after the book opens. For the current spine item it:
    offsets, or playback commands.
 
    **OpenAI-compatible.** `OpenAiSoundtrackClient` sends the same plannable
-   catalog and passages to Chat Completions, asks for a JSON object with 0–3
-   cues, and uses `response_format: json_object`. It retries once without
-   `response_format` if the endpoint returns HTTP 400, and uses the same
-   transient-failure retry and backoff policy as the Jev client.
+   catalog and passages to Chat Completions, asks for a JSON object with sparse
+   cues, and uses `response_format: json_object`. Each catalog block in the
+   prompt includes the track's loop length, and the system prompt asks the
+   model to match longer tracks to longer cues and avoid short loops for long
+   moments. It retries once without `response_format` if the endpoint returns
+   HTTP 400, and uses the same transient-failure retry and backoff policy as
+   the Jev client.
 
 4. Pre-plans the next readable, non-empty spine item while the reader reads the
    current one. Blank or non-text spine items are skipped.
 
 Both prompts include rich metadata for every plannable track: composer and
 year, recording/performer, mood, description, traits, instrumentation, energy,
-warmth, suitable scenes, scenes to avoid, and default volume. The six bundled
-works are famous public-domain compositions, so a model can combine its public
-knowledge of the music with that metadata instead of relying on a made-up
-title alone. Downloaded catalog tracks and My music tracks carry their own
-metadata; for imported music, the model receives only the metadata the reader
-filled in, never the audio.
+warmth, loop length, suitable scenes, scenes to avoid, and default volume. The
+30 downloadable catalog tracks are sparse one- or two-instrument pieces whose
+mood, instrumentation, and loop length are recorded in the manifest; imported
+My music tracks carry only the metadata the reader filled in (their loop length
+is shown as unknown), never the audio.
 
 Every completed plan is saved through the repository to the
 `soundtrack_plans` table, keyed by book id and spine index, with the chapter
@@ -284,7 +289,8 @@ indexed book needs no planner calls on later opens. On load, a stored plan is
 reused only after its SHA-1 fingerprint and chapter length match the chapter's
 current reading text; otherwise the chapter is planned again and the row is
 overwritten. The planner is never called while the feature is off or not fully
-configured.
+configured. When no plannable tracks are installed, the controller stores an
+empty plan for readable chapters and stays silent without calling the planner.
 
 ### Indexing the full book
 
@@ -371,11 +377,10 @@ work in single-page, spread, and scroll modes without depending on page
 numbers.
 
 Music starts only when the current page start is inside a cue range and stops
-when it leaves. Bundled cues play from app assets; downloaded catalog and
-imported custom cues play from their local files under
-`<library root>/.ascbook/soundtracks/`. Cues loop on a single `audioplayers`
-player with a fade-in; leaving a cue fades out and stops. Reading a silent
-stretch never plays music.
+when it leaves. Downloaded catalog and imported custom cues play from their
+local files under `<library root>/.ascbook/soundtracks/`; the app ships no
+bundled audio. Cues loop on a single `audioplayers` player with a fade-in;
+leaving a cue fades out and stops. Reading a silent stretch never plays music.
 Turning the feature off, opening read-aloud, or backgrounding the app stops
 playback immediately; returning resumes a cue only if the page is still inside
 it. The current cue plays at the global volume multiplied by the cue volume.
@@ -388,35 +393,33 @@ the playing track with a Stop action, and **Refresh plans** to force fresh
 requests for the current and next chapters. The sheet also links to Settings
 when the feature is off or not configured.
 
-### Bundled music and status
+### Downloadable catalog and status
 
-Six excerpts from public recordings of public-domain classical works ship in
-`assets/audio/`:
+The app ships no bundled music. The downloadable catalog contains 30 sparse
+instrumental tracks — five in each of the six mood groups (eerie, tender,
+wondrous, whimsical, tense, reflective) — each using one or two instruments
+such as solo piano, acoustic guitar, ukulele, music box, kalimba, tabla, or a
+soft synth pad. Tracks come from Wikimedia Commons, ccMixter, and Jamendo and
+are strictly public domain, CC0, or CC BY (never share-alike, non-commercial,
+or no-derivatives); every entry records its artist, source URL, license, and
+full attribution.
 
-| Track id | Work | Composer | Bundled recording | Recording license |
-| --- | --- | --- | --- | --- |
-| `danse-macabre` | Danse Macabre, Op. 40 | Camille Saint-Saëns (1874) | Philadelphia Symphony Orchestra, Leopold Stokowski (1925) | Public domain |
-| `gymnopedie-no-1` | Gymnopédie No. 1 | Erik Satie (1888) | Teknopazzo | CC0 1.0 |
-| `morning-mood` | Morning Mood, Peer Gynt Suite No. 1 | Edvard Grieg (1875) | Musopen Symphony Orchestra | Public domain (Musopen) |
-| `sugar-plum-fairy` | Dance of the Sugar Plum Fairy, The Nutcracker | Pyotr Ilyich Tchaikovsky (1892) | Kevin MacLeod (incompetech.com) | CC BY 3.0 |
-| `mountain-king` | In the Hall of the Mountain King, Peer Gynt Suite No. 1 | Edvard Grieg (1875) | Musopen Symphony Orchestra | Public domain (Musopen) |
-| `canon-in-d` | Canon in D | Johann Pachelbel (c. 1680) | The United States Air Force Band, Strolling Strings | Public domain (U.S. Air Force Band) |
-
-The recordings are on Wikimedia Commons and were published under public-domain,
-CC0, or CC BY 3.0 terms; no share-alike or non-commercial recording is bundled.
-`tool/build_soundtrack.ts` downloads the sources, cuts each excerpt, blends a
-short crossfade for seamless looping, normalizes loudness, and encodes MP3.
-`assets/audio/README.md` carries the source links and full attribution,
-including the CC BY 3.0 notice for Kevin MacLeod's recording. Settings →
-Soundtrack lists the works with composer, performer, mood, traits, and license,
-links to the source page, and offers a 24-second preview player.
+Loop lengths vary from about 50 to 195 seconds, with short, medium, long, and
+extended loops represented in every mood group. The curated source list lives
+in `tool/soundtrack_catalog_spec.ts`; each entry pins a `startSeconds` excerpt
+and `loopSeconds` length. `tool/build_soundtrack_catalog.ts` resolves Commons
+sources through the Wikimedia API and downloads direct sources (ccMixter and
+Jamendo URLs, with the ccMixter referer header), verifies the license, cuts the
+pinned excerpt, crossfades it into a seamless loop, normalizes loudness, and
+encodes a 112 kbps MP3. `assets/soundtrack/catalog.json` holds the built
+manifest with each track's metadata, `loopSeconds`, byte size, SHA-256, and
+release URL; the build also writes `assets/soundtrack/README.md` with the full
+attribution table.
 
 ### Music library
 
-Settings → Soundtrack opens a unified **Music library** with three tabs:
+Settings → Soundtrack opens a unified **Music library** with two tabs:
 
-- **Bundled** — the six app-bundled excerpts with metadata, source/license
-  links, and 24-second previews.
 - **Downloads** — the downloadable catalog grouped by mood, with storage usage,
   single-track downloads, per-mood packs, **Download all**, progress, retry,
   installed state, include-in-plans switches, previews, and delete actions.
@@ -424,27 +427,30 @@ Settings → Soundtrack opens a unified **Music library** with three tabs:
   WAV, OGG, Opus, FLAC), duplicate detection, a metadata editor, include-in-
   plans switches, previews, and removal.
 
+(A legacy **Bundled** tab is rendered only when a test or build supplies
+bundled tracks; production builds have none.)
+
 The curated catalog source list in `tool/soundtrack_catalog_spec.ts` contains
-48 tracks: 30 public-domain classical recordings and 18 CC0/CC BY Kevin MacLeod
-instrumental or ambient pieces, eight per mood. The manifest bundled at
-`assets/soundtrack/catalog.json` lists the built and hosted tracks (initially
-the single trial track `km-horroriffic`, 532,975 bytes); the remaining curated
-entries are listed in the spec and in `assets/soundtrack/README.md`.
-Catalog MP3s are not bundled in the app. Downloads use HTTPS, verify the
-manifest's byte size and SHA-256, retry once, write to a temporary `.part`
-file, and only then atomically install into
+30 tracks, five per mood, each with one or two instruments and a pinned loop
+length. The manifest at `assets/soundtrack/catalog.json` lists the built and
+hosted tracks; the curated entries and attribution notices are in the spec and
+in `assets/soundtrack/README.md`. Catalog MP3s are not bundled in the app.
+Downloads use HTTPS, verify the manifest's byte size and SHA-256, retry once,
+write to a temporary `.part` file, and only then atomically install into
 `<library root>/.ascbook/soundtracks/catalog/`. The download base is the GitHub
 release
 `https://github.com/ardevdevts/ascbook/releases/download/soundtrack-catalog-v1`.
 
 The **Soundtrack catalog** GitHub Actions workflow
-(`.github/workflows/soundtrack-catalog.yml`) builds the full catalog on a
-GitHub-hosted runner, uploads every MP3 plus `catalog.json` to that release,
-and commits the refreshed `assets/soundtrack/catalog.json` and
+(`.github/workflows/soundtrack-catalog.yml`) builds the full 30-track catalog
+on a GitHub-hosted runner, uploads every MP3 plus `catalog.json` to that
+release, removes stale release assets that are no longer in the manifest, and
+commits the refreshed `assets/soundtrack/catalog.json` and
 `assets/soundtrack/README.md` back to the branch. Run it manually from
 **Actions → Soundtrack catalog → Run workflow**. Using the workflow avoids
-downloading the Wikimedia Commons sources on your own connection. To build
-locally instead (roughly 25–30 MB of output audio plus the source downloads):
+downloading the Wikimedia Commons, ccMixter, and Jamendo sources on your own
+connection. To build locally instead (roughly 25–30 MB of output audio plus
+the source downloads):
 
 ```sh
 bun tool/build_soundtrack_catalog.ts
