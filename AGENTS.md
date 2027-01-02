@@ -1,5 +1,8 @@
 # Agent Notes
 
+
+### VERY IMPROTANT DO NOT BUILD THE APP IF YOU ARE NOT THE REVIEWER, YOU ARE ONLY ALLOWED TO TEST AND ANALYZE
+
 ## Commits
 
 Use Conventional Commits for every commit.

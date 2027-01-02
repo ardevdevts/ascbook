@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'dart:ui' show SemanticsRole;
 
-import 'package:inspire_blur/inspire_blur.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:material_ui/material_ui.dart'
     hide CornerRounding, RoundedPolygon;
@@ -26,10 +25,6 @@ class LibraryCompactNavigationBar extends StatelessWidget {
 
   static const Key pillKey = ValueKey('library-compact-navigation-pill');
 
-  static final InspireBlurConfig _blurConfig = InspireBlurConfig.solid(
-    sigma: 10,
-  );
-  static const double _pillTintOpacity = 0.88;
   static const double _iconSize = 24;
   static const double _horizontalIndicatorInset = 16;
   static const double _horizontalIconLabelGap = 4;
@@ -68,9 +63,9 @@ class LibraryCompactNavigationBar extends StatelessWidget {
               innerWidth - minTouchTarget * (_destinations.length - 1),
             );
             const shape = _pillShape;
-            final tintColor = AppColors.raisedColor(
+            final pillColor = AppColors.raisedColor(
               Theme.of(context).colorScheme,
-            ).withValues(alpha: _pillTintOpacity);
+            );
             final textTheme = Theme.of(context).textTheme;
             final labelStyle =
                 textTheme.labelMediumEmphasized ?? textTheme.labelMedium;
@@ -129,48 +124,35 @@ class LibraryCompactNavigationBar extends StatelessWidget {
                   width: barWidth,
                   child: Material(
                     key: pillKey,
-                    color: Colors.transparent,
+                    color: pillColor,
                     elevation: 3,
                     shape: shape,
                     clipBehavior: Clip.antiAlias,
                     child: SizedBox(
                       height: barHeight,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          Positioned.fill(
-                            child: Inspire.backdropBlur(
-                              config: _blurConfig,
-                              clipBehavior: Clip.antiAlias,
-                              useRepaintBoundary: true,
-                            ),
-                          ),
-                          Positioned.fill(child: ColoredBox(color: tintColor)),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: barPadding,
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                for (var i = 0; i < _destinations.length; i++)
-                                  SizedBox(
-                                    width: i == selectedIndex
-                                        ? activeWidth
-                                        : minTouchTarget,
-                                    height: barHeight - barPadding * 2,
-                                    child: _CompactNavigationDestination(
-                                      icon: _destinations[i].icon,
-                                      label: _destinations[i].label,
-                                      selected: i == selectedIndex,
-                                      activeInset: activeInset,
-                                      onTap: () => onDestinationSelected(i),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ],
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: barPadding,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            for (var i = 0; i < _destinations.length; i++)
+                              SizedBox(
+                                width: i == selectedIndex
+                                    ? activeWidth
+                                    : minTouchTarget,
+                                height: barHeight - barPadding * 2,
+                                child: _CompactNavigationDestination(
+                                  icon: _destinations[i].icon,
+                                  label: _destinations[i].label,
+                                  selected: i == selectedIndex,
+                                  activeInset: activeInset,
+                                  onTap: () => onDestinationSelected(i),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
