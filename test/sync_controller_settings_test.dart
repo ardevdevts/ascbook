@@ -47,9 +47,16 @@ class _FakeDrive implements DriveApi {
   Future<String> downloadTextById(String id) async => utf8.decode(files[id]!);
 
   @override
-  Future<void> downloadFileById(String id, File destination) async {
+  Future<void> downloadFileById(
+    String id,
+    File destination, {
+    void Function(int receivedBytes, int? totalBytes)? onProgress,
+  }) async {
     await destination.parent.create(recursive: true);
-    await destination.writeAsBytes(files[id]!);
+    final bytes = files[id]!;
+    onProgress?.call(0, bytes.length);
+    await destination.writeAsBytes(bytes);
+    onProgress?.call(bytes.length, bytes.length);
   }
 
   @override
@@ -62,8 +69,10 @@ class _FakeDrive implements DriveApi {
     required File file,
     required String remotePath,
     String? existingId,
+    void Function(int sentBytes, int totalBytes)? onProgress,
   }) async {
     final bytes = await file.readAsBytes();
+    onProgress?.call(bytes.length, bytes.length);
     files[remotePath] = bytes;
     return DriveRemoteFile(
       id: remotePath,
@@ -336,5 +345,23 @@ void main() {
     final saved = DriveSyncConfig.load(a.repository);
     expect(saved.quota?.limitBytes, 15 * 1024 * 1024 * 1024);
     expect(saved.quotaCheckedAt, a.controller.config.quotaCheckedAt);
+  });
+
+  test('concurrency settings persist and clamp', () async {
+    final a = await device();
+    await a.controller.init();
+    await _waitForIdle(a.controller);
+    expect(a.controller.config.maxUploads, 2);
+    expect(a.controller.config.maxDownloads, 2);
+
+    a.controller.setMaxUploads(4);
+    a.controller.setMaxDownloads(1);
+    expect(DriveSyncConfig.load(a.repository).maxUploads, 4);
+    expect(DriveSyncConfig.load(a.repository).maxDownloads, 1);
+
+    a.controller.setMaxUploads(99);
+    a.controller.setMaxDownloads(0);
+    expect(a.controller.config.maxUploads, 4);
+    expect(a.controller.config.maxDownloads, 1);
   });
 }

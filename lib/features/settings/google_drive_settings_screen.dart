@@ -9,6 +9,8 @@ import '../../l10n/strings.dart';
 import '../library/library_store.dart';
 import '../sync/drive_storage_meter.dart';
 import '../sync/drive_sync_controller.dart';
+import '../sync/google_drive_sync.dart';
+import '../sync/sync_transfer_summary.dart';
 import 'app_settings.dart';
 import 'settings_widgets.dart';
 import '../../core/app_switch_tile.dart';
@@ -139,30 +141,56 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
         ],
       ),
     );
+    final showProgress =
+        busy ||
+        _sync.overallProgress != null ||
+        _sync.activeTransfers.isNotEmpty;
     final rows = <Widget>[
-      if (busy)
+      if (showProgress)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const ClipRRect(
-                borderRadius: BorderRadius.all(Radius.circular(2)),
-                child: LinearProgressIndicator(),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _sync.connecting
-                    ? AppStrings.googleDriveOpeningBrowser
-                    : statusText,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: muted,
-              ),
-            ],
-          ),
+          child: _sync.connecting
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const ClipRRect(
+                      borderRadius: BorderRadius.all(Radius.circular(2)),
+                      child: LinearProgressIndicator(),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      AppStrings.googleDriveOpeningBrowser,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: muted,
+                    ),
+                  ],
+                )
+              : _sync.overallProgress != null ||
+                    _sync.activeTransfers.isNotEmpty
+              ? SyncTransferSummary(
+                  overall: _sync.overallProgress,
+                  transfers: _sync.activeTransfers,
+                  titleFor: _sync.bookTitle,
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const ClipRRect(
+                      borderRadius: BorderRadius.all(Radius.circular(2)),
+                      child: LinearProgressIndicator(),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      statusText,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: muted,
+                    ),
+                  ],
+                ),
         ),
-      if (busy) divider,
+      if (showProgress) divider,
       if (_sync.connected) ...[
         if (_sync.offline && !_sync.syncing && !busy) ...[
           banner(AppIcons.cloudOff, AppStrings.googleDriveOffline),
@@ -300,6 +328,22 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
           onChanged: busy ? null : (value) => _sync.setAutoDownload(value),
         ),
         divider,
+        _ConcurrencySettingTile(
+          icon: AppIcons.upload,
+          title: AppStrings.googleDriveMaxUploads,
+          description: AppStrings.googleDriveMaxUploadsDescription,
+          value: _sync.config.maxUploads,
+          onChanged: _sync.setMaxUploads,
+        ),
+        divider,
+        _ConcurrencySettingTile(
+          icon: AppIcons.download,
+          title: AppStrings.googleDriveMaxDownloads,
+          description: AppStrings.googleDriveMaxDownloadsDescription,
+          value: _sync.config.maxDownloads,
+          onChanged: _sync.setMaxDownloads,
+        ),
+        divider,
         ListTile(
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 16,
@@ -404,5 +448,74 @@ class _GoogleDriveSettingsScreenState extends State<GoogleDriveSettingsScreen> {
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+class _ConcurrencySettingTile extends StatelessWidget {
+  const _ConcurrencySettingTile({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final AppIconData icon;
+  final String title;
+  final String description;
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: AppIcon(icon, size: 20, color: scheme.onSurface),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: theme.textTheme.bodyLarge),
+                    const SizedBox(height: 2),
+                    Text(
+                      description,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SegmentedButton<int>(
+            segments: [
+              for (
+                var i = DriveSyncConfig.minConcurrency;
+                i <= DriveSyncConfig.maxConcurrency;
+                i++
+              )
+                ButtonSegment(value: i, label: Text('$i')),
+            ],
+            selected: {value},
+            showSelectedIcon: false,
+            onSelectionChanged: (selection) => onChanged(selection.first),
+          ),
+        ],
+      ),
+    );
   }
 }

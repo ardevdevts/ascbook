@@ -11,6 +11,7 @@ import '../../l10n/strings.dart';
 import '../annotations/book_note.dart';
 import '../stats/reading_pace.dart';
 import '../sync/drive_sync_controller.dart';
+import '../sync/sync_transfer_summary.dart';
 import 'book_actions.dart';
 import 'book_details.dart';
 import 'book_record.dart';
@@ -451,6 +452,7 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
           ),
         };
         final progress = sync.bookProgress(widget.bookId);
+        final transfer = sync.bookTransfer(widget.bookId);
         final syncedAt = sync.bookLastSyncedAt(widget.bookId);
         final cloudOnly = _book?.cloudOnly ?? false;
         final downloading = sync.isDownloadingBook(widget.bookId);
@@ -486,15 +488,30 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                   ),
                   if (status == BookSyncStatus.syncing) ...[
                     const SizedBox(height: 10),
-                    const ClipRRect(
-                      borderRadius: BorderRadius.all(Radius.circular(2)),
-                      child: LinearProgressIndicator(),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      progress ?? AppStrings.googleDriveSyncing,
-                      style: muted,
-                    ),
+                    if (transfer != null) ...[
+                      ClipRRect(
+                        borderRadius: const BorderRadius.all(
+                          Radius.circular(2),
+                        ),
+                        child: LinearProgressIndicator(
+                          value: transfer.totalBytes > 0 || transfer.complete
+                              ? transfer.fraction
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(transferBookProgressText(transfer), style: muted),
+                    ] else ...[
+                      const ClipRRect(
+                        borderRadius: BorderRadius.all(Radius.circular(2)),
+                        child: LinearProgressIndicator(),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        progress ?? AppStrings.googleDriveSyncing,
+                        style: muted,
+                      ),
+                    ],
                   ],
                   if (status == BookSyncStatus.failed &&
                       sync.lastError != null) ...[
@@ -535,6 +552,21 @@ class _BookDetailScreenState extends State<BookDetailScreen> {
                         ),
                       ],
                     ),
+                    if (downloading && transfer != null) ...[
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: const BorderRadius.all(
+                          Radius.circular(2),
+                        ),
+                        child: LinearProgressIndicator(
+                          value: transfer.totalBytes > 0 || transfer.complete
+                              ? transfer.fraction
+                              : null,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(transferBookProgressText(transfer), style: muted),
+                    ],
                   ],
                   const SizedBox(height: 12),
                   Wrap(

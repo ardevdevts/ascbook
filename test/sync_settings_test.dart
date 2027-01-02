@@ -21,6 +21,8 @@ void main() {
       backgroundSync: false,
       wifiOnly: false,
       paused: true,
+      maxUploads: 4,
+      maxDownloads: 1,
       quota: const DriveStorageQuota(
         limitBytes: 16106127360,
         usedBytes: 2147483648,
@@ -35,6 +37,8 @@ void main() {
     expect(loaded.backgroundSync, isFalse);
     expect(loaded.wifiOnly, isFalse);
     expect(loaded.paused, isTrue);
+    expect(loaded.maxUploads, 4);
+    expect(loaded.maxDownloads, 1);
     expect(loaded.quotaCheckedAt, 1700000000000);
     expect(loaded.quota?.limitBytes, 16106127360);
     expect(loaded.quota?.usedBytes, 2147483648);
@@ -55,7 +59,28 @@ void main() {
     expect(loaded.backgroundSync, isTrue);
     expect(loaded.wifiOnly, isTrue);
     expect(loaded.paused, isFalse);
+    expect(loaded.maxUploads, 2);
+    expect(loaded.maxDownloads, 2);
     expect(loaded.quota, isNull);
+  });
+
+  test('concurrency settings clamp to the supported range', () async {
+    final root = await Directory.systemTemp.createTemp('ascbook_sync_cfg');
+    addTearDown(() => root.delete(recursive: true));
+    final store = LibraryStore(root);
+    await store.load();
+    addTearDown(store.close);
+    final repository = store.repository!;
+    repository.setSetting(
+      DriveSyncConfig.storageKey,
+      '{"account":"a","maxUploads":99,"maxDownloads":0}',
+    );
+
+    final loaded = DriveSyncConfig.load(repository);
+    expect(loaded.maxUploads, 4);
+    expect(loaded.maxDownloads, 1);
+    expect(DriveSyncConfig.clampConcurrency(null), 2);
+    expect(DriveSyncConfig.clampConcurrency(-1), 1);
   });
 
   test('Wi-Fi-only blocks mobile data but allows Wi-Fi', () {

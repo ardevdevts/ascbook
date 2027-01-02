@@ -10,6 +10,8 @@ import '../settings/app_settings.dart';
 import 'google_drive_auth.dart';
 import 'google_drive_client.dart';
 import 'sync_local_store.dart';
+import 'sync_transfer_progress.dart';
+import 'sync_transfer_slots.dart';
 
 /// Device-local settings for the Google Drive connection.
 ///
@@ -25,6 +27,8 @@ class DriveSyncConfig {
     this.backgroundSync = true,
     this.wifiOnly = true,
     this.paused = false,
+    this.maxUploads = defaultConcurrency,
+    this.maxDownloads = defaultConcurrency,
     this.quota,
     this.quotaCheckedAt,
     Set<String>? selectedHashes,
@@ -33,6 +37,16 @@ class DriveSyncConfig {
        bookSyncedAt = bookSyncedAt ?? <String, int>{};
 
   static const storageKey = 'sync.google_drive';
+  static const int minConcurrency = 1;
+  static const int maxConcurrency = 4;
+  static const int defaultConcurrency = 2;
+
+  static int clampConcurrency(Object? value) {
+    if (value is num) {
+      return value.toInt().clamp(minConcurrency, maxConcurrency);
+    }
+    return defaultConcurrency;
+  }
 
   String account;
   int? lastSyncAt;
@@ -43,6 +57,12 @@ class DriveSyncConfig {
   /// Whether sync downloads book files automatically. Off by default so remote
   /// books appear in the library without using local storage until opened.
   bool autoDownload;
+
+  /// How many book files upload to Drive at the same time.
+  int maxUploads;
+
+  /// How many book files download from Drive at the same time.
+  int maxDownloads;
 
   /// Run sync passes from the OS scheduler when the app is closed.
   bool backgroundSync;
@@ -72,6 +92,8 @@ class DriveSyncConfig {
     'backgroundSync': backgroundSync,
     'wifiOnly': wifiOnly,
     'paused': paused,
+    'maxUploads': maxUploads,
+    'maxDownloads': maxDownloads,
     'quota': quota?.toJson(),
     'quotaCheckedAt': quotaCheckedAt,
     'selectedHashes': selectedHashes.toList()..sort(),
@@ -120,6 +142,8 @@ class DriveSyncConfig {
             ? decoded['wifiOnly'] as bool
             : true,
         paused: decoded['paused'] is bool ? decoded['paused'] as bool : false,
+        maxUploads: clampConcurrency(decoded['maxUploads']),
+        maxDownloads: clampConcurrency(decoded['maxDownloads']),
         quota: DriveStorageQuota.fromJson(decoded['quota']),
         quotaCheckedAt: decoded['quotaCheckedAt'] is num
             ? (decoded['quotaCheckedAt'] as num).toInt()
@@ -139,10 +163,17 @@ class DriveSyncConfig {
 
 /// Progress message for a sync pass.
 class DriveSyncProgress {
-  const DriveSyncProgress(this.message, {this.bookHash});
+  const DriveSyncProgress(
+    this.message, {
+    this.bookHash,
+    this.transfer,
+    this.overall,
+  });
 
   final String message;
   final String? bookHash;
+  final SyncTransferProgress? transfer;
+  final SyncOverallProgress? overall;
 }
 
 /// What one sync pass did.
@@ -194,7 +225,12 @@ class GoogleDriveSyncService {
     required this.auth,
     this.rootPath = '/Mestiora',
     DriveApi Function(GoogleDriveAuth auth)? apiFactory,
-  }) : _apiFactory = apiFactory ?? GoogleDriveApi.new;
+    DateTime Function()? clock,
+    this.transferReportInterval = const Duration(milliseconds: 100),
+    this.uploadSlots,
+    this.downloadSlots,
+  }) : _apiFactory = apiFactory ?? GoogleDriveApi.new,
+       _clock = clock ?? DateTime.now;
 
   final Directory rootDirectory;
   final LibraryRepository repository;
@@ -202,6 +238,13 @@ class GoogleDriveSyncService {
   final GoogleDriveAuth auth;
   final String rootPath;
   final DriveApi Function(GoogleDriveAuth auth) _apiFactory;
+  final DateTime Function() _clock;
+  final Duration transferReportInterval;
+
+  /// Shared pools supplied by the controller so sync passes and on-demand
+  /// downloads obey the same live concurrency settings.
+  final SyncTransferSlots? uploadSlots;
+  final SyncTransferSlots? downloadSlots;
 
   bool selectionChanged = false;
   Set<String>? remoteSelection;
@@ -259,22 +302,56 @@ class GoogleDriveSyncService {
     _isCancelled = isCancelled;
     selectionChanged = false;
     remoteSelection = null;
-    void report(String message, {String? bookHash}) {
-      onProgress?.call(DriveSyncProgress(message, bookHash: bookHash));
+    void report(
+      String message, {
+      String? bookHash,
+      SyncTransferProgress? transfer,
+      SyncOverallProgress? overall,
+    }) {
+      onProgress?.call(
+        DriveSyncProgress(
+          message,
+          bookHash: bookHash,
+          transfer: transfer,
+          overall: overall,
+        ),
+      );
     }
+
+    SyncTransferTracker newTracker() => SyncTransferTracker(
+      clock: _clock,
+      reportInterval: transferReportInterval,
+      onUpdate: (transfer, overall) {
+        final direction = transfer?.direction ?? overall?.direction;
+        report(
+          direction == SyncTransferDirection.upload
+              ? AppStrings.googleDriveUploading
+              : AppStrings.googleDriveDownloading,
+          bookHash: transfer?.bookId,
+          transfer: transfer,
+          overall: overall,
+        );
+      },
+    );
 
     try {
       _checkCancelled();
       report(AppStrings.googleDriveSyncing);
       await api.ensureFolder('$_syncRoot/devices');
       await api.ensureFolder('$_syncRoot/blobs');
+      final blobsTree = await api.listTree('$_syncRoot/blobs');
       final remoteBlobs = <String, String>{
-        for (final entry in (await api.listTree('$_syncRoot/blobs')).entries)
-          entry.key: entry.value.id,
+        for (final entry in blobsTree.entries) entry.key: entry.value.id,
+      };
+      final remoteBlobSizes = <String, int>{
+        for (final entry in blobsTree.entries) entry.key: entry.value.size ?? 0,
       };
       final devicesTree = await api.listTree('$_syncRoot/devices');
       final pending = store.pendingOutbox();
       var uploadedFiles = 0;
+      final uploadTasks = <_UploadTask>[];
+      final plannedUploads = <String>{};
+      final pendingCoverRows = <String, List<SyncOutboxRow>>{};
 
       // Upload content-addressed blobs before the operations that point to them.
       for (final row in pending) {
@@ -283,13 +360,24 @@ class GoogleDriveSyncService {
         final book = row.payload['book'];
         if (book is! Map) continue;
         final sha = book['fingerprint'];
-        if (sha is String && sha.isNotEmpty && !remoteBlobs.containsKey(sha)) {
+        if (sha is String &&
+            sha.isNotEmpty &&
+            !remoteBlobs.containsKey(sha) &&
+            !plannedUploads.contains(sha)) {
           final relative = book['filePath'];
           if (relative is String && relative.isNotEmpty) {
             final file = File(p.join(rootDirectory.path, relative));
             if (await file.exists()) {
-              remoteBlobs[sha] = await _uploadBlob(api, file, sha);
-              uploadedFiles++;
+              plannedUploads.add(sha);
+              uploadTasks.add(
+                _UploadTask(
+                  taskId: 'upload-${uploadTasks.length}',
+                  bookId: row.entityId,
+                  file: file,
+                  sha256: sha,
+                  size: await file.length(),
+                ),
+              );
             }
           }
         }
@@ -300,14 +388,61 @@ class GoogleDriveSyncService {
           final cover = File(p.join(rootDirectory.path, coverRelative));
           if (await cover.exists()) {
             final digest = await _sha256File(cover);
-            if (!remoteBlobs.containsKey(digest)) {
-              remoteBlobs[digest] = await _uploadBlob(api, cover, digest);
-              uploadedFiles++;
+            pendingCoverRows.putIfAbsent(digest, () => []).add(row);
+            if (!remoteBlobs.containsKey(digest) &&
+                !plannedUploads.contains(digest)) {
+              plannedUploads.add(digest);
+              uploadTasks.add(
+                _UploadTask(
+                  taskId: 'upload-${uploadTasks.length}',
+                  bookId: row.entityId,
+                  file: cover,
+                  sha256: digest,
+                  size: await cover.length(),
+                ),
+              );
             }
-            final updated = {...row.payload, 'coverBlob': digest};
-            store.updateOutboxPayload(row.seq, updated);
-            row.payload['coverBlob'] = digest;
           }
+        }
+      }
+
+      if (uploadTasks.isNotEmpty) {
+        final transferTracker = newTracker();
+        transferTracker.beginPhase(SyncTransferDirection.upload, [
+          for (final task in uploadTasks)
+            SyncTransferPlan(
+              taskId: task.taskId,
+              bookId: task.bookId,
+              totalBytes: task.size,
+            ),
+        ]);
+        await _runBounded(uploadTasks, config.maxUploads, (task) async {
+          _checkCancelled();
+          transferTracker.startTask(task.taskId);
+          final uploaded = await _uploadBlob(
+            api,
+            task.file,
+            task.sha256,
+            onProgress: (sent, total) => transferTracker.updateTask(
+              task.taskId,
+              sent,
+              totalBytes: total,
+            ),
+          );
+          transferTracker.completeTask(task.taskId);
+          remoteBlobs[task.sha256] = uploaded.id;
+          remoteBlobSizes[task.sha256] = task.size;
+          uploadedFiles++;
+        }, slots: uploadSlots);
+        _checkCancelled();
+      }
+
+      for (final entry in pendingCoverRows.entries) {
+        if (!remoteBlobs.containsKey(entry.key)) continue;
+        for (final row in entry.value) {
+          final updated = {...row.payload, 'coverBlob': entry.key};
+          store.updateOutboxPayload(row.seq, updated);
+          row.payload['coverBlob'] = entry.key;
         }
       }
 
@@ -338,6 +473,7 @@ class GoogleDriveSyncService {
       var restoredEvents = 0;
       var skippedBookFiles = 0;
       var downloadedBooks = 0;
+      final downloads = _DownloadQueue();
       final peerIds = <String>{};
       for (final key in devicesTree.keys) {
         final slash = key.indexOf('/');
@@ -383,6 +519,8 @@ class GoogleDriveSyncService {
               ],
               config: config,
               remoteBlobs: remoteBlobs,
+              remoteBlobSizes: remoteBlobSizes,
+              downloads: downloads,
               report: report,
             );
             pulledBooks += applied.books;
@@ -418,6 +556,8 @@ class GoogleDriveSyncService {
               ],
               config: config,
               remoteBlobs: remoteBlobs,
+              remoteBlobSizes: remoteBlobSizes,
+              downloads: downloads,
               report: report,
             );
             pulledBooks += applied.books;
@@ -451,11 +591,47 @@ class GoogleDriveSyncService {
             repository.setBookCloudOnly(book.id, false);
             continue;
           }
-          report(AppStrings.googleDriveDownloading, bookHash: book.id);
-          await _downloadBlob(api, blobId, sha, localFile);
-          repository.setBookCloudOnly(book.id, false);
-          downloadedBooks++;
+          downloads.addBook(
+            bookId: book.id,
+            blobId: blobId,
+            sha256: sha,
+            destination: localFile,
+            totalBytes: remoteBlobSizes[sha] ?? 0,
+          );
         }
+      }
+
+      if (downloads.tasks.isNotEmpty) {
+        final transferTracker = newTracker();
+        transferTracker.beginPhase(SyncTransferDirection.download, [
+          for (final task in downloads.tasks)
+            SyncTransferPlan(
+              taskId: task.taskId,
+              bookId: task.bookId,
+              totalBytes: task.totalBytes,
+            ),
+        ]);
+        await _runBounded(downloads.tasks, config.maxDownloads, (task) async {
+          _checkCancelled();
+          transferTracker.startTask(task.taskId);
+          await _downloadBlob(
+            api,
+            task.blobId,
+            task.sha256,
+            task.destination,
+            onProgress: (received, total) => transferTracker.updateTask(
+              task.taskId,
+              received,
+              totalBytes: total,
+            ),
+          );
+          transferTracker.completeTask(task.taskId);
+          if (task.markCloudBook) {
+            repository.setBookCloudOnly(task.bookId, false);
+            downloadedBooks++;
+          }
+        }, slots: downloadSlots);
+        _checkCancelled();
       }
 
       if (selectionChanged && remoteSelection != null) {
@@ -517,15 +693,42 @@ class GoogleDriveSyncService {
     }
     final api = _apiFactory(auth);
     try {
-      onProgress?.call(
-        DriveSyncProgress(AppStrings.googleDriveDownloading, bookHash: bookId),
-      );
       final blobs = await api.listTree('$_syncRoot/blobs');
       final blob = blobs[sha];
       if (blob == null) {
         throw const DriveApiException(AppStrings.googleDriveNotInDrive);
       }
-      await _downloadBlob(api, blob.id, sha, destination);
+      final tracker = SyncTransferTracker(
+        clock: _clock,
+        reportInterval: transferReportInterval,
+        onUpdate: (transfer, overall) {
+          onProgress?.call(
+            DriveSyncProgress(
+              AppStrings.googleDriveDownloading,
+              bookHash: transfer?.bookId ?? bookId,
+              transfer: transfer,
+              overall: overall,
+            ),
+          );
+        },
+      );
+      tracker.beginPhase(SyncTransferDirection.download, [
+        SyncTransferPlan(
+          taskId: 'download',
+          bookId: bookId,
+          totalBytes: blob.size ?? 0,
+        ),
+      ]);
+      tracker.startTask('download');
+      await _downloadBlob(
+        api,
+        blob.id,
+        sha,
+        destination,
+        onProgress: (received, total) =>
+            tracker.updateTask('download', received, totalBytes: total),
+      );
+      tracker.completeTask('download');
       repository.setBookCloudOnly(bookId, false);
     } finally {
       api.close();
@@ -538,6 +741,8 @@ class GoogleDriveSyncService {
     required List<Map<String, dynamic>> ops,
     required DriveSyncConfig config,
     required Map<String, String> remoteBlobs,
+    required Map<String, int> remoteBlobSizes,
+    required _DownloadQueue downloads,
     required void Function(String message, {String? bookHash}) report,
   }) async {
     var books = 0;
@@ -603,7 +808,7 @@ class GoogleDriveSyncService {
         if (filePath.isEmpty) filePath = 'library/$entityId.$extension';
         final localFile = File(p.join(rootDirectory.path, filePath));
         final sha = book['fingerprint']?.toString() ?? '';
-        var hasLocalFile = await localFile.exists();
+        final hasLocalFile = await localFile.exists();
         if (!hasLocalFile) {
           final blobId = remoteBlobs[sha];
           if (config.autoDownload) {
@@ -612,8 +817,13 @@ class GoogleDriveSyncService {
               incomplete = true;
               continue;
             }
-            await _downloadBlob(api, blobId, sha, localFile);
-            hasLocalFile = true;
+            downloads.addBook(
+              bookId: entityId,
+              blobId: blobId,
+              sha256: sha,
+              destination: localFile,
+              totalBytes: remoteBlobSizes[sha] ?? 0,
+            );
           } else {
             skipped++;
           }
@@ -628,11 +838,12 @@ class GoogleDriveSyncService {
             remoteBlobs.containsKey(coverBlob)) {
           final coverFile = File(p.join(rootDirectory.path, coverRelative));
           if (!await coverFile.exists()) {
-            await _downloadBlob(
-              api,
-              remoteBlobs[coverBlob]!,
-              coverBlob,
-              coverFile,
+            downloads.addCover(
+              bookId: entityId,
+              blobId: remoteBlobs[coverBlob]!,
+              sha256: coverBlob,
+              destination: coverFile,
+              totalBytes: remoteBlobSizes[coverBlob] ?? 0,
             );
           }
         }
@@ -729,26 +940,79 @@ class GoogleDriveSyncService {
     }
   }
 
-  Future<String> _uploadBlob(DriveApi api, File file, String sha256) async {
-    final uploaded = await api.uploadFile(
+  Future<void> _runBounded<T>(
+    List<T> items,
+    int concurrency,
+    Future<void> Function(T item) run, {
+    SyncTransferSlots? slots,
+  }) async {
+    final limit = concurrency < 1 ? 1 : concurrency;
+    // A shared pool controls the live limit, so keep at most the supported
+    // maximum number of workers around and let them wait for slots.
+    final workers = slots == null ? limit : DriveSyncConfig.maxConcurrency;
+    var next = 0;
+    Object? firstError;
+    StackTrace? firstStack;
+    Future<void> worker() async {
+      while (true) {
+        if (firstError != null || _stopRequested) return;
+        if (next >= items.length) return;
+        final item = items[next++];
+        var acquired = false;
+        try {
+          if (slots != null) {
+            acquired = await slots.acquire();
+            if (!acquired) throw const SyncCancelledException();
+          }
+          if (firstError != null || _stopRequested) return;
+          await run(item);
+        } on Object catch (error, stack) {
+          if (firstError == null) {
+            firstError = error;
+            firstStack = stack;
+          }
+          return;
+        } finally {
+          if (acquired) slots?.release();
+        }
+      }
+    }
+
+    await Future.wait([
+      for (var i = 0; i < workers && i < items.length; i++) worker(),
+    ]);
+    _checkCancelled();
+    if (firstError != null) {
+      Error.throwWithStackTrace(firstError!, firstStack!);
+    }
+  }
+
+  Future<DriveRemoteFile> _uploadBlob(
+    DriveApi api,
+    File file,
+    String sha256, {
+    void Function(int sent, int total)? onProgress,
+  }) async {
+    return api.uploadFile(
       file: file,
       remotePath: '$_syncRoot/blobs/$sha256',
+      onProgress: onProgress,
     );
-    return uploaded.id;
   }
 
   Future<void> _downloadBlob(
     DriveApi api,
     String fileId,
     String sha256,
-    File destination,
-  ) async {
+    File destination, {
+    void Function(int received, int? total)? onProgress,
+  }) async {
     await destination.parent.create(recursive: true);
     final temp = File(
       '${destination.path}.sync-${DateTime.now().microsecondsSinceEpoch}.tmp',
     );
     try {
-      await api.downloadFileById(fileId, temp);
+      await api.downloadFileById(fileId, temp, onProgress: onProgress);
       final digest = await _sha256File(temp);
       if (digest != sha256) {
         throw DriveApiException('Downloaded blob checksum mismatch.');
@@ -778,5 +1042,102 @@ class GoogleDriveSyncService {
   Future<String> _sha256File(File file) async {
     final digest = await sha256.bind(file.openRead()).first;
     return digest.toString();
+  }
+}
+
+class _UploadTask {
+  _UploadTask({
+    required this.taskId,
+    required this.bookId,
+    required this.file,
+    required this.sha256,
+    required this.size,
+  });
+
+  final String taskId;
+  final String bookId;
+  final File file;
+  final String sha256;
+  final int size;
+}
+
+class _DownloadTask {
+  _DownloadTask({
+    required this.taskId,
+    required this.bookId,
+    required this.blobId,
+    required this.sha256,
+    required this.destination,
+    required this.totalBytes,
+    required this.markCloudBook,
+  });
+
+  final String taskId;
+  final String bookId;
+  final String blobId;
+  final String sha256;
+  final File destination;
+  final int totalBytes;
+  final bool markCloudBook;
+}
+
+class _DownloadQueue {
+  final List<_DownloadTask> tasks = [];
+  final Set<String> _destinations = {};
+
+  void addBook({
+    required String bookId,
+    required String blobId,
+    required String sha256,
+    required File destination,
+    required int totalBytes,
+  }) {
+    _add(
+      bookId: bookId,
+      blobId: blobId,
+      sha256: sha256,
+      destination: destination,
+      totalBytes: totalBytes,
+      markCloudBook: true,
+    );
+  }
+
+  void addCover({
+    required String bookId,
+    required String blobId,
+    required String sha256,
+    required File destination,
+    required int totalBytes,
+  }) {
+    _add(
+      bookId: bookId,
+      blobId: blobId,
+      sha256: sha256,
+      destination: destination,
+      totalBytes: totalBytes,
+      markCloudBook: false,
+    );
+  }
+
+  void _add({
+    required String bookId,
+    required String blobId,
+    required String sha256,
+    required File destination,
+    required int totalBytes,
+    required bool markCloudBook,
+  }) {
+    if (!_destinations.add(destination.path)) return;
+    tasks.add(
+      _DownloadTask(
+        taskId: 'download-${tasks.length}',
+        bookId: bookId,
+        blobId: blobId,
+        sha256: sha256,
+        destination: destination,
+        totalBytes: totalBytes,
+        markCloudBook: markCloudBook,
+      ),
+    );
   }
 }

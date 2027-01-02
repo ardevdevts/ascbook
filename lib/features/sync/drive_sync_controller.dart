@@ -14,6 +14,8 @@ import 'google_drive_sync.dart';
 import 'sync_background.dart';
 import 'sync_local_store.dart';
 import 'sync_network.dart';
+import 'sync_transfer_progress.dart';
+import 'sync_transfer_slots.dart';
 
 /// Sync state of one book, shown on the book detail screen.
 enum BookSyncStatus {
@@ -73,6 +75,7 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
   bool storageRefreshing = false;
   SyncNetworkType network = SyncNetworkType.other;
   String progress = '';
+  SyncOverallProgress? overallProgress;
   String? lastError;
   String? connectError;
   DriveSyncResult? lastResult;
@@ -80,9 +83,17 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
 
   final Map<String, String> _hashByBookId = {};
   final Map<String, String> _bookProgress = {};
+  final Map<String, SyncTransferProgress> _bookTransfers = {};
+  final Map<String, SyncTransferProgress> _downloadTransfers = {};
   final Set<String> _dirtyHashes = <String>{};
   final Set<String> _failedHashes = <String>{};
   final Set<String> _downloadingBookIds = <String>{};
+  final SyncTransferSlots _uploadSlots = SyncTransferSlots(
+    limit: DriveSyncConfig.defaultConcurrency,
+  );
+  final SyncTransferSlots _downloadSlots = SyncTransferSlots(
+    limit: DriveSyncConfig.defaultConcurrency,
+  );
   Timer? _debounceTimer;
   Timer? _periodicTimer;
   StreamSubscription<SyncNetworkType>? _networkSubscription;
@@ -149,10 +160,30 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Current progress message for one book during a sync pass.
-  String? bookProgress(String bookId) {
-    final hash = _hashByBookId[bookId];
-    if (hash == null) return null;
-    return _bookProgress[hash];
+  String? bookProgress(String bookId) => _bookProgress[bookId];
+
+  /// Byte progress for one book during a sync pass or on-demand download.
+  SyncTransferProgress? bookTransfer(String bookId) =>
+      _bookTransfers[bookId] ?? _downloadTransfers[bookId];
+
+  /// Transfers that are still running, for per-book progress lists.
+  List<SyncTransferProgress> get activeTransfers {
+    final combined = <String, SyncTransferProgress>{
+      ..._bookTransfers,
+      ..._downloadTransfers,
+    };
+    return [
+      for (final transfer in combined.values)
+        if (!transfer.complete) transfer,
+    ];
+  }
+
+  /// Book title for a book id, used by transfer progress rows.
+  String? bookTitle(String bookId) {
+    for (final book in store.books) {
+      if (book.id == bookId) return book.title;
+    }
+    return store.repository?.loadBookDetails(bookId)?.title;
   }
 
   /// True while an on-demand download of this book is running.
@@ -168,6 +199,26 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
     if (value && canSyncNow) {
       unawaited(syncNow());
     }
+  }
+
+  /// Sets how many book files upload at the same time.
+  void setMaxUploads(int value) {
+    final next = DriveSyncConfig.clampConcurrency(value);
+    if (config.maxUploads == next) return;
+    config.maxUploads = next;
+    _uploadSlots.updateLimit(next);
+    _saveConfig();
+    _notify();
+  }
+
+  /// Sets how many book files download at the same time.
+  void setMaxDownloads(int value) {
+    final next = DriveSyncConfig.clampConcurrency(value);
+    if (config.maxDownloads == next) return;
+    config.maxDownloads = next;
+    _downloadSlots.updateLimit(next);
+    _saveConfig();
+    _notify();
   }
 
   /// Last successful sync time of one book, or null if it never finished.
@@ -237,6 +288,8 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
     final repository = store.repository;
     if (repository == null) return;
     config = DriveSyncConfig.load(repository);
+    _uploadSlots.updateLimit(config.maxUploads);
+    _downloadSlots.updateLimit(config.maxDownloads);
     selectedHashes = {...config.selectedHashes};
     if (selectedHashes.isEmpty) {
       final remoteSelection = SyncLocalStore(repository).localSelection();
@@ -326,7 +379,8 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
       selectedHashes.remove(hash);
       _dirtyHashes.remove(hash);
       _failedHashes.remove(hash);
-      _bookProgress.remove(hash);
+      _bookProgress.remove(bookId);
+      _bookTransfers.remove(bookId);
       config.bookSyncedAt.remove(hash);
     } else {
       _dirtyHashes.add(hash);
@@ -561,6 +615,8 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
     syncing = true;
     lastError = null;
     _bookProgress.clear();
+    _bookTransfers.clear();
+    overallProgress = null;
     _failedHashes.clear();
     progress = AppStrings.googleDriveSyncing;
     _notify();
@@ -573,6 +629,8 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
       backgroundSync: config.backgroundSync,
       wifiOnly: config.wifiOnly,
       paused: config.paused,
+      maxUploads: config.maxUploads,
+      maxDownloads: config.maxDownloads,
       quota: config.quota,
       selectedHashes: passSelection,
       bookSyncedAt: {...config.bookSyncedAt},
@@ -583,6 +641,8 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
       settings: settings,
       auth: auth,
       apiFactory: apiFactory,
+      uploadSlots: _uploadSlots,
+      downloadSlots: _downloadSlots,
     );
     _activeService = service;
     try {
@@ -591,8 +651,22 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
         isCancelled: () => config.paused || _disposed,
         onProgress: (update) {
           progress = update.message;
-          final hash = update.bookHash;
-          if (hash != null) _bookProgress[hash] = update.message;
+          final transfer = update.transfer;
+          final overall = update.overall;
+          if (overall != null) {
+            if (overallProgress?.direction != overall.direction) {
+              _bookTransfers.clear();
+            }
+            overallProgress = overall;
+          } else if (transfer == null) {
+            overallProgress = null;
+            _bookTransfers.clear();
+          }
+          if (transfer != null) {
+            _bookTransfers[transfer.bookId] = transfer;
+          }
+          final bookId = update.bookHash;
+          if (bookId != null) _bookProgress[bookId] = update.message;
           _notify();
         },
       );
@@ -610,7 +684,6 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
         config.bookSyncedAt[hash] = now;
         _dirtyHashes.remove(hash);
         _failedHashes.remove(hash);
-        _bookProgress.remove(hash);
       }
       if (result.pulledBooks > 0 ||
           result.restoredEvents > 0 ||
@@ -644,7 +717,9 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
       _activeService = null;
       syncing = false;
       progress = '';
+      overallProgress = null;
       _bookProgress.clear();
+      _bookTransfers.clear();
       _notify();
       if (_pendingSync && !_disposed && !config.paused) {
         _pendingSync = false;
@@ -666,6 +741,11 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
     if (repository == null) return false;
     _downloadingBookIds.add(bookId);
     _notify();
+    if (!await _downloadSlots.acquire()) {
+      _downloadingBookIds.remove(bookId);
+      _notify();
+      return false;
+    }
     try {
       final service = GoogleDriveSyncService(
         rootDirectory: store.rootDirectory,
@@ -674,7 +754,14 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
         auth: auth,
         apiFactory: apiFactory,
       );
-      await service.downloadBook(bookId: bookId);
+      await service.downloadBook(
+        bookId: bookId,
+        onProgress: (update) {
+          final transfer = update.transfer;
+          if (transfer != null) _downloadTransfers[bookId] = transfer;
+          _notify();
+        },
+      );
       store.reload();
       await refreshHashes();
       _notify();
@@ -684,6 +771,8 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
       _notify();
       return false;
     } finally {
+      _downloadSlots.release();
+      _downloadTransfers.remove(bookId);
       _downloadingBookIds.remove(bookId);
       _notify();
     }
@@ -715,6 +804,8 @@ class DriveSyncController extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     _disposed = true;
+    _uploadSlots.dispose();
+    _downloadSlots.dispose();
     _activeService?.abort();
     _debounceTimer?.cancel();
     _periodicTimer?.cancel();

@@ -7,6 +7,7 @@ import '../../core/m3_surface.dart';
 import '../../l10n/strings.dart';
 import 'drive_storage_meter.dart';
 import 'drive_sync_controller.dart';
+import 'sync_transfer_summary.dart';
 import '../../core/app_icon_button.dart';
 
 /// Topbar cloud button that opens a small sync panel with progress, storage,
@@ -191,18 +192,34 @@ class _SyncPanel extends StatelessWidget {
               ),
             ] else if (controller.syncing) ...[
               const SizedBox(height: 10),
-              const ClipRRect(
-                borderRadius: BorderRadius.all(Radius.circular(2)),
-                child: LinearProgressIndicator(minHeight: 4),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                controller.progress.isEmpty
-                    ? AppStrings.googleDriveSyncing
-                    : controller.progress,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: muted,
+              if (controller.overallProgress != null ||
+                  controller.activeTransfers.isNotEmpty)
+                SyncTransferSummary(
+                  overall: controller.overallProgress,
+                  transfers: controller.activeTransfers,
+                  titleFor: controller.bookTitle,
+                )
+              else ...[
+                const ClipRRect(
+                  borderRadius: BorderRadius.all(Radius.circular(2)),
+                  child: LinearProgressIndicator(minHeight: 4),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  controller.progress.isEmpty
+                      ? AppStrings.googleDriveSyncing
+                      : controller.progress,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: muted,
+                ),
+              ],
+            ] else if (controller.activeTransfers.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              SyncTransferSummary(
+                overall: controller.overallProgress,
+                transfers: controller.activeTransfers,
+                titleFor: controller.bookTitle,
               ),
             ] else if (controller.connectError != null &&
                 !controller.connected) ...[

@@ -26,6 +26,7 @@ import '../settings/settings_screen.dart';
 import '../stats/reading_stats_screen.dart';
 import '../sync/drive_sync_controller.dart';
 import '../sync/drive_sync_status_button.dart';
+import '../sync/sync_transfer_summary.dart';
 import '../settings/google_drive_settings_screen.dart';
 import 'book_actions.dart';
 import 'book_detail_screen.dart';
@@ -621,7 +622,18 @@ class _LibraryScreenState extends State<LibraryScreen>
     }
     final messenger = ScaffoldMessenger.of(context);
     messenger.showSnackBar(
-      const SnackBar(content: Text(AppStrings.googleDriveDownloading)),
+      SnackBar(
+        content: ListenableBuilder(
+          listenable: sync,
+          builder: (context, _) {
+            final transfer = sync.bookTransfer(book.id);
+            if (transfer == null) {
+              return const Text(AppStrings.googleDriveDownloading);
+            }
+            return Text(transferBookProgressText(transfer));
+          },
+        ),
+      ),
     );
     final ok = await sync.downloadBook(book.id);
     if (!mounted) return ok;

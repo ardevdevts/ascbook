@@ -115,7 +115,11 @@ abstract class DriveApi {
 
   Future<String> downloadTextById(String id);
 
-  Future<void> downloadFileById(String id, File destination);
+  Future<void> downloadFileById(
+    String id,
+    File destination, {
+    void Function(int receivedBytes, int? totalBytes)? onProgress,
+  });
 
   Future<void> deleteFile(String id);
 
@@ -123,6 +127,7 @@ abstract class DriveApi {
     required File file,
     required String remotePath,
     String? existingId,
+    void Function(int sentBytes, int totalBytes)? onProgress,
   });
 
   Future<DriveStorageQuota> storageQuota();
@@ -161,6 +166,7 @@ class GoogleDriveApi implements DriveApi {
     Map<String, String>? headers,
     List<int>? bytes,
     File? file,
+    void Function(int sent, int total)? onProgress,
   }) async {
     try {
       return await _sendOnce(
@@ -170,6 +176,7 @@ class GoogleDriveApi implements DriveApi {
         headers: headers,
         bytes: bytes,
         file: file,
+        onProgress: onProgress,
       );
     } on DriveApiException {
       rethrow;
@@ -191,6 +198,7 @@ class GoogleDriveApi implements DriveApi {
     Map<String, String>? headers,
     List<int>? bytes,
     File? file,
+    void Function(int sent, int total)? onProgress,
   }) async {
     final target = query == null || query.isEmpty
         ? uri
@@ -204,7 +212,22 @@ class GoogleDriveApi implements DriveApi {
       request.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
       if (bytes != null) {
         request.contentLength = bytes.length;
-        request.add(bytes);
+        if (onProgress == null) {
+          request.add(bytes);
+        } else {
+          const chunkSize = 256 * 1024;
+          var sent = 0;
+          onProgress(0, bytes.length);
+          for (var offset = 0; offset < bytes.length; offset += chunkSize) {
+            final end = offset + chunkSize < bytes.length
+                ? offset + chunkSize
+                : bytes.length;
+            request.add(bytes.sublist(offset, end));
+            sent = end;
+            onProgress(sent, bytes.length);
+            await request.flush();
+          }
+        }
       } else if (file != null) {
         request.contentLength = await file.length();
         await request.addStream(file.openRead());
@@ -247,6 +270,7 @@ class GoogleDriveApi implements DriveApi {
     Map<String, String>? query,
     Map<String, String>? headers,
     List<int>? bytes,
+    void Function(int sent, int total)? onProgress,
   }) async {
     final response = await _send(
       method,
@@ -254,6 +278,7 @@ class GoogleDriveApi implements DriveApi {
       query: query,
       headers: headers,
       bytes: bytes,
+      onProgress: onProgress,
     );
     return utf8.decoder.bind(response).join();
   }
@@ -421,16 +446,27 @@ class GoogleDriveApi implements DriveApi {
   }
 
   @override
-  Future<void> downloadFileById(String id, File destination) async {
+  Future<void> downloadFileById(
+    String id,
+    File destination, {
+    void Function(int receivedBytes, int? totalBytes)? onProgress,
+  }) async {
     await destination.parent.create(recursive: true);
     final response = await _send(
       'GET',
       Uri.parse('$_apiBase/files/$id'),
       query: {'alt': 'media'},
     );
+    final total = response.contentLength >= 0 ? response.contentLength : null;
+    var received = 0;
+    onProgress?.call(0, total);
     final sink = destination.openWrite();
     try {
-      await sink.addStream(response);
+      await for (final chunk in response) {
+        sink.add(chunk);
+        received += chunk.length;
+        onProgress?.call(received, total);
+      }
     } finally {
       await sink.close();
     }
@@ -447,6 +483,7 @@ class GoogleDriveApi implements DriveApi {
     required File file,
     required String remotePath,
     String? existingId,
+    void Function(int sentBytes, int totalBytes)? onProgress,
   }) async {
     final segments = remotePath.split('/').where((s) => s.isNotEmpty).toList();
     if (segments.isEmpty) {
@@ -489,6 +526,14 @@ class GoogleDriveApi implements DriveApi {
         query: {'uploadType': 'multipart', 'fields': _fields},
         headers: {'Content-Type': 'multipart/related; boundary=$boundary'},
         bytes: builder.takeBytes(),
+        onProgress: onProgress == null
+            ? null
+            : (sent, total) {
+                final fileSent = (sent - head.length)
+                    .clamp(0, content.length)
+                    .toInt();
+                onProgress(fileSent, size);
+              },
       );
       return DriveRemoteFile.fromJson(
         (jsonDecode(text) as Map).cast<String, dynamic>(),
@@ -525,7 +570,19 @@ class GoogleDriveApi implements DriveApi {
         'application/octet-stream',
       );
       put.contentLength = size;
-      await put.addStream(file.openRead());
+      if (onProgress != null) {
+        var sent = 0;
+        onProgress(0, size);
+        await put.addStream(
+          file.openRead().map((chunk) {
+            sent += chunk.length;
+            onProgress(sent > size ? size : sent, size);
+            return chunk;
+          }),
+        );
+      } else {
+        await put.addStream(file.openRead());
+      }
       response = await put.close();
       body = await utf8.decoder.bind(response).join();
     } on SocketException {

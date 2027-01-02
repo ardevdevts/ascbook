@@ -46,10 +46,17 @@ class _FakeDrive implements DriveApi {
   Future<String> downloadTextById(String id) async => utf8.decode(files[id]!);
 
   @override
-  Future<void> downloadFileById(String id, File destination) async {
+  Future<void> downloadFileById(
+    String id,
+    File destination, {
+    void Function(int receivedBytes, int? totalBytes)? onProgress,
+  }) async {
     downloadedIds.add(id);
     await destination.parent.create(recursive: true);
-    await destination.writeAsBytes(files[id]!);
+    final bytes = files[id]!;
+    onProgress?.call(0, bytes.length);
+    await destination.writeAsBytes(bytes);
+    onProgress?.call(bytes.length, bytes.length);
   }
 
   @override
@@ -62,8 +69,10 @@ class _FakeDrive implements DriveApi {
     required File file,
     required String remotePath,
     String? existingId,
+    void Function(int sentBytes, int totalBytes)? onProgress,
   }) async {
     final bytes = await file.readAsBytes();
+    onProgress?.call(bytes.length, bytes.length);
     files[remotePath] = bytes;
     return DriveRemoteFile(
       id: remotePath,

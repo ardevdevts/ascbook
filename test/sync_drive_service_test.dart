@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,6 +11,8 @@ import 'package:ascbook/features/sync/google_drive_auth.dart';
 import 'package:ascbook/features/sync/google_drive_client.dart';
 import 'package:ascbook/features/sync/google_drive_sync.dart';
 import 'package:ascbook/features/sync/sync_local_store.dart';
+import 'package:ascbook/features/sync/sync_transfer_progress.dart';
+import 'package:ascbook/features/sync/sync_transfer_slots.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -41,9 +44,16 @@ class _FakeDrive implements DriveApi {
   Future<String> downloadTextById(String id) async => utf8.decode(files[id]!);
 
   @override
-  Future<void> downloadFileById(String id, File destination) async {
+  Future<void> downloadFileById(
+    String id,
+    File destination, {
+    void Function(int receivedBytes, int? totalBytes)? onProgress,
+  }) async {
     await destination.parent.create(recursive: true);
-    await destination.writeAsBytes(files[id]!);
+    final bytes = files[id]!;
+    onProgress?.call(0, bytes.length);
+    await destination.writeAsBytes(bytes);
+    onProgress?.call(bytes.length, bytes.length);
   }
 
   @override
@@ -56,8 +66,10 @@ class _FakeDrive implements DriveApi {
     required File file,
     required String remotePath,
     String? existingId,
+    void Function(int sentBytes, int totalBytes)? onProgress,
   }) async {
     final bytes = await file.readAsBytes();
+    onProgress?.call(bytes.length, bytes.length);
     files[remotePath] = bytes;
     return DriveRemoteFile(
       id: remotePath,
@@ -77,6 +89,104 @@ class _FakeDrive implements DriveApi {
   void close() {}
 }
 
+class _GatedDrive extends _FakeDrive {
+  int activeUploads = 0;
+  int maxActiveUploads = 0;
+  int activeDownloads = 0;
+  int maxActiveDownloads = 0;
+  int startedUploads = 0;
+  int startedDownloads = 0;
+  bool gateUploads = false;
+  bool gateDownloads = false;
+  final List<Completer<void>> _uploadGates = [];
+  final List<Completer<void>> _downloadGates = [];
+
+  @override
+  Future<DriveRemoteFile> uploadFile({
+    required File file,
+    required String remotePath,
+    String? existingId,
+    void Function(int sentBytes, int totalBytes)? onProgress,
+  }) async {
+    if (!remotePath.contains('/blobs/')) {
+      return super.uploadFile(
+        file: file,
+        remotePath: remotePath,
+        existingId: existingId,
+        onProgress: onProgress,
+      );
+    }
+    startedUploads++;
+    activeUploads++;
+    if (activeUploads > maxActiveUploads) maxActiveUploads = activeUploads;
+    if (gateUploads) {
+      final gate = Completer<void>();
+      _uploadGates.add(gate);
+      await gate.future;
+    }
+    try {
+      return await super.uploadFile(
+        file: file,
+        remotePath: remotePath,
+        existingId: existingId,
+        onProgress: onProgress,
+      );
+    } finally {
+      activeUploads--;
+    }
+  }
+
+  void releaseUploads([int count = 100]) {
+    var released = 0;
+    while (_uploadGates.isNotEmpty && released < count) {
+      _uploadGates.removeAt(0).complete();
+      released++;
+    }
+  }
+
+  @override
+  Future<void> downloadFileById(
+    String id,
+    File destination, {
+    void Function(int receivedBytes, int? totalBytes)? onProgress,
+  }) async {
+    if (!id.contains('/blobs/')) {
+      return super.downloadFileById(id, destination, onProgress: onProgress);
+    }
+    startedDownloads++;
+    activeDownloads++;
+    if (activeDownloads > maxActiveDownloads) {
+      maxActiveDownloads = activeDownloads;
+    }
+    if (gateDownloads) {
+      final gate = Completer<void>();
+      _downloadGates.add(gate);
+      await gate.future;
+    }
+    try {
+      await super.downloadFileById(id, destination, onProgress: onProgress);
+    } finally {
+      activeDownloads--;
+    }
+  }
+
+  void releaseDownloads([int count = 100]) {
+    var released = 0;
+    while (_downloadGates.isNotEmpty && released < count) {
+      _downloadGates.removeAt(0).complete();
+      released++;
+    }
+  }
+}
+
+Future<void> _waitFor(bool Function() condition, String message) async {
+  for (var i = 0; i < 500; i++) {
+    if (condition()) return;
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+  }
+  fail(message);
+}
+
 class _Device {
   _Device(this.root, this.store, this.repository, this.settings);
 
@@ -92,7 +202,6 @@ class _Device {
 }
 
 const _epubBytes = 'epub bytes for sync test';
-final _epubSha = sha256.convert(utf8.encode(_epubBytes)).toString();
 
 Future<_Device> _openDevice() async {
   final root = await Directory.systemTemp.createTemp('ascbook_sync');
@@ -108,10 +217,13 @@ Future<void> _addBook(
   _Device device, {
   String id = 'book-1',
   String title = 'Synced Book',
+  String? content,
 }) async {
+  final bytes = content ?? _epubBytes;
+  final sha = sha256.convert(utf8.encode(bytes)).toString();
   final libraryDir = Directory(p.join(device.root.path, 'library'))
     ..createSync(recursive: true);
-  await File(p.join(libraryDir.path, '$id.epub')).writeAsString(_epubBytes);
+  await File(p.join(libraryDir.path, '$id.epub')).writeAsString(bytes);
   device.repository.insertBook(
     BookRecord(
       id: id,
@@ -120,8 +232,8 @@ Future<void> _addBook(
       format: BookFormat.epub,
       fileRelativePath: 'library/$id.epub',
       originalFileName: '$id.epub',
-      fileSizeBytes: _epubBytes.length,
-      sha256: _epubSha,
+      fileSizeBytes: bytes.length,
+      sha256: sha,
       addedAt: DateTime.utc(2026, 12, 1),
     ),
   );
@@ -410,5 +522,243 @@ void main() {
 
     await _sync(a, drive, config);
     expect(drive.files.keys.any((key) => key.contains('/ops/')), isTrue);
+  });
+
+  test('upload concurrency limit bounds simultaneous uploads', () async {
+    final a = await device();
+    final gated = _GatedDrive()..gateUploads = true;
+    for (var i = 1; i <= 4; i++) {
+      await _addBook(
+        a,
+        id: 'book-$i',
+        title: 'Book $i',
+        content: 'book bytes $i',
+      );
+    }
+    final config = _config({
+      'md5-book-1',
+      'md5-book-2',
+      'md5-book-3',
+      'md5-book-4',
+    })..maxUploads = 2;
+    final service = GoogleDriveSyncService(
+      rootDirectory: a.root,
+      repository: a.repository,
+      settings: a.settings,
+      auth: GoogleDriveAuth(clientId: 'test'),
+      apiFactory: (_) => gated,
+      transferReportInterval: Duration.zero,
+    );
+    final future = service.sync(config: config);
+    await _waitFor(
+      () => gated.startedUploads == 2,
+      'two uploads did not start',
+    );
+    expect(gated.activeUploads, 2);
+    expect(gated.maxActiveUploads, 2);
+
+    gated.releaseUploads(1);
+    await _waitFor(
+      () => gated.startedUploads == 3,
+      'third upload did not start',
+    );
+    expect(gated.activeUploads, 2);
+
+    gated.gateUploads = false;
+    gated.releaseUploads();
+    final result = await future;
+    expect(gated.startedUploads, 4);
+    expect(gated.maxActiveUploads, 2);
+    expect(result.uploadedFiles, 5);
+  });
+
+  test('download concurrency limit bounds simultaneous downloads', () async {
+    final a = await device();
+    final gated = _GatedDrive();
+    for (var i = 1; i <= 4; i++) {
+      await _addBook(
+        a,
+        id: 'book-$i',
+        title: 'Book $i',
+        content: 'book bytes $i',
+      );
+    }
+    await _sync(
+      a,
+      gated,
+      _config({'md5-book-1', 'md5-book-2', 'md5-book-3', 'md5-book-4'}),
+    );
+
+    final b = await device();
+    final configB = _config({
+      'md5-book-1',
+      'md5-book-2',
+      'md5-book-3',
+      'md5-book-4',
+    }, autoDownload: true)..maxDownloads = 2;
+    gated.gateDownloads = true;
+    final service = GoogleDriveSyncService(
+      rootDirectory: b.root,
+      repository: b.repository,
+      settings: b.settings,
+      auth: GoogleDriveAuth(clientId: 'test'),
+      apiFactory: (_) => gated,
+      transferReportInterval: Duration.zero,
+    );
+    final future = service.sync(config: configB);
+    await _waitFor(
+      () => gated.startedDownloads == 2,
+      'two downloads did not start',
+    );
+    expect(gated.activeDownloads, 2);
+    expect(gated.maxActiveDownloads, 2);
+
+    gated.gateDownloads = false;
+    gated.releaseDownloads();
+    final result = await future;
+    expect(gated.startedDownloads, 4);
+    expect(gated.maxActiveDownloads, 2);
+    expect(result.downloadedBooks, 4);
+    for (var i = 1; i <= 4; i++) {
+      final file = File(p.join(b.root.path, 'library', 'book-$i.epub'));
+      expect(await file.readAsString(), 'book bytes $i');
+    }
+    expect(b.repository.loadBooks().every((book) => !book.cloudOnly), isTrue);
+  });
+
+  test('shared download slots include work outside the sync pass', () async {
+    final a = await device();
+    final drive = _GatedDrive();
+    for (var i = 1; i <= 2; i++) {
+      await _addBook(
+        a,
+        id: 'book-$i',
+        title: 'Book $i',
+        content: 'book bytes $i',
+      );
+    }
+    await _sync(a, drive, _config({'md5-book-1', 'md5-book-2'}));
+
+    final b = await device();
+    final slots = SyncTransferSlots(limit: 1);
+    // Simulates an in-flight on-demand download sharing the same pool.
+    expect(await slots.acquire(), isTrue);
+    drive.gateDownloads = true;
+    final service = GoogleDriveSyncService(
+      rootDirectory: b.root,
+      repository: b.repository,
+      settings: b.settings,
+      auth: GoogleDriveAuth(clientId: 'test'),
+      apiFactory: (_) => drive,
+      downloadSlots: slots,
+      transferReportInterval: Duration.zero,
+    );
+    final future = service.sync(
+      config: _config({'md5-book-1', 'md5-book-2'}, autoDownload: true)
+        ..maxDownloads = 4,
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(drive.startedDownloads, 0);
+
+    slots.updateLimit(2);
+    await _waitFor(
+      () => drive.startedDownloads == 1,
+      'first sync download did not start',
+    );
+    expect(drive.activeDownloads, 1);
+
+    slots.release();
+    await _waitFor(
+      () => drive.startedDownloads == 2,
+      'second sync download did not start',
+    );
+    expect(drive.activeDownloads, 2);
+    expect(drive.maxActiveDownloads, 2);
+
+    drive.gateDownloads = false;
+    drive.releaseDownloads();
+    final result = await future;
+    expect(result.downloadedBooks, 2);
+    expect(drive.startedDownloads, 2);
+    expect(drive.maxActiveDownloads, lessThanOrEqualTo(2));
+  });
+
+  test('sync reports per-book and overall transfer progress', () async {
+    final a = await device();
+    await _addBook(a);
+    final uploadUpdates = <DriveSyncProgress>[];
+    final uploadService = GoogleDriveSyncService(
+      rootDirectory: a.root,
+      repository: a.repository,
+      settings: a.settings,
+      auth: GoogleDriveAuth(clientId: 'test'),
+      apiFactory: (_) => drive,
+      transferReportInterval: Duration.zero,
+    );
+    await uploadService.sync(
+      config: _config({'md5-book-1'}),
+      onProgress: uploadUpdates.add,
+    );
+    expect(
+      uploadUpdates.any(
+        (update) =>
+            update.overall?.direction == SyncTransferDirection.upload &&
+            update.overall?.complete == true &&
+            update.overall?.percent == 100,
+      ),
+      isTrue,
+    );
+    expect(
+      uploadUpdates.any(
+        (update) =>
+            update.transfer?.bookId == 'book-1' &&
+            update.transfer?.direction == SyncTransferDirection.upload &&
+            update.transfer?.percent == 0,
+      ),
+      isTrue,
+    );
+    expect(
+      uploadUpdates.any(
+        (update) =>
+            update.transfer?.bookId == 'book-1' &&
+            update.transfer?.complete == true &&
+            update.transfer?.percent == 100,
+      ),
+      isTrue,
+    );
+
+    final b = await device();
+    final downloadUpdates = <DriveSyncProgress>[];
+    final downloadService = GoogleDriveSyncService(
+      rootDirectory: b.root,
+      repository: b.repository,
+      settings: b.settings,
+      auth: GoogleDriveAuth(clientId: 'test'),
+      apiFactory: (_) => drive,
+      transferReportInterval: Duration.zero,
+    );
+    await downloadService.sync(
+      config: _config({}, autoDownload: true),
+      onProgress: downloadUpdates.add,
+    );
+    expect(
+      downloadUpdates.any(
+        (update) =>
+            update.overall?.direction == SyncTransferDirection.download &&
+            update.overall?.complete == true &&
+            update.overall?.percent == 100,
+      ),
+      isTrue,
+    );
+    expect(
+      downloadUpdates.any(
+        (update) =>
+            update.transfer?.bookId == 'book-1' &&
+            update.transfer?.direction == SyncTransferDirection.download &&
+            update.transfer?.complete == true &&
+            update.transfer?.percent == 100,
+      ),
+      isTrue,
+    );
   });
 }

@@ -780,6 +780,27 @@ abstract final class AppStrings {
   static const googleDriveCloudOnly = 'In Google Drive — not downloaded';
   static const googleDriveDownload = 'Download';
   static const googleDriveDownloading = 'Downloading…';
+  static const googleDriveUploading = 'Uploading…';
+  static const googleDriveUploadAction = 'Uploading';
+  static const googleDriveDownloadAction = 'Downloading';
+  static String googleDriveUploadProgress(int completed, int total) =>
+      'Uploading $completed of $total file${total == 1 ? '' : 's'}';
+  static String googleDriveDownloadProgress(int completed, int total) =>
+      'Downloading $completed of $total file${total == 1 ? '' : 's'}';
+  static String googleDriveTransferProgress(int percent, String speed) =>
+      speed.isEmpty ? '$percent%' : '$percent% · $speed';
+  static String googleDriveTransferBookProgress(
+    String action,
+    int percent,
+    String speed,
+  ) => '$action ${googleDriveTransferProgress(percent, speed)}';
+  static String googleDriveMoreTransfers(int count) => '+$count more';
+  static const googleDriveMaxUploads = 'Simultaneous uploads';
+  static const googleDriveMaxUploadsDescription =
+      'How many book files upload to Google Drive at the same time.';
+  static const googleDriveMaxDownloads = 'Simultaneous downloads';
+  static const googleDriveMaxDownloadsDescription =
+      'How many book files download from Google Drive at the same time.';
   static const googleDriveDownloadAndRead = 'Download & read';
   static const googleDriveDownloadDone = 'Downloaded from Google Drive.';
   static const googleDriveDownloadNeedsConnection =
