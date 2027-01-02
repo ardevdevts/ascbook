@@ -376,22 +376,46 @@ chapter has a plan, its offsets are resolved to Galley `DocumentPosition`s with
 work in single-page, spread, and scroll modes without depending on page
 numbers.
 
-Music starts only when the current page start is inside a cue range and stops
-when it leaves. Downloaded catalog and imported custom cues play from their
-local files under `<library root>/.ascbook/soundtracks/`; the app ships no
-bundled audio. Cues loop on a single `audioplayers` player with a fade-in;
-leaving a cue fades out and stops. Reading a silent stretch never plays music.
-Turning the feature off, opening read-aloud, or backgrounding the app stops
-playback immediately; returning resumes a cue only if the page is still inside
-it. The current cue plays at the global volume multiplied by the cue volume.
+Music starts when the current page start is inside a cue range and stops when
+it leaves, unless **Continuous background music** is enabled in Settings →
+Soundtrack. Downloaded catalog and imported custom cues play from their local
+files under `<library root>/.ascbook/soundtracks/`; the app ships no bundled
+audio. The current cue plays at the global volume multiplied by the cue volume.
+
+Continuous background music is off by default and applies only while the
+reading soundtrack itself is active. While it is on, the controller plays a
+random track from the plannable library whenever the reading position is
+outside planned cues, including while a chapter plan is still loading, failed,
+or empty. Selection prefers tracks whose `moodGroup` matches the nearest
+planned cue in the current chapter (the containing cue, or the next cue after
+the position, or the last cue before it); when there is no mood signal it falls
+back to all plannable tracks. It never picks the same track twice in a row when
+another option exists, and when a track's `loopSeconds` is known a timer
+rotates to another mood-matched track after that loop length. Background
+tracks play at the global volume multiplied by their default volume.
+
+Playback uses two `audioplayers` players so consecutive tracks overlap during a
+1.2-second crossfade: background-to-background on rotation or mood changes,
+background-to-cue when entering a cue, and cue-to-background when leaving one.
+A cue fades in over 900 ms when nothing else is playing. Turning the feature or
+background mode off, opening read-aloud, or backgrounding the app fades out
+and stops playback; returning resumes the cue or a fresh background track.
+Volume changes retarget whichever track is currently active. Removing a
+downloaded or custom track that is playing stops it and picks another available
+track, or falls silent when the library is empty.
 
 A transient pill appears for six seconds when a cue starts, showing the track
 title and a close action. Closing it silences that cue for the rest of its
-section; later cues still play. The bottom bar's More menu opens the Soundtrack
-sheet, which shows the current plan, the pre-planned next chapter, any error,
-the playing track with a Stop action, and **Refresh plans** to force fresh
-requests for the current and next chapters. The sheet also links to Settings
-when the feature is off or not configured.
+section; later cues still play, and with continuous background music on the
+background resumes once the reader leaves the dismissed cue section. Stopping
+background music while no cue is playing silences the background for the rest
+of the chapter while planned cues still play; a chapter change, **Refresh
+plans**, or toggling the soundtrack or background option clears that
+dismissal. The bottom bar's More menu opens the Soundtrack sheet, which shows
+the current plan, the pre-planned next chapter, any error, the playing cue or
+continuous background track with a Stop action, and **Refresh plans** to force
+fresh requests for the current and next chapters. The sheet also links to Settings when the feature is
+off or not configured.
 
 ### Downloadable catalog and status
 
@@ -471,7 +495,8 @@ automatically turns inclusion off. Custom audio is never uploaded, never
 bundled in the app, never sent to a planner, and never written into backups;
 only its editable metadata can enter prompts. Deleting a downloaded or custom
 track removes its audio file and registry row and clears stored plans that
-reference it. Previews and playback use the same single local audio player.
+reference it. Previews use one local audio player; soundtrack playback uses
+two overlapping players for crossfades.
 
 Network failures, a rejected key, a timeout, or an invalid response leave the
 reader silent and show the error in the Soundtrack sheet, where the reader can

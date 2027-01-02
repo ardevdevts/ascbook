@@ -216,9 +216,13 @@ request/token/cost estimate before starting, and saves each chapter as it
 finishes. Settings persist under
 `reader.soundtrack`. See [04](04-readers.md#reading-soundtrack).
 
-Playback uses `audioplayers` over local files for downloaded catalog and
-imported custom tracks; the app ships no bundled audio and no `assets/audio/`
-directory. Catalog excerpts are cut from public-domain, CC0, or CC BY
+Playback uses two `audioplayers` players over local files for downloaded
+catalog and imported custom tracks so tracks can crossfade; the app ships no
+bundled audio and no `assets/audio/` directory. When the optional continuous
+background mode is enabled, the controller plays mood-matched random tracks
+from the plannable library outside cues, rotating after each track's loop
+length and crossfading into and out of planned cues. Catalog excerpts are cut
+from public-domain, CC0, or CC BY
 recordings sourced from Wikimedia Commons, ccMixter, and Jamendo; source links
 and attribution are in `assets/soundtrack/catalog.json`,
 `assets/soundtrack/README.md`, the Music library screen, and

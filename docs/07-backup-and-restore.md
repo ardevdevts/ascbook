@@ -114,8 +114,9 @@ count.
 - Installed dictionaries and the dictionary catalog.
 - The sleep-timer selection during read-aloud (it is not persisted at all).
 - The soundtrack API key. The portable settings include the soundtrack switch,
-  provider, endpoint, model, and volume, but the key stays on the device that
-  entered it; restoring keeps the current device's key.
+  continuous background mode, provider, endpoint, model, and volume, but the
+  key stays on the device that entered it; restoring keeps the current device's
+  key.
 - Soundtrack audio: downloaded catalog MP3s under
   `.ascbook/soundtracks/catalog/`, imported My music files under
   `.ascbook/soundtracks/custom/`, and their registry rows. Audio files are

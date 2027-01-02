@@ -145,13 +145,14 @@ playback work.
 | Setting | Default | Notes |
 |---------|---------|-------|
 | Reading soundtrack | Off | While off, no chapter text leaves the device and no audio is prepared. |
+| Continuous background music | Off | While the reading soundtrack is active, plays a mood-matched random library track outside planned cues and crossfades into and out of cues. Only applies while the soundtrack itself is on. |
 | Decision API | Jev (free test) | Switches between Jev System One and OpenAI-compatible Chat Completions. Changing the provider resets the endpoint and model to that provider's defaults. |
 | Endpoint URL (Jev) | `https://opencode.ai/inference/systemone/v1/systemone` | OpenCode Zen's Jev System One endpoint. A TypeSafe endpoint such as `https://api.typesafe.ai/v1/systemone` can be entered instead. |
 | Model (Jev) | `jev-1.13-free` | Free limited-time test model on OpenCode Zen; paid models such as `jev-1.14` also work with a key. |
 | Endpoint URL (OpenAI-compatible) | `https://api.openai.com/v1` | Base URL; a full `/chat/completions` URL is also accepted. |
 | Model (OpenAI-compatible) | `gpt-4o-mini` | Sent as the `model` field. |
 | API key | Empty | Optional for Jev (the free test model is keyless); required for OpenAI-compatible. Stored locally in `reader.soundtrack`. |
-| Music volume | 55% | Overall multiplier, 10–100%, applied on top of each cue's volume. |
+| Music volume | 55% | Overall multiplier, 10–100%, applied on top of each cue's volume or background track's default volume. |
 
 The app ships no bundled music, so there is no bundled preview section in
 Settings. The **Music library** row opens a unified screen with two tabs:
@@ -187,7 +188,7 @@ OpenAI-compatible, since that is what their endpoint and model meant.
 
 The API key is omitted from backup snapshots. Restoring a backup keeps the key
 already stored on that device while applying the backed-up provider, switch,
-endpoint, model, and volume.
+continuous background mode, endpoint, model, and volume.
 
 Soundtrack plans are per-book data, not settings: they live in
 `soundtrack_plans` (schema version 7; schema v8 adds the music registry tables
