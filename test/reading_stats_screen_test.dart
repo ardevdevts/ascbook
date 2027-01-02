@@ -126,7 +126,13 @@ void main() {
     expect(find.text(AppStrings.statsReadingDays), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.text('${today.day}'));
+    final weekCard = find.ancestor(
+      of: find.text(AppStrings.statsCalendarHint),
+      matching: find.byType(AppCard),
+    );
+    await tester.tap(
+      find.descendant(of: weekCard, matching: find.text('${today.day}')),
+    );
     await _settleData(tester);
 
     expect(find.byType(BottomSheet), findsOneWidget);
@@ -213,8 +219,15 @@ void main() {
       findsOneWidget,
     );
 
+    final sheetWeekCard = find.ancestor(
+      of: find.descendant(
+        of: weekSheet,
+        matching: find.text(AppStrings.statsCalendarHint),
+      ),
+      matching: find.byType(AppCard),
+    );
     final dayInWeek = find.descendant(
-      of: weekSheet,
+      of: sheetWeekCard,
       matching: find.text('${today.day}'),
     );
     await tester.ensureVisible(dayInWeek);
